@@ -1,6 +1,7 @@
 'use client';
 
 import React, {
+  type FocusEvent,
   type FormHTMLAttributes,
   type KeyboardEvent,
   type SyntheticEvent,
@@ -8,6 +9,7 @@ import React, {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { css, cx } from 'styled-system/css';
@@ -20,6 +22,7 @@ import {
   isValidCommentComposeAuthorName,
   normalizeCommentComposePassword,
 } from '@/shared/lib/comment-compose';
+import { useCommentComposeFixedHeightVar } from '@/shared/lib/dom/use-comment-compose-fixed-height-var';
 import { CommentComposeActions } from '@/shared/ui/comment-compose/comment-compose-actions';
 import { CommentComposeContentField } from '@/shared/ui/comment-compose/comment-compose-content-field';
 import { CommentComposeProfileFields } from '@/shared/ui/comment-compose/comment-compose-profile-fields';
@@ -106,7 +109,10 @@ export const CommentComposeForm = ({
   const [content, setContent] = useState('');
   const [isSecret, setIsSecret] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isComposeExpanded, setIsComposeExpanded] = useState(false);
+  const formRef = useRef<HTMLFormElement | null>(null);
   const isPresetAuthorMode = authorMode === 'preset';
+  const isFixedLayout = layout === 'fixed';
   const authorNameId = useId();
   const passwordId = useId();
   const authorBlogUrlId = useId();
@@ -143,6 +149,42 @@ export const CommentComposeForm = ({
   const charCountText = useMemo(() => `${content.length}/3000`, [content.length]);
   const isServerActionMode = Boolean(formAction);
   const resolvedIsSubmitting = isSubmittingOverride ?? isSubmitting;
+  const isReplyPreviewVisible = isReplyMode && showReplyPreview;
+  // 프로필 입력이 있는 하단 고정 폼만 접습니다. 관리자(preset)는 접을 필드가 없고,
+  // 본문/답신/에러가 걸려 있으면 접는 순간 사용자가 보던 것이 사라집니다.
+  const isComposeCollapsed =
+    isFixedLayout &&
+    !isPresetAuthorMode &&
+    !isComposeExpanded &&
+    !content &&
+    !isReplyPreviewVisible &&
+    !authorBlogUrlError;
+
+  // 관리자(preset)의 하단 고정 폼은 답신 미리보기가 없으면 윗줄에 넣을 것이 없습니다.
+  // 빈 줄을 남기면 grid gap만큼 폼이 두꺼워집니다.
+  const shouldRenderTopRow = !isFixedLayout || !isPresetAuthorMode || isReplyPreviewVisible;
+
+  useCommentComposeFixedHeightVar(formRef, isFixedLayout);
+
+  /**
+   * 폼 내부를 건드리면 접혀 있던 프로필 입력을 펼칩니다.
+   *
+   * focus만 보면 안 되는 이유: iOS Safari는 버튼을 탭해도 포커스를 주지 않습니다.
+   * 그러면 required 입력이 숨은 채로 제출돼 `reportValidity()`가 보이지 않는 필드를
+   * 가리키고, 브라우저는 아무 메시지도 띄우지 못한 채 조용히 멈춥니다.
+   */
+  const handleComposeInteraction = useCallback(() => {
+    setIsComposeExpanded(true);
+  }, []);
+
+  /**
+   * 포커스가 폼 밖으로 나가면 다시 접습니다.
+   */
+  const handleComposeBlur = useCallback((event: FocusEvent<HTMLFormElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget)) return;
+
+    setIsComposeExpanded(false);
+  }, []);
 
   const submit = useCallback(async () => {
     if (!onSubmit) return;
@@ -227,57 +269,72 @@ export const CommentComposeForm = ({
     setContent('');
     setPassword('');
     setIsSecret(false);
+    setIsComposeExpanded(false);
   }, [submissionResult]);
+
+  const composeActions = useMemo(
+    () => (
+      <CommentComposeActions
+        allowSecretToggle={allowSecretToggle}
+        isSecret={isSecret}
+        isSubmitting={resolvedIsSubmitting}
+        onSecretChange={setIsSecret}
+        secretCheckboxId={secretCheckboxId}
+        secretLabel={secretLabel}
+        submitLabel={submitLabel}
+      />
+    ),
+    [allowSecretToggle, isSecret, resolvedIsSubmitting, secretCheckboxId, secretLabel, submitLabel],
+  );
 
   return (
     <form
       action={formAction}
       className={cx(formBaseClass, layoutClassMap[layout])}
+      data-compose-collapsed={isComposeCollapsed ? 'true' : 'false'}
+      onBlur={handleComposeBlur}
+      onFocusCapture={handleComposeInteraction}
+      onPointerDownCapture={handleComposeInteraction}
       onSubmit={handleSubmit}
+      ref={formRef}
     >
       {Object.entries(hiddenFields ?? {}).map(([name, value]) =>
         value ? <input key={name} name={name} type="hidden" value={value} /> : null,
       )}
-      <div className={cx(topRowBaseClass, topRowLayoutClassMap[layout])}>
-        {!isPresetAuthorMode ? (
-          <CommentComposeProfileFields
-            authorBlogUrlDescribedBy={authorBlogUrlError ? authorBlogUrlErrorId : undefined}
-            authorBlogUrlErrorMessage={authorBlogUrlError}
-            authorBlogUrlId={authorBlogUrlId}
-            authorBlogUrlLabel={authorBlogUrlLabel}
-            authorBlogUrlPlaceholder={authorBlogUrlPlaceholder}
-            authorBlogUrlValue={authorBlogUrl}
-            authorNameId={authorNameId}
-            authorNameLabel={authorNameLabel}
-            authorNamePlaceholder={authorNamePlaceholder}
-            authorNameValue={authorName}
-            onAuthorBlogUrlChange={handleAuthorBlogUrlChange}
-            onAuthorNameChange={setAuthorName}
-            onPasswordChange={handlePasswordChange}
-            passwordId={passwordId}
-            passwordLabel={passwordLabel}
-            passwordPlaceholder={passwordPlaceholder}
-            passwordValue={password}
-          />
-        ) : null}
-        {isReplyMode && showReplyPreview ? (
-          <CommentComposeReplyPreview
-            onReset={onReplyTargetReset}
-            replyPreviewLabel={replyPreviewLabel}
-            replyTargetContent={replyTargetContent}
-            replyTargetResetLabel={replyTargetResetLabel}
-          />
-        ) : null}
-        <CommentComposeActions
-          allowSecretToggle={allowSecretToggle}
-          isSecret={isSecret}
-          isSubmitting={resolvedIsSubmitting}
-          onSecretChange={setIsSecret}
-          secretCheckboxId={secretCheckboxId}
-          secretLabel={secretLabel}
-          submitLabel={submitLabel}
-        />
-      </div>
+      {shouldRenderTopRow ? (
+        <div className={cx(topRowBaseClass, topRowLayoutClassMap[layout])}>
+          {!isPresetAuthorMode ? (
+            <CommentComposeProfileFields
+              authorBlogUrlDescribedBy={authorBlogUrlError ? authorBlogUrlErrorId : undefined}
+              authorBlogUrlErrorMessage={authorBlogUrlError}
+              authorBlogUrlId={authorBlogUrlId}
+              authorBlogUrlLabel={authorBlogUrlLabel}
+              authorBlogUrlPlaceholder={authorBlogUrlPlaceholder}
+              authorBlogUrlValue={authorBlogUrl}
+              authorNameId={authorNameId}
+              authorNameLabel={authorNameLabel}
+              authorNamePlaceholder={authorNamePlaceholder}
+              authorNameValue={authorName}
+              onAuthorBlogUrlChange={handleAuthorBlogUrlChange}
+              onAuthorNameChange={setAuthorName}
+              onPasswordChange={handlePasswordChange}
+              passwordId={passwordId}
+              passwordLabel={passwordLabel}
+              passwordPlaceholder={passwordPlaceholder}
+              passwordValue={password}
+            />
+          ) : null}
+          {isReplyPreviewVisible ? (
+            <CommentComposeReplyPreview
+              onReset={onReplyTargetReset}
+              replyPreviewLabel={replyPreviewLabel}
+              replyTargetContent={replyTargetContent}
+              replyTargetResetLabel={replyTargetResetLabel}
+            />
+          ) : null}
+          {isFixedLayout ? null : composeActions}
+        </div>
+      ) : null}
       <CommentComposeContentField
         characterCountId={characterCountId}
         characterCountLabel={characterCountLabel}
@@ -291,6 +348,7 @@ export const CommentComposeForm = ({
         textareaAutoResize={textareaAutoResize}
         textareaRows={textareaRows}
         textPlaceholder={textPlaceholder}
+        trailingActions={isFixedLayout ? composeActions : undefined}
         value={content}
       />
       {submissionResult?.errorMessage ? (
@@ -346,6 +404,12 @@ const topRowBaseClass = css({
 
 const fixedTopRowClass = css({
   alignItems: 'center',
+  _mobileLargeDown: {
+    // 줄만 비우면 grid gap이 그대로 남으므로 행 자체를 없앱니다.
+    '[data-compose-collapsed="true"] &': {
+      display: 'none',
+    },
+  },
 });
 
 const embeddedTopRowClass = css({

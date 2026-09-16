@@ -62,7 +62,7 @@ const CommentComposeActionsBase = ({
       tone="black"
       type="submit"
     >
-      {submitLabel}
+      <span className={submitLabelTextClass}>{submitLabel}</span>
     </Button>
   </div>
 );
@@ -155,4 +155,14 @@ const submitButtonClass = css({
   fontSize: 'md',
   fontWeight: 'semibold',
   px: '4',
+  // 본문 입력과 한 줄을 나눠 쓰는 구간에서는 아이콘만 남겨 입력 폭을 돌려줍니다.
+  _mobileLargeDown: {
+    px: '3',
+  },
+});
+
+const submitLabelTextClass = css({
+  _mobileLargeDown: {
+    srOnly: true,
+  },
 });
