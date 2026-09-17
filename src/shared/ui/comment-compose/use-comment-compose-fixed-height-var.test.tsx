@@ -4,7 +4,7 @@ import React, { useRef } from 'react';
 import {
   COMMENT_COMPOSE_FIXED_HEIGHT_CSS_VAR,
   useCommentComposeFixedHeightVar,
-} from '@/shared/lib/dom/use-comment-compose-fixed-height-var';
+} from '@/shared/ui/comment-compose/use-comment-compose-fixed-height-var';
 
 const FormHarness = ({ isEnabled }: { isEnabled: boolean }) => {
   const formRef = useRef<HTMLFormElement | null>(null);

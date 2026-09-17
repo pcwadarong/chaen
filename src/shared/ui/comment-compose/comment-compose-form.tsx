@@ -22,11 +22,11 @@ import {
   isValidCommentComposeAuthorName,
   normalizeCommentComposePassword,
 } from '@/shared/lib/comment-compose';
-import { useCommentComposeFixedHeightVar } from '@/shared/lib/dom/use-comment-compose-fixed-height-var';
 import { CommentComposeActions } from '@/shared/ui/comment-compose/comment-compose-actions';
 import { CommentComposeContentField } from '@/shared/ui/comment-compose/comment-compose-content-field';
 import { CommentComposeProfileFields } from '@/shared/ui/comment-compose/comment-compose-profile-fields';
 import { CommentComposeReplyPreview } from '@/shared/ui/comment-compose/comment-compose-reply-preview';
+import { useCommentComposeFixedHeightVar } from '@/shared/ui/comment-compose/use-comment-compose-fixed-height-var';
 
 type CommentComposeFormLayout = 'embedded' | 'fixed';
 type CommentComposeAuthorMode = 'manual' | 'preset';
