@@ -50,7 +50,7 @@ const CommentComposeProfileFieldsBase = ({
   passwordValue,
   authorBlogUrlName = 'authorBlogUrl',
 }: CommentComposeProfileFieldsProps) => (
-  <div className={leftFieldsClass}>
+  <div className={leftFieldsClass} data-compose-slot="profile">
     <label className={fieldWrapClass} htmlFor={authorNameId}>
       <span className={srOnlyClass}>{authorNameLabel}</span>
       <Input

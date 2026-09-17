@@ -41,7 +41,7 @@ const CommentComposeContentFieldBase = ({
   trailingActions,
   value,
 }: CommentComposeContentFieldProps) => (
-  <div className={textareaWrapClass}>
+  <div className={textareaWrapClass} data-compose-slot="content">
     <div className={fieldRowClass}>
       <label className={fieldWrapClass} htmlFor={contentId}>
         <span className={srOnlyClass}>{contentLabel}</span>
@@ -62,7 +62,7 @@ const CommentComposeContentFieldBase = ({
       </label>
       {trailingActions}
     </div>
-    <div className={textareaMetaClass}>
+    <div className={textareaMetaClass} data-compose-slot="meta">
       <p className={helperTextClass} id={contentShortcutHintId}>
         {contentShortcutHint}
       </p>
@@ -101,12 +101,6 @@ const textareaMetaClass = css({
   alignItems: 'center',
   gap: '3',
   flexWrap: 'wrap',
-  _mobileLargeDown: {
-    // 접힌 상태의 본문은 비어 있어 '0/3000'이 자리만 차지합니다.
-    '[data-compose-collapsed="true"] &': {
-      srOnly: true,
-    },
-  },
 });
 
 const countClass = css({

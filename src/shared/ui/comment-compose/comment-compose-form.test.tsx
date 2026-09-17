@@ -157,64 +157,70 @@ describe('CommentComposeForm', () => {
     });
   });
 
-  describe('하단 고정 레이아웃의 프로필 입력 접기', () => {
-    /** 접힘 여부는 CSS가 읽는 상태 표식이므로 폼 엘리먼트에서 직접 확인합니다. */
+  describe('하단 고정 레이아웃의 접힘 표식', () => {
+    // 실제 접힘은 CSS(`:focus-within`)가 결정하므로 jsdom에서는 CSS가 읽는 표식 계약만 확인합니다.
+    // 포커스·Tab 순서·펼침 동작은 tests/browser/comment-compose-collapse.spec.ts가 실제 브라우저에서 확인합니다.
     const getComposeForm = () => document.querySelector('form');
 
-    it('하단 고정 폼은 아무것도 쓰지 않은 초기 상태에서 프로필 입력을 접어 둔다', () => {
+    it('하단 고정 폼이 프로필을 직접 입력받을 때만 접힐 수 있다고 표시한다', () => {
       render(<CommentComposeForm {...createProps()} />);
 
-      expect(getComposeForm()?.dataset.composeCollapsed).toBe('true');
+      expect(getComposeForm()?.dataset.composeCollapsible).toBe('true');
     });
 
-    it('본문에 포커스가 들어오면 프로필 입력을 펼친다', () => {
-      render(<CommentComposeForm {...createProps()} />);
-
-      fireEvent.focus(screen.getByLabelText('방명록 내용'));
-
-      expect(getComposeForm()?.dataset.composeCollapsed).toBe('false');
-    });
-
-    it('전송 버튼을 누르는 순간에도 펼친다 - 포커스를 주지 않는 브라우저에서 required 입력이 숨은 채 검증되면 안 된다', () => {
-      render(<CommentComposeForm {...createProps()} />);
-
-      fireEvent.pointerDown(screen.getByRole('button', { name: '전송' }));
-
-      expect(getComposeForm()?.dataset.composeCollapsed).toBe('false');
-    });
-
-    it('본문이 비어 있는 채로 포커스가 폼 밖으로 나가면 다시 접는다', () => {
-      render(<CommentComposeForm {...createProps()} />);
-      const textarea = screen.getByLabelText('방명록 내용');
-
-      fireEvent.focus(textarea);
-      fireEvent.blur(textarea, { relatedTarget: document.body });
-
-      expect(getComposeForm()?.dataset.composeCollapsed).toBe('true');
-    });
-
-    it('본문을 입력한 뒤에는 포커스가 나가도 접지 않는다', () => {
-      render(<CommentComposeForm {...createProps()} />);
-      const textarea = screen.getByLabelText('방명록 내용');
-
-      fireEvent.change(textarea, { target: { value: '안녕하세요' } });
-      fireEvent.blur(textarea, { relatedTarget: document.body });
-
-      expect(getComposeForm()?.dataset.composeCollapsed).toBe('false');
-    });
-
-    it('임베디드 레이아웃은 접지 않는다 - 본문 흐름 안에 있어 화면을 가리지 않는다', () => {
+    it('임베디드 레이아웃은 본문 흐름 안에 있어 화면을 가리지 않으므로 접힐 수 없다고 표시한다', () => {
       render(<CommentComposeForm {...createProps()} layout="embedded" />);
 
-      expect(getComposeForm()?.dataset.composeCollapsed).toBe('false');
+      expect(getComposeForm()?.dataset.composeCollapsible).toBe('false');
     });
 
-    it('답신 미리보기가 떠 있으면 접지 않는다 - 접는 순간 답신 대상이 사라진다', () => {
+    it('preset 작성자 폼은 접을 프로필 입력이 없으므로 접힐 수 없다고 표시한다', () => {
+      render(
+        <CommentComposeForm
+          {...createProps()}
+          allowSecretToggle={false}
+          authorMode="preset"
+          presetAuthorName="admin"
+        />,
+      );
+
+      expect(getComposeForm()?.dataset.composeCollapsible).toBe('false');
+    });
+
+    it('본문이 채워지면 빈 폼 표식을 해제해 포커스가 나가도 펼친 상태가 유지되게 한다', () => {
+      render(<CommentComposeForm {...createProps()} />);
+
+      expect(getComposeForm()?.dataset.composeEmpty).toBe('true');
+
+      fireEvent.change(screen.getByLabelText('방명록 내용'), { target: { value: '안녕하세요' } });
+
+      expect(getComposeForm()?.dataset.composeEmpty).toBe('false');
+    });
+
+    it('답신 미리보기가 떠 있으면 접는 순간 답신 대상이 사라지므로 고정 표식을 켠다', () => {
       render(
         <CommentComposeForm {...createProps()} isReplyMode replyTargetContent="이전 댓글 내용" />,
       );
 
-      expect(getComposeForm()?.dataset.composeCollapsed).toBe('false');
+      expect(getComposeForm()?.dataset.composePinned).toBe('true');
+    });
+
+    it('홈페이지 URL 검증 에러가 떠 있으면 에러 문구가 숨지 않도록 고정 표식을 켠다', async () => {
+      render(<CommentComposeForm {...createProps()} />);
+
+      expect(getComposeForm()?.dataset.composePinned).toBe('false');
+
+      fireEvent.change(screen.getByLabelText('이름'), { target: { value: 'chaen' } });
+      fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: '1234' } });
+      fireEvent.change(screen.getByLabelText('방명록 내용'), { target: { value: '안녕하세요' } });
+      fireEvent.change(screen.getByLabelText('블로그 홈페이지'), {
+        target: { value: 'javascript:alert(1)' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: '전송' }));
+
+      await waitFor(() => {
+        expect(getComposeForm()?.dataset.composePinned).toBe('true');
+      });
     });
   });
 
