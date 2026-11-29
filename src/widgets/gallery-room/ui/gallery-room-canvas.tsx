@@ -1,7 +1,7 @@
 'use client';
 
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
@@ -14,6 +14,7 @@ import {
   resolveCameraStop,
 } from '@/widgets/gallery-room/model/gallery-room-layout';
 import { GALLERY_ROOM_THEMES } from '@/widgets/gallery-room/model/gallery-room-theme';
+import { createSwipeTracker } from '@/widgets/gallery-room/model/resolve-swipe-step';
 import {
   drawFrameShadow,
   drawPictureLight,
@@ -24,23 +25,42 @@ import { CommercialInterior } from '@/widgets/gallery-room/ui/interior/commercia
 import { PortfolioInterior } from '@/widgets/gallery-room/ui/interior/portfolio-interior';
 import { WhimsicalInterior } from '@/widgets/gallery-room/ui/interior/whimsical-interior';
 
-const CAMERA_DAMPING = 3;
+const CAMERA_DAMPING = 4.2;
 const DRAG_RADIANS_PER_PIXEL = 0.0032;
 const MAX_LOOK_YAW = 1.2;
 const MAX_LOOK_PITCH = 0.35;
 const ENTRANCE_DISTANCE = 3;
 
-type CameraRigProps = { activeIndex: number; layout: GalleryRoomLayout; reducedMotion: boolean };
+const ARRIVAL_DISTANCE = 0.25;
+
+/** 화면에 보이는 액자의 위치와 크기입니다. 2D 감상 화면이 여기서부터 커집니다. */
+export type FrameRect = { height: number; left: number; top: number; width: number };
+
+export type MeasureFrame = (index: number) => FrameRect | null;
+
+type CameraRigProps = Pick<
+  GalleryRoomCanvasProps,
+  'activeIndex' | 'layout' | 'measureFrameRef' | 'onArrive' | 'onSwipe' | 'reducedMotion'
+>;
 
 /**
  * 선택한 액자 앞으로 카메라를 옮깁니다. 끌면 제자리에서 둘러봅니다.
  */
-const CameraRig = ({ activeIndex, layout, reducedMotion }: CameraRigProps) => {
+const CameraRig = ({
+  activeIndex,
+  layout,
+  measureFrameRef,
+  onArrive,
+  onSwipe,
+  reducedMotion,
+}: CameraRigProps) => {
   const camera = useThree(state => state.camera);
   const domElement = useThree(state => state.gl.domElement);
   const size = useThree(state => state.size);
   const lookRef = useRef({ isDragging: false, pitch: 0, yaw: 0 });
   const isPlacedRef = useRef(false);
+  const arrivedIndexRef = useRef<number | null>(null);
+  const onSwipeRef = useRef(onSwipe);
   const stop = useMemo(() => {
     const { position, target } = resolveCameraStop(
       layout.frames[activeIndex],
@@ -68,46 +88,101 @@ const CameraRig = ({ activeIndex, layout, reducedMotion }: CameraRigProps) => {
   useEffect(() => {
     lookRef.current.yaw = 0;
     lookRef.current.pitch = 0;
+    // 가던 길을 되돌아와 같은 작품에 다시 도착해도 알려야 합니다.
+    arrivedIndexRef.current = null;
   }, [activeIndex]);
 
   useEffect(() => {
-    let last: { x: number; y: number } | null = null;
+    onSwipeRef.current = onSwipe;
+  }, [onSwipe]);
+
+  useEffect(() => {
+    measureFrameRef.current = index => {
+      const frame = layout.frames[index];
+      if (!frame) return null;
+
+      const canvasRect = domElement.getBoundingClientRect();
+      const toScreen = (side: -1 | 1) => {
+        const [x, y, z] = frame.position;
+        const point = new Vector3(
+          x + Math.cos(frame.rotationY) * (frame.width / 2) * side,
+          y - (frame.height / 2) * side,
+          z - Math.sin(frame.rotationY) * (frame.width / 2) * side,
+        ).project(camera);
+
+        return {
+          x: canvasRect.left + ((point.x + 1) / 2) * canvasRect.width,
+          y: canvasRect.top + ((1 - point.y) / 2) * canvasRect.height,
+        };
+      };
+      const start = toScreen(-1);
+      const end = toScreen(1);
+
+      return { height: end.y - start.y, left: start.x, top: start.y, width: end.x - start.x };
+    };
+
+    return () => {
+      measureFrameRef.current = null;
+    };
+  }, [camera, domElement, layout, measureFrameRef]);
+
+  useEffect(() => {
+    const swipeTracker = createSwipeTracker();
+    let drag: { pointerId: number; x: number; y: number } | null = null;
 
     const handleDown = (event: PointerEvent) => {
-      last = { x: event.clientX, y: event.clientY };
+      if (event.pointerType === 'touch') swipeTracker.down(event);
+      if (drag) return;
+
+      drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
       lookRef.current.isDragging = true;
     };
     const handleMove = (event: PointerEvent) => {
-      if (!last) return;
+      if (drag?.pointerId !== event.pointerId) return;
 
       const look = lookRef.current;
       look.yaw = MathUtils.clamp(
-        look.yaw + (event.clientX - last.x) * DRAG_RADIANS_PER_PIXEL,
+        look.yaw + (event.clientX - drag.x) * DRAG_RADIANS_PER_PIXEL,
         -MAX_LOOK_YAW,
         MAX_LOOK_YAW,
       );
       look.pitch = MathUtils.clamp(
-        look.pitch + (event.clientY - last.y) * DRAG_RADIANS_PER_PIXEL,
+        look.pitch + (event.clientY - drag.y) * DRAG_RADIANS_PER_PIXEL,
         -MAX_LOOK_PITCH,
         MAX_LOOK_PITCH,
       );
-      last = { x: event.clientX, y: event.clientY };
+      drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
     };
-    const handleEnd = () => {
-      last = null;
+    const endDrag = ({ pointerId }: PointerEvent) => {
+      if (drag?.pointerId !== pointerId) return;
+
+      drag = null;
       lookRef.current.isDragging = false;
+    };
+    const handleUp = (event: PointerEvent) => {
+      const swipeStep = event.pointerType === 'touch' ? swipeTracker.up(event) : null;
+      endDrag(event);
+      if (!swipeStep) return;
+
+      lookRef.current.yaw = 0;
+      lookRef.current.pitch = 0;
+      onSwipeRef.current(swipeStep);
+    };
+    const handleCancel = (event: PointerEvent) => {
+      swipeTracker.cancel(event);
+      endDrag(event);
     };
 
     domElement.addEventListener('pointerdown', handleDown);
     window.addEventListener('pointermove', handleMove);
-    window.addEventListener('pointerup', handleEnd);
-    window.addEventListener('pointercancel', handleEnd);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleCancel);
 
     return () => {
       domElement.removeEventListener('pointerdown', handleDown);
       window.removeEventListener('pointermove', handleMove);
-      window.removeEventListener('pointerup', handleEnd);
-      window.removeEventListener('pointercancel', handleEnd);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleCancel);
     };
   }, [domElement]);
 
@@ -129,6 +204,15 @@ const CameraRig = ({ activeIndex, layout, reducedMotion }: CameraRigProps) => {
     camera.position.lerp(stop.position, reducedMotion ? 1 : step);
     // 끄는 동안에는 손가락을 그대로 따라가야 해서 감쇠하지 않습니다.
     camera.quaternion.slerp(scratch.goal, reducedMotion || isDragging ? 1 : step);
+
+    if (
+      arrivedIndexRef.current !== activeIndex &&
+      camera.position.distanceTo(stop.position) < ARRIVAL_DISTANCE
+    ) {
+      camera.updateMatrixWorld();
+      arrivedIndexRef.current = activeIndex;
+      onArrive(activeIndex);
+    }
   });
 
   return null;
@@ -175,7 +259,10 @@ type GalleryRoomCanvasProps = {
   activeIndex: number;
   hallId: GalleryHallId;
   layout: GalleryRoomLayout;
+  measureFrameRef: RefObject<MeasureFrame | null>;
+  onArrive: (index: number) => void;
   onSelect: (index: number) => void;
+  onSwipe: (step: -1 | 1) => void;
   reducedMotion: boolean;
 };
 
@@ -186,7 +273,10 @@ export const GalleryRoomCanvas = ({
   activeIndex,
   hallId,
   layout,
+  measureFrameRef,
+  onArrive,
   onSelect,
+  onSwipe,
   reducedMotion,
 }: GalleryRoomCanvasProps) => {
   const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
@@ -200,11 +290,24 @@ export const GalleryRoomCanvas = ({
       dpr={[1, 1.75]}
       frameloop={frameloop}
       flat
+      shadows
       onCreated={({ gl }) => setCanvasElement(gl.domElement)}
       style={{ touchAction: 'none' }}
     >
-      <CameraRig activeIndex={activeIndex} layout={layout} reducedMotion={reducedMotion} />
-      <Interior depth={layout.depth} hasSideFrames={layout.hasSideFrames} />
+      <CameraRig
+        activeIndex={activeIndex}
+        layout={layout}
+        measureFrameRef={measureFrameRef}
+        onArrive={onArrive}
+        onSwipe={onSwipe}
+        reducedMotion={reducedMotion}
+      />
+      {/* 그림자를 한 번만 그리므로, 가구 구성이 바뀌면 조명까지 새로 만듭니다. */}
+      <Interior
+        depth={layout.depth}
+        hasSideFrames={layout.hasSideFrames}
+        key={`${layout.depth}:${layout.hasSideFrames}`}
+      />
       <Frames activeIndex={activeIndex} hallId={hallId} layout={layout} onSelect={onSelect} />
     </Canvas>
   );

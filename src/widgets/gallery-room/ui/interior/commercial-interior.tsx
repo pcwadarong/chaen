@@ -21,6 +21,7 @@ import {
   ContactShadow,
   createBookRow,
   InstancedBoxes,
+  KeyLight,
   LightPatch,
   Picture,
   RoomSurfaces,
@@ -119,7 +120,7 @@ const StoryboardWall = ({ z }: { z: number }) => {
             <planeGeometry args={[0.52, 0.7]} />
             <meshLambertMaterial map={texture} />
           </mesh>
-          <mesh position={[0, 0.31, 0.02]}>
+          <mesh castShadow position={[0, 0.31, 0.02]}>
             <sphereGeometry args={[0.028, 12, 8]} />
             <meshLambertMaterial color={COLORS.proof} />
           </mesh>
@@ -172,12 +173,12 @@ const DrawingDesk = ({ z }: { z: number }) => {
           position={[-1.1, 1, 0.06]}
           rotation={[0, 0.12, 0]}
         />
-        <mesh position={[0.78, 0.9, 0.16]}>
+        <mesh castShadow position={[0.78, 0.9, 0.16]}>
           <cylinderGeometry args={[0.07, 0.06, 0.17, 20]} />
           <meshLambertMaterial color={COLORS.proof} />
         </mesh>
         <group position={[1.15, 0.82, -0.12]}>
-          <mesh>
+          <mesh castShadow>
             <cylinderGeometry args={[0.15, 0.17, 0.04, 24]} />
             <meshLambertMaterial color={COLORS.brass} />
           </mesh>
@@ -193,11 +194,11 @@ const DrawingDesk = ({ z }: { z: number }) => {
             position={[-0.1, 0.78, 0.04]}
             rotation={[0, 0, 0.88]}
           />
-          <mesh position={[-0.36, 0.86, 0.06]} rotation-z={-0.5}>
+          <mesh castShadow position={[-0.36, 0.86, 0.06]} rotation-z={-0.5}>
             <coneGeometry args={[0.2, 0.24, 28, 1, true]} />
             <meshLambertMaterial color={COLORS.brass} side={2} />
           </mesh>
-          <mesh position={[-0.4, 0.8, 0.06]}>
+          <mesh castShadow position={[-0.4, 0.8, 0.06]}>
             <sphereGeometry args={[0.07, 16, 12]} />
             <meshBasicMaterial color="#fff0c8" toneMapped={false} />
           </mesh>
@@ -298,8 +299,8 @@ export const CommercialInterior = ({ depth, hasSideFrames }: GalleryInteriorProp
 
   return (
     <>
-      <hemisphereLight args={['#dcdfff', '#b39aa6', 2.1]} />
-      <directionalLight color="#9fb0ff" intensity={0.5} position={[-6, 4, 1]} />
+      <hemisphereLight args={['#dcdfff', '#a8929f', 1.8]} />
+      <KeyLight color="#ffd9b0" depth={depth} intensity={0.8} offset={[3, 8, 5]} />
       <pointLight
         color="#ffdcae"
         decay={1.5}
@@ -311,6 +312,7 @@ export const CommercialInterior = ({ depth, hasSideFrames }: GalleryInteriorProp
         baseColor="#2a2844"
         ceilingColor="#454378"
         depth={depth}
+        edgeShade={0.42}
         floor={floor}
         railColor="#37355f"
         wainscot={null}
@@ -328,6 +330,7 @@ export const CommercialInterior = ({ depth, hasSideFrames }: GalleryInteriorProp
       {[-2.2, 2.2].map(x => (
         <Box
           args={[0.06, 0.06, length - 1]}
+          castShadow={false}
           color={COLORS.metal}
           key={x}
           position={[x, height - 0.14, frontZ - length / 2]}
@@ -351,6 +354,7 @@ export const CommercialInterior = ({ depth, hasSideFrames }: GalleryInteriorProp
       )}
       <Box
         args={[halfWidth * 2, 0.06, 0.06]}
+        castShadow={false}
         color={COLORS.metal}
         position={[0, height - 0.2, -depth + 2]}
       />
