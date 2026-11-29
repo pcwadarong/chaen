@@ -48,6 +48,7 @@ export const GalleryRoom = ({
 
   const measureFrameRef = useRef<MeasureFrame | null>(null);
   const openOnArriveRef = useRef<number | null>(null);
+  const arrivedIndexRef = useRef<number | null>(null);
   const [originRect, setOriginRect] = useState<FrameRect | null>(null);
 
   /**
@@ -59,14 +60,27 @@ export const GalleryRoom = ({
     setIsArtworkOpen(true);
   }, []);
 
+  useEffect(() => {
+    arrivedIndexRef.current = null;
+  }, [activeIndex]);
+
   /**
-   * 액자를 고르면 그 앞으로 걸어간 뒤 감상 화면을 엽니다. 이미 앞에 있으면 바로 엽니다.
+   * 액자를 고르면 그 앞으로 걸어간 뒤 감상 화면을 엽니다.
+   * 이미 앞에 서 있으면 바로 열고, 걸어가는 중이면 도착할 때까지 기다립니다.
    */
   const handleSelect = (index: number) => {
-    if (index === activeIndex) return openArtwork(index);
+    if (index === activeIndex && arrivedIndexRef.current === index) return openArtwork(index);
 
     openOnArriveRef.current = index;
     setActiveIndex(index);
+  };
+
+  /**
+   * 카메라가 작품 앞에 도착했을 때, 열기로 한 작품이면 감상 화면을 엽니다.
+   */
+  const handleArrive = (index: number) => {
+    arrivedIndexRef.current = index;
+    if (openOnArriveRef.current === index) openArtwork(index);
   };
 
   /**
@@ -113,9 +127,7 @@ export const GalleryRoom = ({
           hallId={hallId}
           layout={layout}
           measureFrameRef={measureFrameRef}
-          onArrive={index => {
-            if (openOnArriveRef.current === index) openArtwork(index);
-          }}
+          onArrive={handleArrive}
           onSelect={handleSelect}
           onSwipe={handleMove}
           reducedMotion={reducedMotion}

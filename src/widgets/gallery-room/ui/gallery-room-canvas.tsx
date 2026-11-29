@@ -14,7 +14,7 @@ import {
   resolveCameraStop,
 } from '@/widgets/gallery-room/model/gallery-room-layout';
 import { GALLERY_ROOM_THEMES } from '@/widgets/gallery-room/model/gallery-room-theme';
-import { resolveSwipeStep } from '@/widgets/gallery-room/model/resolve-swipe-step';
+import { createSwipeTracker } from '@/widgets/gallery-room/model/resolve-swipe-step';
 import {
   drawFrameShadow,
   drawPictureLight,
@@ -88,6 +88,8 @@ const CameraRig = ({
   useEffect(() => {
     lookRef.current.yaw = 0;
     lookRef.current.pitch = 0;
+    // 가던 길을 되돌아와 같은 작품에 다시 도착해도 알려야 합니다.
+    arrivedIndexRef.current = null;
   }, [activeIndex]);
 
   useEffect(() => {
@@ -125,61 +127,62 @@ const CameraRig = ({
   }, [camera, domElement, layout, measureFrameRef]);
 
   useEffect(() => {
-    let start: { time: number; x: number; y: number } | null = null;
-    let last: { x: number; y: number } | null = null;
+    const swipeTracker = createSwipeTracker();
+    let drag: { pointerId: number; x: number; y: number } | null = null;
 
     const handleDown = (event: PointerEvent) => {
-      start = { time: event.timeStamp, x: event.clientX, y: event.clientY };
-      last = { x: event.clientX, y: event.clientY };
+      if (event.pointerType === 'touch') swipeTracker.down(event);
+      if (drag) return;
+
+      drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
       lookRef.current.isDragging = true;
     };
     const handleMove = (event: PointerEvent) => {
-      if (!last) return;
+      if (drag?.pointerId !== event.pointerId) return;
 
       const look = lookRef.current;
       look.yaw = MathUtils.clamp(
-        look.yaw + (event.clientX - last.x) * DRAG_RADIANS_PER_PIXEL,
+        look.yaw + (event.clientX - drag.x) * DRAG_RADIANS_PER_PIXEL,
         -MAX_LOOK_YAW,
         MAX_LOOK_YAW,
       );
       look.pitch = MathUtils.clamp(
-        look.pitch + (event.clientY - last.y) * DRAG_RADIANS_PER_PIXEL,
+        look.pitch + (event.clientY - drag.y) * DRAG_RADIANS_PER_PIXEL,
         -MAX_LOOK_PITCH,
         MAX_LOOK_PITCH,
       );
-      last = { x: event.clientX, y: event.clientY };
+      drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
     };
-    const handleEnd = (event: PointerEvent) => {
-      const swipeStep =
-        start && event.type === 'pointerup' && event.pointerType === 'touch'
-          ? resolveSwipeStep({
-              deltaX: event.clientX - start.x,
-              deltaY: event.clientY - start.y,
-              durationMs: event.timeStamp - start.time,
-            })
-          : null;
+    const endDrag = ({ pointerId }: PointerEvent) => {
+      if (drag?.pointerId !== pointerId) return;
 
-      start = null;
-      last = null;
+      drag = null;
       lookRef.current.isDragging = false;
+    };
+    const handleUp = (event: PointerEvent) => {
+      const swipeStep = event.pointerType === 'touch' ? swipeTracker.up(event) : null;
+      endDrag(event);
+      if (!swipeStep) return;
 
-      if (swipeStep) {
-        lookRef.current.yaw = 0;
-        lookRef.current.pitch = 0;
-        onSwipeRef.current(swipeStep);
-      }
+      lookRef.current.yaw = 0;
+      lookRef.current.pitch = 0;
+      onSwipeRef.current(swipeStep);
+    };
+    const handleCancel = (event: PointerEvent) => {
+      swipeTracker.cancel(event);
+      endDrag(event);
     };
 
     domElement.addEventListener('pointerdown', handleDown);
     window.addEventListener('pointermove', handleMove);
-    window.addEventListener('pointerup', handleEnd);
-    window.addEventListener('pointercancel', handleEnd);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleCancel);
 
     return () => {
       domElement.removeEventListener('pointerdown', handleDown);
       window.removeEventListener('pointermove', handleMove);
-      window.removeEventListener('pointerup', handleEnd);
-      window.removeEventListener('pointercancel', handleEnd);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleCancel);
     };
   }, [domElement]);
 
@@ -299,7 +302,12 @@ export const GalleryRoomCanvas = ({
         onSwipe={onSwipe}
         reducedMotion={reducedMotion}
       />
-      <Interior depth={layout.depth} hasSideFrames={layout.hasSideFrames} />
+      {/* 그림자를 한 번만 그리므로, 가구 구성이 바뀌면 조명까지 새로 만듭니다. */}
+      <Interior
+        depth={layout.depth}
+        hasSideFrames={layout.hasSideFrames}
+        key={`${layout.depth}:${layout.hasSideFrames}`}
+      />
       <Frames activeIndex={activeIndex} hallId={hallId} layout={layout} onSelect={onSelect} />
     </Canvas>
   );

@@ -17,3 +17,38 @@ export const resolveSwipeStep = ({ deltaX, deltaY, durationMs }: SwipeInput): -1
 
   return deltaX < 0 ? 1 : -1;
 };
+
+type SwipePointer = Pick<PointerEvent, 'clientX' | 'clientY' | 'pointerId' | 'timeStamp'>;
+
+/**
+ * 손가락 하나의 밀기만 추적합니다. 두 손가락을 대면 확대 동작이므로 밀기로 보지 않습니다.
+ * 손가락을 구분하지 않으면 한쪽의 시작점과 다른 쪽의 끝점을 비교해 작품이 넘어갑니다.
+ */
+export const createSwipeTracker = () => {
+  const activePointerIds = new Set<number>();
+  let start: SwipePointer | null = null;
+
+  return {
+    cancel: ({ pointerId }: Pick<SwipePointer, 'pointerId'>) => {
+      activePointerIds.delete(pointerId);
+      start = null;
+    },
+    down: ({ clientX, clientY, pointerId, timeStamp }: SwipePointer) => {
+      activePointerIds.add(pointerId);
+      start = activePointerIds.size === 1 ? { clientX, clientY, pointerId, timeStamp } : null;
+    },
+    up: ({ clientX, clientY, pointerId, timeStamp }: SwipePointer): -1 | 1 | null => {
+      activePointerIds.delete(pointerId);
+      if (start?.pointerId !== pointerId) return null;
+
+      const step = resolveSwipeStep({
+        deltaX: clientX - start.clientX,
+        deltaY: clientY - start.clientY,
+        durationMs: timeStamp - start.timeStamp,
+      });
+      start = null;
+
+      return step;
+    },
+  };
+};

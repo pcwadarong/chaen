@@ -1,13 +1,13 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { Button } from '@/shared/ui/button/button';
 import { Modal } from '@/shared/ui/modal/modal';
-import { resolveSwipeStep } from '@/widgets/gallery-room/model/resolve-swipe-step';
+import { createSwipeTracker } from '@/widgets/gallery-room/model/resolve-swipe-step';
 import { GalleryArtworkDetails } from '@/widgets/gallery-room/ui/gallery-artwork-details';
 import type { FrameRect } from '@/widgets/gallery-room/ui/gallery-room-canvas';
 
@@ -66,7 +66,7 @@ type ArtworkArticleProps = Omit<GalleryArtworkDialogProps, 'isOpen' | 'onClose'>
 const ArtworkArticle = ({ index, item, items, label, onMove, originRect }: ArtworkArticleProps) => {
   const t = useTranslations('Gallery');
   const articleRef = useExpandFrom(originRect);
-  const swipeStartRef = useRef<{ time: number; x: number; y: number } | null>(null);
+  const [swipeTracker] = useState(createSwipeTracker);
 
   return (
     <article className={articleClass} ref={articleRef}>
@@ -78,20 +78,12 @@ const ArtworkArticle = ({ index, item, items, label, onMove, originRect }: Artwo
         draggable={false}
         key={item.id}
         onContextMenu={event => event.preventDefault()}
+        onPointerCancel={event => swipeTracker.cancel(event)}
         onPointerDown={event => {
-          if (event.pointerType !== 'touch') return;
-          swipeStartRef.current = { time: event.timeStamp, x: event.clientX, y: event.clientY };
+          if (event.pointerType === 'touch') swipeTracker.down(event);
         }}
         onPointerUp={event => {
-          const start = swipeStartRef.current;
-          swipeStartRef.current = null;
-          if (!start) return;
-
-          const step = resolveSwipeStep({
-            deltaX: event.clientX - start.x,
-            deltaY: event.clientY - start.y,
-            durationMs: event.timeStamp - start.time,
-          });
+          const step = event.pointerType === 'touch' ? swipeTracker.up(event) : null;
           if (step) onMove(step);
         }}
         src={item.fullSrc}
@@ -167,7 +159,8 @@ const imageClass = css({
   objectFit: 'contain',
   background: 'surfaceMuted',
   userSelect: 'none',
-  touchAction: 'pan-y',
+  /* 가로는 작품 넘기기에 쓰고, 세로 스크롤과 두 손가락 확대는 브라우저에 맡깁니다. */
+  touchAction: '[pan-y pinch-zoom]',
 });
 
 const captionClass = css({
