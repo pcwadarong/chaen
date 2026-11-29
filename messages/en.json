@@ -335,7 +335,7 @@
     "showReading": "Reading view",
     "showRoom": "3D view",
     "empty": "Exhibition in preparation",
-    "roomHint": "Select a frame or press Next to look around. Drag to turn your head.",
+    "roomHint": "Select a frame, or drag to look around",
     "previous": "Previous",
     "next": "Next",
     "viewArtwork": "View work",
