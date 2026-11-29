@@ -2,14 +2,24 @@ import { z } from 'zod';
 
 import { GALLERY_HALL_IDS } from '@/entities/gallery/model/halls';
 
-/** 관리자가 입력하는 작품 설명 필드의 길이 제한입니다. */
-export const galleryArtworkTextSchema = z.object({
-  category: z.string().trim().max(60),
-  client: z.string().trim().max(100),
+const galleryTranslationSchema = z.object({
   description: z.string().trim().max(2000),
-  medium: z.string().trim().max(100),
+  title: z.string().trim().max(120),
+});
+
+/**
+ * 관리자가 입력하는 작품 설명입니다. 모두 비워둘 수 있고, 바깥 값은 한국어입니다.
+ * `translations`는 나중에 추가되어, 이 값이 없는 기존 저장 파일도 읽습니다.
+ */
+export const galleryArtworkTextSchema = galleryTranslationSchema.extend({
   period: z.string().trim().max(100),
-  title: z.string().trim().min(1, '작품 이름을 입력해주세요.').max(120),
+  translations: z
+    .object({
+      en: galleryTranslationSchema.optional(),
+      fr: galleryTranslationSchema.optional(),
+      ja: galleryTranslationSchema.optional(),
+    })
+    .default({}),
 });
 
 export const galleryArtworkSchema = galleryArtworkTextSchema.extend({
@@ -61,7 +71,7 @@ export type GalleryTicket = z.infer<typeof galleryTicketSchema>;
 export type GalleryState = z.infer<typeof galleryStateSchema>;
 
 /** 방문자 브라우저로 내려가도 되는 작품 정보입니다. */
-export type GalleryRoomItem = GalleryArtworkText & {
+export type GalleryRoomItem = Omit<GalleryArtworkText, 'translations'> & {
   aspect: number;
   fullSrc: string;
   id: string;

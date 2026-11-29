@@ -31,7 +31,7 @@ describe('createAttemptLimiter', () => {
 describe('resolveTicketDestination', () => {
   it('코드가 관 하나만 허용하면, 그 관으로 보내야 한다', () => {
     expect(resolveTicketDestination({ grants: [{ artworkIds: null, hallId: 'commission' }] })).toBe(
-      '/gallery/commission',
+      '/gallery/commercial',
     );
   });
 

@@ -33,17 +33,15 @@ const mockVisitor = (hallId: 'commission' | 'illustration' | null) => {
       ...createEmptyGalleryState(),
       artworks: [
         {
-          category: '',
-          client: '',
           contentType: 'image/webp',
           createdAt: '',
           description: '',
           hallId: 'commission',
           height: 1,
           id: ARTWORK_ID,
-          medium: '',
           period: '',
           title: '작품',
+          translations: {},
           width: 1,
         },
       ],

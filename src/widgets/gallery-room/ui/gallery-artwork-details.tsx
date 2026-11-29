@@ -5,22 +5,17 @@ import { css } from 'styled-system/css';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 
 /**
- * 작품의 기간, 재료, 분류, 의뢰처와 설명입니다. 비어 있는 항목은 그리지 않습니다.
+ * 작품의 기간과 설명입니다. 비어 있는 항목은 그리지 않습니다.
  */
 export const GalleryArtworkDetails = ({ item }: { item: GalleryRoomItem }) => {
   const t = useTranslations('Gallery');
-  const rows = (['period', 'category', 'medium', 'client'] as const).filter(key => item[key]);
 
   return (
     <>
-      {rows.length > 0 ? (
+      {item.period ? (
         <dl className={listClass}>
-          {rows.map(key => (
-            <React.Fragment key={key}>
-              <dt className={termClass}>{t(key)}</dt>
-              <dd>{item[key]}</dd>
-            </React.Fragment>
-          ))}
+          <dt className={termClass}>{t('period')}</dt>
+          <dd>{item.period}</dd>
         </dl>
       ) : null}
       {item.description ? <p className={descriptionClass}>{item.description}</p> : null}

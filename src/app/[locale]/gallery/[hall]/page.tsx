@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import React from 'react';
 
-import { isGalleryHallId } from '@/entities/gallery/model/halls';
+import { findGalleryHallBySlug } from '@/entities/gallery/model/halls';
 import {
   GalleryHallPage,
   GalleryLobbyPage,
@@ -31,15 +31,16 @@ export const generateMetadata = async ({ params }: GalleryHallRouteProps): Promi
 
 /** 갤러리 관 페이지 엔트리입니다. */
 const GalleryHallRoute = async ({ params, searchParams }: GalleryHallRouteProps) => {
-  const [{ hall }, { reading }] = await Promise.all([params, searchParams]);
+  const [{ hall, locale }, { reading }] = await Promise.all([params, searchParams]);
 
-  if (!isGalleryHallId(hall)) notFound();
+  const hallId = findGalleryHallBySlug(hall);
+  if (!hallId) notFound();
 
-  const pageData = await getGalleryHallPageData(hall);
+  const pageData = await getGalleryHallPageData(hallId, locale);
   // redirect()는 loading.tsx 뒤에서 1초 뒤 새로고침으로 바뀌어, 입력 중이던 코드를 지웁니다.
-  if (!pageData) return <GalleryLobbyPage {...await getGalleryLobbyPageData()} />;
+  if (!pageData) return <GalleryLobbyPage {...await getGalleryLobbyPageData(locale)} />;
 
-  return <GalleryHallPage {...pageData} hallId={hall} isReading={reading === '1'} />;
+  return <GalleryHallPage {...pageData} hallId={hallId} isReading={reading === '1'} />;
 };
 
 export default GalleryHallRoute;

@@ -4,9 +4,14 @@ import React, { useState } from 'react';
 import { css } from 'styled-system/css';
 
 import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
-import type { GalleryArtwork, GalleryTicketSettings } from '@/entities/gallery/model/schema';
+import {
+  buildGalleryImageUrl,
+  type GalleryArtwork,
+  type GalleryTicketSettings,
+} from '@/entities/gallery/model/schema';
 import { Button } from '@/shared/ui/button/button';
 import { Input } from '@/shared/ui/input/input';
+import { getArtworkLabel } from '@/widgets/admin-gallery/model/get-artwork-label';
 import { GALLERY_HALL_LABELS } from '@/widgets/admin-gallery/model/hall-labels';
 
 type TicketSettingsFormProps = {
@@ -107,23 +112,35 @@ export const TicketSettingsForm = ({
             {selectedIds ? (
               <div className={choicesClass}>
                 {hallArtworks.length === 0 ? <p>아직 올린 작품이 없어요.</p> : null}
-                {hallArtworks.map(({ id, title }) => (
-                  <label key={id}>
-                    <input
-                      checked={selectedIds.includes(id)}
-                      onChange={event =>
-                        setGrant(
-                          hallId,
-                          event.target.checked
-                            ? [...selectedIds, id]
-                            : selectedIds.filter(selectedId => selectedId !== id),
-                        )
-                      }
-                      type="checkbox"
-                    />{' '}
-                    {title}
-                  </label>
-                ))}
+                {hallArtworks.map(artwork => {
+                  const { id } = artwork;
+
+                  return (
+                    <label key={id}>
+                      <input
+                        checked={selectedIds.includes(id)}
+                        onChange={event =>
+                          setGrant(
+                            hallId,
+                            event.target.checked
+                              ? [...selectedIds, id]
+                              : selectedIds.filter(selectedId => selectedId !== id),
+                          )
+                        }
+                        type="checkbox"
+                      />{' '}
+                      {/* 권한을 확인하는 비공개 응답이 이미지 최적화 캐시에 남지 않도록 next/image를 쓰지 않습니다. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        alt=""
+                        className={thumbnailClass}
+                        loading="lazy"
+                        src={buildGalleryImageUrl(id, 'wall')}
+                      />
+                      {getArtworkLabel(artworks, artwork)}
+                    </label>
+                  );
+                })}
               </div>
             ) : null}
           </fieldset>
@@ -153,5 +170,14 @@ const fieldsetClass = css({
 const legendClass = css({ px: '1', fontWeight: 'semibold' });
 
 const choicesClass = css({ display: 'flex', flexWrap: 'wrap', columnGap: '4', rowGap: '2' });
+
+const thumbnailClass = css({
+  display: 'inline-block',
+  width: '12',
+  height: '12',
+  mr: '2',
+  objectFit: 'cover',
+  verticalAlign: 'middle',
+});
 
 const submitClass = css({ justifySelf: 'start' });

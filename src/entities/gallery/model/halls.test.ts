@@ -1,0 +1,22 @@
+/* @vitest-environment node */
+
+import {
+  buildGalleryHallPath,
+  findGalleryHallBySlug,
+  GALLERY_HALL_IDS,
+} from '@/entities/gallery/model/halls';
+
+describe('gallery halls', () => {
+  it.each(GALLERY_HALL_IDS)('%s 관의 주소를 만들면, 그 주소로 같은 관을 찾아야 한다', hallId => {
+    const slug = buildGalleryHallPath(hallId).split('/').at(-1) ?? '';
+
+    expect(findGalleryHallBySlug(slug)).toBe(hallId);
+  });
+
+  it.each(['illustration', 'commission', 'unknown', ''])(
+    '주소가 "%s"이면, 저장용 식별자라도 관을 찾지 않아야 한다',
+    slug => {
+      expect(findGalleryHallBySlug(slug)).toBeNull();
+    },
+  );
+});

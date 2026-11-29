@@ -2,40 +2,41 @@ import { useTranslations } from 'next-intl';
 import React from 'react';
 import { css } from 'styled-system/css';
 
-import type { GalleryHallId } from '@/entities/gallery/model/halls';
+import { buildGalleryHallPath, type GalleryHallId } from '@/entities/gallery/model/halls';
 import { TicketForm } from '@/features/gallery-ticket/ui/ticket-form';
 import { Link } from '@/i18n/navigation';
 import { PageHeader, PageSection, PageShell } from '@/widgets/page-shell/ui/page-shell';
 
+type GalleryLobbyPageProps = { halls: { hallId: GalleryHallId; name: string }[] };
+
 /**
- * 코드를 받는 로비입니다. 코드로 열린 관의 문만 보여주고, 나머지 관은 존재도 알리지 않습니다.
+ * 코드를 받는 로비입니다. 코드로 열린 관의 문만 보여줍니다.
  */
-export const GalleryLobbyPage = ({ hallIds }: { hallIds: GalleryHallId[] }) => {
+export const GalleryLobbyPage = ({ halls }: GalleryLobbyPageProps) => {
   const t = useTranslations('Gallery');
 
   return (
     <PageShell>
       <PageHeader description={t('lobbyDescription')} title={t('lobbyTitle')} />
-      {hallIds.length > 0 ? (
+      {halls.length > 0 ? (
         <PageSection title={t('openHalls')}>
           <ul className={doorListClass}>
-            {hallIds.map(hallId => (
+            {halls.map(({ hallId, name }) => (
               <li key={hallId}>
                 <Link
                   className={doorClass}
                   data-hall={hallId}
-                  href={`/gallery/${hallId}`}
+                  href={buildGalleryHallPath(hallId)}
                   prefetch={false}
                 >
-                  <span className={doorNameClass}>{t(`halls.${hallId}.name`)}</span>
-                  <span className={doorDescriptionClass}>{t(`halls.${hallId}.description`)}</span>
+                  <span className={doorNameClass}>{name}</span>
                 </Link>
               </li>
             ))}
           </ul>
         </PageSection>
       ) : null}
-      <PageSection title={hallIds.length > 0 ? t('addTicket') : undefined}>
+      <PageSection title={halls.length > 0 ? t('addTicket') : undefined}>
         <TicketForm />
       </PageSection>
     </PageShell>
@@ -70,5 +71,3 @@ const doorClass = css({
 });
 
 const doorNameClass = css({ fontSize: 'xl', fontWeight: 'bold', lineHeight: 'tight' });
-
-const doorDescriptionClass = css({ fontSize: 'sm' });

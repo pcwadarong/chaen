@@ -327,20 +327,6 @@
   "Gallery": {
     "lobbyTitle": "Gallery",
     "lobbyDescription": "Enter the code you received to open your exhibition halls.",
-    "halls": {
-      "portfolio": {
-        "name": "Office",
-        "description": "Work I have made professionally."
-      },
-      "illustration": {
-        "name": "Illustration Hall",
-        "description": "Drawings I made for myself."
-      },
-      "commission": {
-        "name": "Character & Commission Hall",
-        "description": "Characters, web novel art, and commissions."
-      }
-    },
     "ticketLabel": "Entry code",
     "ticketSubmit": "Enter",
     "ticketInvalid": "Please check the code. Expired codes no longer work.",
@@ -348,7 +334,7 @@
     "backToLobby": "Back to lobby",
     "showReading": "Reading view",
     "showRoom": "3D view",
-    "empty": "No works are on display yet.",
+    "empty": "Exhibition in preparation",
     "roomHint": "Select a frame or press Next to look around. Drag to turn your head.",
     "previous": "Previous",
     "next": "Next",
@@ -356,10 +342,8 @@
     "closeArtwork": "Close work",
     "artworkNavigation": "Work navigation",
     "period": "Period",
-    "category": "Category",
-    "medium": "Medium",
-    "client": "Client / title",
     "openHalls": "Halls you can enter",
-    "addTicket": "Have another code?"
+    "addTicket": "Have another code?",
+    "artworkLabel": "Work {index}"
   }
 }

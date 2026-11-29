@@ -17,6 +17,8 @@ export const generateMetadata = async ({ params }: GalleryRouteProps): Promise<M
 };
 
 /** 갤러리 로비 페이지 엔트리입니다. */
-const GalleryRoute = async () => <GalleryLobbyPage {...await getGalleryLobbyPageData()} />;
+const GalleryRoute = async ({ params }: GalleryRouteProps) => (
+  <GalleryLobbyPage {...await getGalleryLobbyPageData((await params).locale)} />
+);
 
 export default GalleryRoute;

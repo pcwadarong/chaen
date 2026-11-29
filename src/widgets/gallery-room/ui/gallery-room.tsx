@@ -32,9 +32,11 @@ const OVERVIEW_INDEX = -1;
 export const GalleryRoom = ({
   hallId,
   items,
+  name,
 }: {
   hallId: GalleryHallId;
   items: GalleryRoomItem[];
+  name: string;
 }) => {
   const t = useTranslations('Gallery');
   const isWebglAvailable = useSceneWebglAvailability();
@@ -61,7 +63,7 @@ export const GalleryRoom = ({
     setActiveIndex(index => Math.min(items.length - 1, Math.max(OVERVIEW_INDEX, index + step)));
 
   return (
-    <section aria-label={t(`halls.${hallId}.name`)} className={roomClass}>
+    <section aria-label={name} className={roomClass}>
       {isWebglAvailable ? (
         <GalleryRoomCanvas
           activeIndex={activeIndex}
@@ -78,7 +80,9 @@ export const GalleryRoom = ({
           {items.length === 0
             ? t('empty')
             : activeItem
-              ? `${activeIndex + 1} / ${items.length} · ${activeItem.title}`
+              ? [`${activeIndex + 1} / ${items.length}`, activeItem.title]
+                  .filter(Boolean)
+                  .join(' · ')
               : t('roomHint')}
         </p>
         {items.length > 0 ? (
