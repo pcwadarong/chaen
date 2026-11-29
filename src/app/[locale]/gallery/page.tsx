@@ -6,6 +6,9 @@ import { GalleryLobbyPage, getGalleryLobbyPageData } from '@/views/gallery';
 
 export const dynamic = 'force-dynamic';
 
+/** 저장소가 서울에 있어, 기본값인 미국에서 실행하면 호출마다 태평양을 왕복합니다. */
+export const preferredRegion = 'icn1';
+
 type GalleryRouteProps = { params: Promise<{ locale: string }> };
 
 /** 링크를 받은 사람만 찾아오도록 검색 노출을 막습니다. */

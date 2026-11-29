@@ -2,73 +2,55 @@
 
 const FULL_MAX_EDGE = 2400;
 const WALL_MAX_EDGE = 1024;
-/** Vercel 함수는 요청 본문을 4.5MB까지만 받습니다. 두 크기의 합이 4MB를 넘지 않게 나눕니다. */
-const FULL_MAX_BYTES = 3.2 * 1024 * 1024;
-const WALL_MAX_BYTES = 0.7 * 1024 * 1024;
-const QUALITIES = [0.92, 0.85, 0.75, 0.6, 0.45];
-
-type OutputType = 'image/jpeg' | 'image/webp';
+/** 같은 용량에서 WebP 인코딩은 JPEG보다 10배 넘게 느려, 여러 장을 올릴 때 화면이 멈춥니다. */
+const JPEG_QUALITY = 0.92;
 
 /**
- * 캔버스를 이미지로 바꿉니다. 브라우저가 형식을 지원하지 않으면 `null`입니다.
+ * 긴 변을 줄여 JPEG로 저장합니다.
+ * 다시 그리면서 EXIF의 위치 정보가 사라지고, 투명한 부분은 흰 바탕이 됩니다.
  */
-const encodeCanvas = (canvas: HTMLCanvasElement, type: OutputType, quality: number) =>
-  new Promise<Blob | null>(resolve => {
-    canvas.toBlob(blob => resolve(blob?.type === type ? blob : null), type, quality);
-  });
-
-/**
- * 긴 변을 줄여 흰 바탕에 그립니다. JPEG로 저장될 때 투명 영역이 검게 변하는 것을 막습니다.
- */
-const drawResized = (image: ImageBitmap, maxEdge: number) => {
+const encodeResized = async (image: ImageBitmap, maxEdge: number) => {
   const scale = Math.min(1, maxEdge / Math.max(image.width, image.height));
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(image.width * scale));
-  canvas.height = Math.max(1, Math.round(image.height * scale));
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('이미지를 변환하지 못했습니다.');
+  const width = Math.max(1, Math.round(image.width * scale));
+  const height = Math.max(1, Math.round(image.height * scale));
 
-  context.fillStyle = '#ffffff';
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  try {
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('이미지를 변환하지 못했습니다.');
 
-  return canvas;
-};
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, width, height);
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(image, 0, 0, width, height);
 
-/**
- * 용량 제한에 들어갈 때까지 품질을 낮춰 저장합니다.
- */
-const encodeWithin = async (canvas: HTMLCanvasElement, type: OutputType, maxBytes: number) => {
-  for (const quality of QUALITIES) {
-    const blob = await encodeCanvas(canvas, type, quality);
-    if (blob && blob.size <= maxBytes) return blob;
+    const blob = await new Promise<Blob | null>(resolve => {
+      canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY);
+    });
+    if (!blob) throw new Error('이미지를 변환하지 못했습니다.');
+
+    return { blob, height, width };
+  } finally {
+    // Safari는 캔버스 크기를 줄여야 메모리를 돌려줍니다.
+    canvas.width = 0;
+    canvas.height = 0;
   }
-
-  return null;
 };
 
 /**
- * 원본을 감상용과 벽용 두 크기로 바꿉니다. 다시 그리면서 EXIF의 위치 정보도 사라집니다.
+ * 원본을 감상용과 벽용 두 크기로 바꿉니다.
  */
 export const prepareArtworkFiles = async (file: File) => {
-  const image = await createImageBitmap(file);
-  const fullCanvas = drawResized(image, FULL_MAX_EDGE);
-  const wallCanvas = drawResized(image, WALL_MAX_EDGE);
-  image.close();
+  const image = await createImageBitmap(file, { imageOrientation: 'from-image' });
 
-  for (const type of ['image/webp', 'image/jpeg'] as const) {
-    const full = await encodeWithin(fullCanvas, type, FULL_MAX_BYTES);
-    const wall = await encodeWithin(wallCanvas, type, WALL_MAX_BYTES);
+  try {
+    const full = await encodeResized(image, FULL_MAX_EDGE);
+    const wall = await encodeResized(image, WALL_MAX_EDGE);
 
-    if (full && wall) {
-      return {
-        full: new File([full], 'full', { type }),
-        height: fullCanvas.height,
-        wall: new File([wall], 'wall', { type }),
-        width: fullCanvas.width,
-      };
-    }
+    return { full: full.blob, height: full.height, wall: wall.blob, width: full.width };
+  } finally {
+    image.close();
   }
-
-  throw new Error('이미지를 변환하지 못했습니다.');
 };

@@ -5,16 +5,19 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import {
+  createArtworkUploadTargets,
   removeGalleryArtworkFiles,
   updateGalleryState,
 } from '@/entities/gallery/api/gallery-store';
 import { createGallerySecret, createTicketCode } from '@/entities/gallery/lib/gallery-secret';
 import { GALLERY_HALL_IDS } from '@/entities/gallery/model/halls';
 import {
+  GALLERY_UPLOAD_LIMIT,
   galleryArtworkTextSchema,
   type GalleryState,
   type GalleryTicket,
   galleryTicketSettingsSchema,
+  type GalleryUploadTarget,
 } from '@/entities/gallery/model/schema';
 import {
   type ActionResult,
@@ -27,30 +30,41 @@ import { AdminAuthorizationError, requireAdmin } from '@/shared/lib/auth/require
 const idSchema = z.object({ id: z.uuid() });
 const hallSchema = z.object({ enabled: z.boolean(), hallId: z.enum(GALLERY_HALL_IDS) });
 const updateTicketSchema = z.object({ id: z.uuid(), settings: galleryTicketSettingsSchema });
-const updateArtworkSchema = z.object({ id: z.uuid(), text: galleryArtworkTextSchema });
+const uploadCountSchema = z.number().int().min(1).max(GALLERY_UPLOAD_LIMIT);
+const addArtworksSchema = z.object({
+  hallId: z.enum(GALLERY_HALL_IDS),
+  items: z
+    .array(
+      z.object({
+        height: z.number().int().positive(),
+        id: z.uuid(),
+        width: z.number().int().positive(),
+      }),
+    )
+    .min(1)
+    .max(GALLERY_UPLOAD_LIMIT),
+});
+const updateArtworksSchema = z
+  .array(z.object({ id: z.uuid(), text: galleryArtworkTextSchema }))
+  .min(1);
 
 type GalleryActionResult = Promise<ActionResult<GalleryState>>;
 
 /**
  * 관리자 확인, 입력 검증, 실패 메시지를 공통으로 처리합니다.
  */
-const runGalleryAction = async <T>(
-  schema: z.ZodType<T>,
+const runAdminAction = async <TInput, TResult>(
+  schema: z.ZodType<TInput>,
   input: unknown,
-  action: (data: T) => Promise<GalleryState>,
-): GalleryActionResult => {
+  action: (data: TInput) => Promise<TResult>,
+): Promise<ActionResult<TResult>> => {
   try {
     await requireAdmin({ onUnauthorized: 'throw' });
 
     const validation = validateActionInput(schema, input);
     if (!validation.ok) return createActionFailure(validation.errorMessage);
 
-    const { tickets, ...state } = await action(validation.data);
-
-    return createActionSuccess({
-      ...state,
-      tickets: tickets.map(ticket => ({ ...ticket, passSecret: '' })),
-    });
+    return createActionSuccess(await action(validation.data));
   } catch (error) {
     if (error instanceof AdminAuthorizationError) {
       return createActionFailure('관리자만 변경할 수 있습니다.');
@@ -60,6 +74,20 @@ const runGalleryAction = async <T>(
     return createActionFailure('저장하지 못했습니다. 잠시 후 다시 시도해주세요.');
   }
 };
+
+/**
+ * 상태를 바꾸고, 입장권 서명 키를 뺀 새 상태를 돌려줍니다.
+ */
+const runGalleryAction = <T>(
+  schema: z.ZodType<T>,
+  input: unknown,
+  action: (data: T) => Promise<GalleryState>,
+): GalleryActionResult =>
+  runAdminAction(schema, input, async data => {
+    const { tickets, ...state } = await action(data);
+
+    return { ...state, tickets: tickets.map(ticket => ({ ...ticket, passSecret: '' })) };
+  });
 
 /**
  * 코드 하나만 바꾼 새 상태를 저장합니다.
@@ -112,16 +140,53 @@ export const deleteTicket = async (input: unknown): GalleryActionResult =>
     })),
   );
 
-/** 작품 이름과 설명을 바꿉니다. */
-export const updateArtwork = async (input: unknown): GalleryActionResult =>
-  runGalleryAction(updateArtworkSchema, input, ({ id, text }) =>
-    updateGalleryState(state => ({
-      ...state,
-      artworks: state.artworks.map(artwork =>
-        artwork.id === id ? { ...artwork, ...text } : artwork,
-      ),
-    })),
+/** 작품을 저장소에 바로 올릴 주소를 만듭니다. */
+export const requestArtworkUploads = async (
+  count: unknown,
+): Promise<ActionResult<GalleryUploadTarget[]>> =>
+  runAdminAction(uploadCountSchema, count, createArtworkUploadTargets);
+
+/**
+ * 올린 작품을 전시 목록에 한 번에 추가합니다.
+ * 응답을 받지 못해 다시 요청해도 같은 작품이 두 번 걸리지 않습니다.
+ */
+export const addArtworks = async (input: unknown): GalleryActionResult =>
+  runGalleryAction(addArtworksSchema, input, ({ hallId, items }) =>
+    updateGalleryState(state => {
+      const existingIds = new Set(state.artworks.map(({ id }) => id));
+      const createdAt = new Date().toISOString();
+
+      return {
+        ...state,
+        artworks: [
+          ...state.artworks,
+          ...items
+            .filter(({ id }) => !existingIds.has(id))
+            .map(item => ({
+              ...item,
+              contentType: 'image/jpeg' as const,
+              createdAt,
+              description: '',
+              hallId,
+              period: '',
+              title: '',
+              translations: {},
+            })),
+        ],
+      };
+    }),
   );
+
+/** 여러 작품의 이름, 기간, 설명을 한 번에 바꿉니다. */
+export const updateArtworks = async (input: unknown): GalleryActionResult =>
+  runGalleryAction(updateArtworksSchema, input, items => {
+    const textById = new Map(items.map(({ id, text }) => [id, text]));
+
+    return updateGalleryState(state => ({
+      ...state,
+      artworks: state.artworks.map(artwork => ({ ...artwork, ...textById.get(artwork.id) })),
+    }));
+  });
 
 /**
  * 작품을 전시 목록에서 먼저 빼고 이미지 파일을 지웁니다.

@@ -1,23 +1,27 @@
 /* @vitest-environment node */
 
 import {
+  createArtworkUploadTargets,
   removeGalleryArtworkFiles,
   updateGalleryState,
 } from '@/entities/gallery/api/gallery-store';
 import { createEmptyGalleryState } from '@/entities/gallery/lib/create-empty-gallery-state';
 import type { GalleryState } from '@/entities/gallery/model/schema';
 import {
+  addArtworks,
   createTicket,
   deleteArtwork,
   deleteTicket,
   reissueTicket,
+  requestArtworkUploads,
   setHallEnabled,
-  updateArtwork,
+  updateArtworks,
   updateTicket,
 } from '@/features/manage-gallery/api/manage-gallery-actions';
 import { AdminAuthorizationError, requireAdmin } from '@/shared/lib/auth/require-admin';
 
 vi.mock('@/entities/gallery/api/gallery-store', () => ({
+  createArtworkUploadTargets: vi.fn(),
   removeGalleryArtworkFiles: vi.fn(),
   updateGalleryState: vi.fn(),
 }));
@@ -40,6 +44,7 @@ describe('manage-gallery-actions', () => {
   beforeEach(() => {
     vi.mocked(requireAdmin).mockReset();
     vi.mocked(removeGalleryArtworkFiles).mockReset();
+    vi.mocked(createArtworkUploadTargets).mockReset();
     state = createEmptyGalleryState();
     vi.mocked(updateGalleryState)
       .mockReset()
@@ -52,7 +57,13 @@ describe('manage-gallery-actions', () => {
     ['reissueTicket', reissueTicket, { id: ID }],
     ['deleteTicket', deleteTicket, { id: ID }],
     ['setHallEnabled', setHallEnabled, { enabled: true, hallId: 'commission' }],
-    ['updateArtwork', updateArtwork, { id: ID, text: {} }],
+    ['requestArtworkUploads', requestArtworkUploads, 1],
+    [
+      'addArtworks',
+      addArtworks,
+      { hallId: 'commission', items: [{ height: 1, id: ID, width: 1 }] },
+    ],
+    ['updateArtworks', updateArtworks, [{ id: ID, text: {} }]],
     ['deleteArtwork', deleteArtwork, { id: ID }],
   ])('관리자가 아니면, %s는 아무것도 저장하지 않아야 한다', async (_name, action, input) => {
     vi.mocked(requireAdmin).mockRejectedValue(new AdminAuthorizationError());
@@ -60,6 +71,39 @@ describe('manage-gallery-actions', () => {
     expect((await action(input)).ok).toBe(false);
     expect(updateGalleryState).not.toHaveBeenCalled();
     expect(removeGalleryArtworkFiles).not.toHaveBeenCalled();
+    expect(createArtworkUploadTargets).not.toHaveBeenCalled();
+  });
+
+  it('같은 업로드를 두 번 추가해도, 작품은 한 번만 걸려야 한다', async () => {
+    const input = { hallId: 'commission', items: [{ height: 1, id: ID, width: 1 }] };
+    await addArtworks(input);
+    await addArtworks(input);
+
+    expect(state.artworks.map(({ id }) => id)).toEqual([ID]);
+  });
+
+  it('여러 작품의 설명을 한 번에 저장하면, 저장은 한 번만 일어나고 다른 작품은 그대로여야 한다', async () => {
+    const ids = ['a', 'b', 'c'].map(letter => `${letter.repeat(8)}-1111-4111-8111-111111111111`);
+    await addArtworks({
+      hallId: 'commission',
+      items: ids.map(id => ({ height: 1, id, width: 1 })),
+    });
+    vi.mocked(updateGalleryState).mockClear();
+
+    await updateArtworks(
+      ids.slice(0, 2).map(id => ({
+        id,
+        text: { description: '', period: '', title: `이름 ${id[0]}`, translations: {} },
+      })),
+    );
+
+    expect(updateGalleryState).toHaveBeenCalledTimes(1);
+    expect(state.artworks.map(({ title }) => title)).toEqual(['이름 a', '이름 b', '']);
+  });
+
+  it.each([0, 51, 1.5])('업로드 주소를 %s개 요청하면, 만들지 않아야 한다', async count => {
+    expect((await requestArtworkUploads(count)).ok).toBe(false);
+    expect(createArtworkUploadTargets).not.toHaveBeenCalled();
   });
 
   it('코드를 만들면, 입력한 권한과 만료일이 저장되고 서명 키는 응답에서 빠져야 한다', async () => {

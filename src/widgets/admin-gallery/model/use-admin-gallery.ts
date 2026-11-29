@@ -5,10 +5,14 @@ import { useState } from 'react';
 import type { GalleryState } from '@/entities/gallery/model/schema';
 import type { ActionResult } from '@/shared/lib/action/action-result';
 
+/** `key`는 지금 실행 중인 버튼을 찾아 진행 표시를 하는 데 씁니다. */
 export type RunGalleryAction = (
+  key: string,
   action: () => Promise<ActionResult<GalleryState>>,
   successMessage: string,
 ) => Promise<boolean>;
+
+export type AdminGalleryPending = { key: string } | null;
 
 const REQUEST_FAILED_MESSAGE = '요청하지 못했습니다. 잠시 후 다시 시도해주세요.';
 
@@ -18,12 +22,12 @@ const REQUEST_FAILED_MESSAGE = '요청하지 못했습니다. 잠시 후 다시 
  */
 export const useAdminGallery = (initialState: GalleryState) => {
   const [state, setState] = useState(initialState);
-  const [isPending, setIsPending] = useState(false);
+  const [pending, setPending] = useState<AdminGalleryPending>(null);
   const [notice, setNotice] = useState('');
 
-  const run: RunGalleryAction = async (action, successMessage) => {
-    setIsPending(true);
-    setNotice('');
+  const run: RunGalleryAction = async (key, action, successMessage) => {
+    setPending({ key });
+    setNotice('저장하는 중입니다.');
 
     try {
       const result = await action();
@@ -35,9 +39,9 @@ export const useAdminGallery = (initialState: GalleryState) => {
       setNotice(REQUEST_FAILED_MESSAGE);
       return false;
     } finally {
-      setIsPending(false);
+      setPending(null);
     }
   };
 
-  return { isPending, notice, run, setIsPending, setNotice, setState, state };
+  return { notice, pending, run, setNotice, setPending, state };
 };

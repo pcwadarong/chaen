@@ -17,7 +17,11 @@ import {
 } from '@/features/manage-gallery/api/manage-gallery-actions';
 import { Button } from '@/shared/ui/button/button';
 import { GALLERY_HALL_LABELS } from '@/widgets/admin-gallery/model/hall-labels';
-import type { RunGalleryAction } from '@/widgets/admin-gallery/model/use-admin-gallery';
+import type {
+  AdminGalleryPending,
+  RunGalleryAction,
+} from '@/widgets/admin-gallery/model/use-admin-gallery';
+import { PendingButton } from '@/widgets/admin-gallery/ui/pending-button';
 import { TicketSettingsForm } from '@/widgets/admin-gallery/ui/ticket-settings-form';
 
 const DEFAULT_VALID_DAYS = 30;
@@ -52,9 +56,9 @@ const describeGrants = ({ grants }: GalleryTicket) =>
   }).join(', ');
 
 type AdminGalleryTicketsProps = {
-  isPending: boolean;
   onNotice: (message: string) => void;
   onRun: RunGalleryAction;
+  pending: AdminGalleryPending;
   state: GalleryState;
 };
 
@@ -62,9 +66,9 @@ type AdminGalleryTicketsProps = {
  * 입장 코드를 만들고 전달하고 관리하는 영역입니다.
  */
 export const AdminGalleryTickets = ({
-  isPending,
   onNotice,
   onRun,
+  pending,
   state,
 }: AdminGalleryTicketsProps) => {
   const [formKey, setFormKey] = useState(0);
@@ -85,7 +89,7 @@ export const AdminGalleryTickets = ({
    * 새 코드를 만들고 성공하면 폼을 비웁니다.
    */
   const handleCreate = async (settings: GalleryTicketSettings) => {
-    if (await onRun(() => createTicket(settings), '코드를 만들었습니다.')) {
+    if (await onRun('ticket-create', () => createTicket(settings), '코드를 만들었습니다.')) {
       setFormKey(key => key + 1);
     }
   };
@@ -103,7 +107,8 @@ export const AdminGalleryTickets = ({
             grants: [],
             label: '',
           }}
-          isPending={isPending}
+          actionKey="ticket-create"
+          pending={pending}
           key={formKey}
           onSubmit={handleCreate}
           submitLabel="코드 생성"
@@ -142,10 +147,12 @@ export const AdminGalleryTickets = ({
                 >
                   바로 입장 링크 복사
                 </Button>
-                <Button
-                  disabled={isPending}
+                <PendingButton
+                  actionKey={`ticket-toggle:${id}`}
+                  pending={pending}
                   onClick={() =>
                     onRun(
+                      `ticket-toggle:${id}`,
                       () =>
                         updateTicket({
                           id,
@@ -157,39 +164,54 @@ export const AdminGalleryTickets = ({
                   size="sm"
                 >
                   {enabled ? '끄기' : '켜기'}
-                </Button>
-                <Button
-                  disabled={isPending}
+                </PendingButton>
+                <PendingButton
+                  actionKey={`ticket-reissue:${id}`}
+                  pending={pending}
                   onClick={() => {
                     if (window.confirm('이전 코드로 들어온 사람도 모두 나가게 됩니다. 바꿀까요?')) {
-                      void onRun(() => reissueTicket({ id }), '코드를 새로 만들었습니다.');
+                      void onRun(
+                        `ticket-reissue:${id}`,
+                        () => reissueTicket({ id }),
+                        '코드를 새로 만들었습니다.',
+                      );
                     }
                   }}
                   size="sm"
                 >
                   코드 재발급
-                </Button>
-                <Button
-                  disabled={isPending}
+                </PendingButton>
+                <PendingButton
+                  actionKey={`ticket-delete:${id}`}
+                  pending={pending}
                   onClick={() => {
                     if (window.confirm(`"${label}" 코드를 삭제할까요?`)) {
-                      void onRun(() => deleteTicket({ id }), '코드를 삭제했습니다.');
+                      void onRun(
+                        `ticket-delete:${id}`,
+                        () => deleteTicket({ id }),
+                        '코드를 삭제했습니다.',
+                      );
                     }
                   }}
                   size="sm"
                 >
                   삭제
-                </Button>
+                </PendingButton>
               </div>
               <details>
                 <summary className={summaryClass}>권한·기간 수정</summary>
                 <TicketSettingsForm
                   artworks={state.artworks}
                   initialSettings={{ enabled, expiresOn, grants, label }}
-                  isPending={isPending}
+                  actionKey={`ticket-update:${id}`}
+                  pending={pending}
                   key={JSON.stringify([enabled, expiresOn, grants, label])}
                   onSubmit={settings =>
-                    void onRun(() => updateTicket({ id, settings }), '코드 설정을 저장했습니다.')
+                    void onRun(
+                      `ticket-update:${id}`,
+                      () => updateTicket({ id, settings }),
+                      '코드 설정을 저장했습니다.',
+                    )
                   }
                   submitLabel="저장"
                 />

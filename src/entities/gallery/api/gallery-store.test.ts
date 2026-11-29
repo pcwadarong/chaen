@@ -1,10 +1,11 @@
 /* @vitest-environment node */
 
-import { updateGalleryState } from '@/entities/gallery/api/gallery-store';
+import type { updateGalleryState as UpdateGalleryState } from '@/entities/gallery/api/gallery-store';
 import { createEmptyGalleryState } from '@/entities/gallery/lib/create-empty-gallery-state';
 import { createServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
 
 vi.mock('server-only', () => ({}));
+vi.mock('next/server', () => ({ after: vi.fn() }));
 vi.mock('@/shared/lib/supabase/service-role', () => ({
   createServiceRoleSupabaseClient: vi.fn(),
 }));
@@ -29,6 +30,14 @@ const createStorage = () => {
 };
 
 describe('updateGalleryState', () => {
+  let updateGalleryState: typeof UpdateGalleryState;
+
+  // 버킷 확인 결과를 모듈이 기억하므로, 테스트마다 모듈을 새로 불러옵니다.
+  beforeEach(async () => {
+    vi.resetModules();
+    ({ updateGalleryState } = await import('@/entities/gallery/api/gallery-store'));
+  });
+
   it('버킷이 없으면, 비공개 버킷을 만들고 저장해야 한다', async () => {
     const { bucket, storage } = createStorage();
     storage.listBuckets.mockResolvedValue({ data: [], error: null });

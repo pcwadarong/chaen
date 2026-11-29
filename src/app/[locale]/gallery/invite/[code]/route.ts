@@ -12,6 +12,9 @@ type InviteRouteContext = { params: Promise<{ code: string; locale: string }> };
 
 export const dynamic = 'force-dynamic';
 
+/** 저장소가 서울에 있어, 기본값인 미국에서 실행하면 호출마다 태평양을 왕복합니다. */
+export const preferredRegion = 'icn1';
+
 /**
  * 코드가 든 링크를 입장권 쿠키로 바꾸고 코드가 없는 주소로 보냅니다.
  * Location을 상대 경로로 써서, 프록시 뒤에서 요청 host가 달라도 쿠키를 받은 host에 머뭅니다.

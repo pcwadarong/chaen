@@ -1,78 +1,69 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { css } from 'styled-system/css';
 
-import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
-import type { GalleryArtwork, GalleryState } from '@/entities/gallery/model/schema';
-import { setHallEnabled } from '@/features/manage-gallery/api/manage-gallery-actions';
-import { Button } from '@/shared/ui/button/button';
+import { GALLERY_HALL_IDS } from '@/entities/gallery/model/halls';
+import type { GalleryArtworkText, GalleryState } from '@/entities/gallery/model/schema';
+import {
+  setHallEnabled,
+  updateArtworks,
+} from '@/features/manage-gallery/api/manage-gallery-actions';
 import { getArtworkLabel } from '@/widgets/admin-gallery/model/get-artwork-label';
 import { GALLERY_HALL_LABELS } from '@/widgets/admin-gallery/model/hall-labels';
-import { prepareArtworkFiles } from '@/widgets/admin-gallery/model/prepare-artwork-files';
 import { useAdminGallery } from '@/widgets/admin-gallery/model/use-admin-gallery';
+import { useArtworkUpload } from '@/widgets/admin-gallery/model/use-artwork-upload';
 import { AdminGalleryArtworkCard } from '@/widgets/admin-gallery/ui/admin-gallery-artwork-card';
 import { AdminGalleryTickets } from '@/widgets/admin-gallery/ui/admin-gallery-tickets';
+import { ArtworkUploadArea } from '@/widgets/admin-gallery/ui/artwork-upload-area';
+import { PendingButton } from '@/widgets/admin-gallery/ui/pending-button';
 
-/**
- * 원본 파일을 변환해 올리고 저장된 작품을 돌려받습니다.
- */
-const uploadArtwork = async (file: File, hallId: GalleryHallId): Promise<GalleryArtwork> => {
-  const { full, height, wall, width } = await prepareArtworkFiles(file);
-  const formData = new FormData();
-  formData.set('full', full);
-  formData.set('hallId', hallId);
-  formData.set('height', String(height));
-  formData.set('wall', wall);
-  formData.set('width', String(width));
-
-  const response = await fetch('/api/gallery/artworks', { body: formData, method: 'POST' });
-  if (!response.ok) throw new Error('업로드하지 못했습니다.');
-
-  return ((await response.json()) as { artwork: GalleryArtwork }).artwork;
-};
+const SAVE_ALL_KEY = 'artworks';
 
 /**
  * 갤러리 코드, 관 켜기/끄기, 작품을 관리하는 패널입니다.
  */
 export const AdminGalleryPanel = ({ initialState }: { initialState: GalleryState }) => {
-  const { isPending, notice, run, setIsPending, setNotice, setState, state } =
-    useAdminGallery(initialState);
+  const gallery = useAdminGallery(initialState);
+  const { notice, pending, run, setNotice, state } = gallery;
+  const upload = useArtworkUpload(gallery);
+  const [drafts, setDrafts] = useState<Record<string, GalleryArtworkText>>({});
+  const dirtyIds = state.artworks.map(({ id }) => id).filter(id => drafts[id]);
+  const hasUnfinishedWork = dirtyIds.length > 0 || upload.queue.length > 0;
+
+  useEffect(() => {
+    if (!hasUnfinishedWork) return;
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnfinishedWork]);
 
   /**
-   * 고른 파일을 순서대로 올립니다.
+   * 고친 작품을 한 번에 저장합니다. 저장하는 동안 더 고친 작품은 고친 상태로 남깁니다.
    */
-  const handleUpload = async (input: HTMLInputElement, hallId: GalleryHallId) => {
-    const files = Array.from(input.files ?? []);
-    const failedNames: string[] = [];
-    setIsPending(true);
+  const save = async (key: string, ids: string[]) => {
+    const sentDrafts = drafts;
+    const isSaved = await run(
+      key,
+      () => updateArtworks(ids.map(id => ({ id, text: sentDrafts[id] }))),
+      `${ids.length}점의 설명을 저장했습니다.`,
+    );
+    if (!isSaved) return;
 
-    for (const [index, file] of files.entries()) {
-      setNotice(`${index + 1} / ${files.length} 올리는 중입니다.`);
-
-      try {
-        const artwork = await uploadArtwork(file, hallId);
-        setState(previous => ({ ...previous, artworks: [...previous.artworks, artwork] }));
-      } catch {
-        failedNames.push(file.name);
-      }
-    }
-
-    input.value = '';
-    setIsPending(false);
-    setNotice(
-      failedNames.length > 0
-        ? `올리지 못한 파일: ${failedNames.join(', ')}`
-        : `${files.length}점을 올렸습니다.`,
+    setDrafts(previous =>
+      Object.fromEntries(
+        Object.entries(previous).filter(
+          ([id, draft]) => !ids.includes(id) || draft !== sentDrafts[id],
+        ),
+      ),
     );
   };
 
   return (
     <div className={panelClass}>
-      <p className={noticeClass} role="status">
-        {notice}
-      </p>
-      <AdminGalleryTickets isPending={isPending} onNotice={setNotice} onRun={run} state={state} />
+      <AdminGalleryTickets onNotice={setNotice} onRun={run} pending={pending} state={state} />
       {GALLERY_HALL_IDS.map(hallId => {
         const { enabled } = state.halls[hallId];
 
@@ -80,68 +71,70 @@ export const AdminGalleryPanel = ({ initialState }: { initialState: GalleryState
           <section aria-label={GALLERY_HALL_LABELS[hallId]} className={sectionClass} key={hallId}>
             <header className={headerClass}>
               <h2 className={headingClass}>{GALLERY_HALL_LABELS[hallId]}</h2>
-              <Button
-                disabled={isPending}
+              <PendingButton
+                actionKey={`hall:${hallId}`}
                 onClick={() =>
                   run(
+                    `hall:${hallId}`,
                     () => setHallEnabled({ enabled: !enabled, hallId }),
                     enabled ? '관을 닫았습니다.' : '관을 열었습니다.',
                   )
                 }
+                pending={pending}
                 size="sm"
               >
                 {enabled ? '관 닫기' : '관 열기'}
-              </Button>
+              </PendingButton>
             </header>
             <p className={metaClass}>
               {enabled ? '코드가 있는 사람만 볼 수 있어요.' : '닫혀 있어요. 코드가 있어도 못 봐요.'}
             </p>
-            <label className={uploadClass}>
-              작품 올리기 (PNG, JPG, WebP, 여러 장 가능)
-              <input
-                accept="image/png,image/jpeg,image/webp"
-                disabled={isPending}
-                multiple
-                onChange={event => void handleUpload(event.currentTarget, hallId)}
-                type="file"
-              />
-            </label>
+            <ArtworkUploadArea
+              onAdd={files => upload.add(files, hallId)}
+              onDismiss={() => upload.dismiss(hallId)}
+              onRetry={() => upload.retry(hallId)}
+              pending={pending}
+              queue={upload.queue.filter(item => item.hallId === hallId)}
+            />
             <div className={gridClass}>
               {state.artworks
                 .filter(artwork => artwork.hallId === hallId)
                 .map(artwork => (
                   <AdminGalleryArtworkCard
                     artwork={artwork}
-                    isPending={isPending}
+                    draft={drafts[artwork.id]}
                     key={artwork.id}
                     label={getArtworkLabel(state.artworks, artwork)}
+                    onChange={text => setDrafts(previous => ({ ...previous, [artwork.id]: text }))}
                     onRun={run}
+                    onSave={key => void save(key, [artwork.id])}
+                    pending={pending}
                   />
                 ))}
             </div>
           </section>
         );
       })}
+      <div className={barClass}>
+        <p className={noticeClass} role="status">
+          {notice}
+        </p>
+        {dirtyIds.length > 0 ? (
+          <PendingButton
+            actionKey={SAVE_ALL_KEY}
+            onClick={() => void save(SAVE_ALL_KEY, dirtyIds)}
+            pending={pending}
+            tone="black"
+          >
+            {`고친 ${dirtyIds.length}점 모두 저장`}
+          </PendingButton>
+        ) : null}
+      </div>
     </div>
   );
 };
 
-const panelClass = css({ display: 'grid', gap: '10' });
-
-const noticeClass = css({
-  position: 'fixed',
-  bottom: '4',
-  right: '4',
-  zIndex: '20',
-  maxWidth: 'md',
-  px: '4',
-  py: '2',
-  borderRadius: 'lg',
-  background: 'primarySubtle',
-  color: 'text',
-  overflowWrap: 'anywhere',
-  _empty: { visibility: 'hidden' },
-});
+const panelClass = css({ display: 'grid', gap: '10', pb: '20' });
 
 const sectionClass = css({ display: 'grid', gap: '3' });
 
@@ -151,10 +144,31 @@ const headingClass = css({ fontSize: 'xl', fontWeight: 'bold' });
 
 const metaClass = css({ color: 'muted', fontSize: 'sm' });
 
-const uploadClass = css({ display: 'grid', gap: '2', fontSize: 'sm' });
-
 const gridClass = css({
   display: 'grid',
   gridTemplateColumns: '[repeat(auto-fill, minmax(min(100%, 18rem), 1fr))]',
   gap: '4',
+});
+
+const barClass = css({
+  position: 'fixed',
+  bottom: '4',
+  right: '4',
+  zIndex: '20',
+  maxWidth: '[calc(100vw - 2rem)]',
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  gap: '3',
+});
+
+const noticeClass = css({
+  px: '4',
+  py: '2',
+  borderRadius: 'lg',
+  background: 'primarySubtle',
+  color: 'text',
+  overflowWrap: 'anywhere',
+  _empty: { display: 'none' },
 });
