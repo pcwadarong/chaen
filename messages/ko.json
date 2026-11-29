@@ -327,20 +327,6 @@
   "Gallery": {
     "lobbyTitle": "갤러리",
     "lobbyDescription": "받은 코드를 입력하면 볼 수 있는 전시관이 열려요.",
-    "halls": {
-      "portfolio": {
-        "name": "사무실",
-        "description": "일하면서 만든 작업을 모았어요."
-      },
-      "illustration": {
-        "name": "일러스트관",
-        "description": "그리고 싶어서 그린 그림을 걸어두었어요."
-      },
-      "commission": {
-        "name": "캐릭터·커미션관",
-        "description": "캐릭터, 웹소설, 커미션 작업을 걸어두었어요."
-      }
-    },
     "ticketLabel": "입장 코드",
     "ticketSubmit": "입장",
     "ticketInvalid": "코드를 다시 확인해주세요. 기간이 지난 코드는 쓸 수 없어요.",
@@ -348,7 +334,7 @@
     "backToLobby": "로비로",
     "showReading": "글로 보기",
     "showRoom": "3D로 보기",
-    "empty": "아직 걸린 작품이 없어요.",
+    "empty": "전시 준비 중",
     "roomHint": "액자를 누르거나 다음을 눌러 둘러보세요. 끌면 고개를 돌려요.",
     "previous": "이전",
     "next": "다음",

@@ -327,20 +327,6 @@
   "Gallery": {
     "lobbyTitle": "Galerie",
     "lobbyDescription": "Saisissez le code reçu pour ouvrir vos salles d’exposition.",
-    "halls": {
-      "portfolio": {
-        "name": "Bureau",
-        "description": "Mes réalisations professionnelles."
-      },
-      "illustration": {
-        "name": "Salle d’illustration",
-        "description": "Des dessins faits pour le plaisir."
-      },
-      "commission": {
-        "name": "Salle personnages et commandes",
-        "description": "Personnages, romans web et commandes."
-      }
-    },
     "ticketLabel": "Code d’entrée",
     "ticketSubmit": "Entrer",
     "ticketInvalid": "Vérifiez le code. Les codes expirés ne fonctionnent plus.",
@@ -348,7 +334,7 @@
     "backToLobby": "Retour au hall",
     "showReading": "Version texte",
     "showRoom": "Version 3D",
-    "empty": "Aucune œuvre exposée pour le moment.",
+    "empty": "Exposition en préparation",
     "roomHint": "Choisissez un cadre ou appuyez sur Suivant. Glissez pour tourner la tête.",
     "previous": "Précédent",
     "next": "Suivant",

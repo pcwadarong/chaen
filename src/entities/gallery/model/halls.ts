@@ -1,10 +1,25 @@
-/** 갤러리 관 식별자 목록입니다. URL 세그먼트와 저장 키로 함께 쓰입니다. */
+/** 갤러리 관 식별자 목록입니다. 코드와 작품에 저장되므로 값을 바꾸면 안 됩니다. */
 export const GALLERY_HALL_IDS = ['illustration', 'commission', 'portfolio'] as const;
 
 export type GalleryHallId = (typeof GALLERY_HALL_IDS)[number];
 
 /**
- * 문자열이 실제 관 식별자인지 판별합니다.
+ * 주소에 쓰는 이름입니다. 저장된 코드와 작품은 식별자로 연결되어, 주소만 따로 바꿀 수 있습니다.
  */
-export const isGalleryHallId = (value: string): value is GalleryHallId =>
-  GALLERY_HALL_IDS.includes(value as GalleryHallId);
+const GALLERY_HALL_SLUGS: Record<GalleryHallId, string> = {
+  commission: 'commercial',
+  illustration: 'whimsical',
+  portfolio: 'portfolio',
+};
+
+/**
+ * 관 페이지의 locale 없는 경로를 만듭니다.
+ */
+export const buildGalleryHallPath = (hallId: GalleryHallId) =>
+  `/gallery/${GALLERY_HALL_SLUGS[hallId]}`;
+
+/**
+ * 주소의 이름으로 관을 찾습니다.
+ */
+export const findGalleryHallBySlug = (slug: string): GalleryHallId | null =>
+  GALLERY_HALL_IDS.find(hallId => GALLERY_HALL_SLUGS[hallId] === slug) ?? null;

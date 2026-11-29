@@ -1,5 +1,6 @@
 import { getGalleryVisitor } from '@/entities/gallery/api/get-gallery-visitor';
 import { canViewArtwork, getOpenHallIds } from '@/entities/gallery/lib/gallery-access';
+import { getGalleryHallName } from '@/entities/gallery/lib/get-gallery-hall-name';
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import { buildGalleryImageUrl, type GalleryRoomItem } from '@/entities/gallery/model/schema';
 
@@ -8,8 +9,11 @@ import 'server-only';
 /**
  * 방문자의 코드로 열리는 관 목록을 읽습니다.
  */
-export const getGalleryLobbyPageData = async () => ({
-  hallIds: getOpenHallIds(await getGalleryVisitor()),
+export const getGalleryLobbyPageData = async (locale: string) => ({
+  halls: getOpenHallIds(await getGalleryVisitor()).map(hallId => ({
+    hallId,
+    name: getGalleryHallName(hallId, locale),
+  })),
 });
 
 /**
@@ -17,7 +21,8 @@ export const getGalleryLobbyPageData = async () => ({
  */
 export const getGalleryHallPageData = async (
   hallId: GalleryHallId,
-): Promise<{ items: GalleryRoomItem[] } | null> => {
+  locale: string,
+): Promise<{ items: GalleryRoomItem[]; name: string } | null> => {
   const visitor = await getGalleryVisitor();
 
   if (!visitor.state || !getOpenHallIds(visitor).includes(hallId)) return null;
@@ -37,5 +42,6 @@ export const getGalleryHallPageData = async (
         title,
         wallSrc: buildGalleryImageUrl(id, 'wall'),
       })),
+    name: getGalleryHallName(hallId, locale),
   };
 };

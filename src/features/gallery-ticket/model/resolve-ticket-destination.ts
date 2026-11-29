@@ -1,3 +1,4 @@
+import { buildGalleryHallPath } from '@/entities/gallery/model/halls';
 import type { GalleryTicket } from '@/entities/gallery/model/schema';
 
 /**
@@ -6,5 +7,7 @@ import type { GalleryTicket } from '@/entities/gallery/model/schema';
 export const resolveTicketDestination = ({ grants }: Pick<GalleryTicket, 'grants'>): string => {
   const [firstGrant, ...otherGrants] = grants;
 
-  return firstGrant && otherGrants.length === 0 ? `/gallery/${firstGrant.hallId}` : '/gallery';
+  return firstGrant && otherGrants.length === 0
+    ? buildGalleryHallPath(firstGrant.hallId)
+    : '/gallery';
 };

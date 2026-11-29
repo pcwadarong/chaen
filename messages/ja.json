@@ -327,20 +327,6 @@
   "Gallery": {
     "lobbyTitle": "ギャラリー",
     "lobbyDescription": "受け取ったコードを入力すると、展示館が開きます。",
-    "halls": {
-      "portfolio": {
-        "name": "オフィス",
-        "description": "仕事で作ったものを集めました。"
-      },
-      "illustration": {
-        "name": "イラスト館",
-        "description": "描きたくて描いた絵を飾っています。"
-      },
-      "commission": {
-        "name": "キャラクター・コミッション館",
-        "description": "キャラクター、ウェブ小説、コミッションの作品です。"
-      }
-    },
     "ticketLabel": "入場コード",
     "ticketSubmit": "入場",
     "ticketInvalid": "コードをもう一度確認してください。期限が切れたコードは使えません。",
@@ -348,7 +334,7 @@
     "backToLobby": "ロビーへ",
     "showReading": "文章で見る",
     "showRoom": "3Dで見る",
-    "empty": "まだ作品がありません。",
+    "empty": "展示準備中",
     "roomHint": "額縁を選ぶか「次へ」で見て回れます。ドラッグで向きを変えます。",
     "previous": "前へ",
     "next": "次へ",
