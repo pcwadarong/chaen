@@ -1,4 +1,4 @@
-import type { GalleryUploadTarget } from '@/entities/gallery/model/schema';
+import { GALLERY_UPLOAD_LIMIT, type GalleryUploadTarget } from '@/entities/gallery/model/schema';
 
 export type UploadStatus = 'done' | 'failed' | 'preparing' | 'saving' | 'uploading' | 'waiting';
 
@@ -21,11 +21,11 @@ type UploadBatchDependencies = {
 const MAX_PARALLEL_UPLOADS = 3;
 
 /**
- * 여러 작품을 올립니다. 디코딩은 한 장씩, 전송은 세 장씩 겹치고, 목록에는 한 번에 추가합니다.
+ * 요청 하나에 담을 수 있는 만큼을 올립니다. 디코딩은 한 장씩, 전송은 세 장씩 겹치고, 목록에는 한 번에 추가합니다.
  * 큰 그림을 동시에 디코딩하면 메모리가 치솟아 브라우저가 멈춥니다.
  * 한 장이 실패해도 나머지는 계속 올리고, 고른 순서대로 추가합니다.
  */
-export const runUploadBatch = async (
+const runUploadChunk = async (
   jobs: UploadJob[],
   { addArtworks, onStatus, onUploaded, prepare, requestTargets, upload }: UploadBatchDependencies,
 ): Promise<void> => {
@@ -73,4 +73,17 @@ export const runUploadBatch = async (
 
   const isAdded = await addArtworks(uploadedJobs.map(({ uploaded }) => uploaded));
   uploadedJobs.forEach(({ key }) => onStatus(key, isAdded ? 'done' : 'failed'));
+};
+
+/**
+ * 여러 작품을 요청 한도만큼 나눠 올립니다.
+ * 실패한 항목은 여러 번 고른 것이 쌓여 한도를 넘을 수 있고, 나누지 않으면 다시 시도가 계속 거절됩니다.
+ */
+export const runUploadBatch = async (
+  jobs: UploadJob[],
+  dependencies: UploadBatchDependencies,
+): Promise<void> => {
+  for (let start = 0; start < jobs.length; start += GALLERY_UPLOAD_LIMIT) {
+    await runUploadChunk(jobs.slice(start, start + GALLERY_UPLOAD_LIMIT), dependencies);
+  }
 };

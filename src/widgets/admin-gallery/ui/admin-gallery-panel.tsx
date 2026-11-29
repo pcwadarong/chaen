@@ -9,10 +9,10 @@ import {
   setHallEnabled,
   updateArtworks,
 } from '@/features/manage-gallery/api/manage-gallery-actions';
+import { useAdminGallery } from '@/features/manage-gallery/model/use-admin-gallery';
+import { useArtworkUpload } from '@/features/manage-gallery/model/use-artwork-upload';
 import { getArtworkLabel } from '@/widgets/admin-gallery/model/get-artwork-label';
 import { GALLERY_HALL_LABELS } from '@/widgets/admin-gallery/model/hall-labels';
-import { useAdminGallery } from '@/widgets/admin-gallery/model/use-admin-gallery';
-import { useArtworkUpload } from '@/widgets/admin-gallery/model/use-artwork-upload';
 import { AdminGalleryArtworkCard } from '@/widgets/admin-gallery/ui/admin-gallery-artwork-card';
 import { AdminGalleryTickets } from '@/widgets/admin-gallery/ui/admin-gallery-tickets';
 import { ArtworkUploadArea } from '@/widgets/admin-gallery/ui/artwork-upload-area';

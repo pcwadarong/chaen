@@ -8,14 +8,14 @@ import {
   addArtworks,
   requestArtworkUploads,
 } from '@/features/manage-gallery/api/manage-gallery-actions';
-import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client';
-import { prepareArtworkFiles } from '@/widgets/admin-gallery/model/prepare-artwork-files';
+import { prepareArtworkFiles } from '@/features/manage-gallery/model/prepare-artwork-files';
 import {
   runUploadBatch,
   type UploadJob,
   type UploadStatus,
-} from '@/widgets/admin-gallery/model/run-upload-batch';
-import type { useAdminGallery } from '@/widgets/admin-gallery/model/use-admin-gallery';
+} from '@/features/manage-gallery/model/run-upload-batch';
+import type { useAdminGallery } from '@/features/manage-gallery/model/use-admin-gallery';
+import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client';
 
 export type QueuedUpload = UploadJob & {
   hallId: GalleryHallId;
@@ -73,12 +73,17 @@ export const useArtworkUpload = ({
       const storage = createBrowserSupabaseClient().storage.from(GALLERY_BUCKET);
 
       await runUploadBatch(items, {
-        addArtworks: async uploads =>
-          run(
+        addArtworks: async uploads => {
+          const isAdded = await run(
             pendingKey,
             () => addArtworks({ hallId, items: uploads }),
             `${uploads.length}점을 올렸습니다.`,
-          ),
+          );
+          // run이 끝나면 진행 표시가 꺼지므로, 남은 묶음이 있는 동안 다른 저장을 계속 막습니다.
+          setPending({ key: pendingKey });
+
+          return isAdded;
+        },
         onStatus,
         onUploaded: (key, uploaded) => patch(key, { uploaded }),
         prepare: async file => {
@@ -111,9 +116,11 @@ export const useArtworkUpload = ({
     }
 
     const failedCount = items.filter(({ key }) => statusByKey.get(key) === 'failed').length;
-    if (failedCount > 0) {
-      setNotice(`${items.length}점 중 ${failedCount}점을 올리지 못했습니다. 다시 시도해주세요.`);
-    }
+    setNotice(
+      failedCount > 0
+        ? `${items.length}점 중 ${failedCount}점을 올리지 못했습니다. 다시 시도해주세요.`
+        : `${items.length}점을 올렸습니다.`,
+    );
 
     keepOnly(({ key }) => statusByKey.get(key) !== 'done');
     setPending(null);
