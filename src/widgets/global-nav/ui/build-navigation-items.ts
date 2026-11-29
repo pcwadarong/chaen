@@ -3,6 +3,7 @@ import type { GlobalNavItem } from '@/widgets/global-nav/ui/navigation-item';
 type NavigationLabels = {
   admin?: string;
   articles: string;
+  gallery: string;
   guest: string;
   home: string;
   project: string;
@@ -25,6 +26,7 @@ export const buildGlobalNavigationItems = ({
   { href: '/resume', label: labels.resume },
   { href: '/project', label: labels.project },
   { href: '/articles', label: labels.articles },
+  { href: '/gallery', label: labels.gallery },
   { href: '/guest', label: labels.guest },
   ...(isAdmin ? [{ href: '/admin' as const, label: labels.admin ?? '관리자' }] : []),
 ];

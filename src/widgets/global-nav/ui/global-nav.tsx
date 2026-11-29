@@ -99,6 +99,7 @@ export const GlobalNav = () => {
   const resumeLabel = t('resume');
   const projectLabel = t('project');
   const articlesLabel = t('articles');
+  const galleryLabel = t('gallery');
   const guestLabel = t('guest');
   const ariaLabel = t('ariaLabel');
   const openMenuLabel = t('openMenu');
@@ -116,13 +117,14 @@ export const GlobalNav = () => {
         isAdmin,
         labels: {
           articles: articlesLabel,
+          gallery: galleryLabel,
           guest: guestLabel,
           home: homeLabel,
           project: projectLabel,
           resume: resumeLabel,
         },
       }),
-    [articlesLabel, guestLabel, homeLabel, isAdmin, projectLabel, resumeLabel],
+    [articlesLabel, galleryLabel, guestLabel, homeLabel, isAdmin, projectLabel, resumeLabel],
   );
 
   /**

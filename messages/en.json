@@ -10,7 +10,8 @@
     "playMusic": "Play music",
     "openMenu": "Open menu",
     "resume": "Resume",
-    "project": "Project"
+    "project": "Project",
+    "gallery": "Gallery"
   },
   "Common": {
     "pageLoading": "Loading page.",
