@@ -10,7 +10,8 @@
     "playMusic": "Lancer la musique",
     "openMenu": "Ouvrir le menu",
     "resume": "CV",
-    "project": "Projets"
+    "project": "Projets",
+    "gallery": "Galerie"
   },
   "Common": {
     "pageLoading": "Chargement de la page.",

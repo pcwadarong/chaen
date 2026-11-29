@@ -1,3 +1,5 @@
+import { readGalleryState } from '@/entities/gallery/api/gallery-store';
+import { mergePhotos } from '@/entities/gallery/lib/merge-photos';
 import { listPhotoFiles } from '@/entities/hero-photo/api/list-photo-files';
 import type { HomePageProps } from '@/views/home/ui/home-page';
 
@@ -17,16 +19,19 @@ type GetHomePageDataInput = {
  *
  * @returns `photoItemsPromise`에는 이미지 뷰어 계약으로 매핑한 hero photo 목록 promise가,
  * `locale`에는 후속 프로젝트 프리뷰 조회에 사용할 현재 locale이 담깁니다.
+ * 갤러리에서 메인에 걸기로 한 사진만, 정한 순서대로 넘깁니다. 갤러리 설정을 읽지 못하면 모두 넘깁니다.
  * 조회 실패는 빈 배열로 흡수하므로 promise는 reject되지 않습니다.
  */
 export const getHomePageData = ({ locale }: GetHomePageDataInput): HomePageProps => ({
   locale,
-  photoItemsPromise: listPhotoFiles()
-    .then(items =>
-      items.map((item, index) => ({
-        alt: item.fileName || `Hero photo ${index + 1}`,
-        src: item.publicUrl,
-      })),
+  photoItemsPromise: Promise.all([listPhotoFiles(), readGalleryState()])
+    .then(([files, state]) =>
+      mergePhotos(files, state?.photos ?? [])
+        .filter(({ onHome }) => onHome)
+        .map(({ fileName, publicUrl, title }, index) => ({
+          alt: title || fileName || `Hero photo ${index + 1}`,
+          src: publicUrl,
+        })),
     )
     .catch(() => []),
 });

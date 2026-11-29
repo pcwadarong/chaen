@@ -10,6 +10,7 @@ export const createEmptyGalleryState = (): GalleryState => ({
     illustration: { enabled: true },
     portfolio: { enabled: true },
   },
+  photos: [],
   tickets: [],
   version: 1,
 });

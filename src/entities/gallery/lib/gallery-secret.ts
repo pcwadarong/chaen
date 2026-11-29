@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
+import { isTicketExpired, type TicketExpiry } from '@/entities/gallery/lib/ticket-expiry';
 import type { GalleryTicket } from '@/entities/gallery/model/schema';
 
 /** 헷갈리는 글자(0, O, 1, I, L)를 뺀 코드용 글자입니다. */
@@ -43,12 +44,12 @@ const isSameSecret = (left: string, right: string) => {
 const normalizeCode = (code: string) => code.toUpperCase().replace(/[\s-]/g, '');
 
 /**
- * 코드가 켜져 있고 만료일(한국 날짜)이 지나지 않았는지 확인합니다.
+ * 코드가 켜져 있고 기한이 지나지 않았는지 확인합니다.
  */
 export const isTicketUsable = (
-  { enabled, expiresOn }: Pick<GalleryTicket, 'enabled' | 'expiresOn'>,
+  ticket: Pick<GalleryTicket, 'enabled'> & TicketExpiry,
   now = Date.now(),
-) => enabled && (!expiresOn || now <= Date.parse(`${expiresOn}T23:59:59.999+09:00`));
+) => ticket.enabled && !isTicketExpired(ticket, now);
 
 /**
  * 입력한 코드와 일치하는 사용 가능한 코드를 찾습니다.

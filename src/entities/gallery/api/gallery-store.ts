@@ -172,12 +172,12 @@ export const createArtworkUploadTargets = async (count: number): Promise<Gallery
 };
 
 /**
- * 작품 이미지 두 크기를 모두 지웁니다.
+ * 여러 작품의 이미지 두 크기를 한 번에 지웁니다.
  */
-export const removeGalleryArtworkFiles = async (artworkId: string) => {
+export const removeGalleryArtworkFiles = async (artworkIds: string[]) => {
   const { error } = await createServiceRoleSupabaseClient()
     .storage.from(GALLERY_BUCKET)
-    .remove([buildArtworkPath(artworkId, 'wall'), buildArtworkPath(artworkId, 'full')]);
+    .remove(artworkIds.flatMap(id => [buildArtworkPath(id, 'wall'), buildArtworkPath(id, 'full')]));
 
   if (error) throw new Error(`[gallery] 작품 파일 삭제 실패: ${error.message}`);
 };

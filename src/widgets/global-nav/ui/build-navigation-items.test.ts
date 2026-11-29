@@ -3,6 +3,7 @@ import { buildGlobalNavigationItems } from '@/widgets/global-nav/ui/build-naviga
 const labels = {
   admin: '관리자',
   articles: 'Articles',
+  gallery: 'Gallery',
   guest: 'Guest',
   home: 'Home',
   project: 'Project',
@@ -16,6 +17,7 @@ describe('buildGlobalNavigationItems', () => {
       { href: '/resume', label: 'Resume' },
       { href: '/project', label: 'Project' },
       { href: '/articles', label: 'Articles' },
+      { href: '/gallery', label: 'Gallery' },
       { href: '/guest', label: 'Guest' },
     ]);
   });
@@ -26,6 +28,7 @@ describe('buildGlobalNavigationItems', () => {
       { href: '/resume', label: 'Resume' },
       { href: '/project', label: 'Project' },
       { href: '/articles', label: 'Articles' },
+      { href: '/gallery', label: 'Gallery' },
       { href: '/guest', label: 'Guest' },
       { href: '/admin', label: '관리자' },
     ]);

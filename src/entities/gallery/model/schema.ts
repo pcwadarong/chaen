@@ -31,16 +31,33 @@ export const galleryArtworkSchema = galleryArtworkTextSchema.extend({
   width: z.number().int().positive(),
 });
 
+/**
+ * 공개 저장소에 있는 사진의 설명입니다. 배열의 순서가 보여주는 순서입니다.
+ * 설명이 없는 사진도 있을 수 있으므로, 목록은 항상 저장소의 파일과 합쳐서 봅니다.
+ */
+export const galleryPhotoSchema = galleryArtworkTextSchema.extend({
+  filePath: z.string().min(1).max(300),
+  onHome: z.boolean(),
+});
+
 /** `artworkIds`가 `null`이면 그 관의 모든 작품, 배열이면 적힌 작품만 볼 수 있습니다. */
 const galleryGrantSchema = z.object({
   artworkIds: z.array(z.uuid()).nullable(),
   hallId: z.enum(GALLERY_HALL_IDS),
 });
 
-/** 관리자가 입력하는 코드 설정입니다. 만료일은 한국 날짜이고 그날 끝까지 유효합니다. */
+/**
+ * 관리자가 입력하는 코드 설정입니다. 만료일과 시간은 한국 기준이고, 시간이 없으면 그날 끝까지 유효합니다.
+ * 시간은 나중에 추가되어, 이 값이 없는 기존 코드도 읽습니다.
+ */
 export const galleryTicketSettingsSchema = z.object({
   enabled: z.boolean(),
   expiresOn: z.iso.date('만료일을 다시 확인해주세요.').nullable(),
+  expiresTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, '시간을 다시 확인해주세요.')
+    .nullable()
+    .default(null),
   grants: z.array(galleryGrantSchema).min(1, '볼 수 있는 관을 하나 이상 골라주세요.'),
   label: z.string().trim().min(1, '코드 이름을 입력해주세요.').max(60),
 });
@@ -60,12 +77,15 @@ export const galleryStateSchema = z.object({
     illustration: galleryHallStateSchema,
     portfolio: galleryHallStateSchema,
   }),
+  /** 사진을 합치기 전에 저장된 파일에는 없는 값입니다. */
+  photos: z.array(galleryPhotoSchema).default([]),
   tickets: z.array(galleryTicketSchema),
   version: z.literal(1),
 });
 
 export type GalleryArtworkText = z.infer<typeof galleryArtworkTextSchema>;
 export type GalleryArtwork = z.infer<typeof galleryArtworkSchema>;
+export type GalleryPhoto = z.infer<typeof galleryPhotoSchema>;
 export type GalleryTicketSettings = z.infer<typeof galleryTicketSettingsSchema>;
 export type GalleryTicket = z.infer<typeof galleryTicketSchema>;
 export type GalleryState = z.infer<typeof galleryStateSchema>;

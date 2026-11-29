@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import React from 'react';
 
 import { readGalleryStateForAdmin } from '@/entities/gallery/api/gallery-store';
+import { listPhotoFiles } from '@/entities/hero-photo/api/list-photo-files';
 import { buildAdminPath } from '@/features/admin-session';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
 import { AdminGalleryPage } from '@/views/admin-gallery';
@@ -14,10 +15,15 @@ export const metadata: Metadata = { robots: { follow: false, index: false } };
 const AdminGalleryRoute = async () => {
   await requireAdmin();
 
-  const { tickets, ...state } = await readGalleryStateForAdmin();
+  const [{ tickets, ...state }, photos] = await Promise.all([
+    readGalleryStateForAdmin(),
+    // 사진 목록을 읽지 못해도 코드와 그림은 관리할 수 있어야 합니다.
+    listPhotoFiles().catch(() => null),
+  ]);
 
   return (
     <AdminGalleryPage
+      initialPhotos={photos}
       initialState={{ ...state, tickets: tickets.map(ticket => ({ ...ticket, passSecret: '' })) }}
       signOutRedirectPath={buildAdminPath({ section: 'login' })}
     />

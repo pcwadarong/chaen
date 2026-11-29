@@ -8,6 +8,7 @@ const createTicket = (grants: GalleryTicket['grants']): GalleryTicket => ({
   code: 'ABCDE-FGHJK',
   enabled: true,
   expiresOn: null,
+  expiresTime: null,
   grants,
   id: '11111111-1111-4111-8111-111111111111',
   label: '테스트',

@@ -17,6 +17,7 @@ const createTicket = (patch: Partial<GalleryTicket> = {}): GalleryTicket => ({
   code: 'ABCDE-FGHJK',
   enabled: true,
   expiresOn: null,
+  expiresTime: null,
   grants: [{ artworkIds: null, hallId: 'illustration' }],
   id: '11111111-1111-4111-8111-111111111111',
   label: '테스트',

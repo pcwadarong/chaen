@@ -10,15 +10,22 @@ import {
   updateGalleryState,
 } from '@/entities/gallery/api/gallery-store';
 import { createGallerySecret, createTicketCode } from '@/entities/gallery/lib/gallery-secret';
-import { GALLERY_HALL_IDS } from '@/entities/gallery/model/halls';
+import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
 import {
   GALLERY_UPLOAD_LIMIT,
   galleryArtworkTextSchema,
+  galleryPhotoSchema,
   type GalleryState,
   type GalleryTicket,
   galleryTicketSettingsSchema,
   type GalleryUploadTarget,
 } from '@/entities/gallery/model/schema';
+import { listPhotoFiles } from '@/entities/hero-photo/api/list-photo-files';
+import {
+  createPhotoUploadTargets,
+  deletePhotoFiles,
+} from '@/entities/hero-photo/api/manage-photo-files';
+import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
 import {
   type ActionResult,
   createActionFailure,
@@ -47,6 +54,12 @@ const addArtworksSchema = z.object({
 const updateArtworksSchema = z
   .array(z.object({ id: z.uuid(), text: galleryArtworkTextSchema }))
   .min(1);
+
+const artworkIdsSchema = z.object({ ids: z.array(z.uuid()).min(1) });
+const hallArtworksSchema = artworkIdsSchema.extend({ hallId: z.enum(GALLERY_HALL_IDS) });
+
+const MAX_PHOTOS = 1000;
+const photoPathsSchema = z.object({ filePaths: z.array(z.string().min(1)).min(1) });
 
 type GalleryActionResult = Promise<ActionResult<GalleryState>>;
 
@@ -189,24 +202,131 @@ export const updateArtworks = async (input: unknown): GalleryActionResult =>
   });
 
 /**
- * 작품을 전시 목록에서 먼저 빼고 이미지 파일을 지웁니다.
- * 코드의 범위가 빈 배열이 되어도 `null`로 바꾸지 않습니다. `null`은 관 전체를 뜻합니다.
+ * 코드의 허용 목록에서 작품을 뺍니다.
+ * 빈 배열이 되어도 `null`로 바꾸지 않습니다. `null`은 관 전체를 뜻합니다.
  */
-export const deleteArtwork = async (input: unknown): GalleryActionResult =>
-  runGalleryAction(idSchema, input, async ({ id }) => {
+const dropFromGrants = (
+  tickets: GalleryTicket[],
+  ids: ReadonlySet<string>,
+  keepHallId?: GalleryHallId,
+): GalleryTicket[] =>
+  tickets.map(ticket => ({
+    ...ticket,
+    grants: ticket.grants.map(grant =>
+      grant.artworkIds === null || grant.hallId === keepHallId
+        ? grant
+        : { ...grant, artworkIds: grant.artworkIds.filter(id => !ids.has(id)) },
+    ),
+  }));
+
+/**
+ * 관 안의 전시 순서를 바꿉니다.
+ * 다른 화면에서 그사이 추가된 작품은 요청에 없으므로 뒤에 그대로 둡니다.
+ */
+export const reorderArtworks = async (input: unknown): GalleryActionResult =>
+  runGalleryAction(hallArtworksSchema, input, ({ hallId, ids }) =>
+    updateGalleryState(state => {
+      const orderById = new Map(ids.map((id, index) => [id, index]));
+      const ordered = state.artworks
+        .filter(artwork => artwork.hallId === hallId)
+        .sort(
+          (left, right) =>
+            (orderById.get(left.id) ?? ids.length) - (orderById.get(right.id) ?? ids.length),
+        );
+
+      return {
+        ...state,
+        artworks: [...state.artworks.filter(artwork => artwork.hallId !== hallId), ...ordered],
+      };
+    }),
+  );
+
+/**
+ * 작품을 다른 관의 맨 뒤로 옮깁니다.
+ * 이전 관을 허용한 코드에서는 빠집니다. 새 관에서 볼 수 있는지는 새 관의 권한이 정합니다.
+ */
+export const moveArtworks = async (input: unknown): GalleryActionResult =>
+  runGalleryAction(hallArtworksSchema, input, ({ hallId, ids }) =>
+    updateGalleryState(state => {
+      const idSet = new Set(ids);
+
+      return {
+        ...state,
+        artworks: [
+          ...state.artworks.filter(({ id }) => !idSet.has(id)),
+          ...state.artworks
+            .filter(({ id }) => idSet.has(id))
+            .map(artwork => ({ ...artwork, hallId })),
+        ],
+        tickets: dropFromGrants(state.tickets, idSet, hallId),
+      };
+    }),
+  );
+
+/**
+ * 작품을 전시 목록에서 먼저 빼고 이미지 파일을 지웁니다.
+ * 목록에서 빠지면 아무도 볼 수 없으므로, 파일을 지우지 못해도 삭제는 성공으로 봅니다.
+ */
+export const deleteArtworks = async (input: unknown): GalleryActionResult =>
+  runGalleryAction(artworkIdsSchema, input, async ({ ids }) => {
+    const idSet = new Set(ids);
     const nextState = await updateGalleryState(state => ({
       ...state,
-      artworks: state.artworks.filter(artwork => artwork.id !== id),
-      tickets: state.tickets.map(ticket => ({
-        ...ticket,
-        grants: ticket.grants.map(grant => ({
-          ...grant,
-          artworkIds: grant.artworkIds?.filter(artworkId => artworkId !== id) ?? null,
-        })),
-      })),
+      artworks: state.artworks.filter(({ id }) => !idSet.has(id)),
+      tickets: dropFromGrants(state.tickets, idSet),
     }));
 
-    await removeGalleryArtworkFiles(id);
+    try {
+      await removeGalleryArtworkFiles(ids);
+    } catch (error) {
+      console.error('[gallery] 작품 파일을 지우지 못했습니다.', error);
+    }
 
     return nextState;
+  });
+
+/**
+ * 사진의 설명, 순서, 메인 여부를 통째로 저장합니다. 순서가 배열에 담겨 있어 나눠 저장하지 않습니다.
+ * 다른 화면에서 그사이 저장한 사진은 요청에 없으므로 뒤에 그대로 둡니다.
+ */
+export const savePhotos = async (input: unknown): GalleryActionResult =>
+  runGalleryAction(z.array(galleryPhotoSchema).max(MAX_PHOTOS), input, photos =>
+    updateGalleryState(state => {
+      const filePaths = new Set(photos.map(({ filePath }) => filePath));
+
+      return {
+        ...state,
+        photos: [...photos, ...state.photos.filter(({ filePath }) => !filePaths.has(filePath))],
+      };
+    }),
+  );
+
+/** 사진을 공개 저장소에 바로 올릴 주소를 만듭니다. */
+export const requestPhotoUploads = async (
+  count: unknown,
+): Promise<ActionResult<GalleryUploadTarget[]>> =>
+  runAdminAction(uploadCountSchema, count, async validCount =>
+    (await createPhotoUploadTargets(validCount)).map(slot => ({
+      full: slot,
+      id: slot.path,
+      wall: slot,
+    })),
+  );
+
+/** 저장소의 사진 목록을 다시 읽습니다. */
+export const loadPhotos = async (): Promise<ActionResult<PhotoFileItem[]>> =>
+  runAdminAction(z.undefined(), undefined, () => listPhotoFiles());
+
+/**
+ * 사진 파일을 먼저 지우고 설명을 지웁니다.
+ * 파일이 남으면 설명이 없는 사진으로 다시 나타나므로, 파일을 지우지 못하면 실패로 봅니다.
+ */
+export const deletePhotos = async (input: unknown): GalleryActionResult =>
+  runGalleryAction(photoPathsSchema, input, async ({ filePaths }) => {
+    await deletePhotoFiles(filePaths);
+
+    return updateGalleryState(state => ({
+      ...state,
+      photos: state.photos.filter(({ filePath }) => !filePaths.includes(filePath)),
+    }));
   });

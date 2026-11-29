@@ -1,0 +1,349 @@
+'use client';
+
+import React, { type FormEvent, useRef, useState } from 'react';
+import { css, cva } from 'styled-system/css';
+
+import { isTicketExpired } from '@/entities/gallery/lib/ticket-expiry';
+import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
+import {
+  buildGalleryImageUrl,
+  type GalleryState,
+  type GalleryTicketSettings,
+} from '@/entities/gallery/model/schema';
+import { WORK_HALL_LABELS } from '@/features/manage-gallery/model/works';
+import { Button } from '@/shared/ui/button/button';
+import { CheckIcon } from '@/shared/ui/icons/app-icons';
+import { Input } from '@/shared/ui/input/input';
+import { Modal } from '@/shared/ui/modal/modal';
+import { listGrantedArtworks } from '@/widgets/admin-gallery/model/describe-ticket';
+import { ExpiryField, type ExpiryValue } from '@/widgets/admin-gallery/ui/expiry-field';
+import { fieldClass, fieldLabelClass, hintClass } from '@/widgets/admin-gallery/ui/field-styles';
+import { LockSwitch } from '@/widgets/admin-gallery/ui/lock-switch';
+import { WorkImage } from '@/widgets/admin-gallery/ui/work-image';
+
+type TicketModalProps = {
+  initialSettings: GalleryTicketSettings;
+  isNew: boolean;
+  isPending: boolean;
+  onClose: () => void;
+  onSubmit: (settings: GalleryTicketSettings) => void;
+  state: GalleryState;
+};
+
+/**
+ * 새 코드를 만들거나 코드의 범위와 기한을 고치는 창입니다.
+ */
+export const TicketModal = ({
+  initialSettings,
+  isNew,
+  isPending,
+  onClose,
+  onSubmit,
+  state,
+}: TicketModalProps) => {
+  const [label, setLabel] = useState(initialSettings.label);
+  const [expiry, setExpiry] = useState<ExpiryValue>(() => ({
+    expiresOn: initialSettings.expiresOn,
+    expiresTime: initialSettings.expiresTime,
+  }));
+  const [grants, setGrants] = useState(() =>
+    initialSettings.grants.filter(({ artworkIds }) => artworkIds?.length !== 0),
+  );
+  const labelRef = useRef<HTMLInputElement | null>(null);
+  const workCount = listGrantedArtworks(grants, state.artworks).length;
+  const isDirty =
+    label !== initialSettings.label ||
+    expiry.expiresOn !== initialSettings.expiresOn ||
+    expiry.expiresTime !== initialSettings.expiresTime ||
+    JSON.stringify(grants) !==
+      JSON.stringify(initialSettings.grants.filter(({ artworkIds }) => artworkIds?.length !== 0));
+
+  /**
+   * 한 관의 범위를 바꿉니다. `undefined`는 닫힘, `null`은 관 전체입니다.
+   */
+  const setGrant = (hallId: GalleryHallId, artworkIds: string[] | null | undefined) =>
+    setGrants(previous => [
+      ...previous.filter(grant => grant.hallId !== hallId),
+      ...(artworkIds === undefined || artworkIds?.length === 0 ? [] : [{ artworkIds, hallId }]),
+    ]);
+
+  /**
+   * 고친 내용이 있으면 한 번 물어본 뒤 닫습니다.
+   */
+  const close = () => {
+    if (isPending) return;
+    if (!isDirty || window.confirm('저장하지 않은 내용이 있어요. 닫을까요?')) onClose();
+  };
+
+  /**
+   * 입력한 설정을 넘깁니다.
+   */
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!isPending) onSubmit({ enabled: initialSettings.enabled, ...expiry, grants, label });
+  };
+
+  return (
+    <Modal
+      ariaLabel={isNew ? '새 코드' : `${initialSettings.label} 코드`}
+      closeAriaLabel="닫기"
+      initialFocusRef={labelRef}
+      isOpen
+      onClose={close}
+    >
+      <form className={formClass} onSubmit={submit}>
+        {/* 저장하는 동안 고친 내용은 저장되지 않으므로, 끝날 때까지 막습니다. */}
+        <fieldset className={fieldsetClass} disabled={isPending}>
+          <div className={settingsClass}>
+            <h2 className={headingClass}>{isNew ? '새 코드' : '코드 수정'}</h2>
+            <label className={fieldClass}>
+              <span className={fieldLabelClass}>받는 사람</span>
+              <Input
+                maxLength={60}
+                onChange={event => setLabel(event.target.value)}
+                ref={labelRef}
+                required
+                value={label}
+              />
+            </label>
+            <ExpiryField onChange={setExpiry} value={expiry} />
+            <div className={submitClass}>
+              {grants.length === 0 ? (
+                <p className={hintClass}>볼 수 있는 작품을 골라주세요</p>
+              ) : null}
+              <Button
+                className={submitButtonClass}
+                disabled={isPending || grants.length === 0 || isTicketExpired(expiry)}
+                tone="primary"
+                type="submit"
+                variant="solid"
+              >
+                {isPending
+                  ? '저장하는 중'
+                  : isNew
+                    ? workCount > 0
+                      ? `${workCount}점이 보이는 코드 만들기`
+                      : '코드 만들기'
+                    : '저장'}
+              </Button>
+            </div>
+          </div>
+          <div className={hallsClass}>
+            {GALLERY_HALL_IDS.map(hallId => {
+              const artworks = state.artworks.filter(artwork => artwork.hallId === hallId);
+              const artworkIds = grants.find(grant => grant.hallId === hallId)?.artworkIds;
+              const openIds = new Set(
+                artworkIds === null ? artworks.map(({ id }) => id) : (artworkIds ?? []),
+              );
+              const isClosed = !state.halls[hallId].enabled;
+
+              return (
+                <section aria-label={WORK_HALL_LABELS[hallId]} className={hallClass} key={hallId}>
+                  <header className={hallHeadClass}>
+                    <b>{WORK_HALL_LABELS[hallId]}</b>
+                    <small className={hintClass}>
+                      {[
+                        artworkIds === null
+                          ? '전체, 새 작품도'
+                          : openIds.size > 0
+                            ? `${openIds.size}점`
+                            : '',
+                        isClosed && artworkIds !== undefined ? '관이 닫혀 있어요' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </small>
+                    <span className={pushClass}>
+                      <LockSwitch
+                        isOpen={artworkIds !== undefined}
+                        label={`${WORK_HALL_LABELS[hallId]} 열기`}
+                        onChange={isOpen => setGrant(hallId, isOpen ? null : undefined)}
+                      />
+                    </span>
+                  </header>
+                  {artworks.length === 0 ? (
+                    <p className={hintClass}>걸린 작품이 없어요</p>
+                  ) : (
+                    <ul className={thumbsClass}>
+                      {artworks.map(({ id, title }, index) => (
+                        <li key={id}>
+                          <button
+                            aria-label={title || `${WORK_HALL_LABELS[hallId]} ${index + 1}`}
+                            aria-pressed={openIds.has(id)}
+                            className={thumbClass({ isOpen: openIds.has(id) })}
+                            onClick={() =>
+                              setGrant(
+                                hallId,
+                                artworks
+                                  .map(artwork => artwork.id)
+                                  .filter(
+                                    candidate => openIds.has(candidate) !== (candidate === id),
+                                  ),
+                              )
+                            }
+                            type="button"
+                          >
+                            <WorkImage
+                              alt=""
+                              className={thumbImageClass}
+                              loading="lazy"
+                              src={buildGalleryImageUrl(id, 'wall')}
+                            />
+                            {openIds.has(id) ? (
+                              <span aria-hidden className={markClass}>
+                                <CheckIcon color="current" size={13} />
+                              </span>
+                            ) : null}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </fieldset>
+      </form>
+    </Modal>
+  );
+};
+
+const formClass = css({
+  display: 'grid',
+  gridTemplateColumns: '[21.25rem minmax(0, 1fr)]',
+  width: '[min(61.25rem, calc(100vw - 2rem))]',
+  height: '[min(38.75rem, calc(100dvh - 2rem))]',
+  background: 'surface',
+  color: 'text',
+  _tabletDown: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '5',
+    pt: '5',
+    height: '[auto]',
+    maxHeight: '[calc(100dvh - 2rem)]',
+    overflowY: 'auto',
+  },
+});
+
+const fieldsetClass = css({ display: 'contents' });
+
+const settingsClass = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '5',
+  p: '7',
+  minHeight: '0',
+  overflowY: 'auto',
+  // 좁은 화면에서는 작품을 고른 뒤 누르도록 버튼을 맨 아래로 내립니다.
+  _tabletDown: { display: 'contents', '& > *': { mx: '5' } },
+});
+
+const headingClass = css({ fontSize: 'xl', fontWeight: 'semibold', letterSpacing: '[-0.02em]' });
+
+const submitClass = css({
+  display: 'grid',
+  gap: '2',
+  mt: 'auto',
+  _tabletDown: {
+    '&&': { mx: '0' },
+    order: '1',
+    position: 'sticky',
+    bottom: '0',
+    zIndex: '1',
+    px: '5',
+    pt: '3',
+    pb: '5',
+    background: 'surface',
+    borderTop: '[1px solid var(--colors-border)]',
+  },
+});
+
+const submitButtonClass = css({ width: 'full', minHeight: '11' });
+
+const hallsClass = css({
+  display: 'grid',
+  alignContent: 'start',
+  gap: '5',
+  minHeight: '0',
+  px: '6',
+  pt: '14',
+  pb: '6',
+  overflowY: 'auto',
+  overscrollBehavior: 'contain',
+  borderLeft: '[1px solid var(--colors-border)]',
+  _tabletDown: {
+    px: '5',
+    pt: '5',
+    pb: '0',
+    overflowY: 'visible',
+    borderLeft: 'none',
+    borderTop: '[1px solid var(--colors-border)]',
+  },
+});
+
+const hallClass = css({ display: 'grid', gap: '2' });
+
+const hallHeadClass = css({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '2.5',
+  minHeight: '11',
+  fontSize: 'sm',
+  '& b': { fontWeight: 'semibold' },
+});
+
+const pushClass = css({ ml: 'auto' });
+
+const thumbsClass = css({
+  display: 'grid',
+  gridTemplateColumns: '[repeat(auto-fill, minmax(4rem, 1fr))]',
+  gap: '2',
+  listStyle: 'none',
+  '& > li': { display: 'flex' },
+});
+
+const thumbClass = cva({
+  base: {
+    position: 'relative',
+    width: 'full',
+    aspectRatio: '[1]',
+    overflow: 'hidden',
+    borderRadius: 'lg',
+    background: 'surfaceMuted',
+    cursor: 'pointer',
+    touchAction: 'manipulation',
+    _focusVisible: { outline: '[2px solid var(--colors-primary)]', outlineOffset: '[2px]' },
+  },
+  variants: {
+    isOpen: {
+      false: {
+        '& img': { opacity: '0.32' },
+        '@media (hover: hover)': { _hover: { '& img': { opacity: '0.6' } } },
+      },
+      true: {},
+    },
+  },
+});
+
+const thumbImageClass = css({
+  width: 'full',
+  height: 'full',
+  objectFit: 'cover',
+  transition: '[opacity 150ms ease]',
+});
+
+const markClass = css({
+  position: 'absolute',
+  right: '1',
+  bottom: '1',
+  width: '5',
+  height: '5',
+  display: 'grid',
+  placeItems: 'center',
+  borderRadius: 'full',
+  background: 'primary',
+  color: 'primaryContrast',
+  '& path': { strokeWidth: '[3]' },
+});

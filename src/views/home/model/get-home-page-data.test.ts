@@ -2,9 +2,12 @@
 
 import { vi } from 'vitest';
 
+import { readGalleryState } from '@/entities/gallery/api/gallery-store';
+import { createEmptyGalleryState } from '@/entities/gallery/lib/create-empty-gallery-state';
 import { listPhotoFiles } from '@/entities/hero-photo/api/list-photo-files';
 import { getHomePageData } from '@/views/home/model/get-home-page-data';
 
+vi.mock('@/entities/gallery/api/gallery-store', () => ({ readGalleryState: vi.fn() }));
 vi.mock('@/entities/hero-photo/api/list-photo-files', () => ({
   listPhotoFiles: vi.fn(),
 }));
@@ -54,5 +57,38 @@ describe('getHomePageData', () => {
 
     expect(data.locale).toBe('ko');
     expect(data.photoItemsPromise).toBeInstanceOf(Promise);
+  });
+
+  const createFile = (filePath: string) => ({
+    createdAt: '',
+    fileName: filePath,
+    filePath,
+    mimeType: 'image/jpeg',
+    publicUrl: `/${filePath}`,
+    size: 1,
+  });
+
+  it('메인에서 내린 사진과 순서가 정해져 있을 때, 홈은 걸어둔 사진만 그 순서로 보여야 한다', async () => {
+    vi.mocked(listPhotoFiles).mockResolvedValue(['a.jpg', 'b.jpg', 'c.jpg'].map(createFile));
+    const text = { description: '', period: '', translations: {} };
+    vi.mocked(readGalleryState).mockResolvedValue({
+      ...createEmptyGalleryState(),
+      photos: [
+        { ...text, filePath: 'c.jpg', onHome: true, title: '한강 노을' },
+        { ...text, filePath: 'a.jpg', onHome: false, title: '' },
+      ],
+    });
+
+    await expect(getHomePageData({ locale: 'ko' }).photoItemsPromise).resolves.toEqual([
+      { alt: '한강 노을', src: '/c.jpg' },
+      { alt: 'b.jpg', src: '/b.jpg' },
+    ]);
+  });
+
+  it('갤러리 설정을 읽지 못할 때, 홈은 사진을 모두 보여야 한다', async () => {
+    vi.mocked(listPhotoFiles).mockResolvedValue(['a.jpg', 'b.jpg'].map(createFile));
+    vi.mocked(readGalleryState).mockResolvedValue(null);
+
+    await expect(getHomePageData({ locale: 'ko' }).photoItemsPromise).resolves.toHaveLength(2);
   });
 });
