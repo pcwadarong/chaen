@@ -1,32 +1,6 @@
-import type { Metadata } from 'next';
-import React from 'react';
+import { redirect } from 'next/navigation';
 
-import { listPhotoFiles } from '@/entities/hero-photo/api/list-photo-files';
-import { buildAdminPath } from '@/features/admin-session';
-import { requireAdmin } from '@/shared/lib/auth/require-admin';
-import { AdminPhotoPage } from '@/views/admin-photo';
-
-export const metadata: Metadata = {
-  robots: {
-    follow: false,
-    index: false,
-  },
-};
-
-/**
- * 관리자 사진 보관함 페이지 엔트리입니다.
- */
-const AdminPhotoRoute = async () => {
-  await requireAdmin();
-
-  const initialItems = await listPhotoFiles();
-
-  return (
-    <AdminPhotoPage
-      initialItems={initialItems}
-      signOutRedirectPath={buildAdminPath({ section: 'login' })}
-    />
-  );
-};
+/** 사진 관리는 갤러리로 합쳐졌습니다. 저장해 둔 예전 주소로 들어와도 같은 자리로 보냅니다. */
+const AdminPhotoRoute = () => redirect('/admin/gallery?hall=photo');
 
 export default AdminPhotoRoute;
