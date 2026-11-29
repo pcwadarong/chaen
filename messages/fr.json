@@ -344,6 +344,7 @@
     "period": "Période",
     "openHalls": "Salles accessibles",
     "addTicket": "Vous avez un autre code ?",
-    "artworkLabel": "Œuvre {index}"
+    "artworkLabel": "Œuvre {index}",
+    "boothSign": "Billets"
   }
 }

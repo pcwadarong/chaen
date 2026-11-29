@@ -307,7 +307,7 @@ const TILE = { floor: 3, wainscot: 0.36, wall: 5 } as const;
 /**
  * 방이 길어져도 무늬가 늘어나지 않도록 실제 크기에 맞춰 반복하는 면입니다.
  */
-const TiledPlane = ({
+export const TiledPlane = ({
   height,
   map,
   position,

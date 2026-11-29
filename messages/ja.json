@@ -344,6 +344,7 @@
     "period": "期間",
     "openHalls": "入場できる展示館",
     "addTicket": "他のコードをお持ちですか？",
-    "artworkLabel": "作品 {index}"
+    "artworkLabel": "作品 {index}",
+    "boothSign": "券売所"
   }
 }

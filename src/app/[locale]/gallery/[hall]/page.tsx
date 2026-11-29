@@ -38,7 +38,11 @@ const GalleryHallRoute = async ({ params, searchParams }: GalleryHallRouteProps)
 
   const pageData = await getGalleryHallPageData(hallId, locale);
   // redirect()는 loading.tsx 뒤에서 1초 뒤 새로고침으로 바뀌어, 입력 중이던 코드를 지웁니다.
-  if (!pageData) return <GalleryLobbyPage {...await getGalleryLobbyPageData(locale)} />;
+  if (!pageData) {
+    return (
+      <GalleryLobbyPage {...await getGalleryLobbyPageData(locale)} isReading={reading === '1'} />
+    );
+  }
 
   return <GalleryHallPage {...pageData} hallId={hallId} isReading={reading === '1'} />;
 };
