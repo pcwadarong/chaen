@@ -1,0 +1,78 @@
+import { z } from 'zod';
+
+import { GALLERY_HALL_IDS } from '@/entities/gallery/model/halls';
+
+/** 관리자가 입력하는 작품 설명 필드의 길이 제한입니다. */
+export const galleryArtworkTextSchema = z.object({
+  category: z.string().trim().max(60),
+  client: z.string().trim().max(100),
+  description: z.string().trim().max(2000),
+  medium: z.string().trim().max(100),
+  period: z.string().trim().max(100),
+  title: z.string().trim().min(1, '작품 이름을 입력해주세요.').max(120),
+});
+
+export const galleryArtworkSchema = galleryArtworkTextSchema.extend({
+  contentType: z.enum(['image/jpeg', 'image/webp']),
+  createdAt: z.string(),
+  hallId: z.enum(GALLERY_HALL_IDS),
+  height: z.number().int().positive(),
+  id: z.uuid(),
+  width: z.number().int().positive(),
+});
+
+/** `artworkIds`가 `null`이면 그 관의 모든 작품, 배열이면 적힌 작품만 볼 수 있습니다. */
+const galleryGrantSchema = z.object({
+  artworkIds: z.array(z.uuid()).nullable(),
+  hallId: z.enum(GALLERY_HALL_IDS),
+});
+
+/** 관리자가 입력하는 코드 설정입니다. 만료일은 한국 날짜이고 그날 끝까지 유효합니다. */
+export const galleryTicketSettingsSchema = z.object({
+  enabled: z.boolean(),
+  expiresOn: z.iso.date('만료일을 다시 확인해주세요.').nullable(),
+  grants: z.array(galleryGrantSchema).min(1, '볼 수 있는 관을 하나 이상 골라주세요.'),
+  label: z.string().trim().min(1, '코드 이름을 입력해주세요.').max(60),
+});
+
+const galleryTicketSchema = galleryTicketSettingsSchema.extend({
+  code: z.string().min(10),
+  id: z.uuid(),
+  passSecret: z.string().min(32),
+});
+
+const galleryHallStateSchema = z.object({ enabled: z.boolean() });
+
+export const galleryStateSchema = z.object({
+  artworks: z.array(galleryArtworkSchema),
+  halls: z.object({
+    commission: galleryHallStateSchema,
+    illustration: galleryHallStateSchema,
+    portfolio: galleryHallStateSchema,
+  }),
+  tickets: z.array(galleryTicketSchema),
+  version: z.literal(1),
+});
+
+export type GalleryArtworkText = z.infer<typeof galleryArtworkTextSchema>;
+export type GalleryArtwork = z.infer<typeof galleryArtworkSchema>;
+export type GalleryTicketSettings = z.infer<typeof galleryTicketSettingsSchema>;
+export type GalleryTicket = z.infer<typeof galleryTicketSchema>;
+export type GalleryState = z.infer<typeof galleryStateSchema>;
+
+/** 방문자 브라우저로 내려가도 되는 작품 정보입니다. */
+export type GalleryRoomItem = GalleryArtworkText & {
+  aspect: number;
+  fullSrc: string;
+  id: string;
+  wallSrc: string;
+};
+
+/** 작품 이미지 크기입니다. `wall`은 3D 벽, `full`은 감상 화면에서 씁니다. */
+export type GalleryImageSize = 'full' | 'wall';
+
+/**
+ * 입장 권한을 다시 확인하는 작품 이미지 경로를 만듭니다.
+ */
+export const buildGalleryImageUrl = (artworkId: string, size: GalleryImageSize) =>
+  `/api/gallery/images/${artworkId}?size=${size}`;

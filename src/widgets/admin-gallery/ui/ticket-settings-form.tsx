@@ -1,0 +1,157 @@
+'use client';
+
+import React, { useState } from 'react';
+import { css } from 'styled-system/css';
+
+import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
+import type { GalleryArtwork, GalleryTicketSettings } from '@/entities/gallery/model/schema';
+import { Button } from '@/shared/ui/button/button';
+import { Input } from '@/shared/ui/input/input';
+import { GALLERY_HALL_LABELS } from '@/widgets/admin-gallery/model/hall-labels';
+
+type TicketSettingsFormProps = {
+  artworks: GalleryArtwork[];
+  initialSettings: GalleryTicketSettings;
+  isPending: boolean;
+  onSubmit: (settings: GalleryTicketSettings) => void;
+  submitLabel: string;
+};
+
+/**
+ * 코드의 이름, 만료일, 볼 수 있는 관과 작품을 정하는 폼입니다.
+ */
+export const TicketSettingsForm = ({
+  artworks,
+  initialSettings,
+  isPending,
+  onSubmit,
+  submitLabel,
+}: TicketSettingsFormProps) => {
+  const [settings, setSettings] = useState(initialSettings);
+
+  /**
+   * 관 하나의 범위를 바꿉니다. `undefined`는 볼 수 없음, `null`은 관 전체입니다.
+   */
+  const setGrant = (hallId: GalleryHallId, artworkIds: string[] | null | undefined) =>
+    setSettings(previous => ({
+      ...previous,
+      grants: [
+        ...previous.grants.filter(grant => grant.hallId !== hallId),
+        ...(artworkIds === undefined ? [] : [{ artworkIds, hallId }]),
+      ],
+    }));
+
+  return (
+    <form
+      className={formClass}
+      onSubmit={event => {
+        event.preventDefault();
+        onSubmit(settings);
+      }}
+    >
+      <label className={fieldClass}>
+        이름 (나만 보여요)
+        <Input
+          maxLength={60}
+          onChange={event => setSettings({ ...settings, label: event.target.value })}
+          placeholder="예: 커미션 문의 A님"
+          required
+          value={settings.label}
+        />
+      </label>
+      <label className={fieldClass}>
+        만료일 (그날 밤까지, 비우면 무기한)
+        <Input
+          onChange={event => setSettings({ ...settings, expiresOn: event.target.value || null })}
+          type="date"
+          value={settings.expiresOn ?? ''}
+        />
+      </label>
+      {GALLERY_HALL_IDS.map(hallId => {
+        const grant = settings.grants.find(candidate => candidate.hallId === hallId);
+        const hallArtworks = artworks.filter(artwork => artwork.hallId === hallId);
+        const selectedIds = grant?.artworkIds;
+
+        return (
+          <fieldset className={fieldsetClass} key={hallId}>
+            <legend className={legendClass}>{GALLERY_HALL_LABELS[hallId]}</legend>
+            <div className={choicesClass}>
+              <label>
+                <input
+                  checked={!grant}
+                  name={`grant-${hallId}`}
+                  onChange={() => setGrant(hallId, undefined)}
+                  type="radio"
+                />{' '}
+                볼 수 없음
+              </label>
+              <label>
+                <input
+                  checked={grant?.artworkIds === null}
+                  name={`grant-${hallId}`}
+                  onChange={() => setGrant(hallId, null)}
+                  type="radio"
+                />{' '}
+                전체 (앞으로 올릴 작품 포함)
+              </label>
+              <label>
+                <input
+                  checked={Array.isArray(selectedIds)}
+                  name={`grant-${hallId}`}
+                  onChange={() => setGrant(hallId, [])}
+                  type="radio"
+                />{' '}
+                고른 작품만
+              </label>
+            </div>
+            {selectedIds ? (
+              <div className={choicesClass}>
+                {hallArtworks.length === 0 ? <p>아직 올린 작품이 없어요.</p> : null}
+                {hallArtworks.map(({ id, title }) => (
+                  <label key={id}>
+                    <input
+                      checked={selectedIds.includes(id)}
+                      onChange={event =>
+                        setGrant(
+                          hallId,
+                          event.target.checked
+                            ? [...selectedIds, id]
+                            : selectedIds.filter(selectedId => selectedId !== id),
+                        )
+                      }
+                      type="checkbox"
+                    />{' '}
+                    {title}
+                  </label>
+                ))}
+              </div>
+            ) : null}
+          </fieldset>
+        );
+      })}
+      <Button className={submitClass} disabled={isPending} tone="primary" type="submit">
+        {submitLabel}
+      </Button>
+    </form>
+  );
+};
+
+const formClass = css({ display: 'grid', gap: '4', mt: '3' });
+
+const fieldClass = css({ display: 'grid', gap: '1', fontSize: 'sm', maxWidth: 'md' });
+
+const fieldsetClass = css({
+  display: 'grid',
+  gap: '2',
+  p: '3',
+  borderWidth: '1px',
+  borderStyle: 'solid',
+  borderColor: 'border',
+  borderRadius: 'lg',
+});
+
+const legendClass = css({ px: '1', fontWeight: 'semibold' });
+
+const choicesClass = css({ display: 'flex', flexWrap: 'wrap', columnGap: '4', rowGap: '2' });
+
+const submitClass = css({ justifySelf: 'start' });

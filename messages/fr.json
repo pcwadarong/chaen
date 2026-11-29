@@ -323,5 +323,43 @@
       "light": "Clair",
       "system": "Système"
     }
+  },
+  "Gallery": {
+    "lobbyTitle": "Galerie",
+    "lobbyDescription": "Saisissez le code reçu pour ouvrir vos salles d’exposition.",
+    "halls": {
+      "portfolio": {
+        "name": "Bureau",
+        "description": "Mes réalisations professionnelles."
+      },
+      "illustration": {
+        "name": "Salle d’illustration",
+        "description": "Des dessins faits pour le plaisir."
+      },
+      "commission": {
+        "name": "Salle personnages et commandes",
+        "description": "Personnages, romans web et commandes."
+      }
+    },
+    "ticketLabel": "Code d’entrée",
+    "ticketSubmit": "Entrer",
+    "ticketInvalid": "Vérifiez le code. Les codes expirés ne fonctionnent plus.",
+    "ticketLimited": "Trop de tentatives. Réessayez dans 10 minutes.",
+    "backToLobby": "Retour au hall",
+    "showReading": "Version texte",
+    "showRoom": "Version 3D",
+    "empty": "Aucune œuvre exposée pour le moment.",
+    "roomHint": "Choisissez un cadre ou appuyez sur Suivant. Glissez pour tourner la tête.",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "viewArtwork": "Voir l’œuvre",
+    "closeArtwork": "Fermer l’œuvre",
+    "artworkNavigation": "Navigation entre les œuvres",
+    "period": "Période",
+    "category": "Catégorie",
+    "medium": "Technique",
+    "client": "Client / titre",
+    "openHalls": "Salles accessibles",
+    "addTicket": "Vous avez un autre code ?"
   }
 }
