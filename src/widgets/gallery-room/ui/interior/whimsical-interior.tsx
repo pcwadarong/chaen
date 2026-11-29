@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useMemo } from 'react';
-import { DoubleSide } from 'three';
+import React, { useEffect, useMemo } from 'react';
+import { AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute } from 'three';
 
 import {
   GALLERY_ROOM,
@@ -21,6 +21,7 @@ import {
   ContactShadow,
   createBookRow,
   InstancedBoxes,
+  KeyLight,
   LightPatch,
   RoomSurfaces,
   useArchGeometry,
@@ -43,6 +44,48 @@ const drawWainscot = createWainscotDraw('#f5f1e4', '#b5ab92');
 const WINDOW = { height: 3.1, width: 2.3, y: 1.08 } as const;
 const SIDE_FURNITURE_GAP = 4.1;
 const SHELF = { depth: 0.36, rows: 5, rowHeight: 0.54, width: 2.5 } as const;
+
+/**
+ * 창에서 바닥으로 비스듬히 드는 빛줄기입니다. 바닥에 가까울수록 옅어집니다.
+ */
+const SunShaft = ({ z }: { z: number }) => {
+  const x = -GALLERY_ROOM.halfWidth + 0.1;
+  const geometry = useMemo(() => {
+    const shaft = new BufferGeometry();
+    const bright = [1, 0.9, 0.66];
+    const faint = [0.12, 0.1, 0.07];
+
+    shaft.setAttribute(
+      'position',
+      new Float32BufferAttribute(
+        [x, 4, 0, x, WINDOW.y, 0, x + 1.7, 0.04, 0.35, x + 4.3, 0.04, 0.35],
+        3,
+      ),
+    );
+    shaft.setAttribute(
+      'color',
+      new Float32BufferAttribute([...bright, ...bright, ...faint, ...faint], 3),
+    );
+    shaft.setIndex([0, 1, 2, 0, 2, 3]);
+
+    return shaft;
+  }, [x]);
+
+  useEffect(() => () => geometry.dispose(), [geometry]);
+
+  return [-0.8, -0.25, 0.3, 0.85].map(offset => (
+    <mesh geometry={geometry} key={offset} position={[0, 0, z + offset]} raycast={() => null}>
+      <meshBasicMaterial
+        blending={AdditiveBlending}
+        depthWrite={false}
+        opacity={0.05}
+        side={DoubleSide}
+        transparent
+        vertexColors
+      />
+    </mesh>
+  ));
+};
 
 /**
  * 햇빛이 드는 아치창과 창가 자리입니다.
@@ -98,6 +141,7 @@ const ArchedWindow = ({ z }: { z: number }) => {
           rotation={[0, 0, 0.24]}
         />
       </group>
+      <SunShaft z={z} />
       <ContactShadow opacity={0.26} position={[-halfWidth + 0.45, z]} size={[1.6, 3.5]} />
       <LightPatch
         color="#ffe9b0"
@@ -171,7 +215,7 @@ const Bookcase = ({ z }: { z: number }) => {
             </mesh>
           </group>
         ))}
-        <mesh position={[0.75, height + 0.24, 0]}>
+        <mesh castShadow position={[0.75, height + 0.24, 0]}>
           <sphereGeometry args={[0.2, 24, 16]} />
           <meshLambertMaterial color="#6fb3c9" />
         </mesh>
@@ -201,11 +245,11 @@ const ReadingTable = ({ z }: { z: number }) => {
         <meshLambertMaterial color={COLORS.white} />
       </mesh>
       <ContactShadow opacity={0.3} position={[0, z]} size={[2.2, 2.2]} />
-      <mesh position={[0, 0.46, z]}>
+      <mesh castShadow position={[0, 0.46, z]}>
         <cylinderGeometry args={[0.68, 0.66, 0.07, 40]} />
         <meshLambertMaterial color={COLORS.wood} />
       </mesh>
-      <mesh position={[0, 0.22, z]}>
+      <mesh castShadow position={[0, 0.22, z]}>
         <cylinderGeometry args={[0.09, 0.16, 0.44, 20]} />
         <meshLambertMaterial color={COLORS.woodDark} />
       </mesh>
@@ -218,7 +262,7 @@ const ReadingTable = ({ z }: { z: number }) => {
         [1.1, -0.1, COLORS.leaf],
       ].map(([x, dz, color]) => (
         <group key={color} position={[Number(x), 0, z + Number(dz)]}>
-          <mesh position={[0, 0.3, 0]}>
+          <mesh castShadow position={[0, 0.3, 0]}>
             <cylinderGeometry args={[0.24, 0.24, 0.09, 28]} />
             <meshLambertMaterial color={color as string} />
           </mesh>
@@ -318,12 +362,13 @@ export const WhimsicalInterior = ({ depth, hasSideFrames }: GalleryInteriorProps
 
   return (
     <>
-      <hemisphereLight args={['#ffffff', '#fbeed8', 2.75]} />
-      <directionalLight color="#fff1cf" intensity={0.6} position={[-6, 5, 2]} />
+      <hemisphereLight args={['#ffffff', '#fff3df', 2.45]} />
+      <KeyLight color="#ffedc4" depth={depth} intensity={1.15} offset={[-5.5, 8, 3]} />
       <RoomSurfaces
         baseColor="#e9e2cf"
         ceilingColor="#f7f5ec"
         depth={depth}
+        edgeShade={0.16}
         floor={floor}
         railColor={COLORS.white}
         wainscot={wainscot}
@@ -333,6 +378,7 @@ export const WhimsicalInterior = ({ depth, hasSideFrames }: GalleryInteriorProps
       {Array.from({ length: beamCount }, (_, index) => (
         <Box
           args={[halfWidth * 2, 0.22, 0.2]}
+          castShadow={false}
           color={COLORS.wood}
           key={index}
           position={[0, height - 0.11, frontZ - ((index + 0.5) * length) / beamCount]}

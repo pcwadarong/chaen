@@ -412,3 +412,16 @@ export const drawSunPatch: Draw = (context, width, height) => {
     }
   }
 };
+
+/** 아래로 갈수록 짙어지는 음영입니다. */
+export const drawEdgeShade: Draw = (context, width, height) => {
+  const gradient = context.createLinearGradient(0, 0, 0, height);
+
+  for (let step = 0; step <= 8; step += 1) {
+    const ratio = step / 8;
+    const level = Math.round(255 * ratio ** 2.2);
+    gradient.addColorStop(ratio, `rgb(${level}, ${level}, ${level})`);
+  }
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, width, height);
+};

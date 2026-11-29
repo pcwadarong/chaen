@@ -11,6 +11,7 @@ import {
 import {
   Box,
   ContactShadow,
+  KeyLight,
   RoomSurfaces,
 } from '@/widgets/gallery-room/ui/interior/interior-parts';
 
@@ -26,12 +27,13 @@ export const PortfolioInterior = ({ depth }: GalleryInteriorProps) => {
 
   return (
     <>
-      <hemisphereLight args={['#ffffff', '#efe6dc', 2.7]} />
-      <directionalLight intensity={0.9} position={[-5, 5, 3]} />
+      <hemisphereLight args={['#ffffff', '#e6dccf', 2.2]} />
+      <KeyLight color="#ffffff" depth={depth} intensity={1.1} offset={[-4, 8, 4]} />
       <RoomSurfaces
         baseColor="#2f3b48"
         ceilingColor="#f4f7fa"
         depth={depth}
+        edgeShade={0.2}
         floor={floor}
         railColor="#eef2f5"
         wainscot={null}

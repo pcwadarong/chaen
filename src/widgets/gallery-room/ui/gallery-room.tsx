@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
@@ -14,6 +14,7 @@ import { Button } from '@/shared/ui/button/button';
 import { createGalleryRoomLayout } from '@/widgets/gallery-room/model/gallery-room-layout';
 import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
 import { GalleryReadingList } from '@/widgets/gallery-room/ui/gallery-reading-list';
+import type { FrameRect, MeasureFrame } from '@/widgets/gallery-room/ui/gallery-room-canvas';
 
 const GalleryRoomCanvas = dynamic(
   () =>
@@ -45,6 +46,57 @@ export const GalleryRoom = ({
   const layout = useMemo(() => createGalleryRoomLayout(items), [items]);
   const activeItem = items[activeIndex];
 
+  const measureFrameRef = useRef<MeasureFrame | null>(null);
+  const openOnArriveRef = useRef<number | null>(null);
+  const [originRect, setOriginRect] = useState<FrameRect | null>(null);
+
+  /**
+   * 화면에 보이는 액자 자리에서부터 감상 화면을 엽니다.
+   */
+  const openArtwork = useCallback((index: number) => {
+    openOnArriveRef.current = null;
+    setOriginRect(measureFrameRef.current?.(index) ?? null);
+    setIsArtworkOpen(true);
+  }, []);
+
+  /**
+   * 액자를 고르면 그 앞으로 걸어간 뒤 감상 화면을 엽니다. 이미 앞에 있으면 바로 엽니다.
+   */
+  const handleSelect = (index: number) => {
+    if (index === activeIndex) return openArtwork(index);
+
+    openOnArriveRef.current = index;
+    setActiveIndex(index);
+  };
+
+  /**
+   * 이웃한 작품으로 한 칸 이동합니다. 첫 작품 앞은 입구이고, 감상 중에는 작품 안에서만 움직입니다.
+   */
+  const handleMove = useCallback(
+    (step: -1 | 1) => {
+      const firstIndex = isArtworkOpen ? 0 : OVERVIEW_INDEX;
+
+      openOnArriveRef.current = null;
+      setActiveIndex(index => Math.min(items.length - 1, Math.max(firstIndex, index + step)));
+    },
+    [isArtworkOpen, items.length],
+  );
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.target instanceof Element && event.target.closest('input, textarea, select'))
+        return;
+
+      if (event.key === 'ArrowLeft') handleMove(-1);
+      if (event.key === 'ArrowRight') handleMove(1);
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleMove]);
+
   if (isWebglAvailable === false) {
     return (
       <div className={fallbackClass}>
@@ -53,20 +105,6 @@ export const GalleryRoom = ({
     );
   }
 
-  /**
-   * 액자를 고르면 그 앞으로 이동하면서 감상 화면을 엽니다.
-   */
-  const handleSelect = (index: number) => {
-    setActiveIndex(index);
-    setIsArtworkOpen(true);
-  };
-
-  /**
-   * 이웃한 작품으로 한 칸 이동합니다. 첫 작품 앞은 입구입니다.
-   */
-  const handleMove = (step: -1 | 1) =>
-    setActiveIndex(index => Math.min(items.length - 1, Math.max(OVERVIEW_INDEX, index + step)));
-
   return (
     <section aria-label={name} className={roomClass}>
       {isWebglAvailable ? (
@@ -74,7 +112,12 @@ export const GalleryRoom = ({
           activeIndex={activeIndex}
           hallId={hallId}
           layout={layout}
+          measureFrameRef={measureFrameRef}
+          onArrive={index => {
+            if (openOnArriveRef.current === index) openArtwork(index);
+          }}
           onSelect={handleSelect}
+          onSwipe={handleMove}
           reducedMotion={reducedMotion}
         />
       ) : (
@@ -101,7 +144,7 @@ export const GalleryRoom = ({
             </Button>
             <Button
               disabled={!activeItem}
-              onClick={() => setIsArtworkOpen(true)}
+              onClick={() => openArtwork(activeIndex)}
               size="sm"
               tone="black"
             >
@@ -123,6 +166,7 @@ export const GalleryRoom = ({
         items={items}
         onClose={() => setIsArtworkOpen(false)}
         onMove={handleMove}
+        originRect={reducedMotion ? null : originRect}
       />
     </section>
   );

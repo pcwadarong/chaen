@@ -3,7 +3,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   AdditiveBlending,
+  BoxGeometry,
   Color,
+  type DirectionalLight,
   DoubleSide,
   type InstancedMesh,
   Object3D,
@@ -12,28 +14,110 @@ import {
   ShapeGeometry,
   type Texture,
 } from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 import { GALLERY_ROOM } from '@/widgets/gallery-room/model/gallery-room-layout';
-import { drawContactShadow, useCanvasTexture } from '@/widgets/gallery-room/model/room-textures';
+import {
+  drawContactShadow,
+  drawEdgeShade,
+  useCanvasTexture,
+} from '@/widgets/gallery-room/model/room-textures';
 
 type Vector3Tuple = [number, number, number];
 
 type BoxProps = {
   args: Vector3Tuple;
+  /** 천장 구조물은 벽을 가로지르는 그림자를 만들어 끕니다. */
+  castShadow?: boolean;
   color: string;
   position: Vector3Tuple;
   rotation?: Vector3Tuple;
 };
 
+const CORNER_RADIUS = 0.035;
+const MIN_ROUNDED_THICKNESS = 0.04;
+
 /**
- * 가구를 이루는 단색 상자입니다.
+ * 가구를 이루는 단색 상자입니다. 모서리를 둥글려 빛이 걸리게 합니다.
  */
-export const Box = ({ args, color, position, rotation }: BoxProps) => (
-  <mesh position={position} rotation={rotation}>
-    <boxGeometry args={args} />
-    <meshLambertMaterial color={color} />
-  </mesh>
-);
+export const Box = ({
+  args: [width, height, depth],
+  castShadow = true,
+  color,
+  position,
+  rotation,
+}: BoxProps) => {
+  const geometry = useMemo(() => {
+    const thickness = Math.min(width, height, depth);
+
+    return thickness < MIN_ROUNDED_THICKNESS
+      ? new BoxGeometry(width, height, depth)
+      : new RoundedBoxGeometry(width, height, depth, 2, Math.min(CORNER_RADIUS, thickness / 2.4));
+  }, [depth, height, width]);
+
+  useEffect(() => () => geometry.dispose(), [geometry]);
+
+  return (
+    <mesh
+      castShadow={castShadow}
+      geometry={geometry}
+      position={position}
+      receiveShadow
+      rotation={rotation}
+    >
+      <meshLambertMaterial color={color} />
+    </mesh>
+  );
+};
+
+/**
+ * 가구의 그림자를 만드는 주 조명입니다.
+ * 가구는 움직이지 않으므로 그림자를 한 번만 그려 매 프레임 비용을 없앱니다.
+ */
+export const KeyLight = ({
+  color,
+  depth,
+  intensity,
+  offset,
+}: {
+  color: string;
+  depth: number;
+  intensity: number;
+  offset: Vector3Tuple;
+}) => {
+  const lightRef = useRef<DirectionalLight>(null);
+  const centerZ = -depth + 5;
+
+  useLayoutEffect(() => {
+    const light = lightRef.current;
+    if (!light) return;
+
+    light.target.position.set(0, 0, centerZ);
+    light.target.updateMatrixWorld();
+    light.shadow.autoUpdate = false;
+    light.shadow.needsUpdate = true;
+  }, [centerZ]);
+
+  return (
+    <directionalLight
+      castShadow
+      color={color}
+      intensity={intensity}
+      position={[offset[0], offset[1], centerZ + offset[2]]}
+      ref={lightRef}
+      shadow-bias={-0.0006}
+      shadow-camera-bottom={-9}
+      shadow-camera-far={26}
+      shadow-camera-left={-10}
+      shadow-camera-near={1}
+      shadow-camera-right={10}
+      shadow-camera-top={9}
+      shadow-mapSize={[1536, 1536]}
+      shadow-normalBias={0.03}
+      shadow-radius={5}
+    />
+  );
+};
 
 type PictureProps = {
   position: Vector3Tuple;
@@ -135,7 +219,13 @@ export const InstancedBoxes = ({ items }: { items: readonly BoxInstance[] }) => 
   }, [items]);
 
   return (
-    <instancedMesh args={[undefined, undefined, items.length]} key={items.length} ref={meshRef}>
+    <instancedMesh
+      args={[undefined, undefined, items.length]}
+      castShadow
+      key={items.length}
+      receiveShadow
+      ref={meshRef}
+    >
       <boxGeometry />
       <meshLambertMaterial />
     </instancedMesh>
@@ -251,16 +341,39 @@ const TiledPlane = ({
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   return (
-    <mesh geometry={geometry} position={position} rotation={rotation}>
+    <mesh geometry={geometry} position={position} receiveShadow rotation={rotation}>
       <meshLambertMaterial map={map} />
     </mesh>
   );
 };
 
+/**
+ * 면과 면이 만나는 자리의 음영입니다. 아래쪽 가장자리가 가장 어둡습니다.
+ */
+const EdgeShade = ({
+  opacity,
+  position,
+  rotation,
+  size,
+  texture,
+}: PictureProps & { opacity: number }) => (
+  <mesh position={position} raycast={() => null} rotation={rotation}>
+    <planeGeometry args={size} />
+    <meshBasicMaterial
+      alphaMap={texture}
+      color="#1c1420"
+      depthWrite={false}
+      opacity={opacity}
+      transparent
+    />
+  </mesh>
+);
+
 type RoomSurfacesProps = {
   baseColor: string;
   ceilingColor: string;
   depth: number;
+  edgeShade: number;
   floor: Texture;
   railColor: string;
   wainscot: Texture | null;
@@ -275,6 +388,7 @@ export const RoomSurfaces = ({
   baseColor,
   ceilingColor,
   depth,
+  edgeShade,
   floor,
   railColor,
   wainscot,
@@ -284,6 +398,7 @@ export const RoomSurfaces = ({
   const { frontZ, halfWidth, height } = GALLERY_ROOM;
   const length = depth + frontZ;
   const centerZ = frontZ - length / 2;
+  const shade = useCanvasTexture(drawEdgeShade, 8, 64);
   const walls = [
     { position: [-halfWidth, 0, centerZ], rotation: Math.PI / 2, width: length },
     { position: [halfWidth, 0, centerZ], rotation: -Math.PI / 2, width: length },
@@ -323,6 +438,43 @@ export const RoomSurfaces = ({
             tileHeight={TILE.wall}
             tileWidth={TILE.wall}
             width={width}
+          />
+          <EdgeShade
+            opacity={edgeShade * 0.8}
+            position={[0, 0.55, 0.026]}
+            size={[width, 1.1]}
+            texture={shade}
+          />
+          <EdgeShade
+            opacity={edgeShade}
+            position={[0, height - 0.65, 0.012]}
+            rotation={[0, 0, Math.PI]}
+            size={[width, 1.3]}
+            texture={shade}
+          />
+          {[-1, 1].map(side => (
+            <EdgeShade
+              key={side}
+              opacity={edgeShade * 0.75}
+              position={[(side * (width - 1.4)) / 2, height / 2, 0.027]}
+              rotation={[0, 0, (side * Math.PI) / 2]}
+              size={[height, 1.4]}
+              texture={shade}
+            />
+          ))}
+          <EdgeShade
+            opacity={edgeShade * 1.1}
+            position={[0, 0.008, 0.6]}
+            rotation={[-Math.PI / 2, 0, Math.PI]}
+            size={[width, 1.2]}
+            texture={shade}
+          />
+          <EdgeShade
+            opacity={edgeShade}
+            position={[0, height - 0.008, 0.7]}
+            rotation={[Math.PI / 2, 0, 0]}
+            size={[width, 1.4]}
+            texture={shade}
           />
           {wainscot ? (
             <>

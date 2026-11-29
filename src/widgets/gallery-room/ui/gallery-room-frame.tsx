@@ -12,6 +12,8 @@ import { LightPatch } from '@/widgets/gallery-room/ui/interior/interior-parts';
 const CLICK_MAX_DRAG = 6;
 const MAT_WIDTH = 0.16;
 const FRAME_DEPTH = 0.09;
+/** 빛줄기 같은 반투명 효과보다 나중에 그려, 그림에 다른 색이 섞이지 않게 합니다. */
+const PICTURE_RENDER_ORDER = 5;
 
 type GalleryRoomFrameProps = {
   frame: GalleryFrame;
@@ -65,6 +67,22 @@ export const GalleryRoomFrame = ({
     onSelect?.();
   };
 
+  // 멀리 있는 액자는 몇 픽셀로만 보여, 그림자와 조명 없이 틀과 대지만 그립니다.
+  if (!isNearby) {
+    return (
+      <group onClick={handleClick} position={frame.position} rotation-y={frame.rotationY}>
+        <mesh position={[0, 0, FRAME_DEPTH / 2]}>
+          <boxGeometry args={[outerWidth, outerHeight, FRAME_DEPTH]} />
+          <meshLambertMaterial color={frameColor} />
+        </mesh>
+        <mesh position={[0, 0, FRAME_DEPTH + 0.01]}>
+          <planeGeometry args={[matWidth, matHeight]} />
+          <meshBasicMaterial color={theme.mat} toneMapped={false} />
+        </mesh>
+      </group>
+    );
+  }
+
   return (
     <group position={frame.position} rotation-y={frame.rotationY}>
       <LightPatch
@@ -102,21 +120,22 @@ export const GalleryRoomFrame = ({
             </mesh>
           </React.Fragment>
         ))}
-        <mesh position={[0, 0, 0.02]}>
+        <mesh position={[0, 0, 0.02]} renderOrder={PICTURE_RENDER_ORDER + 0.02}>
           <planeGeometry args={[matWidth, matHeight]} />
-          <meshBasicMaterial color={theme.mat} toneMapped={false} />
+          <meshBasicMaterial color={theme.mat} toneMapped={false} transparent />
         </mesh>
-        <mesh position={[0, 0, 0.022]}>
+        <mesh position={[0, 0, 0.022]} renderOrder={PICTURE_RENDER_ORDER + 0.022}>
           <planeGeometry args={[frame.width + 0.025, frame.height + 0.025]} />
-          <meshBasicMaterial color="#cfc8b8" toneMapped={false} />
+          <meshBasicMaterial color="#cfc8b8" toneMapped={false} transparent />
         </mesh>
-        <mesh position={[0, 0, 0.026]}>
+        <mesh position={[0, 0, 0.026]} renderOrder={PICTURE_RENDER_ORDER + 0.026}>
           <planeGeometry args={[frame.width, frame.height]} />
           <meshBasicMaterial
             color={texture ? '#ffffff' : '#e4dfd3'}
             key={texture?.uuid ?? 'empty'}
             map={texture}
             toneMapped={false}
+            transparent
           />
         </mesh>
       </group>
