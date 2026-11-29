@@ -1,7 +1,7 @@
-type Draw = (context: CanvasRenderingContext2D, width: number, height: number) => void;
+import type { DrawTexture } from '@/shared/lib/three/use-canvas-texture';
 
 /** 해 질 녘 하늘과 겹친 언덕, 멀리 켜진 집들의 불빛입니다. */
-export const drawDuskSky: Draw = (context, width, height) => {
+export const drawDuskSky: DrawTexture = (context, width, height) => {
   const sky = context.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, '#28336b');
   sky.addColorStop(0.36, '#5d5c9e');
@@ -50,7 +50,7 @@ export const drawDuskSky: Draw = (context, width, height) => {
 };
 
 /** 돌을 둥글게 깐 길입니다. */
-export const drawCobbles: Draw = (context, width, height) => {
+export const drawCobbles: DrawTexture = (context, width, height) => {
   context.fillStyle = '#5d5873';
   context.fillRect(0, 0, width, height);
   const rows = 10;
@@ -77,7 +77,7 @@ export const drawCobbles: Draw = (context, width, height) => {
 };
 
 /** 불 켜진 그림책방의 진열창입니다. */
-export const drawBookWindow: Draw = (context, width, height) => {
+export const drawBookWindow: DrawTexture = (context, width, height) => {
   const glow = context.createLinearGradient(0, 0, 0, height);
   glow.addColorStop(0, '#ffe7ad');
   glow.addColorStop(1, '#ffd27d');
@@ -103,7 +103,7 @@ export const drawBookWindow: Draw = (context, width, height) => {
 };
 
 /** 스탠드 하나만 켜둔 작업실의 창입니다. */
-export const drawStudioWindow: Draw = (context, width, height) => {
+export const drawStudioWindow: DrawTexture = (context, width, height) => {
   context.fillStyle = '#6a5a86';
   context.fillRect(0, 0, width, height);
   const lamp = context.createRadialGradient(
@@ -146,7 +146,7 @@ export const drawStudioWindow: Draw = (context, width, height) => {
 };
 
 /** 사무실의 창입니다. */
-export const drawOfficeWindow: Draw = (context, width, height) => {
+export const drawOfficeWindow: DrawTexture = (context, width, height) => {
   context.fillStyle = '#fbe7b8';
   context.fillRect(0, 0, width, height);
   context.fillStyle = '#5d7c9a';
@@ -160,7 +160,7 @@ export const drawOfficeWindow: Draw = (context, width, height) => {
  * 간판 글씨를 그립니다. 글자가 길면 판에 맞게 줄입니다.
  */
 export const createSignDraw =
-  (text: string, background: string, color: string): Draw =>
+  (text: string, background: string, color: string): DrawTexture =>
   (context, width, height) => {
     context.fillStyle = background;
     context.fillRect(0, 0, width, height);

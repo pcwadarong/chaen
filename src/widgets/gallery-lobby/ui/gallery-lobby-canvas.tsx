@@ -5,6 +5,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Vector3 } from 'three';
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
+import { KeyLight, TiledPlane } from '@/entities/gallery/ui/gallery-scene-parts';
+import { useCanvasTexture } from '@/shared/lib/three/use-canvas-texture';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
 import {
   createLobbyLayout,
@@ -18,8 +20,6 @@ import {
   TicketBooth,
   Tree,
 } from '@/widgets/gallery-lobby/ui/lobby-buildings';
-import { useCanvasTexture } from '@/widgets/gallery-room/model/room-textures';
-import { KeyLight, TiledPlane } from '@/widgets/gallery-room/ui/interior/interior-parts';
 
 const CAMERA_DAMPING = 4;
 const PARALLAX = { x: 0.5, y: 0.18 } as const;

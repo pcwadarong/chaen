@@ -4,10 +4,10 @@ import { type ThreeEvent, useThree } from '@react-three/fiber';
 import React, { useState } from 'react';
 import type { Texture } from 'three';
 
+import { LightPatch } from '@/entities/gallery/ui/gallery-scene-parts';
 import type { GalleryFrame } from '@/widgets/gallery-room/model/gallery-room-layout';
 import type { GalleryRoomTheme } from '@/widgets/gallery-room/model/gallery-room-theme';
 import { useWallTexture } from '@/widgets/gallery-room/model/use-wall-texture';
-import { LightPatch } from '@/widgets/gallery-room/ui/interior/interior-parts';
 
 const CLICK_MAX_DRAG = 6;
 const MAT_WIDTH = 0.16;

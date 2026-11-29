@@ -5,16 +5,14 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { Color, ExtrudeGeometry, type MeshBasicMaterial, type PointLight, Shape } from 'three';
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
+import { Box, ContactShadow } from '@/entities/gallery/ui/gallery-scene-parts';
+import { type DrawTexture, useCanvasTexture } from '@/shared/lib/three/use-canvas-texture';
 import {
   createSignDraw,
   drawBookWindow,
   drawOfficeWindow,
   drawStudioWindow,
 } from '@/widgets/gallery-lobby/model/lobby-textures';
-import { useCanvasTexture } from '@/widgets/gallery-room/model/room-textures';
-import { Box, ContactShadow } from '@/widgets/gallery-room/ui/interior/interior-parts';
-
-type Draw = Parameters<typeof useCanvasTexture>[0];
 
 const UNLIT_COLOR = new Color('#3a3658');
 const LIT_COLOR = new Color('#ffffff');
@@ -32,7 +30,7 @@ const LitWindow = ({
   size,
 }: {
   delay: number;
-  draw: Draw;
+  draw: DrawTexture;
   isInstant: boolean;
   position: [number, number, number];
   size: [number, number];

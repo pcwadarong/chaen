@@ -5,6 +5,7 @@ import React, { type RefObject, useEffect, useMemo, useRef, useState } from 'rea
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
+import { useCanvasTexture } from '@/shared/lib/three/use-canvas-texture';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
 import {
   GALLERY_ROOM,
@@ -15,11 +16,7 @@ import {
 } from '@/widgets/gallery-room/model/gallery-room-layout';
 import { GALLERY_ROOM_THEMES } from '@/widgets/gallery-room/model/gallery-room-theme';
 import { createSwipeTracker } from '@/widgets/gallery-room/model/resolve-swipe-step';
-import {
-  drawFrameShadow,
-  drawPictureLight,
-  useCanvasTexture,
-} from '@/widgets/gallery-room/model/room-textures';
+import { drawFrameShadow, drawPictureLight } from '@/widgets/gallery-room/model/room-textures';
 import { GalleryRoomFrame } from '@/widgets/gallery-room/ui/gallery-room-frame';
 import { CommercialInterior } from '@/widgets/gallery-room/ui/interior/commercial-interior';
 import { PortfolioInterior } from '@/widgets/gallery-room/ui/interior/portfolio-interior';

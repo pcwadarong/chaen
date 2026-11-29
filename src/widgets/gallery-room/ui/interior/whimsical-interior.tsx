@@ -4,6 +4,16 @@ import React, { useEffect, useMemo } from 'react';
 import { AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute } from 'three';
 
 import {
+  Box,
+  ContactShadow,
+  createBookRow,
+  InstancedBoxes,
+  KeyLight,
+  LightPatch,
+  useArchGeometry,
+} from '@/entities/gallery/ui/gallery-scene-parts';
+import { useCanvasTexture } from '@/shared/lib/three/use-canvas-texture';
+import {
   GALLERY_ROOM,
   type GalleryInteriorProps,
 } from '@/widgets/gallery-room/model/gallery-room-layout';
@@ -14,18 +24,8 @@ import {
   drawDayView,
   drawOpenBook,
   drawSunPatch,
-  useCanvasTexture,
 } from '@/widgets/gallery-room/model/room-textures';
-import {
-  Box,
-  ContactShadow,
-  createBookRow,
-  InstancedBoxes,
-  KeyLight,
-  LightPatch,
-  RoomSurfaces,
-  useArchGeometry,
-} from '@/widgets/gallery-room/ui/interior/interior-parts';
+import { RoomSurfaces } from '@/widgets/gallery-room/ui/interior/room-surfaces';
 
 const COLORS = {
   leaf: '#3f7f6b',
