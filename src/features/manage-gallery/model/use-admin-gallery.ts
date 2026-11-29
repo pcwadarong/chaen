@@ -1,47 +1,104 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { GalleryState } from '@/entities/gallery/model/schema';
+import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
+import { loadPhotos } from '@/features/manage-gallery/api/manage-gallery-actions';
 import type { ActionResult } from '@/shared/lib/action/action-result';
 
-/** `key`는 지금 실행 중인 버튼을 찾아 진행 표시를 하는 데 씁니다. */
+/** 저장 직전의 최신 상태를 받아, 앞선 저장이 바꾼 내용을 되돌리지 않게 합니다. */
+export type GalleryAction = (state: GalleryState) => Promise<ActionResult<GalleryState>>;
+
+/** 성공 문구가 없으면 조용히 저장합니다. */
 export type RunGalleryAction = (
   key: string,
-  action: () => Promise<ActionResult<GalleryState>>,
-  successMessage: string,
+  action: GalleryAction,
+  successMessage?: string,
 ) => Promise<boolean>;
 
-export type AdminGalleryPending = { key: string } | null;
+export type GalleryNotice = { id: number; message: string; tone: 'error' | 'success' };
 
-const REQUEST_FAILED_MESSAGE = '요청하지 못했습니다. 잠시 후 다시 시도해주세요.';
+export type SetGalleryNotice = (message: string, tone?: GalleryNotice['tone']) => void;
+
+const REQUEST_FAILED_MESSAGE = '저장하지 못했어요. 잠시 후 다시 시도해주세요';
+const SUCCESS_NOTICE_MS = 2600;
 
 /**
- * 관리자 변경을 한 번에 하나씩 실행합니다.
+ * 관리자 변경을 요청한 순서대로 하나씩 저장합니다.
  * 설정은 한 파일로 저장되어, 동시에 저장하면 먼저 저장한 변경이 사라집니다.
  */
-export const useAdminGallery = (initialState: GalleryState) => {
+export const useAdminGallery = (initialState: GalleryState, initialPhotos: PhotoFileItem[]) => {
   const [state, setState] = useState(initialState);
-  const [pending, setPending] = useState<AdminGalleryPending>(null);
-  const [notice, setNotice] = useState('');
+  const [photoFiles, setPhotoFiles] = useState(initialPhotos);
+  const [pendingKeys, setPendingKeys] = useState<readonly string[]>([]);
+  const [notice, setNoticeState] = useState<GalleryNotice | null>(null);
+  const stateRef = useRef(initialState);
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const noticeCountRef = useRef(0);
 
-  const run: RunGalleryAction = async (key, action, successMessage) => {
-    setPending({ key });
-    setNotice('저장하는 중입니다.');
+  const setNotice: SetGalleryNotice = useCallback((message, tone = 'success') => {
+    noticeCountRef.current += 1;
+    setNoticeState(message ? { id: noticeCountRef.current, message, tone } : null);
+  }, []);
 
-    try {
-      const result = await action();
-      if (result.data) setState(result.data);
-      setNotice(result.ok ? successMessage : (result.errorMessage ?? REQUEST_FAILED_MESSAGE));
+  // 실패는 읽고 조치해야 하므로 남겨두고, 성공 알림만 저절로 사라집니다.
+  useEffect(() => {
+    if (notice?.tone !== 'success') return;
 
-      return result.ok;
-    } catch {
-      setNotice(REQUEST_FAILED_MESSAGE);
-      return false;
-    } finally {
-      setPending(null);
-    }
-  };
+    const timeoutId = window.setTimeout(() => setNoticeState(null), SUCCESS_NOTICE_MS);
 
-  return { notice, pending, run, setNotice, setPending, state };
+    return () => window.clearTimeout(timeoutId);
+  }, [notice]);
+
+  const run: RunGalleryAction = useCallback(
+    (key, action, successMessage) => {
+      const execute = async () => {
+        try {
+          const result = await action(stateRef.current);
+
+          if (result.data) {
+            stateRef.current = result.data;
+            setState(result.data);
+          }
+          if (!result.ok) setNotice(result.errorMessage ?? REQUEST_FAILED_MESSAGE, 'error');
+          else if (successMessage) setNotice(successMessage);
+
+          return result.ok;
+        } catch {
+          setNotice(REQUEST_FAILED_MESSAGE, 'error');
+          return false;
+        } finally {
+          setPendingKeys(previous => {
+            const index = previous.indexOf(key);
+
+            return previous.filter((_, candidateIndex) => candidateIndex !== index);
+          });
+        }
+      };
+
+      setPendingKeys(previous => [...previous, key]);
+      const task = queueRef.current.then(execute);
+      queueRef.current = task;
+
+      return task;
+    },
+    [setNotice],
+  );
+
+  /**
+   * 저장소의 사진 목록을 다시 읽어 화면에 반영합니다.
+   */
+  const refreshPhotos = useCallback(async () => {
+    const result = await loadPhotos().catch(() => null);
+    if (!result?.data) return false;
+
+    setPhotoFiles(result.data);
+
+    return true;
+  }, []);
+
+  return { notice, pendingKeys, photoFiles, refreshPhotos, run, setNotice, state };
 };
+
+export type AdminGallery = ReturnType<typeof useAdminGallery>;
