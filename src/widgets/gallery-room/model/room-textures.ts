@@ -1,9 +1,7 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
-
-type Draw = (context: CanvasRenderingContext2D, width: number, height: number) => void;
+import { createFalloffDraw } from '@/entities/gallery/lib/scene-textures';
+import type { DrawTexture } from '@/shared/lib/three/use-canvas-texture';
 
 /**
  * 그릴 때마다 같은 결과가 나오는 난수입니다.
@@ -18,36 +16,10 @@ const createRandom = (seed: number) => {
 };
 
 /**
- * 코드로 그린 텍스처를 만들고, 쓰던 곳이 사라지면 GPU 메모리에서 내립니다.
- * 이미지 파일을 받지 않아 방이 바로 나타납니다.
- */
-export const useCanvasTexture = (draw: Draw, width: number, height: number) => {
-  const texture = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const context = canvas.getContext('2d');
-    if (context) draw(context, width, height);
-
-    const canvasTexture = new CanvasTexture(canvas);
-    canvasTexture.colorSpace = SRGBColorSpace;
-    canvasTexture.anisotropy = 8;
-    canvasTexture.wrapS = RepeatWrapping;
-    canvasTexture.wrapT = RepeatWrapping;
-
-    return canvasTexture;
-  }, [draw, height, width]);
-
-  useEffect(() => () => texture.dispose(), [texture]);
-
-  return texture;
-};
-
-/**
  * 길이가 어긋나게 깔린 마루입니다.
  */
 export const createPlanksDraw =
-  (tones: readonly string[], gapColor: string): Draw =>
+  (tones: readonly string[], gapColor: string): DrawTexture =>
   (context, width, height) => {
     const random = createRandom(7);
     const rows = 8;
@@ -84,7 +56,7 @@ export const createPlanksDraw =
  * 손으로 칠한 벽의 옅은 얼룩입니다.
  */
 export const createPlasterDraw =
-  (base: string, mark: string): Draw =>
+  (base: string, mark: string): DrawTexture =>
   (context, width, height) => {
     const random = createRandom(21);
     context.fillStyle = base;
@@ -112,7 +84,7 @@ export const createPlasterDraw =
  * 세로 널판을 이어 붙인 벽 아랫부분입니다.
  */
 export const createWainscotDraw =
-  (base: string, line: string): Draw =>
+  (base: string, line: string): DrawTexture =>
   (context, width, height) => {
     context.fillStyle = base;
     context.fillRect(0, 0, width, height);
@@ -125,7 +97,7 @@ export const createWainscotDraw =
   };
 
 /** 창밖의 낮 풍경입니다. 구름, 겹친 언덕, 작은 집이 있습니다. */
-export const drawDayView: Draw = (context, width, height) => {
+export const drawDayView: DrawTexture = (context, width, height) => {
   const sky = context.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, '#86c5ea');
   sky.addColorStop(0.7, '#d8eff5');
@@ -176,7 +148,7 @@ export const drawDayView: Draw = (context, width, height) => {
 };
 
 /** 창밖의 밤 도시입니다. 달과 군데군데 불 켜진 창이 있습니다. */
-export const drawNightView: Draw = (context, width, height) => {
+export const drawNightView: DrawTexture = (context, width, height) => {
   const random = createRandom(44);
   const sky = context.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, '#161b3d');
@@ -220,7 +192,7 @@ export const drawNightView: Draw = (context, width, height) => {
 
 /** 파란 밑그림 위에 빨간 교정을 넣은 콘티 한 장입니다. */
 export const createStoryboardDraw =
-  (seed: number): Draw =>
+  (seed: number): DrawTexture =>
   (context, width, height) => {
     const random = createRandom(seed);
     context.fillStyle = '#f8f6f0';
@@ -280,7 +252,7 @@ export const createStoryboardDraw =
   };
 
 /** 마감일에 빨간 동그라미를 친 달력입니다. */
-export const drawDeadlineCalendar: Draw = (context, width, height) => {
+export const drawDeadlineCalendar: DrawTexture = (context, width, height) => {
   context.fillStyle = '#f8f6f0';
   context.fillRect(0, 0, width, height);
   context.fillStyle = '#e8493f';
@@ -312,7 +284,7 @@ export const drawDeadlineCalendar: Draw = (context, width, height) => {
 };
 
 /** 펼친 그림책의 두 쪽입니다. */
-export const drawOpenBook: Draw = (context, width, height) => {
+export const drawOpenBook: DrawTexture = (context, width, height) => {
   context.fillStyle = '#fffaf0';
   context.fillRect(0, 0, width, height);
   context.fillStyle = '#a8d8e8';
@@ -332,7 +304,7 @@ export const drawOpenBook: Draw = (context, width, height) => {
 };
 
 /** 작업 화면입니다. 파란 밑그림과 도구 막대가 있습니다. */
-export const drawTabletScreen: Draw = (context, width, height) => {
+export const drawTabletScreen: DrawTexture = (context, width, height) => {
   context.fillStyle = '#30323f';
   context.fillRect(0, 0, width, height);
   context.fillStyle = '#fbfaf6';
@@ -354,40 +326,11 @@ export const drawTabletScreen: Draw = (context, width, height) => {
  * 아래는 투명도로 쓰는 텍스처입니다. alphaMap은 밝기를 읽으므로 투명이 아니라 검은 바탕에 그립니다.
  */
 
-/**
- * 가운데가 밝고 가장자리로 갈수록 부드럽게 사라지는 원을 그립니다.
- */
-const createFalloffDraw =
-  (centerY: number): Draw =>
-  (context, width, height) => {
-    context.fillStyle = '#000000';
-    context.fillRect(0, 0, width, height);
-    const gradient = context.createRadialGradient(
-      width / 2,
-      height * centerY,
-      0,
-      width / 2,
-      height / 2,
-      width / 2,
-    );
-
-    for (let step = 0; step <= 10; step += 1) {
-      const ratio = step / 10;
-      const level = Math.round(255 * (1 - ratio) ** 2 * (1 + 2 * ratio));
-      gradient.addColorStop(ratio, `rgb(${level}, ${level}, ${level})`);
-    }
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, width, height);
-  };
-
-/** 바닥에 드리운 물건 그림자와 둥글게 번지는 빛입니다. */
-export const drawContactShadow = createFalloffDraw(0.5);
-
 /** 액자 위에서 아래로 퍼지는 조명입니다. */
 export const drawPictureLight = createFalloffDraw(0.38);
 
 /** 벽에 걸린 액자의 번진 그림자입니다. */
-export const drawFrameShadow: Draw = (context, width, height) => {
+export const drawFrameShadow: DrawTexture = (context, width, height) => {
   context.fillStyle = '#000000';
   context.fillRect(0, 0, width, height);
   context.filter = `blur(${width * 0.05}px)`;
@@ -396,7 +339,7 @@ export const drawFrameShadow: Draw = (context, width, height) => {
 };
 
 /** 창살 모양으로 바닥에 떨어진 햇빛입니다. */
-export const drawSunPatch: Draw = (context, width, height) => {
+export const drawSunPatch: DrawTexture = (context, width, height) => {
   context.fillStyle = '#000000';
   context.fillRect(0, 0, width, height);
   context.filter = `blur(${width * 0.014}px)`;
@@ -414,7 +357,7 @@ export const drawSunPatch: Draw = (context, width, height) => {
 };
 
 /** 아래로 갈수록 짙어지는 음영입니다. */
-export const drawEdgeShade: Draw = (context, width, height) => {
+export const drawEdgeShade: DrawTexture = (context, width, height) => {
   const gradient = context.createLinearGradient(0, 0, 0, height);
 
   for (let step = 0; step <= 8; step += 1) {

@@ -6,10 +6,15 @@ import { GalleryLobbyPage, getGalleryLobbyPageData } from '@/views/gallery';
 
 export const dynamic = 'force-dynamic';
 
-type GalleryRouteProps = { params: Promise<{ locale: string }> };
+type GalleryRouteProps = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ reading?: string }>;
+};
 
 /** 링크를 받은 사람만 찾아오도록 검색 노출을 막습니다. */
-export const generateMetadata = async ({ params }: GalleryRouteProps): Promise<Metadata> => {
+export const generateMetadata = async ({
+  params,
+}: Pick<GalleryRouteProps, 'params'>): Promise<Metadata> => {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'Gallery' });
 
@@ -17,8 +22,12 @@ export const generateMetadata = async ({ params }: GalleryRouteProps): Promise<M
 };
 
 /** 갤러리 로비 페이지 엔트리입니다. */
-const GalleryRoute = async ({ params }: GalleryRouteProps) => (
-  <GalleryLobbyPage {...await getGalleryLobbyPageData((await params).locale)} />
-);
+const GalleryRoute = async ({ params, searchParams }: GalleryRouteProps) => {
+  const [{ locale }, { reading }] = await Promise.all([params, searchParams]);
+
+  return (
+    <GalleryLobbyPage {...await getGalleryLobbyPageData(locale)} isReading={reading === '1'} />
+  );
+};
 
 export default GalleryRoute;

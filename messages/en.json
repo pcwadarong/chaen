@@ -344,6 +344,7 @@
     "period": "Period",
     "openHalls": "Halls you can enter",
     "addTicket": "Have another code?",
-    "artworkLabel": "Work {index}"
+    "artworkLabel": "Work {index}",
+    "boothSign": "Tickets"
   }
 }

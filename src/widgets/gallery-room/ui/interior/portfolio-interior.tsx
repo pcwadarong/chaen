@@ -2,18 +2,11 @@
 
 import React from 'react';
 
+import { Box, ContactShadow, KeyLight } from '@/entities/gallery/ui/gallery-scene-parts';
+import { useCanvasTexture } from '@/shared/lib/three/use-canvas-texture';
 import type { GalleryInteriorProps } from '@/widgets/gallery-room/model/gallery-room-layout';
-import {
-  createPlanksDraw,
-  createPlasterDraw,
-  useCanvasTexture,
-} from '@/widgets/gallery-room/model/room-textures';
-import {
-  Box,
-  ContactShadow,
-  KeyLight,
-  RoomSurfaces,
-} from '@/widgets/gallery-room/ui/interior/interior-parts';
+import { createPlanksDraw, createPlasterDraw } from '@/widgets/gallery-room/model/room-textures';
+import { RoomSurfaces } from '@/widgets/gallery-room/ui/interior/room-surfaces';
 
 const drawFloor = createPlanksDraw(['#a98566', '#9d7a5c', '#b38f70'], '#75583f');
 const drawWall = createPlasterDraw('#d5dee6', '#a9b8c6');

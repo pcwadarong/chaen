@@ -2,20 +2,7 @@
 
 import React, { useMemo } from 'react';
 
-import {
-  GALLERY_ROOM,
-  type GalleryInteriorProps,
-} from '@/widgets/gallery-room/model/gallery-room-layout';
-import {
-  createPlanksDraw,
-  createPlasterDraw,
-  createStoryboardDraw,
-  drawContactShadow,
-  drawDeadlineCalendar,
-  drawNightView,
-  drawTabletScreen,
-  useCanvasTexture,
-} from '@/widgets/gallery-room/model/room-textures';
+import { drawContactShadow } from '@/entities/gallery/lib/scene-textures';
 import {
   Box,
   ContactShadow,
@@ -24,8 +11,21 @@ import {
   KeyLight,
   LightPatch,
   Picture,
-  RoomSurfaces,
-} from '@/widgets/gallery-room/ui/interior/interior-parts';
+} from '@/entities/gallery/ui/gallery-scene-parts';
+import { useCanvasTexture } from '@/shared/lib/three/use-canvas-texture';
+import {
+  GALLERY_ROOM,
+  type GalleryInteriorProps,
+} from '@/widgets/gallery-room/model/gallery-room-layout';
+import {
+  createPlanksDraw,
+  createPlasterDraw,
+  createStoryboardDraw,
+  drawDeadlineCalendar,
+  drawNightView,
+  drawTabletScreen,
+} from '@/widgets/gallery-room/model/room-textures';
+import { RoomSurfaces } from '@/widgets/gallery-room/ui/interior/room-surfaces';
 
 const COLORS = {
   blueline: '#7fa9dc',

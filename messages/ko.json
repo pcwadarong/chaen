@@ -344,6 +344,7 @@
     "period": "기간",
     "openHalls": "들어갈 수 있는 곳",
     "addTicket": "다른 코드가 있나요?",
-    "artworkLabel": "작품 {index}"
+    "artworkLabel": "작품 {index}",
+    "boothSign": "매표소"
   }
 }

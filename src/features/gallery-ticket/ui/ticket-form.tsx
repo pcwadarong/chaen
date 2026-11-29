@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import React, { useActionState, useId } from 'react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 
 import { enterGallery } from '@/features/gallery-ticket/api/enter-gallery';
 import { createInitialActionResult } from '@/shared/lib/action/action-result';
@@ -12,7 +12,7 @@ import { Input } from '@/shared/ui/input/input';
 /**
  * 코드를 받는 매표소입니다.
  */
-export const TicketForm = () => {
+export const TicketForm = ({ className }: { className?: string }) => {
   const t = useTranslations('Gallery');
   const locale = useLocale();
   const inputId = useId();
@@ -23,7 +23,7 @@ export const TicketForm = () => {
   );
 
   return (
-    <form action={formAction} className={formClass}>
+    <form action={formAction} className={cx(formClass, className)}>
       <input name="locale" type="hidden" value={locale} />
       <label className={labelClass} htmlFor={inputId}>
         {t('ticketLabel')}
