@@ -80,7 +80,9 @@ export const GalleryRoom = ({
           {items.length === 0
             ? t('empty')
             : activeItem
-              ? `${activeIndex + 1} / ${items.length} · ${activeItem.title}`
+              ? [`${activeIndex + 1} / ${items.length}`, activeItem.title]
+                  .filter(Boolean)
+                  .join(' · ')
               : t('roomHint')}
         </p>
         {items.length > 0 ? (

@@ -342,10 +342,8 @@
     "closeArtwork": "作品を閉じる",
     "artworkNavigation": "作品の移動",
     "period": "期間",
-    "category": "分類",
-    "medium": "画材・ツール",
-    "client": "依頼・作品",
     "openHalls": "入場できる展示館",
-    "addTicket": "他のコードをお持ちですか？"
+    "addTicket": "他のコードをお持ちですか？",
+    "artworkLabel": "作品 {index}"
   }
 }

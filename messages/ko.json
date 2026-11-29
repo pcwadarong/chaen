@@ -342,10 +342,8 @@
     "closeArtwork": "작품 닫기",
     "artworkNavigation": "작품 이동",
     "period": "기간",
-    "category": "분류",
-    "medium": "재료·도구",
-    "client": "의뢰·작품",
     "openHalls": "들어갈 수 있는 곳",
-    "addTicket": "다른 코드가 있나요?"
+    "addTicket": "다른 코드가 있나요?",
+    "artworkLabel": "작품 {index}"
   }
 }

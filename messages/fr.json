@@ -342,10 +342,8 @@
     "closeArtwork": "Fermer l’œuvre",
     "artworkNavigation": "Navigation entre les œuvres",
     "period": "Période",
-    "category": "Catégorie",
-    "medium": "Technique",
-    "client": "Client / titre",
     "openHalls": "Salles accessibles",
-    "addTicket": "Vous avez un autre code ?"
+    "addTicket": "Vous avez un autre code ?",
+    "artworkLabel": "Œuvre {index}"
   }
 }

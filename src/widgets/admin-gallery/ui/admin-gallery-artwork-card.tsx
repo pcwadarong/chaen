@@ -14,17 +14,18 @@ import { Input } from '@/shared/ui/input/input';
 import { Textarea } from '@/shared/ui/textarea/textarea';
 import type { RunGalleryAction } from '@/widgets/admin-gallery/model/use-admin-gallery';
 
-const FIELDS: { key: Exclude<keyof GalleryArtworkText, 'description'>; label: string }[] = [
-  { key: 'title', label: '이름' },
-  { key: 'period', label: '기간' },
-  { key: 'category', label: '분류 (캐릭터, 판소, 커미션 등)' },
-  { key: 'medium', label: '재료·도구' },
-  { key: 'client', label: '의뢰·작품' },
-];
+const TRANSLATION_LOCALES = [
+  { label: 'English', locale: 'en' },
+  { label: '日本語', locale: 'ja' },
+  { label: 'Français', locale: 'fr' },
+] as const;
+
+const EMPTY_TRANSLATION = { description: '', title: '' };
 
 type AdminGalleryArtworkCardProps = {
   artwork: GalleryArtwork;
   isPending: boolean;
+  label: string;
   onRun: RunGalleryAction;
 };
 
@@ -34,10 +35,31 @@ type AdminGalleryArtworkCardProps = {
 export const AdminGalleryArtworkCard = ({
   artwork,
   isPending,
+  label,
   onRun,
 }: AdminGalleryArtworkCardProps) => {
-  const { category, client, description, id, medium, period, title } = artwork;
-  const [text, setText] = useState({ category, client, description, medium, period, title });
+  const { description, id, period, title, translations } = artwork;
+  const [text, setText] = useState<GalleryArtworkText>({
+    description,
+    period,
+    title,
+    translations,
+  });
+
+  /**
+   * 한 언어의 이름이나 설명을 바꿉니다.
+   */
+  const setTranslation = (
+    locale: (typeof TRANSLATION_LOCALES)[number]['locale'],
+    patch: Partial<typeof EMPTY_TRANSLATION>,
+  ) =>
+    setText(previous => ({
+      ...previous,
+      translations: {
+        ...previous.translations,
+        [locale]: { ...EMPTY_TRANSLATION, ...previous.translations[locale], ...patch },
+      },
+    }));
 
   return (
     <form
@@ -50,21 +72,27 @@ export const AdminGalleryArtworkCard = ({
       {/* 권한을 확인하는 비공개 응답이 이미지 최적화 캐시에 남지 않도록 next/image를 쓰지 않습니다. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        alt={title}
+        alt={label}
         className={imageClass}
         loading="lazy"
         src={buildGalleryImageUrl(id, 'wall')}
       />
-      {FIELDS.map(({ key, label }) => (
-        <label className={fieldClass} key={key}>
-          {label}
-          <Input
-            onChange={event => setText({ ...text, [key]: event.target.value })}
-            required={key === 'title'}
-            value={text[key]}
-          />
-        </label>
-      ))}
+      <label className={fieldClass}>
+        이름
+        <Input
+          maxLength={120}
+          onChange={event => setText({ ...text, title: event.target.value })}
+          value={text.title}
+        />
+      </label>
+      <label className={fieldClass}>
+        기간
+        <Input
+          maxLength={100}
+          onChange={event => setText({ ...text, period: event.target.value })}
+          value={text.period}
+        />
+      </label>
       <label className={fieldClass}>
         설명
         <Textarea
@@ -74,6 +102,33 @@ export const AdminGalleryArtworkCard = ({
           value={text.description}
         />
       </label>
+      <details>
+        <summary className={summaryClass}>다른 언어 (비우면 한국어로 보여요)</summary>
+        {TRANSLATION_LOCALES.map(({ label: localeLabel, locale }) => (
+          <fieldset className={fieldsetClass} key={locale}>
+            <legend>{localeLabel}</legend>
+            <label className={fieldClass}>
+              이름
+              <Input
+                lang={locale}
+                maxLength={120}
+                onChange={event => setTranslation(locale, { title: event.target.value })}
+                value={text.translations[locale]?.title ?? ''}
+              />
+            </label>
+            <label className={fieldClass}>
+              설명
+              <Textarea
+                lang={locale}
+                maxLength={2000}
+                onChange={event => setTranslation(locale, { description: event.target.value })}
+                rows={2}
+                value={text.translations[locale]?.description ?? ''}
+              />
+            </label>
+          </fieldset>
+        ))}
+      </details>
       <div className={actionsClass}>
         <Button disabled={isPending} size="sm" tone="primary" type="submit">
           저장
@@ -81,7 +136,7 @@ export const AdminGalleryArtworkCard = ({
         <Button
           disabled={isPending}
           onClick={() => {
-            if (window.confirm(`"${title}" 작품을 삭제할까요? 되돌릴 수 없습니다.`)) {
+            if (window.confirm(`"${label}" 작품을 삭제할까요? 되돌릴 수 없습니다.`)) {
               void onRun(() => deleteArtwork({ id }), '작품을 삭제했습니다.');
             }
           }}
@@ -115,3 +170,7 @@ const imageClass = css({
 const fieldClass = css({ display: 'grid', gap: '1', fontSize: 'sm' });
 
 const actionsClass = css({ display: 'flex', gap: '2', mt: '2' });
+
+const summaryClass = css({ cursor: 'pointer', width: 'fit', fontSize: 'sm' });
+
+const fieldsetClass = css({ display: 'grid', gap: '2', mt: '3' });

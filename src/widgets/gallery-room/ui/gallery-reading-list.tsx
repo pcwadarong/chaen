@@ -15,13 +15,13 @@ export const GalleryReadingList = ({ items }: { items: GalleryRoomItem[] }) => {
 
   return (
     <ol className={listClass}>
-      {items.map(item => (
+      {items.map((item, index) => (
         <li key={item.id}>
           <article className={itemClass}>
             {/* 권한을 확인하는 비공개 응답이 이미지 최적화 캐시에 남지 않도록 next/image를 쓰지 않습니다. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              alt={item.title}
+              alt={item.title || t('artworkLabel', { index: index + 1 })}
               className={imageClass}
               decoding="async"
               draggable={false}
@@ -29,10 +29,12 @@ export const GalleryReadingList = ({ items }: { items: GalleryRoomItem[] }) => {
               src={item.fullSrc}
               style={{ aspectRatio: item.aspect }}
             />
-            <div className={textClass}>
-              <h2 className={titleClass}>{item.title}</h2>
-              <GalleryArtworkDetails item={item} />
-            </div>
+            {item.title || item.period || item.description ? (
+              <div className={textClass}>
+                {item.title ? <h2 className={titleClass}>{item.title}</h2> : null}
+                <GalleryArtworkDetails item={item} />
+              </div>
+            ) : null}
           </article>
         </li>
       ))}

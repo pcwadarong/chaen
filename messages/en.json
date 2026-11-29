@@ -342,10 +342,8 @@
     "closeArtwork": "Close work",
     "artworkNavigation": "Work navigation",
     "period": "Period",
-    "category": "Category",
-    "medium": "Medium",
-    "client": "Client / title",
     "openHalls": "Halls you can enter",
-    "addTicket": "Have another code?"
+    "addTicket": "Have another code?",
+    "artworkLabel": "Work {index}"
   }
 }

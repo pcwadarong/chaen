@@ -7,6 +7,7 @@ import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/h
 import type { GalleryArtwork, GalleryState } from '@/entities/gallery/model/schema';
 import { setHallEnabled } from '@/features/manage-gallery/api/manage-gallery-actions';
 import { Button } from '@/shared/ui/button/button';
+import { getArtworkLabel } from '@/widgets/admin-gallery/model/get-artwork-label';
 import { GALLERY_HALL_LABELS } from '@/widgets/admin-gallery/model/hall-labels';
 import { prepareArtworkFiles } from '@/widgets/admin-gallery/model/prepare-artwork-files';
 import { useAdminGallery } from '@/widgets/admin-gallery/model/use-admin-gallery';
@@ -22,7 +23,6 @@ const uploadArtwork = async (file: File, hallId: GalleryHallId): Promise<Gallery
   formData.set('full', full);
   formData.set('hallId', hallId);
   formData.set('height', String(height));
-  formData.set('title', file.name.replace(/\.[^.]+$/, '').slice(0, 120) || '제목 없음');
   formData.set('wall', wall);
   formData.set('width', String(width));
 
@@ -114,6 +114,7 @@ export const AdminGalleryPanel = ({ initialState }: { initialState: GalleryState
                     artwork={artwork}
                     isPending={isPending}
                     key={artwork.id}
+                    label={getArtworkLabel(state.artworks, artwork)}
                     onRun={run}
                   />
                 ))}

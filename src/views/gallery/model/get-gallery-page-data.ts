@@ -1,6 +1,7 @@
 import { getGalleryVisitor } from '@/entities/gallery/api/get-gallery-visitor';
 import { canViewArtwork, getOpenHallIds } from '@/entities/gallery/lib/gallery-access';
 import { getGalleryHallName } from '@/entities/gallery/lib/get-gallery-hall-name';
+import { resolveArtworkText } from '@/entities/gallery/lib/resolve-artwork-text';
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import { buildGalleryImageUrl, type GalleryRoomItem } from '@/entities/gallery/model/schema';
 
@@ -30,17 +31,13 @@ export const getGalleryHallPageData = async (
   return {
     items: visitor.state.artworks
       .filter(artwork => artwork.hallId === hallId && canViewArtwork(visitor, artwork))
-      .map(({ category, client, description, height, id, medium, period, title, width }) => ({
-        aspect: width / height,
-        category,
-        client,
-        description,
-        fullSrc: buildGalleryImageUrl(id, 'full'),
-        id,
-        medium,
-        period,
-        title,
-        wallSrc: buildGalleryImageUrl(id, 'wall'),
+      .map(artwork => ({
+        ...resolveArtworkText(artwork, locale),
+        aspect: artwork.width / artwork.height,
+        fullSrc: buildGalleryImageUrl(artwork.id, 'full'),
+        id: artwork.id,
+        period: artwork.period,
+        wallSrc: buildGalleryImageUrl(artwork.id, 'wall'),
       })),
     name: getGalleryHallName(hallId, locale),
   };

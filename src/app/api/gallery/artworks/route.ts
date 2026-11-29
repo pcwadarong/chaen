@@ -31,17 +31,15 @@ export const POST = async (request: Request) =>
       }
 
       const parsed = galleryArtworkSchema.safeParse({
-        category: '',
-        client: '',
         contentType: full.type,
         createdAt: new Date().toISOString(),
         description: '',
         hallId: formData.get('hallId'),
         height: Number(formData.get('height')),
         id: randomUUID(),
-        medium: '',
         period: '',
-        title: formData.get('title'),
+        title: '',
+        translations: {},
         width: Number(formData.get('width')),
       } satisfies Record<keyof GalleryArtwork, unknown>);
 

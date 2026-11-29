@@ -10,12 +10,9 @@ import {
 const createItems = (aspects: number[]): GalleryRoomItem[] =>
   aspects.map((aspect, index) => ({
     aspect,
-    category: '',
-    client: '',
     description: '',
     fullSrc: '',
     id: String(index),
-    medium: '',
     period: '',
     title: '',
     wallSrc: '',
