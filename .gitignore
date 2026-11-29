@@ -71,6 +71,7 @@ public/**/*.map
 .claude/*
 !.claude/skills/
 !.claude/agents/
+!.claude/review-profile.md
 .code-review-graph/
 job/
 
