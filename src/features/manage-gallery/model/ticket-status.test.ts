@@ -35,6 +35,21 @@ describe('ticket-status', () => {
     expect(getTicketStatus({ enabled, expiresOn }, NOW)).toBe(expected);
   });
 
+  it('만료일 당일이라도 정한 시간이 지났으면, 상태는 만료여야 한다', () => {
+    expect(
+      getTicketStatus({ enabled: true, expiresOn: '2026-11-30', expiresTime: '00:30' }, NOW),
+    ).toBe('expired');
+  });
+
+  it('같은 날 만료되면, 시간이 이른 코드가 먼저 보여야 한다', () => {
+    const tickets = [
+      { enabled: true, expiresOn: '2026-12-01', expiresTime: null, id: '밤' },
+      { enabled: true, expiresOn: '2026-12-01', expiresTime: '09:00', id: '아침' },
+    ];
+
+    expect(sortTickets(tickets, NOW).map(({ id }) => id)).toEqual(['아침', '밤']);
+  });
+
   it('여러 상태가 섞여 있으면, 쓸 수 있는 코드를 만료가 가까운 순서로 먼저 보여야 한다', () => {
     const tickets = [
       { enabled: true, expiresOn: '2026-11-01', id: '만료' },

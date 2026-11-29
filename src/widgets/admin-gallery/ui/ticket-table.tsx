@@ -14,7 +14,7 @@ import { CopyIcon, KebabIcon, SendIcon } from '@/shared/ui/icons/app-icons';
 import { Popover } from '@/shared/ui/popover/popover';
 import {
   describeGrants,
-  formatExpiry,
+  formatDeadline,
   listGrantedArtworks,
 } from '@/widgets/admin-gallery/model/describe-ticket';
 import { hintClass } from '@/widgets/admin-gallery/ui/field-styles';
@@ -32,6 +32,8 @@ type TicketTableProps = {
   onSend: (id: string) => void;
   pendingKeys: readonly string[];
   state: GalleryState;
+  /** 기한이 지나지 않은 코드입니다. */
+  tickets: readonly GalleryTicket[];
 };
 
 const THUMB_COUNT = 3;
@@ -48,11 +50,12 @@ export const TicketTable = ({
   onSend,
   pendingKeys,
   state,
+  tickets,
 }: TicketTableProps) => {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
-  if (state.tickets.length === 0) {
-    return <p className={hintClass}>아직 코드가 없어요. 오른쪽 위 + 로 만들어주세요</p>;
+  if (tickets.length === 0) {
+    return <p className={hintClass}>쓸 수 있는 코드가 없어요. 오른쪽 위 + 로 만들어주세요</p>;
   }
 
   return (
@@ -68,17 +71,15 @@ export const TicketTable = ({
         </tr>
       </thead>
       <tbody>
-        {sortTickets(state.tickets).map(ticket => {
-          const { code, enabled, expiresOn, grants, id, label } = ticket;
+        {sortTickets(tickets).map(ticket => {
+          const { code, enabled, grants, id, label } = ticket;
           const status = getTicketStatus(ticket);
-          const isExpired =
-            expiresOn !== null && getTicketStatus({ enabled: true, expiresOn }) === 'expired';
           const isPending = pendingKeys.includes(`ticket:${id}`);
           const summary = describeGrants(grants);
 
           return (
             <tr
-              className={rowClass({ isDimmed: status === 'off' || status === 'expired' })}
+              className={rowClass({ isDimmed: status === 'off' })}
               key={id}
               onClick={() => onEdit(id)}
             >
@@ -113,10 +114,7 @@ export const TicketTable = ({
                 </span>
               </td>
               <td className={expiryClass({ isSoon: status === 'expiring' })} data-cell="expiry">
-                <span>
-                  {expiresOn ? formatExpiry(expiresOn) : '무기한'}
-                  {isExpired ? ' 만료' : ''}
-                </span>
+                <span>{formatDeadline(ticket) ?? '무기한'}</span>
               </td>
               <td data-cell="code">
                 <code className={codeClass}>{code}</code>

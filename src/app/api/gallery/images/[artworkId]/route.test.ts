@@ -21,6 +21,7 @@ const mockVisitor = (hallId: 'commission' | 'illustration' | null) => {
             code: 'ABCDE-FGHJK',
             enabled: true,
             expiresOn: null,
+            expiresTime: null,
             grants: [{ artworkIds: null, hallId }],
             id: ARTWORK_ID,
             label: '',

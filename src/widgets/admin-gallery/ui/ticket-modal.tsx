@@ -3,22 +3,22 @@
 import React, { type FormEvent, useRef, useState } from 'react';
 import { css, cva } from 'styled-system/css';
 
+import { isTicketExpired } from '@/entities/gallery/lib/ticket-expiry';
 import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
 import {
   buildGalleryImageUrl,
   type GalleryState,
   type GalleryTicketSettings,
 } from '@/entities/gallery/model/schema';
-import { getKoreanDate } from '@/features/manage-gallery/model/ticket-status';
 import { WORK_HALL_LABELS } from '@/features/manage-gallery/model/works';
 import { Button } from '@/shared/ui/button/button';
 import { CheckIcon } from '@/shared/ui/icons/app-icons';
 import { Input } from '@/shared/ui/input/input';
 import { Modal } from '@/shared/ui/modal/modal';
-import { formatExpiry, listGrantedArtworks } from '@/widgets/admin-gallery/model/describe-ticket';
+import { listGrantedArtworks } from '@/widgets/admin-gallery/model/describe-ticket';
+import { ExpiryField, type ExpiryValue } from '@/widgets/admin-gallery/ui/expiry-field';
 import { fieldClass, fieldLabelClass, hintClass } from '@/widgets/admin-gallery/ui/field-styles';
 import { LockSwitch } from '@/widgets/admin-gallery/ui/lock-switch';
-import { Segmented } from '@/widgets/admin-gallery/ui/segmented';
 import { WorkImage } from '@/widgets/admin-gallery/ui/work-image';
 
 type TicketModalProps = {
@@ -29,14 +29,6 @@ type TicketModalProps = {
   onSubmit: (settings: GalleryTicketSettings) => void;
   state: GalleryState;
 };
-
-const EXPIRY_PRESETS = [
-  { days: 7, label: '1주', value: '7' },
-  { days: 30, label: '1달', value: '30' },
-  { days: 90, label: '3달', value: '90' },
-] as const;
-
-type ExpiryValue = (typeof EXPIRY_PRESETS)[number]['value'] | 'none';
 
 /**
  * 새 코드를 만들거나 코드의 범위와 기한을 고치는 창입니다.
@@ -50,19 +42,19 @@ export const TicketModal = ({
   state,
 }: TicketModalProps) => {
   const [label, setLabel] = useState(initialSettings.label);
-  const [expiresOn, setExpiresOn] = useState(initialSettings.expiresOn);
+  const [expiry, setExpiry] = useState<ExpiryValue>(() => ({
+    expiresOn: initialSettings.expiresOn,
+    expiresTime: initialSettings.expiresTime,
+  }));
   const [grants, setGrants] = useState(() =>
     initialSettings.grants.filter(({ artworkIds }) => artworkIds?.length !== 0),
   );
   const labelRef = useRef<HTMLInputElement | null>(null);
-  const preset: ExpiryValue | null =
-    expiresOn === null
-      ? 'none'
-      : (EXPIRY_PRESETS.find(({ days }) => getKoreanDate(days) === expiresOn)?.value ?? null);
   const workCount = listGrantedArtworks(grants, state.artworks).length;
   const isDirty =
     label !== initialSettings.label ||
-    expiresOn !== initialSettings.expiresOn ||
+    expiry.expiresOn !== initialSettings.expiresOn ||
+    expiry.expiresTime !== initialSettings.expiresTime ||
     JSON.stringify(grants) !==
       JSON.stringify(initialSettings.grants.filter(({ artworkIds }) => artworkIds?.length !== 0));
 
@@ -79,6 +71,7 @@ export const TicketModal = ({
    * 고친 내용이 있으면 한 번 물어본 뒤 닫습니다.
    */
   const close = () => {
+    if (isPending) return;
     if (!isDirty || window.confirm('저장하지 않은 내용이 있어요. 닫을까요?')) onClose();
   };
 
@@ -87,7 +80,7 @@ export const TicketModal = ({
    */
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!isPending) onSubmit({ enabled: initialSettings.enabled, expiresOn, grants, label });
+    if (!isPending) onSubmit({ enabled: initialSettings.enabled, ...expiry, grants, label });
   };
 
   return (
@@ -99,142 +92,118 @@ export const TicketModal = ({
       onClose={close}
     >
       <form className={formClass} onSubmit={submit}>
-        <div className={settingsClass}>
-          <h2 className={headingClass}>{isNew ? '새 코드' : '코드 수정'}</h2>
-          <label className={fieldClass}>
-            <span className={fieldLabelClass}>받는 사람</span>
-            <Input
-              maxLength={60}
-              onChange={event => setLabel(event.target.value)}
-              ref={labelRef}
-              required
-              value={label}
-            />
-          </label>
-          <div className={fieldClass}>
-            <span className={fieldLabelClass}>기한</span>
-            <Segmented
-              isFull
-              label="기한"
-              onChange={value =>
-                setExpiresOn(value === 'none' ? null : getKoreanDate(Number(value)))
-              }
-              options={[
-                ...EXPIRY_PRESETS.map(({ label: presetLabel, value }) => ({
-                  label: presetLabel,
-                  value,
-                })),
-                { ariaLabel: '무기한', label: '∞', value: 'none' },
-              ]}
-              value={preset}
-            />
-            {/* 날짜 글자가 곧 달력을 여는 버튼입니다. */}
-            <label className={dateClass}>
-              <span>
-                {expiresOn ? `${formatExpiry(expiresOn)} 밤까지` : '기한 없이 볼 수 있어요'}
-              </span>
-              <input
-                aria-label="만료일"
-                className={dateInputClass}
-                onChange={event => setExpiresOn(event.target.value || null)}
-                onClick={event => event.currentTarget.showPicker?.()}
-                type="date"
-                value={expiresOn ?? ''}
+        {/* 저장하는 동안 고친 내용은 저장되지 않으므로, 끝날 때까지 막습니다. */}
+        <fieldset className={fieldsetClass} disabled={isPending}>
+          <div className={settingsClass}>
+            <h2 className={headingClass}>{isNew ? '새 코드' : '코드 수정'}</h2>
+            <label className={fieldClass}>
+              <span className={fieldLabelClass}>받는 사람</span>
+              <Input
+                maxLength={60}
+                onChange={event => setLabel(event.target.value)}
+                ref={labelRef}
+                required
+                value={label}
               />
             </label>
+            <ExpiryField onChange={setExpiry} value={expiry} />
+            <div className={submitClass}>
+              {grants.length === 0 ? (
+                <p className={hintClass}>볼 수 있는 작품을 골라주세요</p>
+              ) : null}
+              <Button
+                className={submitButtonClass}
+                disabled={isPending || grants.length === 0 || isTicketExpired(expiry)}
+                tone="primary"
+                type="submit"
+                variant="solid"
+              >
+                {isPending
+                  ? '저장하는 중'
+                  : isNew
+                    ? workCount > 0
+                      ? `${workCount}점이 보이는 코드 만들기`
+                      : '코드 만들기'
+                    : '저장'}
+              </Button>
+            </div>
           </div>
-          <div className={submitClass}>
-            {grants.length === 0 ? <p className={hintClass}>볼 수 있는 작품을 골라주세요</p> : null}
-            <Button
-              className={submitButtonClass}
-              disabled={isPending || grants.length === 0}
-              tone="primary"
-              type="submit"
-              variant="solid"
-            >
-              {isPending
-                ? '저장하는 중'
-                : isNew
-                  ? workCount > 0
-                    ? `${workCount}점이 보이는 코드 만들기`
-                    : '코드 만들기'
-                  : '저장'}
-            </Button>
-          </div>
-        </div>
-        <div className={hallsClass}>
-          {GALLERY_HALL_IDS.map(hallId => {
-            const artworks = state.artworks.filter(artwork => artwork.hallId === hallId);
-            const artworkIds = grants.find(grant => grant.hallId === hallId)?.artworkIds;
-            const openIds = new Set(
-              artworkIds === null ? artworks.map(({ id }) => id) : (artworkIds ?? []),
-            );
-            const isClosed = !state.halls[hallId].enabled;
+          <div className={hallsClass}>
+            {GALLERY_HALL_IDS.map(hallId => {
+              const artworks = state.artworks.filter(artwork => artwork.hallId === hallId);
+              const artworkIds = grants.find(grant => grant.hallId === hallId)?.artworkIds;
+              const openIds = new Set(
+                artworkIds === null ? artworks.map(({ id }) => id) : (artworkIds ?? []),
+              );
+              const isClosed = !state.halls[hallId].enabled;
 
-            return (
-              <section aria-label={WORK_HALL_LABELS[hallId]} className={hallClass} key={hallId}>
-                <header className={hallHeadClass}>
-                  <b>{WORK_HALL_LABELS[hallId]}</b>
-                  <small className={hintClass}>
-                    {[
-                      artworkIds === null
-                        ? '전체, 새 작품도'
-                        : openIds.size > 0
-                          ? `${openIds.size}점`
-                          : '',
-                      isClosed && artworkIds !== undefined ? '관이 닫혀 있어요' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(', ')}
-                  </small>
-                  <span className={pushClass}>
-                    <LockSwitch
-                      isOpen={artworkIds !== undefined}
-                      label={`${WORK_HALL_LABELS[hallId]} 열기`}
-                      onChange={isOpen => setGrant(hallId, isOpen ? null : undefined)}
-                    />
-                  </span>
-                </header>
-                {artworks.length === 0 ? (
-                  <p className={hintClass}>걸린 작품이 없어요</p>
-                ) : (
-                  <ul className={thumbsClass}>
-                    {artworks.map(({ id, title }, index) => (
-                      <li key={id}>
-                        <button
-                          aria-label={title || `${WORK_HALL_LABELS[hallId]} ${index + 1}`}
-                          aria-pressed={openIds.has(id)}
-                          className={thumbClass({ isOpen: openIds.has(id) })}
-                          onClick={() =>
-                            setGrant(
-                              hallId,
-                              artworks
-                                .map(artwork => artwork.id)
-                                .filter(candidate => openIds.has(candidate) !== (candidate === id)),
-                            )
-                          }
-                          type="button"
-                        >
-                          <WorkImage
-                            alt=""
-                            className={thumbImageClass}
-                            loading="lazy"
-                            src={buildGalleryImageUrl(id, 'wall')}
-                          />
-                          {openIds.has(id) ? (
-                            <span aria-hidden className={markClass}>
-                              <CheckIcon color="current" size={13} />
-                            </span>
-                          ) : null}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            );
-          })}
-        </div>
+              return (
+                <section aria-label={WORK_HALL_LABELS[hallId]} className={hallClass} key={hallId}>
+                  <header className={hallHeadClass}>
+                    <b>{WORK_HALL_LABELS[hallId]}</b>
+                    <small className={hintClass}>
+                      {[
+                        artworkIds === null
+                          ? '전체, 새 작품도'
+                          : openIds.size > 0
+                            ? `${openIds.size}점`
+                            : '',
+                        isClosed && artworkIds !== undefined ? '관이 닫혀 있어요' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </small>
+                    <span className={pushClass}>
+                      <LockSwitch
+                        isOpen={artworkIds !== undefined}
+                        label={`${WORK_HALL_LABELS[hallId]} 열기`}
+                        onChange={isOpen => setGrant(hallId, isOpen ? null : undefined)}
+                      />
+                    </span>
+                  </header>
+                  {artworks.length === 0 ? (
+                    <p className={hintClass}>걸린 작품이 없어요</p>
+                  ) : (
+                    <ul className={thumbsClass}>
+                      {artworks.map(({ id, title }, index) => (
+                        <li key={id}>
+                          <button
+                            aria-label={title || `${WORK_HALL_LABELS[hallId]} ${index + 1}`}
+                            aria-pressed={openIds.has(id)}
+                            className={thumbClass({ isOpen: openIds.has(id) })}
+                            onClick={() =>
+                              setGrant(
+                                hallId,
+                                artworks
+                                  .map(artwork => artwork.id)
+                                  .filter(
+                                    candidate => openIds.has(candidate) !== (candidate === id),
+                                  ),
+                              )
+                            }
+                            type="button"
+                          >
+                            <WorkImage
+                              alt=""
+                              className={thumbImageClass}
+                              loading="lazy"
+                              src={buildGalleryImageUrl(id, 'wall')}
+                            />
+                            {openIds.has(id) ? (
+                              <span aria-hidden className={markClass}>
+                                <CheckIcon color="current" size={13} />
+                              </span>
+                            ) : null}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </fieldset>
       </form>
     </Modal>
   );
@@ -258,6 +227,8 @@ const formClass = css({
   },
 });
 
+const fieldsetClass = css({ display: 'contents' });
+
 const settingsClass = css({
   display: 'flex',
   flexDirection: 'column',
@@ -270,25 +241,6 @@ const settingsClass = css({
 });
 
 const headingClass = css({ fontSize: 'xl', fontWeight: 'semibold', letterSpacing: '[-0.02em]' });
-
-const dateClass = css({
-  position: 'relative',
-  width: '[fit-content]',
-  color: 'muted',
-  fontSize: 'sm',
-  textDecoration: '[underline dotted]',
-  textUnderlineOffset: '[0.25em]',
-  cursor: 'pointer',
-  _focusWithin: { outline: '[2px solid var(--colors-primary)]', outlineOffset: '[4px]' },
-});
-
-const dateInputClass = css({
-  position: 'absolute',
-  inset: '0',
-  width: 'full',
-  opacity: '0',
-  cursor: 'pointer',
-});
 
 const submitClass = css({
   display: 'grid',

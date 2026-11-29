@@ -46,10 +46,18 @@ const galleryGrantSchema = z.object({
   hallId: z.enum(GALLERY_HALL_IDS),
 });
 
-/** 관리자가 입력하는 코드 설정입니다. 만료일은 한국 날짜이고 그날 끝까지 유효합니다. */
+/**
+ * 관리자가 입력하는 코드 설정입니다. 만료일과 시간은 한국 기준이고, 시간이 없으면 그날 끝까지 유효합니다.
+ * 시간은 나중에 추가되어, 이 값이 없는 기존 코드도 읽습니다.
+ */
 export const galleryTicketSettingsSchema = z.object({
   enabled: z.boolean(),
   expiresOn: z.iso.date('만료일을 다시 확인해주세요.').nullable(),
+  expiresTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, '시간을 다시 확인해주세요.')
+    .nullable()
+    .default(null),
   grants: z.array(galleryGrantSchema).min(1, '볼 수 있는 관을 하나 이상 골라주세요.'),
   label: z.string().trim().min(1, '코드 이름을 입력해주세요.').max(60),
 });

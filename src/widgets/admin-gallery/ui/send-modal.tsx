@@ -6,13 +6,13 @@ import { css } from 'styled-system/css';
 import type { GalleryTicket } from '@/entities/gallery/model/schema';
 import { CheckIcon, CopyIcon, LinkIcon } from '@/shared/ui/icons/app-icons';
 import { Modal } from '@/shared/ui/modal/modal';
-import { formatExpiry } from '@/widgets/admin-gallery/model/describe-ticket';
+import { describeDeadline } from '@/widgets/admin-gallery/model/describe-ticket';
 import { IconButton } from '@/widgets/admin-gallery/ui/icon-button';
 
 type SendModalProps = {
   onClose: () => void;
   onCopy: (text: string) => Promise<boolean>;
-  ticket: Pick<GalleryTicket, 'code' | 'expiresOn' | 'label'>;
+  ticket: Pick<GalleryTicket, 'code' | 'expiresOn' | 'expiresTime' | 'label'>;
 };
 
 /**
@@ -21,7 +21,8 @@ type SendModalProps = {
 export const SendModal = ({ onClose, onCopy, ticket }: SendModalProps) => {
   const [copied, setCopied] = useState<'link' | 'message' | null>(null);
   const galleryUrl = `${window.location.origin}/ko/gallery`;
-  const expiry = ticket.expiresOn ? `${formatExpiry(ticket.expiresOn)} 밤까지 볼 수 있어요` : null;
+  const deadline = describeDeadline(ticket);
+  const expiry = deadline && `${deadline} 볼 수 있어요`;
 
   /**
    * 복사하고, 성공한 쪽의 아이콘만 바꿉니다.
