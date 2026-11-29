@@ -25,7 +25,7 @@ export const useWorkDrafts = (
   const [isSaving, setIsSaving] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
   const draftsRef = useRef(drafts);
-  const isSavingRef = useRef(false);
+  const inFlightRef = useRef<Promise<boolean> | null>(null);
   const worksRef = useRef(works);
   const photoFilesRef = useRef(photoFiles);
 
@@ -42,11 +42,11 @@ export const useWorkDrafts = (
     setDrafts(next);
   }, []);
 
-  const flush = useCallback(async () => {
+  /**
+   * 지금까지 고친 내용을 저장합니다.
+   */
+  const save = useCallback(async () => {
     const sent = draftsRef.current;
-    if (isSavingRef.current || Object.keys(sent).length === 0) return;
-
-    isSavingRef.current = true;
     setIsSaving(true);
     setHasFailed(false);
 
@@ -63,7 +63,8 @@ export const useWorkDrafts = (
         ),
     ]);
 
-    if (results.every(Boolean)) {
+    const isSaved = results.every(Boolean);
+    if (isSaved) {
       commit(
         Object.fromEntries(
           Object.entries(draftsRef.current).filter(([id, draft]) => draft !== sent[id]),
@@ -71,9 +72,44 @@ export const useWorkDrafts = (
       );
     } else setHasFailed(true);
 
-    isSavingRef.current = false;
     setIsSaving(false);
+
+    return isSaved;
   }, [commit, run]);
+
+  /**
+   * 저장을 시작하거나, 이미 저장하는 중이면 그 결과를 기다립니다.
+   */
+  const flush = useCallback((): Promise<boolean> => {
+    if (inFlightRef.current) return inFlightRef.current;
+    if (Object.keys(draftsRef.current).length === 0) return Promise.resolve(true);
+
+    const task = save().finally(() => {
+      inFlightRef.current = null;
+    });
+    inFlightRef.current = task;
+
+    return task;
+  }, [save]);
+
+  /**
+   * 저장하는 동안 더 고친 내용까지 모두 저장합니다. 저장하지 못하면 `false`입니다.
+   */
+  const settle = useCallback(async () => {
+    do {
+      if (!(await flush())) return false;
+    } while (Object.keys(draftsRef.current).length > 0);
+
+    return true;
+  }, [flush]);
+
+  // 브라우저의 뒤로 가기는 막을 수 없어, 화면이 사라질 때 남은 글을 저장합니다.
+  useEffect(
+    () => () => {
+      void settle();
+    },
+    [settle],
+  );
 
   const hasDrafts = Object.keys(drafts).length > 0;
 
@@ -114,9 +150,10 @@ export const useWorkDrafts = (
         commit({ ...draftsRef.current, [id]: text });
       },
       flush,
+      settle,
       status,
     }),
-    [commit, drafts, flush, status],
+    [commit, drafts, flush, settle, status],
   );
 };
 

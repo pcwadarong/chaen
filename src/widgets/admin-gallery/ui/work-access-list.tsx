@@ -43,7 +43,7 @@ export const WorkAccessList = ({
     <ul className={listClass}>
       {usableTickets.map(({ grants, id, label }) => {
         const access = getWorkAccess(grants, hallId, artworkId);
-        const isPending = pendingKeys.includes(`access:${id}`);
+        const isPending = pendingKeys.includes(`access:${id}:${artworkId}`);
 
         return (
           <li className={itemClass} key={id}>

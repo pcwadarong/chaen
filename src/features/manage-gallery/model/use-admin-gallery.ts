@@ -28,9 +28,13 @@ const SUCCESS_NOTICE_MS = 2600;
  * 관리자 변경을 요청한 순서대로 하나씩 저장합니다.
  * 설정은 한 파일로 저장되어, 동시에 저장하면 먼저 저장한 변경이 사라집니다.
  */
-export const useAdminGallery = (initialState: GalleryState, initialPhotos: PhotoFileItem[]) => {
+export const useAdminGallery = (
+  initialState: GalleryState,
+  initialPhotos: PhotoFileItem[] | null,
+) => {
   const [state, setState] = useState(initialState);
-  const [photoFiles, setPhotoFiles] = useState(initialPhotos);
+  const [photoFiles, setPhotoFiles] = useState(initialPhotos ?? []);
+  const [arePhotosLoaded, setArePhotosLoaded] = useState(initialPhotos !== null);
   const [pendingKeys, setPendingKeys] = useState<readonly string[]>([]);
   const [notice, setNoticeState] = useState<GalleryNotice | null>(null);
   const stateRef = useRef(initialState);
@@ -94,11 +98,21 @@ export const useAdminGallery = (initialState: GalleryState, initialPhotos: Photo
     if (!result?.data) return false;
 
     setPhotoFiles(result.data);
+    setArePhotosLoaded(true);
 
     return true;
   }, []);
 
-  return { notice, pendingKeys, photoFiles, refreshPhotos, run, setNotice, state };
+  return {
+    arePhotosLoaded,
+    notice,
+    pendingKeys,
+    photoFiles,
+    refreshPhotos,
+    run,
+    setNotice,
+    state,
+  };
 };
 
 export type AdminGallery = ReturnType<typeof useAdminGallery>;

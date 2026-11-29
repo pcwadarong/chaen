@@ -94,7 +94,8 @@ const inputsClass = css({
     width: 'full',
     background: 'transparent',
     border: 'none',
-    outline: 'none',
+    borderRadius: 'xs',
+    _focusVisible: { outline: '[2px solid var(--colors-primary)]', outlineOffset: '[2px]' },
     // iOS는 16px보다 작은 입력에 초점이 가면 화면을 확대합니다.
     '@media (pointer: coarse)': { fontSize: 'md' },
     _placeholder: { color: 'muted', opacity: '0.7' },

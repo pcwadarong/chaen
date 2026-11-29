@@ -11,6 +11,7 @@ import React, {
 } from 'react';
 import { css } from 'styled-system/css';
 
+import { isTicketExpired } from '@/entities/gallery/lib/ticket-expiry';
 import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
 import type {
   GalleryState,
@@ -56,17 +57,21 @@ import {
 } from '@/shared/ui/icons/app-icons';
 import { Popover } from '@/shared/ui/popover/popover';
 import { ToastViewport } from '@/shared/ui/toast/toast';
+import { useDraftLeaveGuard } from '@/views/admin-gallery/model/use-draft-leave-guard';
 import { useGalleryLocation } from '@/views/admin-gallery/model/use-gallery-location';
 import { AdminConsoleShell } from '@/widgets/admin-console';
 import {
   DropZones,
+  type ExpiryValue,
   IconButton,
   iconButtonClass,
   LockSwitch,
   MenuItem,
   menuPanelClass,
+  ReviveModal,
   Segmented,
   SendModal,
+  TicketArchive,
   TicketModal,
   TicketTable,
   UploadQueue,
@@ -75,6 +80,8 @@ import {
   type WorkMenuAction,
   WorksBar,
 } from '@/widgets/admin-gallery';
+
+type GallerySelection = { hallId: WorkHallId | null; ids: ReadonlySet<string> };
 
 type AdminGalleryPageProps = {
   initialPhotos: PhotoFileItem[] | null;
@@ -93,8 +100,8 @@ export const AdminGalleryPage = ({
   initialState,
   signOutRedirectPath,
 }: AdminGalleryPageProps) => {
-  const gallery = useAdminGallery(initialState, initialPhotos ?? []);
-  const { notice, pendingKeys, photoFiles, run, setNotice, state } = gallery;
+  const gallery = useAdminGallery(initialState, initialPhotos);
+  const { arePhotosLoaded, notice, pendingKeys, photoFiles, run, setNotice, state } = gallery;
   const { closeWork, go, location, openWork } = useGalleryLocation();
   const { hallId, view, workId } = location;
   const savedWorks = useMemo(() => createWorks(state, photoFiles), [photoFiles, state]);
@@ -105,7 +112,9 @@ export const AdminGalleryPage = ({
   );
   const drafts = useWorkDrafts(savedWorks, gallery);
   const upload = useWorkUpload(gallery);
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string> | null>(null);
+  useDraftLeaveGuard(drafts);
+  const [selection, setSelection] = useState<GallerySelection | null>(null);
+  const [revivingTicketId, setRevivingTicketId] = useState<string | null>(null);
   const [editingTicketId, setEditingTicketId] = useState<string | null>(null);
   const [sendingTicketId, setSendingTicketId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -117,9 +126,13 @@ export const AdminGalleryPage = ({
   const worksInView = hallId ? works.filter(work => work.hallId === hallId) : works;
   const openedIndex = worksInView.findIndex(({ id }) => id === workId);
   const openedWork = view === 'works' ? (worksInView[openedIndex] ?? null) : null;
-  const selectedWorks = works.filter(({ id }) => selectedIds?.has(id));
+  // 뒤로 가기로 다른 목록을 보게 되면, 화면에 없는 작품을 옮기거나 지우지 않도록 선택을 무시합니다.
+  const selectedIds =
+    selection && view === 'works' && selection.hallId === hallId ? selection.ids : null;
+  const selectedWorks = worksInView.filter(({ id }) => selectedIds?.has(id));
   const managedHallId = hallId && hallId !== 'photo' ? hallId : null;
   const sendingTicket = state.tickets.find(({ id }) => id === sendingTicketId);
+  const revivingTicket = state.tickets.find(({ id }) => id === revivingTicketId);
   const editingTicket = state.tickets.find(({ id }) => id === editingTicketId);
   const openedId = openedWork?.id ?? null;
 
@@ -137,8 +150,10 @@ export const AdminGalleryPage = ({
 
   // 삭제되었거나 다른 관으로 옮긴 작품의 주소로 들어오면 목록을 보여줍니다.
   useEffect(() => {
-    if (workId && !openedWork) go({ workId: null }, 'replace');
-  }, [go, openedWork, workId]);
+    if (arePhotosLoaded && workId && !openedWork) go({ workId: null }, 'replace');
+  }, [arePhotosLoaded, go, openedWork, workId]);
+
+  useEffect(() => setSelection(null), [hallId, view]);
 
   /**
    * 클립보드에 복사하고 결과를 알립니다.
@@ -238,7 +253,7 @@ export const AdminGalleryPage = ({
       () => moveArtworks({ hallId: targetHallId, ids }),
       `${WORK_HALL_LABELS[targetHallId]}로 옮겼어요`,
     );
-    setSelectedIds(null);
+    endSelection(selection);
   };
 
   /**
@@ -258,33 +273,38 @@ export const AdminGalleryPage = ({
 
     const photoIds = targets.filter(work => work.hallId === 'photo').map(({ id }) => id);
     const artworkIds = targets.filter(work => work.hallId !== 'photo').map(({ id }) => id);
-    drafts.discard(targets.map(({ id }) => id));
-
     if (openedWork && targets.includes(openedWork)) {
       const next = worksInView[openedIndex + 1] ?? worksInView[openedIndex - 1];
       if (next) go({ workId: next.id }, 'replace');
       else closeWork();
     }
 
-    const results = await Promise.all([
+    const [areArtworksDeleted, arePhotosDeleted] = await Promise.all([
       artworkIds.length === 0 || run('delete', () => deleteArtworks({ ids: artworkIds })),
       photoIds.length === 0 || run('delete', () => deletePhotos({ filePaths: photoIds })),
     ]);
+    // 지우지 못했으면 고치던 글이 남아 있어야 합니다.
+    if (areArtworksDeleted) drafts.discard(artworkIds);
+    if (arePhotosDeleted) drafts.discard(photoIds);
     if (photoIds.length > 0) await gallery.refreshPhotos();
-    if (results.every(Boolean)) setNotice('삭제했어요');
-    setSelectedIds(null);
+    if (areArtworksDeleted && arePhotosDeleted) setNotice('삭제했어요');
+    endSelection(selection);
   };
 
   /**
    * 선택 모드에서 작품을 고르거나 뺍니다. 선택 모드가 아니면 켜면서 고릅니다.
    */
-  const toggleSelect = (id: string) =>
-    setSelectedIds(previous => {
-      const next = new Set(previous);
-      if (!next.delete(id)) next.add(id);
+  const toggleSelect = (id: string) => {
+    const ids = new Set(selectedIds);
+    if (!ids.delete(id)) ids.add(id);
+    setSelection({ hallId, ids });
+  };
 
-      return next;
-    });
+  /**
+   * 요청을 시작할 때의 선택만 끝냅니다. 그사이 새로 고른 선택은 남겨둡니다.
+   */
+  const endSelection = (started: GallerySelection | null) =>
+    setSelection(current => (current === started ? null : current));
 
   /**
    * 올릴 관을 정하고 파일 선택 창을 엽니다.
@@ -309,11 +329,11 @@ export const AdminGalleryPage = ({
         const ticket = latest.tickets.find(candidate => candidate.id === id);
         if (!ticket) return Promise.reject(new Error('[gallery] 코드를 찾지 못했습니다.'));
 
-        const { enabled, expiresOn, grants, label } = ticket;
+        const { enabled, expiresOn, expiresTime, grants, label } = ticket;
 
         return updateTicket({
           id,
-          settings: { enabled, expiresOn, grants, label, ...getPatch(ticket) },
+          settings: { enabled, expiresOn, expiresTime, grants, label, ...getPatch(ticket) },
         });
       },
       successMessage,
@@ -342,6 +362,28 @@ export const AdminGalleryPage = ({
 
     setEditingTicketId(null);
     setSendingTicketId(createdId);
+  };
+
+  /**
+   * 되돌릴 수 없으므로 물어본 뒤 코드를 지웁니다.
+   */
+  const confirmDeleteTicket = ({ id, label }: GalleryTicket) => {
+    if (window.confirm(`"${label}" 코드를 삭제할까요? 들어와 있던 사람도 나가게 돼요.`)) {
+      void run(`ticket:${id}`, () => deleteTicket({ id }), '코드를 삭제했어요');
+    }
+  };
+
+  /**
+   * 기한이 지난 코드를 다시 쓸 수 있게 합니다. 꺼둔 채 만료된 코드도 켭니다.
+   */
+  const revive = async (id: string, expiry: ExpiryValue) => {
+    const isRevived = await patchTicket(
+      `revive:${id}`,
+      id,
+      () => ({ ...expiry, enabled: true }),
+      '코드를 되살렸어요',
+    );
+    if (isRevived) setRevivingTicketId(null);
   };
 
   /**
@@ -378,14 +420,17 @@ export const AdminGalleryPage = ({
     action = (
       <>
         <span aria-live="polite" className={selectionClass}>
-          {selectedIds.size}점 선택
+          {selectedWorks.length}점 선택
         </span>
         {isPhotoSelection ? (
           <IconButton
             label={selectedWorks.every(({ onHome }) => onHome) ? '메인에서 내리기' : '메인에 걸기'}
             onClick={() => {
-              void setOnHome([...selectedIds], !selectedWorks.every(({ onHome }) => onHome));
-              setSelectedIds(null);
+              void setOnHome(
+                selectedWorks.map(({ id }) => id),
+                !selectedWorks.every(({ onHome }) => onHome),
+              );
+              setSelection(null);
             }}
           >
             <HomeIcon aria-hidden color="current" />
@@ -422,7 +467,7 @@ export const AdminGalleryPage = ({
         >
           <TrashIcon aria-hidden color="current" data-small />
         </IconButton>
-        <IconButton label="선택 끝내기" onClick={() => setSelectedIds(null)}>
+        <IconButton label="선택 끝내기" onClick={() => setSelection(null)}>
           <CloseIcon aria-hidden color="current" />
         </IconButton>
       </>
@@ -433,7 +478,7 @@ export const AdminGalleryPage = ({
         <IconButton
           disabled={worksInView.length === 0}
           label="선택"
-          onClick={() => setSelectedIds(new Set())}
+          onClick={() => setSelection({ hallId, ids: new Set() })}
         >
           <SelectIcon aria-hidden color="current" />
         </IconButton>
@@ -493,7 +538,7 @@ export const AdminGalleryPage = ({
               const { hallId: workHallId, id } = openedWork;
               if (workHallId === 'photo') return;
 
-              void patchTicket(`access:${ticketId}`, ticketId, ({ grants }) => ({
+              void patchTicket(`access:${ticketId}:${id}`, ticketId, ({ grants }) => ({
                 grants: setWorkAccess(grants, workHallId, id, isOpen),
               }));
             }}
@@ -517,7 +562,7 @@ export const AdminGalleryPage = ({
               <Segmented
                 label="갤러리 메뉴"
                 onChange={next => {
-                  setSelectedIds(null);
+                  setSelection(null);
                   go({ view: next });
                 }}
                 options={[
@@ -532,7 +577,7 @@ export const AdminGalleryPage = ({
                     countByHall={countByHall(works)}
                     hallId={hallId}
                     onChange={next => {
-                      setSelectedIds(null);
+                      setSelection(null);
                       go({ hallId: next });
                     }}
                   />
@@ -556,30 +601,32 @@ export const AdminGalleryPage = ({
               ) : null}
             </div>
             {view === 'codes' ? (
-              <TicketTable
-                onCopy={code => void copy(code)}
-                onDelete={({ id, label }) => {
-                  if (
-                    window.confirm(`"${label}" 코드를 삭제할까요? 들어와 있던 사람도 나가게 돼요.`)
-                  ) {
-                    void run(`ticket:${id}`, () => deleteTicket({ id }), '코드를 삭제했어요');
+              <>
+                <TicketTable
+                  onCopy={code => void copy(code)}
+                  onDelete={confirmDeleteTicket}
+                  onEdit={setEditingTicketId}
+                  onEnabledChange={(id, enabled) =>
+                    void patchTicket(`ticket:${id}`, id, () => ({ enabled }))
                   }
-                }}
-                onEdit={setEditingTicketId}
-                onEnabledChange={(id, enabled) =>
-                  void patchTicket(`ticket:${id}`, id, () => ({ enabled }))
-                }
-                onReissue={async id => {
-                  if (!window.confirm('이전 코드로 들어온 사람도 모두 나가게 돼요. 바꿀까요?'))
-                    return;
+                  onReissue={async id => {
+                    if (!window.confirm('이전 코드로 들어온 사람도 모두 나가게 돼요. 바꿀까요?'))
+                      return;
 
-                  const isDone = await run(`reissue:${id}`, () => reissueTicket({ id }));
-                  if (isDone) setSendingTicketId(id);
-                }}
-                onSend={setSendingTicketId}
-                pendingKeys={pendingKeys}
-                state={state}
-              />
+                    const isDone = await run(`reissue:${id}`, () => reissueTicket({ id }));
+                    if (isDone) setSendingTicketId(id);
+                  }}
+                  onSend={setSendingTicketId}
+                  pendingKeys={pendingKeys}
+                  state={state}
+                  tickets={state.tickets.filter(ticket => !isTicketExpired(ticket))}
+                />
+                <TicketArchive
+                  onDelete={confirmDeleteTicket}
+                  onRevive={setRevivingTicketId}
+                  tickets={state.tickets.filter(ticket => isTicketExpired(ticket))}
+                />
+              </>
             ) : (
               <DropZones hallIds={hallId ? [hallId] : WORK_HALL_IDS} onFiles={upload.add}>
                 <UploadQueue
@@ -627,6 +674,7 @@ export const AdminGalleryPage = ({
             editingTicket ?? {
               enabled: true,
               expiresOn: getKoreanDate(DEFAULT_VALID_DAYS),
+              expiresTime: null,
               grants: [],
               label: '',
             }
@@ -637,6 +685,15 @@ export const AdminGalleryPage = ({
           onClose={() => setEditingTicketId(null)}
           onSubmit={settings => void submitTicket(settings)}
           state={state}
+        />
+      ) : null}
+      {revivingTicket ? (
+        <ReviveModal
+          isPending={pendingKeys.includes(`revive:${revivingTicket.id}`)}
+          key={revivingTicket.id}
+          onClose={() => setRevivingTicketId(null)}
+          onSubmit={expiry => void revive(revivingTicket.id, expiry)}
+          ticket={revivingTicket}
         />
       ) : null}
       {sendingTicket ? (
