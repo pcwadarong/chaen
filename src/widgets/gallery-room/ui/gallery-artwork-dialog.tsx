@@ -61,34 +61,47 @@ type ArtworkArticleProps = Omit<GalleryArtworkDialogProps, 'isOpen' | 'onClose'>
 };
 
 /**
+ * 좌우로 밀 수 있는 그림입니다. 작품마다 새로 만들어, 이전 그림에 닿아 있던 손가락이 남지 않게 합니다.
+ */
+const ArtworkImage = ({
+  item,
+  label,
+  onMove,
+}: Pick<ArtworkArticleProps, 'item' | 'label' | 'onMove'>) => {
+  const [swipeTracker] = useState(createSwipeTracker);
+
+  return (
+    // 권한을 확인하는 비공개 응답이 이미지 최적화 캐시에 남지 않도록 next/image를 쓰지 않습니다.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      alt={label}
+      className={imageClass}
+      draggable={false}
+      onContextMenu={event => event.preventDefault()}
+      onPointerCancel={event => swipeTracker.cancel(event)}
+      onPointerDown={event => {
+        if (event.pointerType === 'touch') swipeTracker.down(event);
+      }}
+      onPointerUp={event => {
+        const step = event.pointerType === 'touch' ? swipeTracker.up(event) : null;
+        if (step) onMove(step);
+      }}
+      src={item.fullSrc}
+      style={{ aspectRatio: item.aspect }}
+    />
+  );
+};
+
+/**
  * 감상 화면의 내용입니다. 그림을 좌우로 밀면 이웃한 작품으로 넘어갑니다.
  */
 const ArtworkArticle = ({ index, item, items, label, onMove, originRect }: ArtworkArticleProps) => {
   const t = useTranslations('Gallery');
   const articleRef = useExpandFrom(originRect);
-  const [swipeTracker] = useState(createSwipeTracker);
 
   return (
     <article className={articleClass} ref={articleRef}>
-      {/* 권한을 확인하는 비공개 응답이 이미지 최적화 캐시에 남지 않도록 next/image를 쓰지 않습니다. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        alt={label}
-        className={imageClass}
-        draggable={false}
-        key={item.id}
-        onContextMenu={event => event.preventDefault()}
-        onPointerCancel={event => swipeTracker.cancel(event)}
-        onPointerDown={event => {
-          if (event.pointerType === 'touch') swipeTracker.down(event);
-        }}
-        onPointerUp={event => {
-          const step = event.pointerType === 'touch' ? swipeTracker.up(event) : null;
-          if (step) onMove(step);
-        }}
-        src={item.fullSrc}
-        style={{ aspectRatio: item.aspect }}
-      />
+      <ArtworkImage item={item} key={item.id} label={label} onMove={onMove} />
       <section className={captionClass}>
         {item.title ? <h2 className={titleClass}>{item.title}</h2> : null}
         <GalleryArtworkDetails item={item} />

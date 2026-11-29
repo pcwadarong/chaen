@@ -27,6 +27,8 @@ const CLICK_MAX_DRAG = 8;
 const DOOR_DISTANCE = 3.4;
 const ENTER_DISTANCE = 0.9;
 
+type LobbyEdges = Parameters<typeof resolveLobbyDistance>[0];
+
 export type LobbyHall = { hallId: GalleryHallId; name: string };
 
 type GalleryLobbyCanvasProps = {
@@ -43,12 +45,12 @@ const LobbyCameraRig = ({
   enteringX,
   onArrive,
   reducedMotion,
-  span,
+  edges,
 }: {
   enteringX: number | null;
   onArrive: () => void;
   reducedMotion: boolean;
-  span: number;
+  edges: LobbyEdges;
 }) => {
   const camera = useThree(state => state.camera);
   const pointer = useThree(state => state.pointer);
@@ -56,7 +58,7 @@ const LobbyCameraRig = ({
   const hasArrivedRef = useRef(false);
   const isPlacedRef = useRef(false);
   const vectors = useMemo(() => ({ goal: new Vector3(), target: new Vector3() }), []);
-  const distance = resolveLobbyDistance(span, size.width / Math.max(size.height, 1));
+  const distance = resolveLobbyDistance(edges, size.width / Math.max(size.height, 1));
 
   useFrame((_, delta) => {
     const isEntering = enteringX !== null;
@@ -158,13 +160,21 @@ const LobbyStreetScene = ({
 
   return (
     <>
+      {/* 그림자를 한 번만 그리므로, 화면을 돌려 배치가 바뀌면 조명을 새로 만듭니다. */}
+      <KeyLight
+        key={isTall ? 'tall' : 'wide'}
+        color="#ffd0ae"
+        depth={5}
+        intensity={0.9}
+        offset={[-6, 8, 9]}
+      />
       <LobbyCameraRig
         enteringX={enteringIndex >= 0 ? layout.shopXs[enteringIndex] : null}
         onArrive={() => {
           if (enteringHallId) onEnter(enteringHallId);
         }}
         reducedMotion={reducedMotion}
-        span={layout.span}
+        edges={layout.edges}
       />
       <Street span={layout.span} />
       <group position={[layout.booth.x, 0, layout.booth.z]}>
@@ -227,7 +237,6 @@ export const GalleryLobbyCanvas = ({
     >
       <color args={['#28336b']} attach="background" />
       <hemisphereLight args={['#c9c8f2', '#a5849a', 1.9]} />
-      <KeyLight color="#ffd0ae" depth={5} intensity={0.9} offset={[-6, 8, 9]} />
       <LobbyStreetScene
         boothText={boothText}
         enteringHallId={enteringHallId}

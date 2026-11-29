@@ -23,15 +23,18 @@ describe('createLobbyLayout', () => {
 
 describe('resolveLobbyDistance', () => {
   it.each(CASES)(
-    '가게가 %s개이면(세로 화면: %s), 모든 건물이 화면 폭에 들어오는 거리여야 한다',
+    '가게가 %s개이면(세로 화면: %s), 앞으로 나온 매표소까지 화면 폭에 들어와야 한다',
     (count, isTall) => {
       const aspect = isTall ? 0.5 : 1.6;
-      const { span } = createLobbyLayout(count, isTall);
-      const distance = resolveLobbyDistance(span, aspect);
+      const { booth, edges, shopXs } = createLobbyLayout(count, isTall);
+      const distance = resolveLobbyDistance(edges, aspect);
+      const visibleHalfWidthAt = (z: number) =>
+        Math.tan((38 * Math.PI) / 360) * aspect * (distance - z);
 
-      expect(2 * Math.tan((38 * Math.PI) / 360) * aspect * distance).toBeGreaterThanOrEqual(
-        span - 0.001,
-      );
+      shopXs.forEach(x => {
+        expect(visibleHalfWidthAt(0)).toBeGreaterThanOrEqual(Math.abs(x) + 2.3);
+      });
+      expect(visibleHalfWidthAt(booth.z + 0.8)).toBeGreaterThanOrEqual(Math.abs(booth.x) + 1.55);
     },
   );
 });
