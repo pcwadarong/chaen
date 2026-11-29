@@ -22,16 +22,37 @@ export const GalleryHallPage = ({ hallId, isReading, items, name }: GalleryHallP
   const t = useTranslations('Gallery');
   const pathname = buildGalleryHallPath(hallId);
 
+  if (!isReading) {
+    return (
+      <main
+        className={roomPageClass}
+        data-hide-app-frame-footer="true"
+        data-page-scroll-mode="independent"
+      >
+        <GalleryRoom hallId={hallId} items={items} name={name} />
+        <header className={roomHeaderClass}>
+          <Link className={roomLinkClass} href="/gallery" prefetch={false}>
+            {t('backToLobby')}
+          </Link>
+          <h1 className={roomTitleClass}>{name}</h1>
+          <Link
+            className={roomLinkClass}
+            href={{ pathname, query: { reading: '1' } }}
+            prefetch={false}
+          >
+            {t('showReading')}
+          </Link>
+        </header>
+      </main>
+    );
+  }
+
   return (
     <PageShell>
       <PageHeader
         action={
-          <Link
-            className={linkClass}
-            href={isReading ? pathname : { pathname, query: { reading: '1' } }}
-            prefetch={false}
-          >
-            {t(isReading ? 'showRoom' : 'showReading')}
+          <Link className={linkClass} href={pathname} prefetch={false}>
+            {t('showRoom')}
           </Link>
         }
         meta={
@@ -41,14 +62,53 @@ export const GalleryHallPage = ({ hallId, isReading, items, name }: GalleryHallP
         }
         title={name}
       />
-      {isReading ? (
-        <GalleryReadingList items={items} />
-      ) : (
-        <GalleryRoom hallId={hallId} items={items} name={name} />
-      )}
+      <GalleryReadingList items={items} />
     </PageShell>
   );
 };
+
+/* 모바일은 문서가 스크롤되므로 높이를 직접 정하고, 데스크톱은 앱 프레임의 남은 높이를 채웁니다. */
+const roomPageClass = css({
+  position: 'relative',
+  width: 'full',
+  height: '[calc(100dvh - var(--global-nav-height, 5.5rem))]',
+  minHeight: '80',
+  overflow: 'hidden',
+  _desktopUp: { flex: '1', height: 'auto', minHeight: '0' },
+});
+
+const roomHeaderClass = css({
+  position: 'absolute',
+  top: '4',
+  insetInline: '4',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: '3',
+  pointerEvents: 'none',
+});
+
+const roomTitleClass = css({
+  px: '4',
+  py: '2',
+  borderRadius: 'full',
+  background: 'surface',
+  fontSize: 'md',
+  fontWeight: 'semibold',
+  lineHeight: 'tight',
+});
+
+const roomLinkClass = css({
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: '11',
+  px: '4',
+  borderRadius: 'full',
+  background: 'surface',
+  fontSize: 'sm',
+  pointerEvents: 'auto',
+  _focusVisible: { outline: '[2px solid var(--colors-primary)]', outlineOffset: '[2px]' },
+});
 
 const linkClass = css({
   width: 'fit',

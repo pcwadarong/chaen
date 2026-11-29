@@ -12,7 +12,6 @@ import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-mo
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import { Button } from '@/shared/ui/button/button';
 import { createGalleryRoomLayout } from '@/widgets/gallery-room/model/gallery-room-layout';
-import { GALLERY_ROOM_THEMES } from '@/widgets/gallery-room/model/gallery-room-theme';
 import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
 import { GalleryReadingList } from '@/widgets/gallery-room/ui/gallery-reading-list';
 
@@ -46,7 +45,13 @@ export const GalleryRoom = ({
   const layout = useMemo(() => createGalleryRoomLayout(items), [items]);
   const activeItem = items[activeIndex];
 
-  if (isWebglAvailable === false) return <GalleryReadingList items={items} />;
+  if (isWebglAvailable === false) {
+    return (
+      <div className={fallbackClass}>
+        <GalleryReadingList items={items} />
+      </div>
+    );
+  }
 
   /**
    * 액자를 고르면 그 앞으로 이동하면서 감상 화면을 엽니다.
@@ -67,10 +72,10 @@ export const GalleryRoom = ({
       {isWebglAvailable ? (
         <GalleryRoomCanvas
           activeIndex={activeIndex}
+          hallId={hallId}
           layout={layout}
           onSelect={handleSelect}
           reducedMotion={reducedMotion}
-          theme={GALLERY_ROOM_THEMES[hallId]}
         />
       ) : (
         <SceneLoadingShell />
@@ -123,19 +128,21 @@ export const GalleryRoom = ({
   );
 };
 
-const roomClass = css({
-  position: 'relative',
-  width: 'full',
-  height: '[clamp(20rem, calc(100dvh - 22.5rem), 60rem)]',
-  overflow: 'hidden',
-  borderRadius: '3xl',
-  background: 'surfaceMuted',
+const roomClass = css({ position: 'absolute', inset: '0', overflow: 'hidden' });
+
+const fallbackClass = css({
+  position: 'absolute',
+  inset: '0',
+  overflowY: 'auto',
+  px: '4',
+  pt: '24',
+  pb: '12',
 });
 
 const panelClass = css({
   position: 'absolute',
   insetInline: '4',
-  bottom: '4',
+  bottom: '[max(1rem, env(safe-area-inset-bottom))]',
   mx: 'auto',
   width: 'fit',
   maxWidth: '[calc(100% - 2rem)]',
@@ -149,7 +156,12 @@ const panelClass = css({
   boxShadow: 'floating',
 });
 
-const statusClass = css({ fontSize: 'sm', textAlign: 'center', overflowWrap: 'anywhere' });
+const statusClass = css({
+  fontSize: 'sm',
+  textAlign: 'center',
+  wordBreak: 'keep-all',
+  overflowWrap: 'anywhere',
+});
 
 const controlsClass = css({
   display: 'flex',

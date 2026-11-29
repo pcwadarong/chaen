@@ -1,38 +1,40 @@
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
 
 export type GalleryRoomTheme = {
-  accent: string;
-  ceiling: string;
-  floor: string;
-  frame: string;
-  rug: string;
-  wall: string;
+  /** 액자를 비추는 빛입니다. 어두운 벽에서 더 강합니다. */
+  frameLight: { color: string; opacity: number };
+  /** 액자 색입니다. 여러 개면 작품마다 돌아가며 씁니다. */
+  frames: readonly string[];
+  frameWidth: number;
+  hasPictureLamp: boolean;
+  mat: string;
+  shadowOpacity: number;
 };
 
-/** 관마다 다른 건물처럼 보이게 하는 실내 색입니다. */
+/** 관마다 다른 액자와 조명입니다. 벽과 가구는 관별 실내 컴포넌트가 정합니다. */
 export const GALLERY_ROOM_THEMES: Record<GalleryHallId, GalleryRoomTheme> = {
   commission: {
-    accent: '#d8a84e',
-    ceiling: '#2b1f36',
-    floor: '#3a2730',
-    frame: '#c9983f',
-    rug: '#7b2f4b',
-    wall: '#54406b',
+    frameLight: { color: '#ffdca0', opacity: 0.58 },
+    frameWidth: 0.05,
+    frames: ['#17161f'],
+    hasPictureLamp: true,
+    mat: '#f4f1ea',
+    shadowOpacity: 0.5,
   },
   illustration: {
-    accent: '#5f8d62',
-    ceiling: '#fff9ec',
-    floor: '#b98a5b',
-    frame: '#8a5f3a',
-    rug: '#8fb08a',
-    wall: '#f3e6cb',
+    frameLight: { color: '#fff6dc', opacity: 0.22 },
+    frameWidth: 0.11,
+    frames: ['#d9573f', '#e9ad3c', '#3f7f6b', '#3d6ea5', '#b98552'],
+    hasPictureLamp: false,
+    mat: '#fffdf6',
+    shadowOpacity: 0.28,
   },
   portfolio: {
-    accent: '#3f6fa3',
-    ceiling: '#f4f7fa',
-    floor: '#8a6a4c',
-    frame: '#2f3b48',
-    rug: '#54789c',
-    wall: '#cfdae4',
+    frameLight: { color: '#ffffff', opacity: 0.2 },
+    frameWidth: 0.06,
+    frames: ['#2f3b48'],
+    hasPictureLamp: false,
+    mat: '#ffffff',
+    shadowOpacity: 0.3,
   },
 };
