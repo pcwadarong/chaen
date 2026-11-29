@@ -1,0 +1,100 @@
+import { z } from 'zod';
+
+import { GALLERY_HALL_IDS } from '@/entities/gallery/model/halls';
+
+const galleryTranslationSchema = z.object({
+  description: z.string().trim().max(2000),
+  title: z.string().trim().max(120),
+});
+
+/**
+ * 관리자가 입력하는 작품 설명입니다. 모두 비워둘 수 있고, 바깥 값은 한국어입니다.
+ * `translations`는 나중에 추가되어, 이 값이 없는 기존 저장 파일도 읽습니다.
+ */
+export const galleryArtworkTextSchema = galleryTranslationSchema.extend({
+  period: z.string().trim().max(100),
+  translations: z
+    .object({
+      en: galleryTranslationSchema.optional(),
+      fr: galleryTranslationSchema.optional(),
+      ja: galleryTranslationSchema.optional(),
+    })
+    .default({}),
+});
+
+export const galleryArtworkSchema = galleryArtworkTextSchema.extend({
+  contentType: z.enum(['image/jpeg', 'image/webp']),
+  createdAt: z.string(),
+  hallId: z.enum(GALLERY_HALL_IDS),
+  height: z.number().int().positive(),
+  id: z.uuid(),
+  width: z.number().int().positive(),
+});
+
+/** `artworkIds`가 `null`이면 그 관의 모든 작품, 배열이면 적힌 작품만 볼 수 있습니다. */
+const galleryGrantSchema = z.object({
+  artworkIds: z.array(z.uuid()).nullable(),
+  hallId: z.enum(GALLERY_HALL_IDS),
+});
+
+/** 관리자가 입력하는 코드 설정입니다. 만료일은 한국 날짜이고 그날 끝까지 유효합니다. */
+export const galleryTicketSettingsSchema = z.object({
+  enabled: z.boolean(),
+  expiresOn: z.iso.date('만료일을 다시 확인해주세요.').nullable(),
+  grants: z.array(galleryGrantSchema).min(1, '볼 수 있는 관을 하나 이상 골라주세요.'),
+  label: z.string().trim().min(1, '코드 이름을 입력해주세요.').max(60),
+});
+
+const galleryTicketSchema = galleryTicketSettingsSchema.extend({
+  code: z.string().min(10),
+  id: z.uuid(),
+  passSecret: z.string().min(32),
+});
+
+const galleryHallStateSchema = z.object({ enabled: z.boolean() });
+
+export const galleryStateSchema = z.object({
+  artworks: z.array(galleryArtworkSchema),
+  halls: z.object({
+    commission: galleryHallStateSchema,
+    illustration: galleryHallStateSchema,
+    portfolio: galleryHallStateSchema,
+  }),
+  tickets: z.array(galleryTicketSchema),
+  version: z.literal(1),
+});
+
+export type GalleryArtworkText = z.infer<typeof galleryArtworkTextSchema>;
+export type GalleryArtwork = z.infer<typeof galleryArtworkSchema>;
+export type GalleryTicketSettings = z.infer<typeof galleryTicketSettingsSchema>;
+export type GalleryTicket = z.infer<typeof galleryTicketSchema>;
+export type GalleryState = z.infer<typeof galleryStateSchema>;
+
+/** 방문자 브라우저로 내려가도 되는 작품 정보입니다. */
+export type GalleryRoomItem = Omit<GalleryArtworkText, 'translations'> & {
+  aspect: number;
+  fullSrc: string;
+  id: string;
+  wallSrc: string;
+};
+
+/** 공개 URL이 없는 전용 버킷입니다. 다른 버킷과 섞으면 공개 버킷 설정이 그대로 적용됩니다. */
+export const GALLERY_BUCKET = 'gallery-private';
+
+/** 작품 이미지 크기입니다. `wall`은 3D 벽, `full`은 감상 화면에서 씁니다. */
+export type GalleryImageSize = 'full' | 'wall';
+
+/**
+ * 입장 권한을 다시 확인하는 작품 이미지 경로를 만듭니다.
+ */
+export const buildGalleryImageUrl = (artworkId: string, size: GalleryImageSize) =>
+  `/api/gallery/images/${artworkId}?size=${size}`;
+
+/** 한 번에 올릴 수 있는 작품 수입니다. 업로드 주소와 목록 추가를 요청 하나로 처리합니다. */
+export const GALLERY_UPLOAD_LIMIT = 50;
+
+/** 작품 하나의 업로드 자리입니다. 토큰은 해당 경로에 한 번만 올릴 수 있습니다. */
+export type GalleryUploadTarget = { id: string } & Record<
+  GalleryImageSize,
+  { path: string; token: string }
+>;

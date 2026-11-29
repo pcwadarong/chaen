@@ -1,5 +1,5 @@
 import React from 'react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 
 import { Input } from '@/shared/ui/input/input';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
@@ -50,7 +50,7 @@ const CommentComposeProfileFieldsBase = ({
   passwordValue,
   authorBlogUrlName = 'authorBlogUrl',
 }: CommentComposeProfileFieldsProps) => (
-  <div className={leftFieldsClass}>
+  <div className={leftFieldsClass} data-compose-slot="profile">
     <label className={fieldWrapClass} htmlFor={authorNameId}>
       <span className={srOnlyClass}>{authorNameLabel}</span>
       <Input
@@ -78,7 +78,7 @@ const CommentComposeProfileFieldsBase = ({
         value={passwordValue}
       />
     </label>
-    <label className={fieldWrapClass} htmlFor={authorBlogUrlId}>
+    <label className={cx(fieldWrapClass, blogUrlFieldClass)} htmlFor={authorBlogUrlId}>
       <span className={srOnlyClass}>{authorBlogUrlLabel}</span>
       <Input
         aria-describedby={authorBlogUrlDescribedBy}
@@ -109,11 +109,16 @@ const leftFieldsClass = css({
   gap: '2',
   flex: '[0 1 44rem]',
   justifyContent: 'start',
+  // 모바일에서도 2열을 유지합니다. 1열로 떨어뜨리면 하단 고정 폼이 세로로 세 칸 늘어납니다.
   _tabletDown: {
-    gridTemplateColumns: '[repeat(2, minmax(9rem, 1fr))]',
+    gridTemplateColumns: '[repeat(2, minmax(0, 1fr))]',
   },
-  _mobileLargeDown: {
-    gridTemplateColumns: '1fr',
+});
+
+const blogUrlFieldClass = css({
+  // 2열 구간에서 세 번째 필드는 혼자 반 칸만 쓰게 되므로 아래 줄을 꽉 채웁니다.
+  _tabletDown: {
+    gridColumn: '[1 / -1]',
   },
 });
 

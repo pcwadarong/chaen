@@ -323,5 +323,27 @@
       "light": "라이트",
       "system": "시스템"
     }
+  },
+  "Gallery": {
+    "lobbyTitle": "갤러리",
+    "lobbyDescription": "받은 코드를 입력하면 볼 수 있는 전시관이 열려요.",
+    "ticketLabel": "입장 코드",
+    "ticketSubmit": "입장",
+    "ticketInvalid": "코드를 다시 확인해주세요. 기간이 지난 코드는 쓸 수 없어요.",
+    "ticketLimited": "시도가 너무 많아요. 10분 뒤에 다시 시도해주세요.",
+    "backToLobby": "로비로",
+    "showReading": "글로 보기",
+    "showRoom": "3D로 보기",
+    "empty": "전시 준비 중",
+    "roomHint": "액자를 누르거나 끌어서 둘러보세요",
+    "previous": "이전",
+    "next": "다음",
+    "viewArtwork": "작품 보기",
+    "closeArtwork": "작품 닫기",
+    "artworkNavigation": "작품 이동",
+    "period": "기간",
+    "openHalls": "들어갈 수 있는 곳",
+    "addTicket": "다른 코드가 있나요?",
+    "artworkLabel": "작품 {index}"
   }
 }

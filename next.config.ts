@@ -40,6 +40,21 @@ const nextConfig: NextConfig = {
       { source: '/decoders/:path*', headers: immutable },
     ];
   },
+  // 이름을 바꾸기 전의 갤러리 주소로 들어온 방문자를 새 주소로 보냅니다.
+  async redirects() {
+    return [
+      {
+        source: '/:locale(ko|en|ja|fr)/gallery/illustration',
+        destination: '/:locale/gallery/whimsical',
+        permanent: false,
+      },
+      {
+        source: '/:locale(ko|en|ja|fr)/gallery/commission',
+        destination: '/:locale/gallery/commercial',
+        permanent: false,
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {

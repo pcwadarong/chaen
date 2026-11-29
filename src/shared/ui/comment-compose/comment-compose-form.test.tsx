@@ -157,6 +157,73 @@ describe('CommentComposeForm', () => {
     });
   });
 
+  describe('하단 고정 레이아웃의 접힘 표식', () => {
+    // 실제 접힘은 CSS(`:focus-within`)가 결정하므로 jsdom에서는 CSS가 읽는 표식 계약만 확인합니다.
+    // 포커스·Tab 순서·펼침 동작은 tests/browser/comment-compose-collapse.spec.ts가 실제 브라우저에서 확인합니다.
+    const getComposeForm = () => document.querySelector('form');
+
+    it('하단 고정 폼이 프로필을 직접 입력받을 때만 접힐 수 있다고 표시한다', () => {
+      render(<CommentComposeForm {...createProps()} />);
+
+      expect(getComposeForm()?.dataset.composeCollapsible).toBe('true');
+    });
+
+    it('임베디드 레이아웃은 본문 흐름 안에 있어 화면을 가리지 않으므로 접힐 수 없다고 표시한다', () => {
+      render(<CommentComposeForm {...createProps()} layout="embedded" />);
+
+      expect(getComposeForm()?.dataset.composeCollapsible).toBe('false');
+    });
+
+    it('preset 작성자 폼은 접을 프로필 입력이 없으므로 접힐 수 없다고 표시한다', () => {
+      render(
+        <CommentComposeForm
+          {...createProps()}
+          allowSecretToggle={false}
+          authorMode="preset"
+          presetAuthorName="admin"
+        />,
+      );
+
+      expect(getComposeForm()?.dataset.composeCollapsible).toBe('false');
+    });
+
+    it('본문이 채워지면 빈 폼 표식을 해제해 포커스가 나가도 펼친 상태가 유지되게 한다', () => {
+      render(<CommentComposeForm {...createProps()} />);
+
+      expect(getComposeForm()?.dataset.composeEmpty).toBe('true');
+
+      fireEvent.change(screen.getByLabelText('방명록 내용'), { target: { value: '안녕하세요' } });
+
+      expect(getComposeForm()?.dataset.composeEmpty).toBe('false');
+    });
+
+    it('답신 미리보기가 떠 있으면 접는 순간 답신 대상이 사라지므로 고정 표식을 켠다', () => {
+      render(
+        <CommentComposeForm {...createProps()} isReplyMode replyTargetContent="이전 댓글 내용" />,
+      );
+
+      expect(getComposeForm()?.dataset.composePinned).toBe('true');
+    });
+
+    it('홈페이지 URL 검증 에러가 떠 있으면 에러 문구가 숨지 않도록 고정 표식을 켠다', async () => {
+      render(<CommentComposeForm {...createProps()} />);
+
+      expect(getComposeForm()?.dataset.composePinned).toBe('false');
+
+      fireEvent.change(screen.getByLabelText('이름'), { target: { value: 'chaen' } });
+      fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: '1234' } });
+      fireEvent.change(screen.getByLabelText('방명록 내용'), { target: { value: '안녕하세요' } });
+      fireEvent.change(screen.getByLabelText('블로그 홈페이지'), {
+        target: { value: 'javascript:alert(1)' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: '전송' }));
+
+      await waitFor(() => {
+        expect(getComposeForm()?.dataset.composePinned).toBe('true');
+      });
+    });
+  });
+
   it('답글 미리보기 reset 버튼이 콜백을 호출한다', () => {
     const onReplyTargetReset = vi.fn();
 

@@ -397,7 +397,9 @@ const boardClass = css({
 
 const feedWrapClass = css({
   width: 'full',
-  pb: '72',
+  // 하단 고정 폼이 가리는 높이는 접힘/펼침·답신·에러에 따라 달라집니다.
+  // 실측값(`--comment-compose-fixed-height`)을 쓰고, 측정 전에는 기존 상수를 fallback으로 둡니다.
+  pb: '[calc(var(--comment-compose-fixed-height, 18rem) + var(--spacing-6))]',
   display: 'grid',
   gap: '4',
 });

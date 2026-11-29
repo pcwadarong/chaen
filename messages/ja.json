@@ -323,5 +323,27 @@
       "light": "ライト",
       "system": "システム"
     }
+  },
+  "Gallery": {
+    "lobbyTitle": "ギャラリー",
+    "lobbyDescription": "受け取ったコードを入力すると、展示館が開きます。",
+    "ticketLabel": "入場コード",
+    "ticketSubmit": "入場",
+    "ticketInvalid": "コードをもう一度確認してください。期限が切れたコードは使えません。",
+    "ticketLimited": "試行回数が多すぎます。10分後にもう一度お試しください。",
+    "backToLobby": "ロビーへ",
+    "showReading": "文章で見る",
+    "showRoom": "3Dで見る",
+    "empty": "展示準備中",
+    "roomHint": "額縁を選ぶか、ドラッグで見回せます",
+    "previous": "前へ",
+    "next": "次へ",
+    "viewArtwork": "作品を見る",
+    "closeArtwork": "作品を閉じる",
+    "artworkNavigation": "作品の移動",
+    "period": "期間",
+    "openHalls": "入場できる展示館",
+    "addTicket": "他のコードをお持ちですか？",
+    "artworkLabel": "作品 {index}"
   }
 }

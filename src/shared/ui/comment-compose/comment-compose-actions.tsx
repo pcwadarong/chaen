@@ -62,7 +62,7 @@ const CommentComposeActionsBase = ({
       tone="black"
       type="submit"
     >
-      {submitLabel}
+      <span className={submitLabelTextClass}>{submitLabel}</span>
     </Button>
   </div>
 );
@@ -152,7 +152,50 @@ const secretCheckboxClass = css({
 });
 
 const submitButtonClass = css({
+  '--compose-send-ready-scale': '1',
+  '--compose-send-press-scale': '1',
   fontSize: 'md',
   fontWeight: 'semibold',
   px: '4',
+  transform: '[scale(calc(var(--compose-send-ready-scale) * var(--compose-send-press-scale)))]',
+  // 살짝 튕기며 커지는 곡선이라 본문이 채워지는 순간 버튼이 준비됐다는 신호가 됩니다.
+  transition:
+    '[transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 200ms ease, background-color 200ms ease]',
+  '& svg': {
+    transition: '[transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1)]',
+  },
+  // 빈 본문은 흐리게만 둡니다. disabled로 막으면 빈 폼 제출 시 브라우저 검증 안내가 뜨지 않습니다.
+  '[data-compose-empty="true"] &': {
+    '--compose-send-ready-scale': '0.92',
+    opacity: '0.72',
+  },
+  _active: {
+    '--compose-send-press-scale': '0.94',
+    '& svg': {
+      transform: '[translate(3px, -3px)]',
+    },
+  },
+  '@media (hover: hover)': {
+    '&:hover svg': {
+      transform: '[translate(2px, -2px) rotate(-8deg)]',
+    },
+  },
+  _motionReduce: {
+    transform: '[none]',
+    transition: '[opacity 200ms ease, background-color 200ms ease]',
+    '& svg': {
+      transform: '[none]',
+      transition: '[none]',
+    },
+  },
+  // 본문 입력과 한 줄을 나눠 쓰는 구간에서는 아이콘만 남겨 입력 폭을 돌려줍니다.
+  _mobileLargeDown: {
+    px: '3',
+  },
+});
+
+const submitLabelTextClass = css({
+  _mobileLargeDown: {
+    srOnly: true,
+  },
 });

@@ -9,10 +9,18 @@ type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
 
 /**
  * textarea 높이를 현재 내용 줄 수에 맞게 다시 계산합니다.
+ *
+ * 측정 중에만 placeholder를 비웁니다. `scrollHeight`는 placeholder도 레이아웃에 포함하므로,
+ * 폭이 좁으면 내용이 비어 있는데도 줄바꿈된 placeholder만큼 입력창이 커집니다.
  */
 const resizeTextarea = (element: HTMLTextAreaElement) => {
+  const { placeholder } = element;
+
+  element.placeholder = '';
   element.style.height = '0px';
-  element.style.height = `${element.scrollHeight}px`;
+  const contentHeight = element.scrollHeight;
+  element.placeholder = placeholder;
+  element.style.height = `${contentHeight}px`;
 };
 
 /**

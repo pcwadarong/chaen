@@ -323,5 +323,27 @@
       "light": "Clair",
       "system": "Système"
     }
+  },
+  "Gallery": {
+    "lobbyTitle": "Galerie",
+    "lobbyDescription": "Saisissez le code reçu pour ouvrir vos salles d’exposition.",
+    "ticketLabel": "Code d’entrée",
+    "ticketSubmit": "Entrer",
+    "ticketInvalid": "Vérifiez le code. Les codes expirés ne fonctionnent plus.",
+    "ticketLimited": "Trop de tentatives. Réessayez dans 10 minutes.",
+    "backToLobby": "Retour au hall",
+    "showReading": "Version texte",
+    "showRoom": "Version 3D",
+    "empty": "Exposition en préparation",
+    "roomHint": "Choisissez un cadre ou glissez pour regarder",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "viewArtwork": "Voir l’œuvre",
+    "closeArtwork": "Fermer l’œuvre",
+    "artworkNavigation": "Navigation entre les œuvres",
+    "period": "Période",
+    "openHalls": "Salles accessibles",
+    "addTicket": "Vous avez un autre code ?",
+    "artworkLabel": "Œuvre {index}"
   }
 }

@@ -1,0 +1,171 @@
+'use client';
+
+import dynamic from 'next/dynamic';
+import { useTranslations } from 'next-intl';
+import React, { useMemo, useState } from 'react';
+import { css } from 'styled-system/css';
+
+import type { GalleryHallId } from '@/entities/gallery/model/halls';
+import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
+import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
+import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
+import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
+import { Button } from '@/shared/ui/button/button';
+import { createGalleryRoomLayout } from '@/widgets/gallery-room/model/gallery-room-layout';
+import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
+import { GalleryReadingList } from '@/widgets/gallery-room/ui/gallery-reading-list';
+
+const GalleryRoomCanvas = dynamic(
+  () =>
+    import('@/widgets/gallery-room/ui/gallery-room-canvas').then(
+      module => module.GalleryRoomCanvas,
+    ),
+  { loading: () => <SceneLoadingShell />, ssr: false },
+);
+
+const OVERVIEW_INDEX = -1;
+
+/**
+ * 걸어 다니며 보는 전시실입니다. WebGL을 쓸 수 없으면 같은 작품을 목록으로 보여줍니다.
+ */
+export const GalleryRoom = ({
+  hallId,
+  items,
+  name,
+}: {
+  hallId: GalleryHallId;
+  items: GalleryRoomItem[];
+  name: string;
+}) => {
+  const t = useTranslations('Gallery');
+  const isWebglAvailable = useSceneWebglAvailability();
+  const reducedMotion = usePrefersReducedMotion();
+  const [activeIndex, setActiveIndex] = useState(OVERVIEW_INDEX);
+  const [isArtworkOpen, setIsArtworkOpen] = useState(false);
+  const layout = useMemo(() => createGalleryRoomLayout(items), [items]);
+  const activeItem = items[activeIndex];
+
+  if (isWebglAvailable === false) {
+    return (
+      <div className={fallbackClass}>
+        <GalleryReadingList items={items} />
+      </div>
+    );
+  }
+
+  /**
+   * 액자를 고르면 그 앞으로 이동하면서 감상 화면을 엽니다.
+   */
+  const handleSelect = (index: number) => {
+    setActiveIndex(index);
+    setIsArtworkOpen(true);
+  };
+
+  /**
+   * 이웃한 작품으로 한 칸 이동합니다. 첫 작품 앞은 입구입니다.
+   */
+  const handleMove = (step: -1 | 1) =>
+    setActiveIndex(index => Math.min(items.length - 1, Math.max(OVERVIEW_INDEX, index + step)));
+
+  return (
+    <section aria-label={name} className={roomClass}>
+      {isWebglAvailable ? (
+        <GalleryRoomCanvas
+          activeIndex={activeIndex}
+          hallId={hallId}
+          layout={layout}
+          onSelect={handleSelect}
+          reducedMotion={reducedMotion}
+        />
+      ) : (
+        <SceneLoadingShell />
+      )}
+      <div className={panelClass}>
+        <p aria-live="polite" className={statusClass}>
+          {items.length === 0
+            ? t('empty')
+            : activeItem
+              ? [`${activeIndex + 1} / ${items.length}`, activeItem.title]
+                  .filter(Boolean)
+                  .join(' · ')
+              : t('roomHint')}
+        </p>
+        {items.length > 0 ? (
+          <div className={controlsClass}>
+            <Button
+              disabled={activeIndex === OVERVIEW_INDEX}
+              onClick={() => handleMove(-1)}
+              size="sm"
+            >
+              {t('previous')}
+            </Button>
+            <Button
+              disabled={!activeItem}
+              onClick={() => setIsArtworkOpen(true)}
+              size="sm"
+              tone="black"
+            >
+              {t('viewArtwork')}
+            </Button>
+            <Button
+              disabled={activeIndex === items.length - 1}
+              onClick={() => handleMove(1)}
+              size="sm"
+            >
+              {t('next')}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      <GalleryArtworkDialog
+        index={activeIndex}
+        isOpen={isArtworkOpen}
+        items={items}
+        onClose={() => setIsArtworkOpen(false)}
+        onMove={handleMove}
+      />
+    </section>
+  );
+};
+
+const roomClass = css({ position: 'absolute', inset: '0', overflow: 'hidden' });
+
+const fallbackClass = css({
+  position: 'absolute',
+  inset: '0',
+  overflowY: 'auto',
+  px: '4',
+  pt: '24',
+  pb: '12',
+});
+
+const panelClass = css({
+  position: 'absolute',
+  insetInline: '4',
+  bottom: '[max(1rem, env(safe-area-inset-bottom))]',
+  mx: 'auto',
+  width: 'fit',
+  maxWidth: '[calc(100% - 2rem)]',
+  display: 'grid',
+  gap: '2',
+  justifyItems: 'center',
+  px: '4',
+  py: '3',
+  borderRadius: '2xl',
+  background: 'surface',
+  boxShadow: 'floating',
+});
+
+const statusClass = css({
+  fontSize: 'sm',
+  textAlign: 'center',
+  wordBreak: 'keep-all',
+  overflowWrap: 'anywhere',
+});
+
+const controlsClass = css({
+  display: 'flex',
+  gap: '2',
+  flexWrap: 'wrap',
+  justifyContent: 'center',
+});

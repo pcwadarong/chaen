@@ -323,5 +323,27 @@
       "light": "Light",
       "system": "System"
     }
+  },
+  "Gallery": {
+    "lobbyTitle": "Gallery",
+    "lobbyDescription": "Enter the code you received to open your exhibition halls.",
+    "ticketLabel": "Entry code",
+    "ticketSubmit": "Enter",
+    "ticketInvalid": "Please check the code. Expired codes no longer work.",
+    "ticketLimited": "Too many attempts. Please try again in 10 minutes.",
+    "backToLobby": "Back to lobby",
+    "showReading": "Reading view",
+    "showRoom": "3D view",
+    "empty": "Exhibition in preparation",
+    "roomHint": "Select a frame, or drag to look around",
+    "previous": "Previous",
+    "next": "Next",
+    "viewArtwork": "View work",
+    "closeArtwork": "Close work",
+    "artworkNavigation": "Work navigation",
+    "period": "Period",
+    "openHalls": "Halls you can enter",
+    "addTicket": "Have another code?",
+    "artworkLabel": "Work {index}"
   }
 }
