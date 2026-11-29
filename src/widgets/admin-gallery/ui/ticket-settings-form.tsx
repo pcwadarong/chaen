@@ -9,15 +9,17 @@ import {
   type GalleryArtwork,
   type GalleryTicketSettings,
 } from '@/entities/gallery/model/schema';
-import { Button } from '@/shared/ui/button/button';
 import { Input } from '@/shared/ui/input/input';
 import { getArtworkLabel } from '@/widgets/admin-gallery/model/get-artwork-label';
 import { GALLERY_HALL_LABELS } from '@/widgets/admin-gallery/model/hall-labels';
+import type { AdminGalleryPending } from '@/widgets/admin-gallery/model/use-admin-gallery';
+import { PendingButton } from '@/widgets/admin-gallery/ui/pending-button';
 
 type TicketSettingsFormProps = {
   artworks: GalleryArtwork[];
   initialSettings: GalleryTicketSettings;
-  isPending: boolean;
+  actionKey: string;
+  pending: AdminGalleryPending;
   onSubmit: (settings: GalleryTicketSettings) => void;
   submitLabel: string;
 };
@@ -28,7 +30,8 @@ type TicketSettingsFormProps = {
 export const TicketSettingsForm = ({
   artworks,
   initialSettings,
-  isPending,
+  actionKey,
+  pending,
   onSubmit,
   submitLabel,
 }: TicketSettingsFormProps) => {
@@ -146,9 +149,15 @@ export const TicketSettingsForm = ({
           </fieldset>
         );
       })}
-      <Button className={submitClass} disabled={isPending} tone="primary" type="submit">
+      <PendingButton
+        actionKey={actionKey}
+        className={submitClass}
+        pending={pending}
+        tone="primary"
+        type="submit"
+      >
         {submitLabel}
-      </Button>
+      </PendingButton>
     </form>
   );
 };
