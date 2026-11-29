@@ -7,13 +7,24 @@ import {
 } from '@/entities/gallery/api/gallery-store';
 import { createEmptyGalleryState } from '@/entities/gallery/lib/create-empty-gallery-state';
 import type { GalleryState } from '@/entities/gallery/model/schema';
+import { listPhotoFiles } from '@/entities/hero-photo/api/list-photo-files';
+import {
+  createPhotoUploadTargets,
+  deletePhotoFiles,
+} from '@/entities/hero-photo/api/manage-photo-files';
 import {
   addArtworks,
   createTicket,
-  deleteArtwork,
+  deleteArtworks,
+  deletePhotos,
   deleteTicket,
+  loadPhotos,
+  moveArtworks,
   reissueTicket,
+  reorderArtworks,
   requestArtworkUploads,
+  requestPhotoUploads,
+  savePhotos,
   setHallEnabled,
   updateArtworks,
   updateTicket,
@@ -24,6 +35,11 @@ vi.mock('@/entities/gallery/api/gallery-store', () => ({
   createArtworkUploadTargets: vi.fn(),
   removeGalleryArtworkFiles: vi.fn(),
   updateGalleryState: vi.fn(),
+}));
+vi.mock('@/entities/hero-photo/api/list-photo-files', () => ({ listPhotoFiles: vi.fn() }));
+vi.mock('@/entities/hero-photo/api/manage-photo-files', () => ({
+  createPhotoUploadTargets: vi.fn(),
+  deletePhotoFiles: vi.fn(),
 }));
 vi.mock('@/shared/lib/auth/require-admin', () => ({
   AdminAuthorizationError: class AdminAuthorizationError extends Error {},
@@ -64,7 +80,13 @@ describe('manage-gallery-actions', () => {
       { hallId: 'commission', items: [{ height: 1, id: ID, width: 1 }] },
     ],
     ['updateArtworks', updateArtworks, [{ id: ID, text: {} }]],
-    ['deleteArtwork', deleteArtwork, { id: ID }],
+    ['savePhotos', savePhotos, []],
+    ['requestPhotoUploads', requestPhotoUploads, 1],
+    ['loadPhotos', loadPhotos, undefined],
+    ['deletePhotos', deletePhotos, { filePaths: ['a.jpg'] }],
+    ['deleteArtworks', deleteArtworks, { ids: [ID] }],
+    ['moveArtworks', moveArtworks, { hallId: 'illustration', ids: [ID] }],
+    ['reorderArtworks', reorderArtworks, { hallId: 'commission', ids: [ID] }],
   ])('관리자가 아니면, %s는 아무것도 저장하지 않아야 한다', async (_name, action, input) => {
     vi.mocked(requireAdmin).mockRejectedValue(new AdminAuthorizationError());
 
@@ -72,6 +94,40 @@ describe('manage-gallery-actions', () => {
     expect(updateGalleryState).not.toHaveBeenCalled();
     expect(removeGalleryArtworkFiles).not.toHaveBeenCalled();
     expect(createArtworkUploadTargets).not.toHaveBeenCalled();
+    expect(createPhotoUploadTargets).not.toHaveBeenCalled();
+    expect(deletePhotoFiles).not.toHaveBeenCalled();
+    expect(listPhotoFiles).not.toHaveBeenCalled();
+  });
+
+  it('요청에 없는 사진이 이미 저장되어 있으면, 지우지 않고 뒤에 남겨야 한다', async () => {
+    const createPhoto = (filePath: string) => ({
+      description: '',
+      filePath,
+      onHome: true,
+      period: '',
+      title: '',
+      translations: {},
+    });
+    await savePhotos([createPhoto('a.jpg'), createPhoto('b.jpg')]);
+    await savePhotos([createPhoto('b.jpg')]);
+
+    expect(state.photos.map(({ filePath }) => filePath)).toEqual(['b.jpg', 'a.jpg']);
+  });
+
+  it('사진 파일을 지우지 못하면, 설명을 지우지 않고 실패해야 한다', async () => {
+    vi.mocked(deletePhotoFiles).mockRejectedValueOnce(new Error('storage'));
+    const photo = {
+      description: '',
+      filePath: 'a.jpg',
+      onHome: true,
+      period: '',
+      title: '사진',
+      translations: {},
+    };
+    await savePhotos([photo]);
+
+    expect((await deletePhotos({ filePaths: ['a.jpg'] })).ok).toBe(false);
+    expect(state.photos).toEqual([photo]);
   });
 
   it('같은 업로드를 두 번 추가해도, 작품은 한 번만 걸려야 한다', async () => {
@@ -132,9 +188,80 @@ describe('manage-gallery-actions', () => {
 
   it('고른 작품이 삭제되면, 코드의 범위는 전체가 아니라 빈 목록이 되어야 한다', async () => {
     await createTicket(settings);
-    await deleteArtwork({ id: ID });
+    await deleteArtworks({ ids: [ID] });
 
     expect(state.tickets[0].grants[0].artworkIds).toEqual([]);
-    expect(removeGalleryArtworkFiles).toHaveBeenCalledWith(ID);
+    expect(removeGalleryArtworkFiles).toHaveBeenCalledWith([ID]);
+  });
+
+  it('파일을 지우지 못해도, 작품은 목록에서 빠지고 삭제는 성공해야 한다', async () => {
+    vi.mocked(removeGalleryArtworkFiles).mockRejectedValue(new Error('storage'));
+    await addArtworks({ hallId: 'commission', items: [{ height: 1, id: ID, width: 1 }] });
+
+    expect((await deleteArtworks({ ids: [ID] })).ok).toBe(true);
+    expect(state.artworks).toEqual([]);
+  });
+
+  describe('작품이 여러 관에 걸려 있을 때', () => {
+    const [first, second, third, other] = ['a', 'b', 'c', 'd'].map(
+      letter => `${letter.repeat(8)}-1111-4111-8111-111111111111`,
+    );
+    const hallOrder = (hallId: string) =>
+      state.artworks.filter(artwork => artwork.hallId === hallId).map(({ id }) => id);
+    const add = (hallId: string, ids: string[]) =>
+      addArtworks({ hallId, items: ids.map(id => ({ height: 1, id, width: 1 })) });
+
+    beforeEach(async () => {
+      await add('commission', [first, second, third]);
+      await add('illustration', [other]);
+    });
+
+    it('순서를 바꾸면, 그 관의 순서만 바뀌어야 한다', async () => {
+      await reorderArtworks({ hallId: 'commission', ids: [third, first, second] });
+
+      expect(hallOrder('commission')).toEqual([third, first, second]);
+      expect(hallOrder('illustration')).toEqual([other]);
+    });
+
+    it('요청에 없는 작품이 그사이 추가됐으면, 잃지 않고 뒤에 두어야 한다', async () => {
+      await reorderArtworks({ hallId: 'commission', ids: [second, first] });
+
+      expect(hallOrder('commission')).toEqual([second, first, third]);
+    });
+
+    it('다른 관으로 옮기면, 이전 관의 코드에서는 빠지고 전체 허용은 유지되어야 한다', async () => {
+      await createTicket({
+        ...settings,
+        grants: [
+          { artworkIds: [first, second], hallId: 'commission' },
+          { artworkIds: null, hallId: 'illustration' },
+        ],
+      });
+      await moveArtworks({ hallId: 'illustration', ids: [first] });
+
+      expect(hallOrder('illustration')).toEqual([other, first]);
+      expect(state.tickets[0].grants).toEqual([
+        { artworkIds: [second], hallId: 'commission' },
+        { artworkIds: null, hallId: 'illustration' },
+      ]);
+    });
+
+    it('허용한 작품을 모두 옮겨도, 코드의 범위가 관 전체로 넓어지지 않아야 한다', async () => {
+      await createTicket({
+        ...settings,
+        grants: [{ artworkIds: [first], hallId: 'commission' }],
+      });
+      await moveArtworks({ hallId: 'illustration', ids: [first] });
+
+      expect(state.tickets[0].grants[0].artworkIds).toEqual([]);
+    });
+
+    it('여러 점을 지우면, 저장은 한 번만 일어나야 한다', async () => {
+      vi.mocked(updateGalleryState).mockClear();
+      await deleteArtworks({ ids: [first, third] });
+
+      expect(updateGalleryState).toHaveBeenCalledTimes(1);
+      expect(hallOrder('commission')).toEqual([second]);
+    });
   });
 });
