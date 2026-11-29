@@ -3,10 +3,10 @@
 import React, { useState } from 'react';
 import { css, cx } from 'styled-system/css';
 
+import type { UploadStatus } from '@/features/manage-gallery/model/run-upload-batch';
+import type { AdminGalleryPending } from '@/features/manage-gallery/model/use-admin-gallery';
+import type { QueuedUpload } from '@/features/manage-gallery/model/use-artwork-upload';
 import { Button } from '@/shared/ui/button/button';
-import type { UploadStatus } from '@/widgets/admin-gallery/model/run-upload-batch';
-import type { AdminGalleryPending } from '@/widgets/admin-gallery/model/use-admin-gallery';
-import type { QueuedUpload } from '@/widgets/admin-gallery/model/use-artwork-upload';
 
 const STATUS_LABELS: Record<UploadStatus, string> = {
   done: '완료',

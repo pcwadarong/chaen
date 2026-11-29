@@ -15,12 +15,12 @@ import {
   reissueTicket,
   updateTicket,
 } from '@/features/manage-gallery/api/manage-gallery-actions';
-import { Button } from '@/shared/ui/button/button';
-import { GALLERY_HALL_LABELS } from '@/widgets/admin-gallery/model/hall-labels';
 import type {
   AdminGalleryPending,
   RunGalleryAction,
-} from '@/widgets/admin-gallery/model/use-admin-gallery';
+} from '@/features/manage-gallery/model/use-admin-gallery';
+import { Button } from '@/shared/ui/button/button';
+import { GALLERY_HALL_LABELS } from '@/widgets/admin-gallery/model/hall-labels';
 import { PendingButton } from '@/widgets/admin-gallery/ui/pending-button';
 import { TicketSettingsForm } from '@/widgets/admin-gallery/ui/ticket-settings-form';
 

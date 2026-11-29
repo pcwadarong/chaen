@@ -6,9 +6,6 @@ type ImageRouteContext = { params: Promise<{ artworkId: string }> };
 
 export const dynamic = 'force-dynamic';
 
-/** 저장소가 서울에 있어, 기본값인 미국에서 실행하면 호출마다 태평양을 왕복합니다. */
-export const preferredRegion = 'icn1';
-
 /**
  * 없는 작품과 볼 수 없는 작품을 구분할 수 없도록 같은 응답을 돌려줍니다.
  */

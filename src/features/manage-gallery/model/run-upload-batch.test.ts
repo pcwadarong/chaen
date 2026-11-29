@@ -1,6 +1,7 @@
 /* @vitest-environment node */
 
-import { runUploadBatch, type UploadJob } from '@/widgets/admin-gallery/model/run-upload-batch';
+import { GALLERY_UPLOAD_LIMIT } from '@/entities/gallery/model/schema';
+import { runUploadBatch, type UploadJob } from '@/features/manage-gallery/model/run-upload-batch';
 
 const createJobs = (count: number): UploadJob[] =>
   Array.from({ length: count }, (_, index) => ({
@@ -98,5 +99,37 @@ describe('runUploadBatch', () => {
     await runUploadBatch(createJobs(2), dependencies);
 
     expect(dependencies.addArtworks).not.toHaveBeenCalled();
+  });
+
+  it('한도를 넘게 쌓인 항목을 다시 올리면, 한도만큼 나눠 모두 추가해야 한다', async () => {
+    const { dependencies, statuses } = createDependencies();
+    dependencies.upload.mockResolvedValue(undefined);
+    await runUploadBatch(createJobs(GALLERY_UPLOAD_LIMIT + 10), dependencies);
+
+    expect(dependencies.requestTargets.mock.calls.map(([count]) => count)).toEqual([
+      GALLERY_UPLOAD_LIMIT,
+      10,
+    ]);
+    expect(dependencies.addArtworks.mock.calls.map(([items]) => items.length)).toEqual([
+      GALLERY_UPLOAD_LIMIT,
+      10,
+    ]);
+    expect(Object.values(statuses).every(status => status === 'done')).toBe(true);
+  });
+
+  it('파일은 올라갔지만 추가에 실패한 항목이 한도를 넘어도, 나눠서 추가해야 한다', async () => {
+    const { dependencies } = createDependencies();
+    await runUploadBatch(
+      createJobs(GALLERY_UPLOAD_LIMIT + 1).map(job => ({
+        ...job,
+        uploaded: { height: 1, id: job.key, width: 1 },
+      })),
+      dependencies,
+    );
+
+    expect(dependencies.addArtworks.mock.calls.map(([items]) => items.length)).toEqual([
+      GALLERY_UPLOAD_LIMIT,
+      1,
+    ]);
   });
 });

@@ -3,8 +3,8 @@
 import React from 'react';
 import { css } from 'styled-system/css';
 
+import type { AdminGalleryPending } from '@/features/manage-gallery/model/use-admin-gallery';
 import { Button } from '@/shared/ui/button/button';
-import type { AdminGalleryPending } from '@/widgets/admin-gallery/model/use-admin-gallery';
 
 type PendingButtonProps = Omit<React.ComponentProps<typeof Button>, 'asChild' | 'leadingVisual'> & {
   actionKey: string;

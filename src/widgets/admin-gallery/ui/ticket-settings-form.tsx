@@ -9,10 +9,10 @@ import {
   type GalleryArtwork,
   type GalleryTicketSettings,
 } from '@/entities/gallery/model/schema';
+import type { AdminGalleryPending } from '@/features/manage-gallery/model/use-admin-gallery';
 import { Input } from '@/shared/ui/input/input';
 import { getArtworkLabel } from '@/widgets/admin-gallery/model/get-artwork-label';
 import { GALLERY_HALL_LABELS } from '@/widgets/admin-gallery/model/hall-labels';
-import type { AdminGalleryPending } from '@/widgets/admin-gallery/model/use-admin-gallery';
 import { PendingButton } from '@/widgets/admin-gallery/ui/pending-button';
 
 type TicketSettingsFormProps = {

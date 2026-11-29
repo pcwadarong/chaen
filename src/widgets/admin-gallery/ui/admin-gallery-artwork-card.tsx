@@ -9,12 +9,12 @@ import {
   type GalleryArtworkText,
 } from '@/entities/gallery/model/schema';
 import { deleteArtwork } from '@/features/manage-gallery/api/manage-gallery-actions';
-import { Input } from '@/shared/ui/input/input';
-import { Textarea } from '@/shared/ui/textarea/textarea';
 import type {
   AdminGalleryPending,
   RunGalleryAction,
-} from '@/widgets/admin-gallery/model/use-admin-gallery';
+} from '@/features/manage-gallery/model/use-admin-gallery';
+import { Input } from '@/shared/ui/input/input';
+import { Textarea } from '@/shared/ui/textarea/textarea';
 import { PendingButton } from '@/widgets/admin-gallery/ui/pending-button';
 
 const TRANSLATION_LOCALES = [

@@ -13,9 +13,6 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-/** 저장소가 서울에 있어, 기본값인 미국에서 실행하면 호출마다 태평양을 왕복합니다. */
-export const preferredRegion = 'icn1';
-
 type GalleryHallRouteProps = {
   params: Promise<{ hall: string; locale: string }>;
   searchParams: Promise<{ reading?: string }>;
