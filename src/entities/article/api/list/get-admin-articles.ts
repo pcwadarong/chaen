@@ -3,12 +3,10 @@ import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/s
 
 import 'server-only';
 
-type AdminArticleBaseRow = Omit<AdminArticleListItem, 'title'>;
+type AdminArticleTranslationRow = { locale: string; title: string };
 
-type AdminArticleTranslationRow = {
-  article_id: string;
-  locale: string;
-  title: string;
+type AdminArticleRow = Omit<AdminArticleListItem, 'title'> & {
+  article_translations: AdminArticleTranslationRow[];
 };
 
 type AdminArticleSupabaseClient = NonNullable<
@@ -18,7 +16,7 @@ type AdminArticleSupabaseClient = NonNullable<
 /**
  * 관리자 아티클 목록/지표용 base row를 정렬 기준에 맞춰 조회합니다.
  */
-const fetchAdminArticleBaseRows = async ({
+const fetchAdminArticleRows = async ({
   limit,
   sortBy,
   supabase,
@@ -26,10 +24,13 @@ const fetchAdminArticleBaseRows = async ({
   limit: number;
   sortBy: 'publish_at' | 'view_count';
   supabase: AdminArticleSupabaseClient;
-}): Promise<AdminArticleBaseRow[]> => {
+}): Promise<AdminArticleRow[]> => {
   const query = supabase
     .from('articles')
-    .select('id,slug,visibility,publish_at,thumbnail_url,created_at,updated_at,view_count')
+    .select(
+      // 제목만 함께 받습니다. 본문도 같은 테이블에 있어 필요한 열을 적습니다.
+      'id,slug,visibility,publish_at,thumbnail_url,created_at,updated_at,view_count,article_translations(locale,title)',
+    )
     .order(sortBy, {
       ascending: false,
       nullsFirst: false,
@@ -50,7 +51,7 @@ const fetchAdminArticleBaseRows = async ({
     throw new Error(`[admin-articles] base row 조회 실패: ${error.message}`);
   }
 
-  return (data ?? []) as AdminArticleBaseRow[];
+  return (data ?? []) as AdminArticleRow[];
 };
 
 /**
@@ -60,61 +61,19 @@ const pickAdminArticleTranslation = (rows: AdminArticleTranslationRow[]) =>
   rows.find(row => row.locale === 'ko') ?? rows[0] ?? null;
 
 /**
- * 관리자 아티클 id 집합에 대해 locale fallback 후보 번역 제목을 조회합니다.
+ * 함께 받은 번역에서 제목을 골라 목록 항목으로 만듭니다.
  */
-const fetchAdminArticleTranslations = async (
-  articleIds: string[],
-  supabase: AdminArticleSupabaseClient,
-): Promise<AdminArticleTranslationRow[]> => {
-  if (articleIds.length === 0) return [];
+const toAdminArticleItem = ({
+  article_translations: translations,
+  ...row
+}: AdminArticleRow): AdminArticleListItem => {
+  const translation = pickAdminArticleTranslation(translations);
 
-  const { data, error } = await supabase
-    .from('article_translations')
-    .select('article_id,locale,title')
-    .in('article_id', articleIds);
-
-  if (error) {
-    throw new Error(`[admin-articles] 번역 조회 실패: ${error.message}`);
+  if (!translation) {
+    throw new Error(`[admin-articles] 조회 가능한 번역이 없습니다. articleId=${row.id}`);
   }
 
-  return (data ?? []) as AdminArticleTranslationRow[];
-};
-
-/**
- * base row 순서를 유지한 채 locale fallback 제목을 결합합니다.
- */
-const resolveAdminArticleItems = async (
-  baseRows: AdminArticleBaseRow[],
-  supabase: AdminArticleSupabaseClient,
-): Promise<AdminArticleListItem[]> => {
-  if (baseRows.length === 0) return [];
-
-  const translationRows = await fetchAdminArticleTranslations(
-    baseRows.map(row => row.id),
-    supabase,
-  );
-  const translationsByArticleId = new Map<string, AdminArticleTranslationRow[]>();
-
-  translationRows.forEach(row => {
-    const rows = translationsByArticleId.get(row.article_id) ?? [];
-    rows.push(row);
-    translationsByArticleId.set(row.article_id, rows);
-  });
-
-  return baseRows.map(baseRow => {
-    const preferredTranslation = pickAdminArticleTranslation(
-      translationsByArticleId.get(baseRow.id) ?? [],
-    );
-
-    if (!preferredTranslation) {
-      throw new Error(`[admin-articles] 조회 가능한 번역이 없습니다. articleId=${baseRow.id}`);
-    }
-
-    return {
-      ...baseRow,
-      title: preferredTranslation.title,
-    };
-  });
+  return { ...row, title: translation.title };
 };
 
 /**
@@ -128,14 +87,13 @@ export const getAdminArticles = async ({
   const supabase = createOptionalServiceRoleSupabaseClient();
   if (!supabase) return [];
 
-  return resolveAdminArticleItems(
-    await fetchAdminArticleBaseRows({
-      limit,
-      sortBy: 'publish_at',
-      supabase,
-    }),
+  const rows = await fetchAdminArticleRows({
+    limit,
+    sortBy: 'publish_at',
     supabase,
-  );
+  });
+
+  return rows.map(toAdminArticleItem);
 };
 
 /**
@@ -149,12 +107,11 @@ export const getAdminTopArticles = async ({
   const supabase = createOptionalServiceRoleSupabaseClient();
   if (!supabase) return [];
 
-  return resolveAdminArticleItems(
-    await fetchAdminArticleBaseRows({
-      limit,
-      sortBy: 'view_count',
-      supabase,
-    }),
+  const rows = await fetchAdminArticleRows({
+    limit,
+    sortBy: 'view_count',
     supabase,
-  );
+  });
+
+  return rows.map(toAdminArticleItem);
 };

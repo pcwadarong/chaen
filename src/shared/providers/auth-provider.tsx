@@ -12,6 +12,7 @@ import React, {
 import type { AuthState } from '@/shared/lib/auth/get-server-auth-state';
 import { isAdminSupabaseUser } from '@/shared/lib/auth/is-admin-supabase-user';
 import { isAuthSessionMissingError } from '@/shared/lib/auth/is-auth-session-missing-error';
+import { useIsHydrated } from '@/shared/lib/react/use-is-hydrated';
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client';
 import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
 
@@ -123,12 +124,14 @@ export const AuthProvider = ({ adminUserId = null, children }: AuthProviderProps
 
 /**
  * 전역 인증 상태를 읽는 훅입니다.
+ * 로그인 상태가 먼저 확인되어도, 이어받는 동안은 서버가 그린 비로그인 상태를 돌려줍니다.
  */
 export const useAuth = (): AuthContextValue => {
   const context = useContext(AuthContext);
+  const isHydrated = useIsHydrated();
   if (!context) {
     throw new Error('useAuth must be used within AuthProvider');
   }
 
-  return context;
+  return isHydrated ? context : EMPTY_AUTH_STATE;
 };

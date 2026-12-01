@@ -1,9 +1,7 @@
 'use client';
 
-import React, { useCallback, useId, useState } from 'react';
+import React, { useCallback } from 'react';
 import { css, cva, cx } from 'styled-system/css';
-
-import { ArrowUpIcon } from '@/shared/ui/icons/app-icons';
 
 type TagItem = {
   group?: string;
@@ -17,9 +15,7 @@ type TagSelectorProps = {
   className?: string;
   emptyText?: string;
   onChange: (slugs: string[]) => void;
-  onExpandedChange?: (isExpanded: boolean) => void;
   poolLabel?: string;
-  poolTitle?: string;
   selectLabel?: string;
   selectedTagSlugs: string[];
 };
@@ -39,15 +35,10 @@ const TagSelectorBase = ({
   className,
   emptyText = '사용 가능한 태그가 없습니다.',
   onChange,
-  onExpandedChange,
   poolLabel = '태그 선택기',
-  poolTitle = 'Tags',
   selectLabel = '태그',
   selectedTagSlugs,
 }: TagSelectorProps) => {
-  const [isExpanded, setIsExpanded] = useState(true);
-  const poolId = useId();
-
   /**
    * 태그 선택 상태를 토글한 다음 상위 컨트롤러에 최신 slug 목록을 전달합니다.
    */
@@ -79,76 +70,47 @@ const TagSelectorBase = ({
     [handleTagToggle],
   );
 
-  const handleExpandedToggle = useCallback(() => {
-    const nextExpanded = !isExpanded;
-
-    setIsExpanded(nextExpanded);
-    onExpandedChange?.(nextExpanded);
-  }, [isExpanded, onExpandedChange]);
-
   return (
     <section aria-label={poolLabel} className={cx(rootClass, className)}>
-      <div className={poolHeaderClass}>
-        <h2 className={poolTitleClass}>{poolTitle}</h2>
-        <button
-          aria-controls={`${poolId}-panel`}
-          aria-expanded={isExpanded}
-          aria-label={isExpanded ? `${selectLabel} 풀 접기` : `${selectLabel} 풀 열기`}
-          className={toggleButtonClass}
-          onClick={handleExpandedToggle}
-          type="button"
-        >
-          <span>{isExpanded ? '접기' : '열기'}</span>
-          <ArrowUpIcon
-            aria-hidden
-            className={cx(toggleIconClass, !isExpanded ? toggleIconCollapsedClass : undefined)}
-            color="muted"
-            size="sm"
-          />
-        </button>
+      <div className={poolClass}>
+        {availableTags.length > 0 ? (
+          availableTags.map((tag, index) => {
+            const isSelected = hasSelectedTag(selectedTagSlugs, tag.slug);
+            const previousTagGroup = index > 0 ? availableTags[index - 1]?.group : undefined;
+            const shouldRenderGroupGap =
+              index > 0 &&
+              typeof tag.group === 'string' &&
+              typeof previousTagGroup === 'string' &&
+              previousTagGroup !== tag.group;
+
+            return (
+              <React.Fragment key={tag.id}>
+                {shouldRenderGroupGap ? (
+                  <span
+                    aria-hidden
+                    className={groupSeparatorClass}
+                    data-group-separator={tag.group}
+                  />
+                ) : null}
+                <button
+                  aria-label={`${tag.label} ${
+                    isSelected ? `${selectLabel} 해제` : `${selectLabel} 선택`
+                  }`}
+                  aria-pressed={isSelected}
+                  className={chipRecipe({ selected: isSelected })}
+                  data-tag-slug={tag.slug}
+                  onClick={handleTagClick}
+                  type="button"
+                >
+                  <span className={chipLabelClass}>{tag.label}</span>
+                </button>
+              </React.Fragment>
+            );
+          })
+        ) : (
+          <p className={helperTextClass}>{emptyText}</p>
+        )}
       </div>
-
-      {isExpanded ? (
-        <div className={poolClass} id={`${poolId}-panel`}>
-          {availableTags.length > 0 ? (
-            availableTags.map((tag, index) => {
-              const isSelected = hasSelectedTag(selectedTagSlugs, tag.slug);
-              const previousTagGroup = index > 0 ? availableTags[index - 1]?.group : undefined;
-              const shouldRenderGroupGap =
-                index > 0 &&
-                typeof tag.group === 'string' &&
-                typeof previousTagGroup === 'string' &&
-                previousTagGroup !== tag.group;
-
-              return (
-                <React.Fragment key={tag.id}>
-                  {shouldRenderGroupGap ? (
-                    <span
-                      aria-hidden
-                      className={groupSeparatorClass}
-                      data-group-separator={tag.group}
-                    />
-                  ) : null}
-                  <button
-                    aria-label={`${tag.label} ${
-                      isSelected ? `${selectLabel} 해제` : `${selectLabel} 선택`
-                    }`}
-                    aria-pressed={isSelected}
-                    className={chipRecipe({ selected: isSelected })}
-                    data-tag-slug={tag.slug}
-                    onClick={handleTagClick}
-                    type="button"
-                  >
-                    <span className={chipLabelClass}>{tag.label}</span>
-                  </button>
-                </React.Fragment>
-              );
-            })
-          ) : (
-            <p className={helperTextClass}>{emptyText}</p>
-          )}
-        </div>
-      ) : null}
     </section>
   );
 };
@@ -165,39 +127,6 @@ const rootClass = css({
 const helperTextClass = css({
   fontSize: 'sm',
   color: 'muted',
-});
-
-const poolHeaderClass = css({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: '3',
-});
-
-const poolTitleClass = css({
-  fontSize: 'sm',
-  fontWeight: 'semibold',
-  color: 'text',
-});
-
-const toggleButtonClass = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '1.5',
-  fontSize: 'sm',
-  color: 'muted',
-  _focusVisible: {
-    outline: '[2px solid var(--colors-focus-ring)]',
-    outlineOffset: '[2px]',
-  },
-});
-
-const toggleIconClass = css({
-  transition: 'transform',
-});
-
-const toggleIconCollapsedClass = css({
-  transform: 'rotate(180deg)',
 });
 
 const poolClass = css({

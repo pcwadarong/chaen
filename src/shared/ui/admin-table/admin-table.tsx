@@ -21,7 +21,7 @@ const frameClass = css({
   overflowX: 'auto',
   borderWidth: '1px',
   borderStyle: 'solid',
-  borderColor: 'border',
+  borderColor: 'surfaceStrong',
   borderRadius: '2xl',
   background: 'surface',
 });
@@ -34,16 +34,14 @@ const tableClass = css({
     py: '3',
     borderBottomWidth: '1px',
     borderBottomStyle: 'solid',
-    borderBottomColor: 'border',
+    borderBottomColor: 'surfaceMuted',
     textAlign: 'left',
     verticalAlign: 'middle',
   },
   '& th': {
     color: 'muted',
     fontSize: 'xs',
-    fontWeight: 'semibold',
-    letterSpacing: '[0.04em]',
-    textTransform: 'uppercase',
+    fontWeight: 'medium',
   },
   '& tbody tr:last-child td': {
     borderBottom: 'none',

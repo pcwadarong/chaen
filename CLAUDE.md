@@ -16,6 +16,9 @@
 - **3D 에셋 파일은 내용이 바뀔 때마다 `.vN` 접미사를 올린다** (`character.v4.glb` 등). `/public/` 파일은 콘텐츠 해싱이 안 되므로 immutable 캐시 헤더의 전제가 파일명 버전이다.
 - **`⚡ perf:`는 유효한 커밋 타입이다(`.cz-config.js`/`commit-msg` 훅에 등록됨). 단, variation selector가 붙은 `⚡️`(U+26A1 U+FE0F)가 아니라 순수 `⚡`(U+26A1)여야 훅 정규식이 매치한다** — 시각적으로 구분이 안 되므로 이모지를 직접 타이핑하지 말고 `pnpm commit`(cz)으로 생성하거나 이 문서/`.cz-config.js`에서 복사한다.
 - **이 저장소용 `gh` 명령은 기본 계정이 아니라 `env -u GITHUB_TOKEN gh`로 실행해 `pcwadarong` 개인 계정을 쓴다.**
+- **글쓰기 에디터의 서식 도구, 본문, 미리보기는 npm 패키지 `chaeditor`다.** 고치려면 chaeditor 레포를 고쳐 배포한 뒤 버전을 올린다. 이 레포에 남은 것은 언어, 제목, 태그, 저장, 발행(`src/widgets/editor`)과 업로드 연결(`src/features/edit-markdown-adapter`)이다. 발행된 글은 `chaeditor/core`로 나누고 `src/shared/ui/markdown`이 그린다.
+- **`src/app/layout.tsx`의 CSS 순서를 바꾸지 않는다.** `chaeditor/styles-lite.css` → `globals.css` → `styled-system/chaeditor-media.css` 순이다. 두 패키지가 같은 이름의 Panda 클래스를 써서, 순서가 바뀌면 에러 없이 반응형 규칙이 덮인다. 세 번째 파일을 `globals.css` 안에서 `@import`해도 같은 문제가 생긴다.
+- **`main`을 받으면 `pnpm install`부터 한다.** `styled-system/chaeditor-media.css`는 git에 없고 설치할 때 만들어진다. 기본 registry가 공개 npm이 아닌 컴퓨터에서는 새 chaeditor 버전이 조회되지 않을 수 있으니 `npm_config_registry=https://registry.npmjs.org/ pnpm install`로 실행한다.
 - **로컬에서 CI와 동일한 타임존으로 테스트하려면 `TZ=UTC pnpm test:vitest`를 쓴다** — 로컬은 Asia/Seoul, CI는 UTC라 날짜 경계 테스트가 로컬에서만 통과하는 착시가 생긴다.
 
 ## 2. 이 코드베이스에서 약한 모델이 저지르는 실수 — 이름 붙이고, 막는 규칙과 짝짓기
@@ -32,6 +35,8 @@
 | 8   | `docs/pr/*.md`를 커밋에 포함하려다 diff에 안 잡혀서 당황한다                                                                    | 방금 만든 파일이 git 상태에 안 보이면 버그라고 생각하기 쉬움              | 저장소 gitignore 규칙 확인 후 의도된 것인지 먼저 판단 — 임의로 `-f` 강제 추가하지 않는다                                                                                                          |
 | 9   | `gh` 명령을 기본 로그인 계정으로 실행해 조직 계정으로 PR/이슈를 만든다                                                          | `gh`는 기본적으로 환경의 `GITHUB_TOKEN`을 그대로 쓰는 게 정상 동작이라    | 이 저장소는 `env -u GITHUB_TOKEN gh`로 `pcwadarong` 개인 계정을 써야 한다. §1                                                                                                                     |
 | 10  | 로컬에서 통과한 날짜 경계 테스트가 CI에서만 실패한다고 보고하며 "flaky"로 넘긴다                                                | 같은 코드가 로컬/CI에서 다르게 동작하면 인프라 문제로 치부하기 쉬움       | 로컬 타임존(Asia/Seoul)과 CI(UTC)가 다르다 — `TZ=UTC pnpm test:vitest`로 먼저 재현한다. §1                                                                                                        |
+| 11  | 글쓰기 에디터를 고치려고 이 레포에 서식 도구나 미리보기 코드를 새로 만든다                                                      | 화면이 이 레포에 있으니 코드도 여기 있다고 생각하기 쉬움                  | chaeditor를 고쳐 배포하고 버전을 올린다. §1                                                                                                                                                       |
+| 12  | 미리보기가 맞게 나오는 것만 보고 끝낸다                                                                                         | 미리보기가 곧 발행된 모습이라고 생각하기 쉬움                             | 미리보기는 chaeditor가, 발행된 글은 `src/shared/ui/markdown`이 그린다. 문법을 바꾸면 둘 다 본다. §1                                                                                               |
 
 ## 3. 산출물별 품질 기준 — 형용사 아닌 체크 가능한 조건
 
@@ -39,7 +44,12 @@
 
 - [ ] `pnpm check-types`, `pnpm lint`가 0 에러로 통과한다.
 - [ ] 새 파일이 FSD 레이어 규칙의 표(`component` 스킬 Step 1)와 정확히 일치하는 위치에 있다.
-- [ ] 컴포넌트 파일 안에 하드코딩된 픽셀 값이 0개다(`grep -nE '[0-9]+px' <파일>`로 찾는다. 반응형 값은 `src/shared/config/responsive.ts`나 토큰을 쓰는지 확인하고, 변수로 조합한 값은 검색에 안 걸리므로 직접 본다).
+- [ ] 새로 쓰거나 고친 줄에 **크기, 간격, 자리, 글자 크기**를 정하는 픽셀 값이 0개다. 테두리, 초점선, 1~2px 구분선, 그림자, 흐림, 움직이는 거리, 화면낭독기용 숨김, `0px` 기본값은 허용한다(`AGENTS.md` §2). 아래 명령으로 찾고, 한 줄에 테두리와 크기가 같이 있거나 변수로 조합한 값은 걸리지 않으므로 직접 본다.
+
+  ```bash
+  grep -nE '[0-9]px' <파일> | grep -vEi "border|outline|underline|shadow|blur|gradient|translate|var\(--|\[-?[12]px\]|'0px'"
+  ```
+
 - [ ] export된 함수/훅 수만큼 한국어 JSDoc 블록이 있다(1:1 대응, 파라미터·반환값 서술 포함).
 - [ ] 인터랙티브 요소 전부가 키보드 Tab만으로 도달·조작 가능하다(마우스 없이 수동 확인).
 - [ ] `className` 외의 레이아웃 관련 prop(margin/gap/padding)이 컴포넌트 시그니처에 없다.

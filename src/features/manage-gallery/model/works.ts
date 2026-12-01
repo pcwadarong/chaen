@@ -22,8 +22,6 @@ export const WORK_HALL_LABELS: Record<WorkHallId, string> = {
 
 /** 그림과 사진을 같은 화면에서 다루기 위한 모양입니다. */
 export type GalleryWork = GalleryArtworkText & {
-  /** 사진은 크기를 저장하지 않아, 이미지를 받은 뒤에 알 수 있습니다. */
-  aspect: number | null;
   fullSrc: string;
   hallId: WorkHallId;
   id: string;
@@ -46,7 +44,6 @@ const buildPhotoUrl = (publicUrl: string, width: number) =>
 export const createWorks = (state: GalleryState, photoFiles: PhotoFileItem[]): GalleryWork[] => [
   ...mergePhotos(photoFiles, state.photos).map(
     ({ description, filePath, onHome, period, publicUrl, title, translations }): GalleryWork => ({
-      aspect: null,
       description,
       fullSrc: buildPhotoUrl(publicUrl, PHOTO_FULL_WIDTH),
       hallId: 'photo',
@@ -62,8 +59,7 @@ export const createWorks = (state: GalleryState, photoFiles: PhotoFileItem[]): G
     state.artworks
       .filter(artwork => artwork.hallId === hallId)
       .map(
-        ({ description, height, id, period, title, translations, width }): GalleryWork => ({
-          aspect: width / height,
+        ({ description, id, period, title, translations }): GalleryWork => ({
           description,
           fullSrc: buildGalleryImageUrl(id, 'full'),
           hallId,

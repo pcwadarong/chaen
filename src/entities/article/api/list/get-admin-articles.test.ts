@@ -54,6 +54,7 @@ describe('getAdminArticles', () => {
         data: [
           {
             id: 'article-1',
+            article_translations: [{ locale: 'ko', title: '글 1' }],
             slug: 'article-1',
             visibility: 'public',
             publish_at: '2026-03-20T09:00:00.000Z',
@@ -67,24 +68,9 @@ describe('getAdminArticles', () => {
       },
       terminalMethod: 'limit',
     });
-    const translationsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            article_id: 'article-1',
-            locale: 'ko',
-            title: '글 1',
-          },
-        ],
-        error: null,
-      },
-      terminalMethod: 'in',
-    });
-
     vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
       from: vi.fn((table: string) => {
         if (table === 'articles') return articlesQuery;
-        if (table === 'article_translations') return translationsQuery;
 
         throw new Error(`unexpected table: ${table}`);
       }),
@@ -118,6 +104,7 @@ describe('getAdminArticles', () => {
         data: [
           {
             id: 'article-1',
+            article_translations: [{ locale: 'ko', title: '글 1' }],
             slug: 'article-1',
             visibility: 'public',
             publish_at: '2026-03-20T09:00:00.000Z',
@@ -131,24 +118,9 @@ describe('getAdminArticles', () => {
       },
       terminalMethod: 'limit',
     });
-    const translationsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            article_id: 'article-1',
-            locale: 'ko',
-            title: '글 1',
-          },
-        ],
-        error: null,
-      },
-      terminalMethod: 'in',
-    });
-
     vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
       from: vi.fn((table: string) => {
         if (table === 'articles') return articlesQuery;
-        if (table === 'article_translations') return translationsQuery;
 
         throw new Error(`unexpected table: ${table}`);
       }),

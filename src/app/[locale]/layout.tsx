@@ -5,6 +5,8 @@ import { getMessages, setRequestLocale } from 'next-intl/server';
 import { type ReactNode, Suspense } from 'react';
 
 import { isValidLocale, routing } from '@/i18n/routing';
+import { JAPANESE_FONT_STYLESHEET_HREF } from '@/shared/config/font-assets';
+import { preloadFonts } from '@/shared/lib/font/preload-fonts';
 import { getSupabaseAdminEnvOptional } from '@/shared/lib/supabase/config';
 import { AuthProvider, ThemeProvider } from '@/shared/providers';
 import { RouteAwareAppFrame } from '@/widgets/app-frame/ui/route-aware-app-frame';
@@ -44,6 +46,7 @@ const LocaleLayout = async ({ children, params }: LocaleLayoutProps) => {
   if (!locale || !isValidLocale(locale)) notFound();
 
   setRequestLocale(locale);
+  preloadFonts(locale);
 
   const messages = await getMessages({ locale });
   const { adminUserId } = getSupabaseAdminEnvOptional();
@@ -52,6 +55,9 @@ const LocaleLayout = async ({ children, params }: LocaleLayoutProps) => {
     <NextIntlClientProvider locale={locale} messages={messages}>
       <ThemeProvider>
         <AuthProvider adminUserId={adminUserId}>
+          {locale === 'ja' && (
+            <link href={JAPANESE_FONT_STYLESHEET_HREF} precedence="default" rel="stylesheet" />
+          )}
           <div lang={locale}>
             <RouteAwareAppFrame
               nav={

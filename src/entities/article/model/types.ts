@@ -79,15 +79,19 @@ export type AdminGoogleArticleTrafficItem = {
   url: string;
 };
 
+/** 하루 동안의 검색 유입입니다. */
+export type AdminGoogleTrafficDay = { clicks: number; date: string; impressions: number };
+
 /**
  * 관리자 대시보드에서 Google Search Console 아티클 유입 패널이 사용하는 상태입니다.
  */
 export type AdminGoogleArticleTraffic = {
+  /** 날짜순 하루 단위 유입입니다. 유입이 없던 날도 0으로 들어 있고, 불러오지 못하면 `null`입니다. */
+  daily: AdminGoogleTrafficDay[] | null;
   items: AdminGoogleArticleTrafficItem[];
   message?: string;
   siteUrl?: string;
   status: 'configured' | 'error' | 'not_configured';
-  totalClicks: number;
 };
 
 /**

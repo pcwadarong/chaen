@@ -6,7 +6,7 @@ import {
   saveResumeDraftAction,
 } from '@/entities/resume/api/resume-editor-actions';
 import { getResumeEditorSeed } from '@/entities/resume/api/resume-editor-read';
-import { buildAdminPath } from '@/features/admin-session';
+import { buildAdminSubPath } from '@/features/admin-session/model/admin-path';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
 import { ResumeEditorPage } from '@/views/resume-editor';
 
@@ -63,9 +63,7 @@ const AdminResumeEditRoute = async ({
 
   return (
     <ResumeEditorPage
-      adminChrome={{
-        signOutRedirectPath: buildAdminPath({ section: 'login' }),
-      }}
+      backHref={buildAdminSubPath('/resume')}
       hideAppFrameFooter
       initialDraftId={initialDraftId}
       initialContents={initialContents}

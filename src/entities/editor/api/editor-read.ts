@@ -60,9 +60,11 @@ type DraftRow = {
   website_url?: string | null;
 };
 
+const UNTITLED_DRAFT = '(제목 없음)';
+
 type ResumeDraftRow = {
-  contents: Record<string, unknown> | null;
   id: string;
+  title: string | null;
   updated_at: string;
 };
 
@@ -107,15 +109,32 @@ export const getEditorSeed = async ({
   const supabase = getServiceRoleSupabaseOrThrow();
   const config = getEditorContentTableConfig(contentType);
 
-  const { data: contentRow, error: contentError } = await supabase
-    .from(config.table)
-    .select(
-      contentType === 'article'
-        ? 'id,slug,thumbnail_url,visibility,allow_comments,publish_at,created_at,updated_at'
-        : 'id,slug,thumbnail_url,visibility,publish_at,created_at,updated_at,website_url,github_url',
-    )
-    .eq('id', contentId)
-    .maybeSingle<ContentRow>();
+  // 모두 글 id만 알면 되므로, 차례로 기다리지 않고 함께 묻습니다.
+  const [
+    { data: contentRow, error: contentError },
+    { data: translationRows, error: translationError },
+    { data: relationRows, error: relationError },
+    draftSeed,
+  ] = await Promise.all([
+    supabase
+      .from(config.table)
+      .select(
+        contentType === 'article'
+          ? 'id,slug,thumbnail_url,visibility,allow_comments,publish_at,created_at,updated_at'
+          : 'id,slug,thumbnail_url,visibility,publish_at,created_at,updated_at,website_url,github_url',
+      )
+      .eq('id', contentId)
+      .maybeSingle<ContentRow>(),
+    supabase
+      .from(config.translationTable)
+      .select('locale,title,description,content')
+      .eq(config.translationForeignKey, contentId),
+    supabase
+      .from(config.relationTable)
+      .select(config.relationIdColumn)
+      .eq(config.relationForeignKey, contentId),
+    getDraftSeed({ contentId, contentType }),
+  ]);
 
   if (contentError) {
     throw new Error(`[editor] ${contentType} 조회 실패: ${contentError.message}`);
@@ -125,19 +144,9 @@ export const getEditorSeed = async ({
     return null;
   }
 
-  const { data: translationRows, error: translationError } = await supabase
-    .from(config.translationTable)
-    .select('locale,title,description,content')
-    .eq(config.translationForeignKey, contentId);
-
   if (translationError) {
     throw new Error(`[editor] ${contentType} 번역 조회 실패: ${translationError.message}`);
   }
-
-  const { data: relationRows, error: relationError } = await supabase
-    .from(config.relationTable)
-    .select(config.relationIdColumn)
-    .eq(config.relationForeignKey, contentId);
 
   if (relationError) {
     throw new Error(`[editor] ${contentType} 태그 relation 조회 실패: ${relationError.message}`);
@@ -193,11 +202,6 @@ export const getEditorSeed = async ({
     initialTranslations: translations,
   };
 
-  const draftSeed = await getDraftSeed({
-    contentId,
-    contentType,
-  });
-
   return draftSeed ? mergeEditorSeedWithDraft(seed, draftSeed) : seed;
 };
 
@@ -228,14 +232,17 @@ export const getEditorDraftSeed = async ({
  */
 export const getEditorDraftSummaries = async (): Promise<EditorDraftSummary[]> => {
   const supabase = getServiceRoleSupabaseOrThrow();
-  const { data, error } = await supabase
-    .from('drafts')
-    .select('id,content_type,content_id,title,updated_at')
-    .order('updated_at', { ascending: false });
-  const { data: resumeDrafts, error: resumeDraftsError } = await supabase
-    .from('resume_drafts')
-    .select('id,contents,updated_at')
-    .order('updated_at', { ascending: false });
+  const [{ data, error }, { data: resumeDrafts, error: resumeDraftsError }] = await Promise.all([
+    supabase
+      .from('drafts')
+      .select('id,content_type,content_id,title,updated_at')
+      .order('updated_at', { ascending: false }),
+    supabase
+      .from('resume_drafts')
+      // 목록에는 제목만 필요하므로, 네 언어의 본문이 든 contents를 통째로 받지 않습니다.
+      .select('id,title:contents->ko->>title,updated_at')
+      .order('updated_at', { ascending: false }),
+  ]);
 
   if (error) {
     throw new Error(`[editor] draft 목록 조회 실패: ${error.message}`);
@@ -256,7 +263,7 @@ export const getEditorDraftSummaries = async (): Promise<EditorDraftSummary[]> =
     contentId: null,
     contentType: 'resume' as const,
     id: row.id,
-    title: getKoreanResumeDraftTitle(row.contents),
+    title: row.title?.trim() ? row.title : UNTITLED_DRAFT,
     updatedAt: row.updated_at,
   }));
 
@@ -271,22 +278,7 @@ export const getEditorDraftSummaries = async (): Promise<EditorDraftSummary[]> =
 const getKoreanDraftTitle = (title: Record<string, unknown> | null) => {
   const koTitle = title?.ko;
 
-  return typeof koTitle === 'string' && koTitle.trim().length > 0 ? koTitle : '(제목 없음)';
-};
-
-/**
- * resume_drafts.contents에서 목록 표시용 한국어 제목만 안전하게 추출합니다.
- */
-const getKoreanResumeDraftTitle = (contents: Record<string, unknown> | null) => {
-  const koContent = contents?.ko;
-
-  if (typeof koContent !== 'object' || koContent === null) {
-    return '(제목 없음)';
-  }
-
-  const koTitle = (koContent as { title?: unknown }).title;
-
-  return typeof koTitle === 'string' && koTitle.trim().length > 0 ? koTitle : '(제목 없음)';
+  return typeof koTitle === 'string' && koTitle.trim().length > 0 ? koTitle : UNTITLED_DRAFT;
 };
 
 /**

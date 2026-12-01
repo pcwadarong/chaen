@@ -51,6 +51,7 @@ describe('getAdminProjects', () => {
         data: [
           {
             id: 'project-1',
+            project_translations: [{ locale: 'ko', title: '프로젝트 1' }],
             slug: 'project-1',
             visibility: 'public',
             publish_at: '2026-03-20T09:00:00.000Z',
@@ -61,6 +62,7 @@ describe('getAdminProjects', () => {
           },
           {
             id: 'project-2',
+            project_translations: [{ locale: 'en', title: 'Project 2' }],
             slug: 'project-2',
             visibility: 'private',
             publish_at: null,
@@ -74,29 +76,9 @@ describe('getAdminProjects', () => {
       },
       terminalMethod: 'limit',
     });
-    const translationsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            project_id: 'project-1',
-            locale: 'ko',
-            title: '프로젝트 1',
-          },
-          {
-            project_id: 'project-2',
-            locale: 'en',
-            title: 'Project 2',
-          },
-        ],
-        error: null,
-      },
-      terminalMethod: 'in',
-    });
-
     vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
       from: vi.fn((table: string) => {
         if (table === 'projects') return projectsQuery;
-        if (table === 'project_translations') return translationsQuery;
 
         throw new Error(`unexpected table: ${table}`);
       }),

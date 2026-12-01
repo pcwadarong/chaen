@@ -4,6 +4,7 @@ import { unstable_cache } from 'next/cache';
 import type {
   AdminGoogleArticleTraffic,
   AdminGoogleArticleTrafficItem,
+  AdminGoogleTrafficDay,
 } from '@/entities/article/model/types';
 import { formatYearMonthDay } from '@/shared/lib/date/format-year-month-day';
 import {
@@ -14,6 +15,8 @@ import {
 import 'server-only';
 
 const GOOGLE_SEARCH_CONSOLE_READONLY_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
+
+const PERIOD_DAYS = 28;
 
 type SearchConsoleClient = ReturnType<typeof google.searchconsole>;
 
@@ -46,7 +49,12 @@ const getSearchConsoleClient = (config: GoogleSearchConsoleConfig): SearchConsol
  * 에러 상태 판별은 호출자에서 처리하므로, 실패 시 예외를 던져 캐시되지 않게 합니다.
  */
 const fetchGoogleArticleTrafficRows = unstable_cache(
-  async (startDate: string, endDate: string, limit: number) => {
+  async (
+    startDate: string,
+    endDate: string,
+    limit: number,
+    dimension: 'date' | 'page' = 'page',
+  ) => {
     const config = getGoogleSearchConsoleConfigOptional();
     if (!config) return [];
 
@@ -66,7 +74,7 @@ const fetchGoogleArticleTrafficRows = unstable_cache(
             groupType: 'and',
           },
         ],
-        dimensions: ['page'],
+        dimensions: [dimension],
         endDate,
         rowLimit: limit,
         searchType: 'web',
@@ -117,6 +125,37 @@ const mapGoogleArticleTrafficItem = (row: {
 };
 
 /**
+ * 날짜별 row를 날짜순으로 정리하고, 집계가 빠진 날을 0으로 채웁니다.
+ * 최근 며칠은 집계가 늦어 비어 있으므로, 마지막으로 집계된 날까지만 채웁니다.
+ */
+const mapDailyTraffic = (
+  rows: { clicks?: number | null; impressions?: number | null; keys?: string[] | null }[],
+  startDate: string,
+): AdminGoogleTrafficDay[] => {
+  const rowByDate = new Map(
+    rows
+      .map(row => [row.keys?.[0] ?? '', row] as const)
+      .filter(([date]) => /^\d{4}-\d{2}-\d{2}$/.test(date)),
+  );
+  const lastDate = [...rowByDate.keys()].sort().at(-1);
+  if (!lastDate) return [];
+
+  const days: AdminGoogleTrafficDay[] = [];
+  for (
+    let time = Date.parse(startDate);
+    time <= Date.parse(lastDate);
+    time += 24 * 60 * 60 * 1000
+  ) {
+    const date = new Date(time).toISOString().slice(0, 10);
+    const row = rowByDate.get(date);
+
+    days.push({ clicks: row?.clicks ?? 0, date, impressions: row?.impressions ?? 0 });
+  }
+
+  return days;
+};
+
+/**
  * 관리자 대시보드에 표시할 최근 28일 기준 아티클 검색 유입 상위 행을 조회합니다.
  */
 export const getAdminGoogleArticleTraffic = async ({
@@ -129,48 +168,58 @@ export const getAdminGoogleArticleTraffic = async ({
   const config = getGoogleSearchConsoleConfigOptional();
   if (!config) {
     return {
+      daily: [],
       items: [],
       status: 'not_configured',
-      totalClicks: 0,
     };
   }
 
   const endDate = formatYearMonthDay(today);
   const startDate = new Date(today);
-  startDate.setDate(startDate.getDate() - 27);
+  startDate.setDate(startDate.getDate() - (PERIOD_DAYS - 1));
   const formattedStartDate = formatYearMonthDay(startDate);
 
   if (!endDate || !formattedStartDate) {
     return {
+      daily: null,
       items: [],
       message: '유효한 날짜 범위를 만들지 못했습니다.',
       siteUrl: config.siteUrl,
       status: 'error',
-      totalClicks: 0,
     };
   }
 
   try {
-    const rows = await fetchGoogleArticleTrafficRows(formattedStartDate, endDate, limit);
+    const [rows, dailyRows] = await Promise.all([
+      fetchGoogleArticleTrafficRows(formattedStartDate, endDate, limit),
+      // 그래프를 그리지 못해도 글 목록은 볼 수 있어야 합니다.
+      fetchGoogleArticleTrafficRows(formattedStartDate, endDate, PERIOD_DAYS, 'date').catch(
+        (error: unknown) => {
+          console.error('[admin] 날짜별 검색 유입 조회 실패', error);
+
+          return null;
+        },
+      ),
+    ]);
     const items = rows
       .map(mapGoogleArticleTrafficItem)
       .filter((item): item is AdminGoogleArticleTrafficItem => item !== null);
 
     return {
+      daily: dailyRows && mapDailyTraffic(dailyRows, formattedStartDate),
       items,
       siteUrl: config.siteUrl,
       status: 'configured',
-      totalClicks: items.reduce((sum, item) => sum + item.clicks, 0),
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'unknown error';
 
     return {
+      daily: null,
       items: [],
       message,
       siteUrl: config.siteUrl,
       status: 'error',
-      totalClicks: 0,
     };
   }
 };

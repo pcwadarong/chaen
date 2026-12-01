@@ -19,6 +19,7 @@ import {
 import { EditorCore } from '@/widgets/editor';
 
 type ResumeEditorClientProps = {
+  backHref?: string;
   hideAppFrameFooter?: boolean;
   initialDraftId?: string | null;
   initialContents: ResumeEditorState['contents'];
@@ -39,6 +40,7 @@ const MemoizedEditorCore = React.memo(EditorCore);
  * resume 전용 관리자 화면에서 편집 셸과 서버 액션을 연결합니다.
  */
 export const ResumeEditorClient = ({
+  backHref,
   hideAppFrameFooter = false,
   initialDraftId = null,
   initialContents,
@@ -103,6 +105,7 @@ export const ResumeEditorClient = ({
   return (
     <MemoizedEditorCore
       availableTags={[]}
+      backHref={backHref}
       contentType="resume"
       enableAutosave
       hideAppFrameFooter={hideAppFrameFooter}

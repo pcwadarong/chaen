@@ -9,7 +9,7 @@ import {
 import { getEditorSeed } from '@/entities/editor/api/editor-read';
 import { getAllTechStacks } from '@/entities/tech-stack/api/query-tech-stacks';
 import { mapTechStacksToAvailableTags } from '@/entities/tech-stack/model/map-tech-stacks-to-available-tags';
-import { buildAdminPath } from '@/features/admin-session';
+import { buildAdminSubPath } from '@/features/admin-session/model/admin-path';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
 import { EditorPage } from '@/views/editor';
 
@@ -86,9 +86,7 @@ const AdminProjectEditRoute = async ({
 
   return (
     <EditorPage
-      adminChrome={{
-        signOutRedirectPath: buildAdminPath({ section: 'login' }),
-      }}
+      backHref={buildAdminSubPath('/content')}
       availableTags={availableTags}
       hideAppFrameFooter
       onDraftSave={handleDraftSave}

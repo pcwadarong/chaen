@@ -14,11 +14,11 @@ import { WORK_HALL_LABELS } from '@/features/manage-gallery/model/works';
 import { Button } from '@/shared/ui/button/button';
 import { CheckIcon } from '@/shared/ui/icons/app-icons';
 import { Input } from '@/shared/ui/input/input';
+import { LockSwitch } from '@/shared/ui/lock-switch/lock-switch';
 import { Modal } from '@/shared/ui/modal/modal';
 import { listGrantedArtworks } from '@/widgets/admin-gallery/model/describe-ticket';
 import { ExpiryField, type ExpiryValue } from '@/widgets/admin-gallery/ui/expiry-field';
 import { fieldClass, fieldLabelClass, hintClass } from '@/widgets/admin-gallery/ui/field-styles';
-import { LockSwitch } from '@/widgets/admin-gallery/ui/lock-switch';
 import { WorkImage } from '@/widgets/admin-gallery/ui/work-image';
 
 type TicketModalProps = {

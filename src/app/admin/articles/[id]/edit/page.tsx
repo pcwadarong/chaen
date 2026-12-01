@@ -8,7 +8,7 @@ import {
 } from '@/entities/editor/api/editor-actions';
 import { getEditorSeed } from '@/entities/editor/api/editor-read';
 import { getTagOptionsByLocale } from '@/entities/tag/api/query-tags';
-import { buildAdminPath } from '@/features/admin-session';
+import { buildAdminSubPath } from '@/features/admin-session/model/admin-path';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
 import { EditorPage } from '@/views/editor';
 
@@ -83,9 +83,7 @@ const AdminArticleEditRoute = async ({
 
   return (
     <EditorPage
-      adminChrome={{
-        signOutRedirectPath: buildAdminPath({ section: 'login' }),
-      }}
+      backHref={buildAdminSubPath('/content')}
       availableTags={availableTags}
       hideAppFrameFooter
       onDraftSave={handleDraftSave}

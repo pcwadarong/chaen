@@ -1,39 +1,43 @@
 'use client';
 
 import React from 'react';
-import { css } from 'styled-system/css';
 
+import { ToastViewport } from '@/shared/ui/toast/toast';
 import { useAdminContentPageState } from '@/views/admin-content/model/use-admin-content-page-state';
+import { useOrderLeaveGuard } from '@/views/admin-content/model/use-order-leave-guard';
 import {
-  AdminArticleTable,
+  AdminArticleList,
   AdminContentHeaderAction,
   AdminContentTabs,
+  AdminProjectList,
   AdminProjectOrderingList,
-  AdminProjectTable,
 } from '@/views/admin-content/ui/admin-content-blocks';
 import type { AdminContentPageProps } from '@/views/admin-content/ui/admin-content-page.types';
-import { AdminConsoleShell } from '@/widgets/admin-console';
+import { AdminConsolePage } from '@/widgets/admin-console';
 
 /**
  * 관리자 콘텐츠 화면에서 탭, 정렬, 상태 변경 블록을 조립합니다.
  */
 export const AdminContentPage = ({
   articles,
+  now,
   onSaveProjectOrder,
   onToggleArticleVisibility,
   onToggleProjectVisibility,
   projects,
-  signOutRedirectPath = '/admin/login',
 }: AdminContentPageProps) => {
   const {
     activeTab,
     articleItems,
     articlePendingId,
+    dismissError,
+    errorMessage,
     handleArticleVisibilityChange,
     handleCancelOrdering,
     handleProjectVisibilityChange,
     handleSaveProjectOrder,
     handleTabChange,
+    hasOrderChanges,
     isOrdering,
     isSavingOrder,
     moveProject,
@@ -48,30 +52,30 @@ export const AdminContentPage = ({
     projects,
   });
 
+  useOrderLeaveGuard(hasOrderChanges);
+
   return (
-    <AdminConsoleShell
+    <AdminConsolePage
       action={
         <AdminContentHeaderAction
+          activeTab={activeTab}
+          canReorder={orderedProjects.length > 1}
           isOrdering={isOrdering}
-          isProjectTab={activeTab === 'projects'}
           isSavingOrder={isSavingOrder}
           onCancelOrdering={handleCancelOrdering}
           onSaveProjectOrder={handleSaveProjectOrder}
           onStartOrdering={() => setIsOrdering(true)}
         />
       }
-      activeSection="content"
-      signOutRedirectPath={signOutRedirectPath}
       title="Content"
     >
-      <div className={toolbarClass}>
-        <AdminContentTabs activeTab={activeTab} onChange={handleTabChange} />
-      </div>
+      <AdminContentTabs activeTab={activeTab} onChange={handleTabChange} />
 
       {activeTab === 'articles' ? (
-        <AdminArticleTable
+        <AdminArticleList
           articleItems={articleItems}
           articlePendingId={articlePendingId}
+          now={now}
           onArticleVisibilityChange={handleArticleVisibilityChange}
         />
       ) : isOrdering ? (
@@ -81,20 +85,18 @@ export const AdminContentPage = ({
           orderedProjects={orderedProjects}
         />
       ) : (
-        <AdminProjectTable
+        <AdminProjectList
+          now={now}
           onProjectVisibilityChange={handleProjectVisibilityChange}
           orderedProjects={orderedProjects}
           projectPendingId={projectPendingId}
         />
       )}
-    </AdminConsoleShell>
+      <ToastViewport
+        closeLabel="알림 닫기"
+        items={errorMessage ? [{ id: 'content-error', message: errorMessage, tone: 'error' }] : []}
+        onClose={dismissError}
+      />
+    </AdminConsolePage>
   );
 };
-
-const toolbarClass = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  gap: '3',
-});

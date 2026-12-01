@@ -37,11 +37,13 @@ The project follows FSD principles integrated with Next.js App Router best pract
 ### Styling with Panda CSS
 
 - **System**: Exclusively use Panda CSS. Do not introduce Emotion or CSS Modules.
-- **Responsive Design**: **Never hardcode pixel values.** Reference the central configuration in `src/shared/config/responsive.ts` (synced with `panda.config.ts`).
+- **Responsive Design**: **Never hardcode pixel values for layout**: width, height, spacing, position, font size. Use tokens or `rem` so they scale with the user's font size. Breakpoints come from `src/shared/config/responsive.ts` (synced with `panda.config.ts`).
+  - _Allowed in px_: borders, outlines, underlines, dividers of 1-2px, shadows, blur, movement distance, visually hidden elements, and `0px` fallbacks. These must not grow with the font size.
   - _Usage_: Use `token('breakpoints.sm')` or responsive object syntax: `{ base: '...', md: '...' }`.
 - **Co-location**: Declare styles (`css()`, `cva()`) within the component file. Do not use separate `*.styles.ts` files.
 - **Extensibility**: Only the `className` prop is permitted for external style overrides.
 - **Composition**: Merge styles using the `cx(localRecipe, props.className)` pattern.
+  - `cx` only concatenates class names. When both sides set the same property, the stylesheet order decides, not the argument order, and nothing warns. Merge style objects with `css(base, override)`, or raise the specificity with `'&&'` when only a class name is available.
 - **Layout**: Do not add layout props (e.g., `margin`, `gap`) to components; handle offsets via `className`.
 
 ### Client/Server Strategy
@@ -133,7 +135,7 @@ Test descriptions must describe a **Contract between State and Result**, not an 
 3.  **PR Documentation**: Maintain markdown files in `docs/pr/`. The document records **why**, not what — the diff already shows what changed. The primary reader is the author three months later.
     - **Structure**: `## 목적` -> `## 설계` -> `## Changes` -> `## 리뷰 포인트` -> `## Test plan` -> `## 후속`
     - **`## 설계` is the core.** State the reasoning behind each decision and why the alternative was rejected — "B로 하면 X가 깨져서 A로 했다", not "A로 했다".
-    - **`## Changes` must include what was deliberately *not* changed**, with the reason. This pre-empts the reviewer's "why wasn't this done?".
+    - **`## Changes` must include what was deliberately _not_ changed**, with the reason. This pre-empts the reviewer's "why wasn't this done?".
     - **`## 후속` must state what it is waiting on**, not just "나중에 함".
     - **Omit trial and error.** Reverted attempts, commit reshuffles, and intermediate wrong judgments do not belong. Results and their grounds only.
     - Use tables and code blocks so the document can be skimmed. Detailed design docs live elsewhere — link them at the top and keep the PR body a summary.

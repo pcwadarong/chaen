@@ -16,6 +16,8 @@ export const defaultLocale: AppLocale = 'ko';
 
 /** next-intl 라우팅 설정입니다. */
 export const routing = defineRouting({
+  // hreflang은 페이지 메타데이터와 sitemap이 알린다. 헤더로도 보내면 x-default 주소가 서로 어긋난다.
+  alternateLinks: false,
   defaultLocale,
   localeCookie: {
     maxAge: 60 * 60 * 24 * 365,

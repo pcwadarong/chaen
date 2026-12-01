@@ -8,41 +8,32 @@ import {
   WORK_HALL_LABELS,
   type WorkHallId,
 } from '@/features/manage-gallery/model/works';
-import { CheckIcon, HomeIcon, KebabIcon, SelectIcon } from '@/shared/ui/icons/app-icons';
-import { Popover } from '@/shared/ui/popover/popover';
-import { IconButton, iconButtonClass } from '@/widgets/admin-gallery/ui/icon-button';
-import { MenuItem, menuPanelClass } from '@/widgets/admin-gallery/ui/menu-item';
+import { IconButton } from '@/shared/ui/icon-button/icon-button';
+import { CheckIcon, HomeIcon, SelectIcon } from '@/shared/ui/icons/app-icons';
+import { RowMenu, type RowMenuItem } from '@/shared/ui/row-menu/row-menu';
 import { WorkImage } from '@/widgets/admin-gallery/ui/work-image';
 
-export type WorkMenuAction = { isDanger?: boolean; label: string; onSelect: () => void };
-
 type WorkTileProps = {
-  aspect: number;
   isDragging: boolean;
   isDropTarget: boolean;
   isSelected: boolean;
   isSelecting: boolean;
   label: string;
-  menuActions: WorkMenuAction[];
+  menuActions: readonly RowMenuItem[];
   onDragEnd: () => void;
   onDragOver: (event: DragEvent) => void;
   onDragStart: ((event: DragEvent) => void) | null;
   onDrop: (event: DragEvent) => void;
-  onMeasure: (aspect: number) => void;
   onOpen: () => void;
   onSelect: () => void;
   showsHall: WorkHallId | null;
   work: GalleryWork;
 };
 
-const TILE_HEIGHT_REM = 13;
-const MOBILE_TILE_HEIGHT_REM = 8;
-
 /**
- * 작품 한 점입니다. 너비를 비율만큼 나눠 가져서 한 줄의 높이가 같아집니다.
+ * 작품 한 점입니다. 관리 화면에서는 모두 같은 크기로 작게 보여줍니다.
  */
 export const WorkTile = ({
-  aspect,
   isDragging,
   isDropTarget,
   isSelected,
@@ -53,22 +44,12 @@ export const WorkTile = ({
   onDragOver,
   onDragStart,
   onDrop,
-  onMeasure,
   onOpen,
   onSelect,
   showsHall,
   work,
 }: WorkTileProps) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-
-  /**
-   * 이미지를 받은 뒤 실제 비율을 알립니다.
-   */
-  const measure = (image: HTMLImageElement | null) => {
-    if (image?.complete && image.naturalWidth > 0) {
-      onMeasure(image.naturalWidth / image.naturalHeight);
-    }
-  };
 
   return (
     <li
@@ -78,13 +59,6 @@ export const WorkTile = ({
       onDragOver={onDragOver}
       onDragStart={onDragStart ?? undefined}
       onDrop={onDrop}
-      style={
-        {
-          '--tile-aspect': aspect,
-          '--tile-height': `${TILE_HEIGHT_REM}rem`,
-          '--tile-height-mobile': `${MOBILE_TILE_HEIGHT_REM}rem`,
-        } as React.CSSProperties
-      }
     >
       <button
         aria-label={isSelecting ? `${label} 선택` : `${label} 열기`}
@@ -99,14 +73,14 @@ export const WorkTile = ({
           className={imageClass}
           draggable={false}
           loading="lazy"
-          onLoad={event => measure(event.currentTarget)}
-          ref={measure}
           src={work.thumbSrc}
         />
         {isSelecting ? null : (
           <span aria-hidden className={captionClass} data-overlay="">
             <b className={captionTitleClass}>{work.title}</b>
-            {showsHall ? <small>{WORK_HALL_LABELS[showsHall]}</small> : null}
+            {showsHall ? (
+              <small className={captionHallClass}>{WORK_HALL_LABELS[showsHall]}</small>
+            ) : null}
           </span>
         )}
       </button>
@@ -119,30 +93,13 @@ export const WorkTile = ({
           <IconButton label={`${label} 선택`} onClick={onSelect} size="sm" tone="overlay">
             <SelectIcon aria-hidden color="current" />
           </IconButton>
-          <Popover
+          <RowMenu
             isOpen={isMenuOpen}
+            items={menuActions}
+            label={label}
             onOpenChange={setIsMenuOpen}
-            panelClassName={menuPanelClass}
-            panelLabel={`${label} 메뉴`}
-            triggerAriaLabel={`${label} 메뉴 열기`}
-            triggerClassName={iconButtonClass({ size: 'sm', tone: 'overlay' })}
-            triggerContent={<KebabIcon aria-hidden color="current" data-small size={13} />}
-          >
-            {({ closePopover }) =>
-              menuActions.map(({ isDanger, label: actionLabel, onSelect: onActionSelect }) => (
-                <MenuItem
-                  isDanger={isDanger}
-                  key={actionLabel}
-                  onClick={() => {
-                    closePopover();
-                    onActionSelect();
-                  }}
-                >
-                  {actionLabel}
-                </MenuItem>
-              ))
-            }
-          </Popover>
+            tone="overlay"
+          />
         </div>
       )}
       {work.onHome ? (
@@ -157,11 +114,8 @@ export const WorkTile = ({
 const tileClass = cva({
   base: {
     position: 'relative',
-    flexGrow: '[calc(var(--tile-aspect) * 100)]',
-    flexBasis: '[calc(var(--tile-aspect) * var(--tile-height))]',
-    aspectRatio: '[var(--tile-aspect)]',
+    aspectRatio: 'square',
     minWidth: '0',
-    maxWidth: 'full',
     borderRadius: 'xl',
     transition: '[opacity 150ms ease]',
     _mobileLargeDown: {
@@ -223,6 +177,8 @@ const captionClass = css({
 
 const captionTitleClass = css({ fontSize: 'sm', fontWeight: 'semibold', lineClamp: '1' });
 
+const captionHallClass = css({ flex: 'none', lineClamp: '1' });
+
 const actionsClass = css({
   position: 'absolute',
   top: '1',
@@ -266,11 +222,12 @@ const homeBadgeClass = css({
   position: 'absolute',
   right: '2',
   bottom: '2',
-  width: '6',
-  height: '6',
   display: 'grid',
   placeItems: 'center',
+  width: '6',
+  height: '6',
   borderRadius: 'full',
+  pointerEvents: 'none',
   color: 'zinc.900',
   background: '[rgb(255 255 255 / 0.92)]',
 });
