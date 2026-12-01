@@ -78,11 +78,11 @@ export const iconButtonClass = cva({
     },
     tone: {
       ghost: {
-        color: 'text',
+        '&&&': { color: 'text' },
         '@media (hover: hover)': { _hover: { background: 'surfaceMuted' } },
       },
       overlay: {
-        color: 'white',
+        '&&&': { color: 'white' },
         '@media (hover: hover)': { _hover: { background: '[rgb(255 255 255 / 0.22)]' } },
       },
       primary: { background: 'primary', color: 'primaryContrast' },

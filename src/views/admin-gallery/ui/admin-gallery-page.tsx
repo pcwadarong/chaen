@@ -45,6 +45,8 @@ import {
   WORK_HALL_LABELS,
   type WorkHallId,
 } from '@/features/manage-gallery/model/works';
+import { ActionButton, actionButtonClass } from '@/shared/ui/action-button/action-button';
+import { IconButton } from '@/shared/ui/icon-button/icon-button';
 import {
   CloseIcon,
   EyeIcon,
@@ -55,7 +57,11 @@ import {
   TrashIcon,
   UploadIcon,
 } from '@/shared/ui/icons/app-icons';
+import { LockSwitch } from '@/shared/ui/lock-switch/lock-switch';
+import { MenuItem, menuPanelClass } from '@/shared/ui/menu-item/menu-item';
 import { Popover } from '@/shared/ui/popover/popover';
+import { RowMenu, type RowMenuItem } from '@/shared/ui/row-menu/row-menu';
+import { Segmented } from '@/shared/ui/segmented/segmented';
 import { ToastViewport } from '@/shared/ui/toast/toast';
 import { useDraftLeaveGuard } from '@/views/admin-gallery/model/use-draft-leave-guard';
 import { useGalleryLocation } from '@/views/admin-gallery/model/use-gallery-location';
@@ -63,13 +69,7 @@ import { AdminConsoleShell } from '@/widgets/admin-console';
 import {
   DropZones,
   type ExpiryValue,
-  IconButton,
-  iconButtonClass,
-  LockSwitch,
-  MenuItem,
-  menuPanelClass,
   ReviveModal,
-  Segmented,
   SendModal,
   TicketArchive,
   TicketModal,
@@ -77,7 +77,6 @@ import {
   UploadQueue,
   WorkDetail,
   WorkGrid,
-  type WorkMenuAction,
   WorksBar,
 } from '@/widgets/admin-gallery';
 
@@ -389,19 +388,26 @@ export const AdminGalleryPage = ({
   /**
    * 작품 하나에서 할 수 있는 일입니다.
    */
-  const getMenuActions = (work: GalleryWork): WorkMenuAction[] => [
+  const getMenuActions = (work: GalleryWork): RowMenuItem[] => [
     ...(work.hallId === 'photo'
       ? [
           {
+            icon: <HomeIcon aria-hidden color="current" />,
             label: work.onHome ? '메인에서 내리기' : '메인에 걸기',
             onSelect: () => void setOnHome([work.id], !work.onHome),
           },
         ]
       : GALLERY_HALL_IDS.filter(id => id !== work.hallId).map(id => ({
+          icon: <FolderMoveIcon aria-hidden color="current" />,
           label: `${WORK_HALL_LABELS[id]}로 옮기기`,
           onSelect: () => void move([work], id),
         }))),
-    { isDanger: true, label: '삭제', onSelect: () => void remove([work]) },
+    {
+      icon: <TrashIcon aria-hidden color="current" />,
+      isDanger: true,
+      label: '삭제',
+      onSelect: () => void remove([work]),
+    },
   ];
 
   const isPhotoSelection =
@@ -412,19 +418,20 @@ export const AdminGalleryPage = ({
   let action: ReactNode = null;
   if (view === 'codes') {
     action = (
-      <IconButton label="새 코드" onClick={() => setEditingTicketId(NEW_TICKET_ID)} tone="primary">
-        <PlusIcon aria-hidden color="current" />
-      </IconButton>
+      <ActionButton
+        icon={<PlusIcon aria-hidden color="current" />}
+        onClick={() => setEditingTicketId(NEW_TICKET_ID)}
+        tone="primary"
+      >
+        새 코드
+      </ActionButton>
     );
   } else if (selectedIds) {
     action = (
       <>
-        <span aria-live="polite" className={selectionClass}>
-          {selectedWorks.length}점 선택
-        </span>
         {isPhotoSelection ? (
-          <IconButton
-            label={selectedWorks.every(({ onHome }) => onHome) ? '메인에서 내리기' : '메인에 걸기'}
+          <ActionButton
+            icon={<HomeIcon aria-hidden color="current" />}
             onClick={() => {
               void setOnHome(
                 selectedWorks.map(({ id }) => id),
@@ -433,17 +440,21 @@ export const AdminGalleryPage = ({
               setSelection(null);
             }}
           >
-            <HomeIcon aria-hidden color="current" />
-          </IconButton>
+            {selectedWorks.every(({ onHome }) => onHome) ? '메인에서 내리기' : '메인에 걸기'}
+          </ActionButton>
         ) : null}
         {isArtworkSelection ? (
           <Popover
             panelClassName={menuPanelClass}
             panelLabel="다른 관으로 옮기기"
             triggerAriaLabel="옮길 관 고르기"
-            triggerClassName={iconButtonClass({ size: 'md', tone: 'ghost' })}
-            triggerContent={<FolderMoveIcon aria-hidden color="current" />}
-            triggerTooltip="옮기기"
+            triggerClassName={actionButtonClass()}
+            triggerContent={
+              <>
+                <FolderMoveIcon aria-hidden color="current" />
+                옮기기
+              </>
+            }
           >
             {({ closePopover }) =>
               GALLERY_HALL_IDS.map(id => (
@@ -460,13 +471,14 @@ export const AdminGalleryPage = ({
             }
           </Popover>
         ) : null}
-        <IconButton
+        <ActionButton
           disabled={selectedWorks.length === 0}
-          label="삭제"
+          icon={<TrashIcon aria-hidden color="current" />}
           onClick={() => void remove(selectedWorks)}
+          tone="danger"
         >
-          <TrashIcon aria-hidden color="current" data-small />
-        </IconButton>
+          삭제
+        </ActionButton>
         <IconButton label="선택 끝내기" onClick={() => setSelection(null)}>
           <CloseIcon aria-hidden color="current" />
         </IconButton>
@@ -475,31 +487,43 @@ export const AdminGalleryPage = ({
   } else {
     action = (
       <>
-        <IconButton
-          disabled={worksInView.length === 0}
-          label="선택"
-          onClick={() => setSelection({ hallId, ids: new Set() })}
-        >
-          <SelectIcon aria-hidden color="current" />
-        </IconButton>
-        <IconButton
-          label="갤러리 열어보기"
-          onClick={() => window.open('/ko/gallery', '_blank', 'noreferrer')}
-        >
-          <EyeIcon aria-hidden color="current" />
-        </IconButton>
+        <RowMenu
+          items={[
+            {
+              icon: <SelectIcon aria-hidden color="current" />,
+              isDisabled: worksInView.length === 0,
+              label: '여러 점 선택',
+              onSelect: () => setSelection({ hallId, ids: new Set() }),
+            },
+            {
+              icon: <EyeIcon aria-hidden color="current" />,
+              label: '갤러리 열어보기',
+              onSelect: () => window.open('/ko/gallery', '_blank', 'noreferrer'),
+            },
+          ]}
+          label="갤러리"
+          size="md"
+        />
         {hallId ? (
-          <IconButton label="올리기" onClick={() => chooseFiles(hallId)} tone="primary">
-            <UploadIcon aria-hidden color="current" />
-          </IconButton>
+          <ActionButton
+            icon={<UploadIcon aria-hidden color="current" />}
+            onClick={() => chooseFiles(hallId)}
+            tone="primary"
+          >
+            올리기
+          </ActionButton>
         ) : (
           <Popover
             panelClassName={menuPanelClass}
             panelLabel="올릴 관"
             triggerAriaLabel="올리기"
-            triggerClassName={iconButtonClass({ size: 'md', tone: 'primary' })}
-            triggerContent={<UploadIcon aria-hidden color="current" />}
-            triggerTooltip="올리기"
+            triggerClassName={actionButtonClass({ tone: 'primary' })}
+            triggerContent={
+              <>
+                <UploadIcon aria-hidden color="current" />
+                올리기
+              </>
+            }
           >
             {({ closePopover }) =>
               WORK_HALL_IDS.map(id => (
@@ -525,7 +549,13 @@ export const AdminGalleryPage = ({
       action={openedWork ? null : action}
       activeSection="gallery"
       signOutRedirectPath={signOutRedirectPath}
-      title={openedWork ? null : 'Gallery'}
+      title={
+        openedWork ? null : selectedIds ? (
+          <span aria-live="polite">{selectedWorks.length}점 선택</span>
+        ) : (
+          'Gallery'
+        )
+      }
     >
       <div className={contentClass} ref={contentRef}>
         {openedWork ? (
@@ -755,28 +785,24 @@ const countByHall = (works: readonly GalleryWork[]): Record<WorkHallId, number> 
   return counts;
 };
 
-const contentClass = css({ display: 'grid', gap: '4', minWidth: '0' });
+const contentClass = css({ display: 'grid', gap: '6', minWidth: '0' });
 
 const barClass = css({
   display: 'flex',
   alignItems: 'center',
-  columnGap: '5',
+  columnGap: '8',
   minHeight: '11',
   minWidth: '0',
-  mt: '[-0.875rem]',
-  _tabletDown: { flexWrap: 'wrap', mt: '0' },
+  _tabletDown: { flexWrap: 'wrap' },
 });
 
 const hallSwitchClass = css({ ml: 'auto' });
-
-const selectionClass = css({ mr: '2', color: 'muted', fontSize: 'sm', whiteSpace: 'nowrap' });
 
 const emptyClass = css({
   display: 'grid',
   placeItems: 'center',
   minHeight: '64',
   borderRadius: '2xl',
-  background: 'surfaceMuted',
   color: 'muted',
   fontSize: 'sm',
 });

@@ -1,10 +1,6 @@
 export { DropZones } from '@/widgets/admin-gallery/ui/drop-zones';
 export type { ExpiryValue } from '@/widgets/admin-gallery/ui/expiry-field';
-export { IconButton, iconButtonClass } from '@/widgets/admin-gallery/ui/icon-button';
-export { LockSwitch } from '@/widgets/admin-gallery/ui/lock-switch';
-export { MenuItem, menuPanelClass } from '@/widgets/admin-gallery/ui/menu-item';
 export { ReviveModal } from '@/widgets/admin-gallery/ui/revive-modal';
-export { Segmented } from '@/widgets/admin-gallery/ui/segmented';
 export { SendModal } from '@/widgets/admin-gallery/ui/send-modal';
 export { TicketArchive } from '@/widgets/admin-gallery/ui/ticket-archive';
 export { TicketModal } from '@/widgets/admin-gallery/ui/ticket-modal';
@@ -12,5 +8,4 @@ export { TicketTable } from '@/widgets/admin-gallery/ui/ticket-table';
 export { UploadQueue } from '@/widgets/admin-gallery/ui/upload-queue';
 export { WorkDetail } from '@/widgets/admin-gallery/ui/work-detail';
 export { WorkGrid } from '@/widgets/admin-gallery/ui/work-grid';
-export type { WorkMenuAction } from '@/widgets/admin-gallery/ui/work-tile';
 export { WorksBar } from '@/widgets/admin-gallery/ui/works-bar';

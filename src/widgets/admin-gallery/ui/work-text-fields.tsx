@@ -9,6 +9,7 @@ import {
   setLocalizedText,
   WORK_LOCALES,
 } from '@/features/manage-gallery/model/work-text';
+import { ChevronRightIcon } from '@/shared/ui/icons/app-icons';
 
 type WorkTextFieldsProps = {
   onChange: (text: GalleryArtworkText) => void;
@@ -16,12 +17,32 @@ type WorkTextFieldsProps = {
 };
 
 /**
- * 네 언어의 제목과 설명을 한 상자에서 바로 고칩니다.
+ * 제목과 설명을 고칩니다. 한국어만 먼저 보여주고 나머지 언어는 접어 둡니다.
  * 비워둔 언어에는 방문자에게 대신 보이는 한국어를 흐리게 보여줍니다.
  */
 export const WorkTextFields = ({ onChange, text }: WorkTextFieldsProps) => (
+  <>
+    <LocaleFields locales={WORK_LOCALES.slice(0, 1)} onChange={onChange} text={text} />
+    <details className={detailsClass}>
+      <summary className={moreClass}>
+        다른 언어
+        <ChevronRightIcon aria-hidden color="current" size="sm" />
+      </summary>
+      <LocaleFields locales={WORK_LOCALES.slice(1)} onChange={onChange} text={text} />
+    </details>
+  </>
+);
+
+type LocaleFieldsProps = WorkTextFieldsProps & {
+  locales: readonly (typeof WORK_LOCALES)[number][];
+};
+
+/**
+ * 언어마다 제목과 설명을 적는 칸입니다.
+ */
+const LocaleFields = ({ locales, onChange, text }: LocaleFieldsProps) => (
   <div className={boxClass}>
-    {WORK_LOCALES.map(locale => {
+    {locales.map(locale => {
       const value = getLocalizedText(text, locale);
       const isKorean = locale === 'ko';
 
@@ -60,6 +81,23 @@ export const WorkTextFields = ({ onChange, text }: WorkTextFieldsProps) => (
     })}
   </div>
 );
+
+const detailsClass = css({ '&[open] > summary svg': { rotate: '[90deg]' } });
+
+const moreClass = css({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '1',
+  minHeight: '10',
+  color: 'muted',
+  fontSize: 'sm',
+  listStyle: 'none',
+  cursor: 'pointer',
+  '&::-webkit-details-marker': { display: 'none' },
+  '& svg': { transition: '[rotate 160ms ease-out]', _motionReduce: { transition: '[none]' } },
+  '@media (hover: hover)': { _hover: { color: 'text' } },
+  _focusVisible: { outline: '[2px solid var(--colors-primary)]', outlineOffset: '[2px]' },
+});
 
 const boxClass = css({
   overflow: 'hidden',

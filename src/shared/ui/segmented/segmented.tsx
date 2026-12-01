@@ -42,7 +42,6 @@ const rootClass = cva({
     flex: 'none',
     padding: '[0.1875rem]',
     borderRadius: 'full',
-    border: '[1px solid var(--colors-border)]',
     background: 'surfaceMuted',
   },
   variants: {
@@ -55,11 +54,13 @@ const rootClass = cva({
 
 const optionClass = cva({
   base: {
-    display: 'grid',
-    placeItems: 'center',
-    minHeight: '9',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: '8',
     borderRadius: 'full',
-    color: 'muted',
+    color: { base: 'zinc.600', _dark: 'zinc.400' },
+    fontSize: 'sm',
     cursor: 'pointer',
     touchAction: 'manipulation',
     transition: '[background-color 150ms ease, color 150ms ease]',
@@ -68,8 +69,13 @@ const optionClass = cva({
   variants: {
     isActive: {
       false: { '@media (hover: hover)': { _hover: { color: 'text' } } },
-      true: { background: 'surface', color: 'text', fontWeight: 'semibold' },
+      true: {
+        background: 'surface',
+        color: 'text',
+        fontWeight: 'semibold',
+        boxShadow: 'xs',
+      },
     },
-    isFull: { false: { px: '4' }, true: { px: '1', fontSize: 'sm' } },
+    isFull: { false: { px: '4' }, true: { px: '1' } },
   },
 });

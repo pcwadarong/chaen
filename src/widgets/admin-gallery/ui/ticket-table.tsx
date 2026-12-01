@@ -10,17 +10,16 @@ import {
 } from '@/entities/gallery/model/schema';
 import { getTicketStatus, sortTickets } from '@/features/manage-gallery/model/ticket-status';
 import { AdminTable } from '@/shared/ui/admin-table';
-import { CopyIcon, KebabIcon, SendIcon } from '@/shared/ui/icons/app-icons';
-import { Popover } from '@/shared/ui/popover/popover';
+import { IconButton } from '@/shared/ui/icon-button/icon-button';
+import { CopyIcon, RefreshIcon, SendIcon, TrashIcon } from '@/shared/ui/icons/app-icons';
+import { LockSwitch } from '@/shared/ui/lock-switch/lock-switch';
+import { RowMenu } from '@/shared/ui/row-menu/row-menu';
 import {
   describeGrants,
   formatDeadline,
   listGrantedArtworks,
 } from '@/widgets/admin-gallery/model/describe-ticket';
 import { hintClass } from '@/widgets/admin-gallery/ui/field-styles';
-import { IconButton, iconButtonClass } from '@/widgets/admin-gallery/ui/icon-button';
-import { LockSwitch } from '@/widgets/admin-gallery/ui/lock-switch';
-import { MenuItem, menuPanelClass } from '@/widgets/admin-gallery/ui/menu-item';
 import { WorkImage } from '@/widgets/admin-gallery/ui/work-image';
 
 type TicketTableProps = {
@@ -55,7 +54,7 @@ export const TicketTable = ({
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   if (tickets.length === 0) {
-    return <p className={hintClass}>쓸 수 있는 코드가 없어요. 오른쪽 위 + 로 만들어주세요</p>;
+    return <p className={hintClass}>쓸 수 있는 코드가 없어요. ‘새 코드’로 만들어주세요</p>;
   }
 
   return (
@@ -135,37 +134,24 @@ export const TicketTable = ({
                   <IconButton label="보내기" onClick={() => onSend(id)} size="sm">
                     <SendIcon aria-hidden color="current" />
                   </IconButton>
-                  <Popover
+                  <RowMenu
                     isOpen={openMenuId === id}
+                    items={[
+                      {
+                        icon: <RefreshIcon aria-hidden color="current" />,
+                        label: '코드 다시 만들기',
+                        onSelect: () => onReissue(id),
+                      },
+                      {
+                        icon: <TrashIcon aria-hidden color="current" />,
+                        isDanger: true,
+                        label: '삭제',
+                        onSelect: () => onDelete(ticket),
+                      },
+                    ]}
+                    label={label}
                     onOpenChange={isOpen => setOpenMenuId(isOpen ? id : null)}
-                    panelClassName={menuPanelClass}
-                    panelLabel={`${label} 메뉴`}
-                    triggerAriaLabel={`${label} 메뉴 열기`}
-                    triggerClassName={iconButtonClass({ size: 'sm', tone: 'ghost' })}
-                    triggerContent={<KebabIcon aria-hidden color="current" data-small size={13} />}
-                  >
-                    {({ closePopover }) => (
-                      <>
-                        <MenuItem
-                          onClick={() => {
-                            closePopover();
-                            onReissue(id);
-                          }}
-                        >
-                          코드 다시 만들기
-                        </MenuItem>
-                        <MenuItem
-                          isDanger
-                          onClick={() => {
-                            closePopover();
-                            onDelete(ticket);
-                          }}
-                        >
-                          삭제
-                        </MenuItem>
-                      </>
-                    )}
-                  </Popover>
+                  />
                 </span>
               </td>
             </tr>
@@ -180,17 +166,18 @@ export const TicketTable = ({
 const frameClass = css({ '&&': { overflow: 'visible' } });
 
 const tableClass = css({
-  '&& th, && td': { px: '4' },
+  '&& th, && td': { px: '5' },
+  '&& td': { py: '3.5' },
   _desktopDown: { '&& th:nth-child(4), && td[data-cell="code"]': { display: 'none' } },
   _tabletDown: {
     '&&, & tbody': { display: 'block' },
     '& thead': { display: 'none' },
     '&&& td': { display: 'block', p: '0', borderBottomWidth: '0' },
-    '&&& td[data-cell="code"]': { display: 'none' },
-    '& td[data-cell="works"]': { gridColumn: '[1 / -1]', gridRow: '2' },
-    '& td[data-cell="status"]': { gridColumn: '1', gridRow: '3' },
-    '& td[data-cell="actions"]': { gridColumn: '2', gridRow: '3' },
-    '& td[data-cell="expiry"]': { gridColumn: '2', gridRow: '1', justifySelf: 'end' },
+    '&&& td[data-cell="code"], &&& td[data-cell="works"]': { display: 'none' },
+    '& td[data-cell="name"]': { gridColumn: '1', gridRow: '1' },
+    '& td[data-cell="expiry"]': { gridColumn: '1', gridRow: '2', fontSize: 'xs' },
+    '& td[data-cell="status"]': { gridColumn: '2', gridRow: '[1 / span 2]' },
+    '& td[data-cell="actions"]': { gridColumn: '3', gridRow: '[1 / span 2]' },
   },
 });
 
@@ -200,11 +187,14 @@ const rowClass = cva({
     cursor: 'pointer',
     _tabletDown: {
       display: 'grid',
-      gridTemplateColumns: '[minmax(0, 1fr) auto]',
+      gridTemplateColumns: '[minmax(0, 1fr) auto auto]',
       alignItems: 'center',
-      gap: '2.5',
-      p: '4',
-      borderBottom: '[1px solid var(--colors-border)]',
+      columnGap: '2',
+      rowGap: '0.5',
+      py: '3',
+      pl: '4',
+      pr: '2',
+      borderBottom: '[1px solid var(--colors-surface-muted)]',
       _last: { borderBottom: 'none' },
     },
   },

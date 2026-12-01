@@ -9,12 +9,14 @@ import {
   getWorkLabel,
   type WorkHallId,
 } from '@/features/manage-gallery/model/works';
-import { type WorkMenuAction, WorkTile } from '@/widgets/admin-gallery/ui/work-tile';
+import { ChevronRightIcon } from '@/shared/ui/icons/app-icons';
+import type { RowMenuItem } from '@/shared/ui/row-menu/row-menu';
+import { WorkTile } from '@/widgets/admin-gallery/ui/work-tile';
 
 type WorkGridProps = {
   /** 한 관만 볼 때만 순서를 바꿀 수 있습니다. 전체에서는 관이 섞여 순서의 뜻이 없습니다. */
   hallId: WorkHallId | null;
-  getMenuActions: (work: GalleryWork) => WorkMenuAction[];
+  getMenuActions: (work: GalleryWork) => RowMenuItem[];
   onOpen: (id: string) => void;
   onReorder: (hallId: WorkHallId, ids: string[]) => void;
   onToggleSelect: (id: string) => void;
@@ -23,12 +25,8 @@ type WorkGridProps = {
   worksInView: readonly GalleryWork[];
 };
 
-const DEFAULT_ASPECT = 4 / 3;
-/** 화면을 오가도 사진의 비율을 다시 재지 않아 배치가 흔들리지 않습니다. */
-const measuredAspects = new Map<string, number>();
-
 /**
- * 작품을 원래 비율로 빈틈없이 늘어놓습니다.
+ * 작품을 같은 크기의 칸에 늘어놓습니다. 마지막 줄이 덜 차도 칸이 커지지 않습니다.
  */
 export const WorkGrid = ({
   getMenuActions,
@@ -40,20 +38,9 @@ export const WorkGrid = ({
   works,
   worksInView,
 }: WorkGridProps) => {
-  const [, setMeasureCount] = useState(0);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
   const ids = worksInView.map(({ id }) => id);
-
-  /**
-   * 크기를 모르던 사진의 비율을 기억하고 다시 배치합니다.
-   */
-  const measure = (id: string, aspect: number) => {
-    if (measuredAspects.get(id) === aspect) return;
-
-    measuredAspects.set(id, aspect);
-    setMeasureCount(count => count + 1);
-  };
 
   /**
    * 한 관 안에서 작품의 자리를 옮깁니다.
@@ -74,18 +61,31 @@ export const WorkGrid = ({
   return (
     <ul aria-label="작품" className={gridClass}>
       {worksInView.map((work, index) => {
-        const orderActions: WorkMenuAction[] = hallId
+        const orderActions: RowMenuItem[] = hallId
           ? [
-              ...(index > 0 ? [{ label: '앞으로', onSelect: () => move(index, index - 1) }] : []),
+              ...(index > 0
+                ? [
+                    {
+                      icon: <ChevronRightIcon aria-hidden className={flipClass} color="current" />,
+                      label: '앞으로',
+                      onSelect: () => move(index, index - 1),
+                    },
+                  ]
+                : []),
               ...(index < ids.length - 1
-                ? [{ label: '뒤로', onSelect: () => move(index, index + 1) }]
+                ? [
+                    {
+                      icon: <ChevronRightIcon aria-hidden color="current" />,
+                      label: '뒤로',
+                      onSelect: () => move(index, index + 1),
+                    },
+                  ]
                 : []),
             ]
           : [];
 
         return (
           <WorkTile
-            aspect={work.aspect ?? measuredAspects.get(work.id) ?? DEFAULT_ASPECT}
             isDragging={draggedId === work.id}
             isDropTarget={dropTargetId === work.id && draggedId !== work.id}
             isSelected={selectedIds?.has(work.id) ?? false}
@@ -115,9 +115,6 @@ export const WorkGrid = ({
               move(ids.indexOf(draggedId), index);
               endDrag();
             }}
-            onMeasure={aspect => {
-              if (work.aspect === null) measure(work.id, aspect);
-            }}
             onOpen={() => onOpen(work.id)}
             onSelect={() => onToggleSelect(work.id)}
             showsHall={hallId ? null : work.hallId}
@@ -130,11 +127,16 @@ export const WorkGrid = ({
 };
 
 const gridClass = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '2.5',
+  display: 'grid',
+  gridTemplateColumns: '[repeat(auto-fill, minmax(8rem, 1fr))]',
+  gap: '4',
   listStyle: 'none',
-  // 마지막 줄이 화면 너비만큼 커지지 않게 남는 자리를 채웁니다.
-  _after: { content: '""', flexGrow: '[999999]', flexBasis: '0' },
-  _mobileLargeDown: { gap: '1.5' },
+  _mobileLargeDown: {
+    gridTemplateColumns: '[repeat(3, minmax(0, 1fr))]',
+    gap: '2',
+    // 첫 칸의 메뉴는 오른쪽에 맞추면 화면 밖으로 나가 왼쪽에 맞춥니다.
+    '& > li:nth-child(3n + 1) [role="dialog"]': { left: '0', right: '[auto]' },
+  },
 });
+
+const flipClass = css({ rotate: '[180deg]' });

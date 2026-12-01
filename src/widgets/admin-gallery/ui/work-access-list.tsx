@@ -12,8 +12,8 @@ import {
   sortTickets,
 } from '@/features/manage-gallery/model/ticket-status';
 import { WORK_HALL_LABELS } from '@/features/manage-gallery/model/works';
+import { LockSwitch } from '@/shared/ui/lock-switch/lock-switch';
 import { hintClass } from '@/widgets/admin-gallery/ui/field-styles';
-import { LockSwitch } from '@/widgets/admin-gallery/ui/lock-switch';
 
 type WorkAccessListProps = {
   artworkId: string;
@@ -56,7 +56,6 @@ export const WorkAccessList = ({
                 isOpen={isPending ? access !== 'open' : access === 'open'}
                 label={`${label} 코드로 열기`}
                 onChange={isOpen => onChange(id, isOpen)}
-                size="sm"
               />
             )}
           </li>
@@ -79,7 +78,7 @@ const itemClass = css({
   gap: '3',
   minHeight: '[2.875rem]',
   pl: '3.5',
-  pr: '2',
+  pr: '3.5',
   fontSize: 'sm',
   borderBottom: '[1px solid var(--colors-border)]',
   _last: { borderBottom: 'none' },

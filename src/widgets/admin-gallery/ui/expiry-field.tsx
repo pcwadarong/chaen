@@ -6,9 +6,9 @@ import { css } from 'styled-system/css';
 import { isTicketExpired } from '@/entities/gallery/lib/ticket-expiry';
 import type { GalleryTicketSettings } from '@/entities/gallery/model/schema';
 import { getKoreanDate } from '@/features/manage-gallery/model/ticket-status';
+import { Segmented } from '@/shared/ui/segmented/segmented';
 import { formatExpiry, formatExpiryTime } from '@/widgets/admin-gallery/model/describe-ticket';
 import { fieldClass, fieldLabelClass, hintClass } from '@/widgets/admin-gallery/ui/field-styles';
-import { Segmented } from '@/widgets/admin-gallery/ui/segmented';
 
 export type ExpiryValue = Pick<GalleryTicketSettings, 'expiresOn' | 'expiresTime'>;
 

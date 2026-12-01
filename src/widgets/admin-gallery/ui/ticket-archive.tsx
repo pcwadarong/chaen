@@ -5,9 +5,9 @@ import { css, cva } from 'styled-system/css';
 
 import type { GalleryTicket } from '@/entities/gallery/model/schema';
 import { Button } from '@/shared/ui/button/button';
+import { IconButton } from '@/shared/ui/icon-button/icon-button';
 import { ChevronRightIcon, TrashIcon } from '@/shared/ui/icons/app-icons';
 import { describeGrants, formatDeadline } from '@/widgets/admin-gallery/model/describe-ticket';
-import { IconButton } from '@/widgets/admin-gallery/ui/icon-button';
 
 type TicketArchiveProps = {
   onDelete: (ticket: GalleryTicket) => void;
@@ -34,7 +34,7 @@ export const TicketArchive = ({ onDelete, onRevive, tickets }: TicketArchiveProp
         type="button"
       >
         <ChevronRightIcon aria-hidden className={chevronClass({ isOpen })} color="current" />
-        아카이브 <small>({tickets.length})</small>
+        아카이브 <small>{tickets.length}</small>
       </button>
       <ul className={listClass} hidden={!isOpen} id={listId}>
         {tickets.map(ticket => {
@@ -49,7 +49,9 @@ export const TicketArchive = ({ onDelete, onRevive, tickets }: TicketArchiveProp
                 </span>
               </span>
               <code className={codeClass}>{code}</code>
-              <span className={dateClass}>{formatDeadline(ticket)} 만료</span>
+              <span className={dateClass} data-date>
+                {formatDeadline(ticket)} 만료
+              </span>
               <span className={actionsClass}>
                 <Button
                   aria-label={`${label} 되살리기`}
@@ -96,7 +98,7 @@ const chevronClass = cva({
 const listClass = css({
   listStyle: 'none',
   borderRadius: '2xl',
-  border: '[1px solid var(--colors-border)]',
+  border: '[1px solid var(--colors-surface-strong)]',
 });
 
 const itemClass = css({
@@ -109,24 +111,28 @@ const itemClass = css({
   py: '2.5',
   color: 'muted',
   fontSize: 'sm',
-  borderBottom: '[1px solid var(--colors-border)]',
+  borderBottom: '[1px solid var(--colors-surface-muted)]',
   _last: { borderBottom: 'none' },
   _desktopDown: {
     gridTemplateColumns: '[minmax(0, 1fr) auto auto]',
     '& > code': { display: 'none' },
   },
-  _tabletDown: { gridTemplateColumns: '[minmax(0, 1fr) auto]' },
+  _tabletDown: {
+    columnGap: '2',
+    pr: '2',
+    gridTemplateColumns: '[minmax(0, 1fr) auto]',
+    '& > [data-date]': { display: 'none' },
+  },
 });
 
 const textClass = css({
   display: 'grid',
   minWidth: '0',
-  _tabletDown: { gridColumn: '[1 / -1]' },
 });
 
 const nameClass = css({ fontWeight: 'semibold' });
 
-const metaClass = css({ fontSize: 'xs' });
+const metaClass = css({ fontSize: 'xs', lineClamp: '1' });
 
 const codeClass = css({ fontFamily: 'mono', letterSpacing: 'wide', whiteSpace: 'nowrap' });
 
