@@ -6,10 +6,13 @@ import { css } from 'styled-system/css';
 
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { Button } from '@/shared/ui/button/button';
+import { ChevronRightIcon } from '@/shared/ui/icons/app-icons';
 import { Modal } from '@/shared/ui/modal/modal';
+import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
+import type { FrameRect } from '@/widgets/gallery-room/model/frame-rect';
 import { createSwipeTracker } from '@/widgets/gallery-room/model/resolve-swipe-step';
+import { ArtworkProgress } from '@/widgets/gallery-room/ui/artwork-progress';
 import { GalleryArtworkDetails } from '@/widgets/gallery-room/ui/gallery-artwork-details';
-import type { FrameRect } from '@/widgets/gallery-room/ui/gallery-room-canvas';
 
 type GalleryArtworkDialogProps = {
   index: number;
@@ -103,15 +106,34 @@ const ArtworkArticle = ({ index, item, items, label, onMove, originRect }: Artwo
     <article className={articleClass} ref={articleRef}>
       <ArtworkImage item={item} key={item.id} label={label} onMove={onMove} />
       <section className={captionClass}>
-        {item.title ? <h2 className={titleClass}>{item.title}</h2> : null}
-        <GalleryArtworkDetails item={item} />
+        {item.title || item.period || item.description ? (
+          <div className={textClass}>
+            {item.title ? <h2 className={titleClass}>{item.title}</h2> : null}
+            <GalleryArtworkDetails item={item} />
+          </div>
+        ) : null}
         <nav aria-label={t('artworkNavigation')} className={navigationClass}>
-          <Button disabled={index === 0} onClick={() => onMove(-1)} size="sm">
-            {t('previous')}
+          <Button
+            aria-label={t('previous')}
+            className={stepClass}
+            disabled={index === 0}
+            onClick={() => onMove(-1)}
+            variant="ghost"
+          >
+            <ChevronRightIcon aria-hidden="true" className={previousIconClass} size="md" />
           </Button>
-          <span aria-live="polite" className={countClass}>{`${index + 1} / ${items.length}`}</span>
-          <Button disabled={index === items.length - 1} onClick={() => onMove(1)} size="sm">
-            {t('next')}
+          <span aria-live="polite" className={countClass}>
+            <span className={srOnlyClass}>{`${index + 1} / ${items.length}`}</span>
+            <ArtworkProgress count={items.length} index={index} />
+          </span>
+          <Button
+            aria-label={t('next')}
+            className={stepClass}
+            disabled={index === items.length - 1}
+            onClick={() => onMove(1)}
+            variant="ghost"
+          >
+            <ChevronRightIcon aria-hidden="true" size="md" />
           </Button>
         </nav>
       </section>
@@ -138,7 +160,13 @@ export const GalleryArtworkDialog = ({
   const label = item.title || t('artworkLabel', { index: index + 1 });
 
   return (
-    <Modal ariaLabel={label} closeAriaLabel={t('closeArtwork')} isOpen={isOpen} onClose={onClose}>
+    <Modal
+      ariaLabel={label}
+      closeAriaLabel={t('closeArtwork')}
+      isFullScreenOnMobile
+      isOpen={isOpen}
+      onClose={onClose}
+    >
       <ArtworkArticle
         index={index}
         item={item}
@@ -151,26 +179,32 @@ export const GalleryArtworkDialog = ({
   );
 };
 
+/* 좁은 화면은 그림이 화면을 다 쓰고, 설명과 이동은 아래에 붙습니다. 그림이 바뀌어도 버튼 자리는 그대로입니다. */
 const articleClass = css({
   display: 'grid',
-  width: '[min(92vw, 72rem)]',
-  maxHeight: '[90dvh]',
-  overflowY: 'auto',
-  background: 'surface',
-  color: 'text',
+  width: { base: '[100vw]', md: '[min(92vw, 72rem)]' },
+  height: { base: '[100dvh]', md: 'auto' },
+  maxHeight: { base: '[100dvh]', md: '[90dvh]' },
+  overflowY: { base: 'hidden', md: 'auto' },
+  background: { base: '[#101115]', md: 'surface' },
+  color: { base: 'white', md: 'text' },
   minHeight: { md: '96' },
-  gridTemplateColumns: { base: '1fr', md: '[minmax(0, 1fr) 20rem]' },
+  gridTemplateColumns: { base: '[minmax(0, 1fr)]', md: '[minmax(0, 1fr) 20rem]' },
+  gridTemplateRows: { base: '[minmax(0, 1fr) auto]', md: '[none]' },
 });
 
 /* 비율을 먼저 잡아, 그림을 받는 동안 대화상자의 크기가 바뀌지 않게 합니다. */
 const imageClass = css({
   width: 'full',
+  height: { base: 'full', md: 'auto' },
   display: 'block',
   alignSelf: 'center',
   minWidth: '0',
-  maxHeight: { base: '[60dvh]', md: '[90dvh]' },
+  minHeight: '0',
+  maxHeight: { base: 'full', md: '[90dvh]' },
   objectFit: 'contain',
-  background: 'surfaceMuted',
+  pt: { base: '[calc(3.25rem + env(safe-area-inset-top))]', md: '0' },
+  background: { md: 'surfaceMuted' },
   userSelect: 'none',
   /* 가로는 작품 넘기기에 쓰고, 세로 스크롤과 두 손가락 확대는 브라우저에 맡깁니다. */
   touchAction: '[pan-y pinch-zoom]',
@@ -179,12 +213,28 @@ const imageClass = css({
 const captionClass = css({
   display: 'flex',
   flexDirection: 'column',
-  gap: '4',
-  p: '6',
-  pt: { base: '6', md: '12' },
+  gap: { base: '2', md: '4' },
+  px: { base: '5', md: '6' },
+  pt: { base: '4', md: '12' },
+  pb: { base: '[max(0.75rem, env(safe-area-inset-bottom))]', md: '6' },
 });
 
-const titleClass = css({ fontSize: 'xl', fontWeight: 'bold', lineHeight: 'tight', pr: '6' });
+const textClass = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: { base: '2', md: '4' },
+  maxHeight: { base: '[28dvh]', md: '[none]' },
+  overflowY: 'auto',
+  fontSize: { base: 'sm', md: 'md' },
+  '& dt': { color: { base: '[rgb(255 255 255 / 0.72)]', md: 'muted' } },
+});
+
+const titleClass = css({
+  fontSize: { base: 'md', md: 'xl' },
+  fontWeight: { base: 'semibold', md: 'bold' },
+  lineHeight: 'tight',
+  pr: { md: '6' },
+});
 
 const navigationClass = css({
   display: 'flex',
@@ -192,7 +242,19 @@ const navigationClass = css({
   justifyContent: 'space-between',
   gap: '3',
   mt: 'auto',
-  pt: '4',
+  mx: { base: '-3', md: '0' },
+  pt: { base: '0', md: '4' },
 });
 
-const countClass = css({ color: 'muted', fontSize: 'sm', fontVariantNumeric: 'tabular-nums' });
+const stepClass = css({
+  width: '11',
+  height: '11',
+  p: '0',
+  borderRadius: 'full',
+  '& svg': { color: '[currentColor]' },
+  '&&': { color: { base: 'white', md: 'text' } },
+});
+
+const previousIconClass = css({ transform: '[rotate(180deg)]' });
+
+const countClass = css({ color: { base: '[rgb(255 255 255 / 0.72)]', md: 'muted' } });
