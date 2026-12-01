@@ -9,6 +9,7 @@
     "panda:codegen": "panda codegen && panda cssgen --outfile styled-system/styles.css && node scripts/build-chaeditor-media.mjs",
     "prepare": "pnpm panda:codegen",
     "build": "next build",
+    "check:middleware": "node scripts/check-middleware-build.mjs",
     "start": "next start",
     "commit": "cz",
     "lint": "eslint .",
