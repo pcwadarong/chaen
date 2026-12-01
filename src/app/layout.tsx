@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import React, { type ReactNode } from 'react';
 
-import { d2Coding, pretendard, pretendardJp } from '@/app/fonts';
 import { QueryProvider } from '@/shared/providers';
 
+import './fonts.css';
 import './globals.css';
 import 'katex/dist/katex.min.css';
 
@@ -21,10 +21,7 @@ type RootLayoutProps = Readonly<{
  * 앱 전체를 감싸는 루트 레이아웃입니다.
  */
 const RootLayout = ({ children }: RootLayoutProps) => (
-  <html
-    className={`${pretendard.variable} ${pretendardJp.variable} ${d2Coding.variable}`}
-    suppressHydrationWarning
-  >
+  <html suppressHydrationWarning>
     <body>
       <QueryProvider>{children}</QueryProvider>
     </body>

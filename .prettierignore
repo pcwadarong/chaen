@@ -3,3 +3,6 @@ node_modules
 dist
 coverage
 pnpm-lock.yaml
+assets-src/fonts
+public/fonts
+src/app/fonts.css

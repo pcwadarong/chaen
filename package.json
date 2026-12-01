@@ -33,6 +33,7 @@
     "optimize:models": "node scripts/optimize-models.mjs",
     "sync:decoders": "node scripts/sync-decoders.mjs",
     "optimize:textures": "node scripts/optimize-textures.mjs",
+    "build:fonts": "node scripts/build-fonts.mjs",
     "postinstall": "husky"
   },
   "lint-staged": {
@@ -106,12 +107,14 @@
     "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-prettier": "^5.5.4",
     "eslint-plugin-simple-import-sort": "^12.1.1",
+    "fontkit": "^3.0.0",
     "husky": "^9.1.7",
     "jsdom": "^27.0.0",
     "ktx2-encoder": "^0.6.0",
     "lint-staged": "^16.1.6",
     "meshoptimizer": "^1.2.0",
     "prettier": "^3.6.2",
+    "subset-font": "2.9.0",
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.43.0",
     "vitest": "^3.2.4"

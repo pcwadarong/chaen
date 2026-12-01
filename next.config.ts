@@ -38,6 +38,7 @@ const nextConfig: NextConfig = {
       { source: '/models/:path*', headers: immutable },
       { source: '/textures/:path*', headers: immutable },
       { source: '/decoders/:path*', headers: immutable },
+      { source: '/fonts/:path*', headers: immutable },
     ];
   },
   // 이름을 바꾸기 전의 갤러리 주소로 들어온 방문자를 새 주소로 보냅니다.
