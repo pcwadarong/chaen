@@ -25,6 +25,7 @@ const createItems = (count: number): GalleryRoomItem[] =>
     id: String(index),
     period: '',
     title: '',
+    thumbSrc: '',
     wallSrc: '',
   }));
 

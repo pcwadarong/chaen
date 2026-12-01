@@ -53,6 +53,7 @@ const createItems = (count: number): GalleryRoomItem[] =>
     id: String(index),
     period: '',
     title: `작품 제목 ${index + 1}`,
+    thumbSrc: `/thumb/${index}`,
     wallSrc: `/wall/${index}`,
   }));
 

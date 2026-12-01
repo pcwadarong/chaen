@@ -18,6 +18,8 @@ import 'server-only';
 const STATE_DIRECTORY = 'state';
 const ARTWORK_DIRECTORY = 'artworks';
 const STATE_HISTORY_LIMIT = 5;
+const THUMBNAIL_EDGE = 512;
+const THUMBNAIL_TYPE = 'image/webp';
 
 type StorageClient = ReturnType<typeof createServiceRoleSupabaseClient>;
 
@@ -72,13 +74,32 @@ export const readGalleryStateForAdmin = async (): Promise<GalleryState> => {
   return (await loadState(supabase, await listStatePaths(supabase))) ?? createEmptyGalleryState();
 };
 
+/** 상태 파일은 저장할 때마다 이름이 새로 생기고 내용이 바뀌지 않아, 이름이 같으면 다시 받지 않습니다. */
+let lastState: { path: string; state: GalleryState } | null = null;
+
+/**
+ * 최신 파일의 이름은 요청마다 확인하고, 이미 읽은 파일의 내용만 다시 씁니다.
+ * 이름을 매번 확인하므로 코드를 막거나 관을 닫으면 다음 요청부터 바로 적용됩니다.
+ */
+const loadStateOnce = async (): Promise<GalleryState> => {
+  const supabase = createServiceRoleSupabaseClient();
+  const paths = await listStatePaths(supabase);
+  const [path] = paths;
+  if (path && lastState?.path === path) return lastState.state;
+
+  const state = await loadState(supabase, paths);
+  if (path && state) lastState = { path, state };
+
+  return state ?? createEmptyGalleryState();
+};
+
 /**
  * 방문자 요청에서 쓰는 상태를 읽습니다.
  * 실패하면 `null`을 돌려주고, 호출부는 `null`을 닫힘으로 취급합니다.
  */
 export const readGalleryState = cache(async (): Promise<GalleryState | null> => {
   try {
-    return await readGalleryStateForAdmin();
+    return await loadStateOnce();
   } catch (error) {
     console.error('[gallery] 상태를 읽지 못해 전시실을 닫힘으로 처리합니다.', error);
     return null;
@@ -172,12 +193,16 @@ export const createArtworkUploadTargets = async (count: number): Promise<Gallery
 };
 
 /**
- * 여러 작품의 이미지 두 크기를 한 번에 지웁니다.
+ * 여러 작품의 모든 크기의 이미지를 한 번에 지웁니다. 아직 만들지 않은 크기는 없어도 됩니다.
  */
 export const removeGalleryArtworkFiles = async (artworkIds: string[]) => {
   const { error } = await createServiceRoleSupabaseClient()
     .storage.from(GALLERY_BUCKET)
-    .remove(artworkIds.flatMap(id => [buildArtworkPath(id, 'wall'), buildArtworkPath(id, 'full')]));
+    .remove(
+      artworkIds.flatMap(id =>
+        (['thumb', 'wall', 'full'] as const).map(size => buildArtworkPath(id, size)),
+      ),
+    );
 
   if (error) throw new Error(`[gallery] 작품 파일 삭제 실패: ${error.message}`);
 };
@@ -191,4 +216,47 @@ export const downloadGalleryArtworkFile = async (artworkId: string, size: Galler
     .download(buildArtworkPath(artworkId, size));
 
   return error ? null : data;
+};
+
+/**
+ * 벽에 거는 작은 이미지를 읽습니다. 아직 없으면 만들어 돌려주고, 저장은 응답을 보낸 뒤에 합니다.
+ * 만들지 못하면 큰 이미지를 그대로 돌려줍니다. 호출부가 먼저 입장 권한을 확인해야 합니다.
+ *
+ * 올릴 때 브라우저가 만들지 않는 이유: 이미 올린 작품을 다시 올려야 하고, 브라우저의 WebP 변환은
+ * JPEG보다 훨씬 느려 여러 장을 올릴 때 화면이 멈춥니다.
+ */
+export const downloadGalleryThumbnail = async ({
+  contentType,
+  id,
+}: Pick<GalleryState['artworks'][number], 'contentType' | 'id'>): Promise<{
+  contentType: string;
+  file: Blob;
+} | null> => {
+  const saved = await downloadGalleryArtworkFile(id, 'thumb');
+  if (saved) return { contentType: THUMBNAIL_TYPE, file: saved };
+
+  const wall = await downloadGalleryArtworkFile(id, 'wall');
+  if (!wall) return null;
+
+  try {
+    const { default: sharp } = await import('sharp');
+    const bytes = await sharp(await wall.arrayBuffer())
+      .resize(THUMBNAIL_EDGE, THUMBNAIL_EDGE, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 82, smartSubsample: true })
+      .toBuffer();
+    const file = new Blob([new Uint8Array(bytes)], { type: THUMBNAIL_TYPE });
+
+    after(async () => {
+      const { error } = await createServiceRoleSupabaseClient()
+        .storage.from(GALLERY_BUCKET)
+        .upload(buildArtworkPath(id, 'thumb'), file, { contentType: THUMBNAIL_TYPE, upsert: true });
+      if (error) console.warn('[gallery] 작은 이미지를 저장하지 못했습니다.', error);
+    });
+
+    return { contentType: THUMBNAIL_TYPE, file };
+  } catch (error) {
+    console.warn('[gallery] 작은 이미지를 만들지 못해 큰 이미지를 보냅니다.', error);
+
+    return { contentType, file: wall };
+  }
 };

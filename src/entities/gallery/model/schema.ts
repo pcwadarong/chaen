@@ -95,14 +95,18 @@ export type GalleryRoomItem = Omit<GalleryArtworkText, 'translations'> & {
   aspect: number;
   fullSrc: string;
   id: string;
+  thumbSrc: string;
   wallSrc: string;
 };
 
 /** 공개 URL이 없는 전용 버킷입니다. 다른 버킷과 섞으면 공개 버킷 설정이 그대로 적용됩니다. */
 export const GALLERY_BUCKET = 'gallery-private';
 
-/** 작품 이미지 크기입니다. `wall`은 3D 벽, `full`은 감상 화면에서 씁니다. */
-export type GalleryImageSize = 'full' | 'wall';
+/**
+ * 작품 이미지 크기입니다. `thumb`은 멀리 걸린 그림, `wall`은 가까이 본 그림, `full`은 감상 화면에서 씁니다.
+ * `thumb`은 올릴 때 없고, 처음 요청받을 때 서버가 만들어 둡니다.
+ */
+export type GalleryImageSize = 'full' | 'thumb' | 'wall';
 
 /**
  * 입장 권한을 다시 확인하는 작품 이미지 경로를 만듭니다.
@@ -115,6 +119,6 @@ export const GALLERY_UPLOAD_LIMIT = 50;
 
 /** 작품 하나의 업로드 자리입니다. 토큰은 해당 경로에 한 번만 올릴 수 있습니다. */
 export type GalleryUploadTarget = { id: string } & Record<
-  GalleryImageSize,
+  Exclude<GalleryImageSize, 'thumb'>,
   { path: string; token: string }
 >;
