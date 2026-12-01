@@ -6,12 +6,6 @@ import { vi } from 'vitest';
 
 import RootLayout from '@/app/layout';
 
-vi.mock('@/app/fonts', () => ({
-  d2Coding: { variable: 'font-d2-coding' },
-  pretendard: { variable: 'font-pretendard' },
-  pretendardJp: { variable: 'font-pretendard-jp' },
-}));
-
 vi.mock('@/shared/providers', () => ({
   QueryProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
