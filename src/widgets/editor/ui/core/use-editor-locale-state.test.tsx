@@ -58,7 +58,7 @@ describe('useEditorLocaleState', () => {
     expect(result.current.activeLocale).toBe('en');
 
     act(() => {
-      result.current.handleTextareaScroll('en', 48);
+      enTextarea.scrollTop = 48;
       result.current.handleLocaleChange('ko');
     });
 

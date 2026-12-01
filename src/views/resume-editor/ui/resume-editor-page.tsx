@@ -6,12 +6,10 @@ import type {
   ResumeEditorState,
 } from '@/entities/resume/model/resume-editor.types';
 import { ResumeEditorClient } from '@/views/resume-editor/ui/resume-editor-client';
-import { AdminConsoleShell } from '@/widgets/admin-console';
+import { EditorFrame } from '@/widgets/editor';
 
 type ResumeEditorPageProps = {
-  adminChrome?: {
-    signOutRedirectPath: string;
-  };
+  backHref?: string;
   hideAppFrameFooter?: boolean;
   initialDraftId?: string | null;
   initialContents: ResumeEditorContentMap;
@@ -30,16 +28,17 @@ type ResumeEditorPageProps = {
  * resume 전용 관리자 편집 페이지입니다.
  */
 export const ResumeEditorPage = ({
-  adminChrome,
+  backHref,
   hideAppFrameFooter = false,
   initialDraftId,
   initialContents,
   initialSavedAt,
   onDraftSave,
   onPublishSubmit,
-}: ResumeEditorPageProps) => {
-  const content = (
+}: ResumeEditorPageProps) => (
+  <EditorFrame>
     <ResumeEditorClient
+      backHref={backHref}
       hideAppFrameFooter={hideAppFrameFooter}
       initialDraftId={initialDraftId}
       initialContents={initialContents}
@@ -47,19 +46,5 @@ export const ResumeEditorPage = ({
       onDraftSave={onDraftSave}
       onPublishSubmit={onPublishSubmit}
     />
-  );
-
-  if (!adminChrome) {
-    return content;
-  }
-
-  return (
-    <AdminConsoleShell
-      activeSection="resume"
-      signOutRedirectPath={adminChrome.signOutRedirectPath}
-      title={null}
-    >
-      {content}
-    </AdminConsoleShell>
-  );
-};
+  </EditorFrame>
+);

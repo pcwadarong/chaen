@@ -1,28 +1,22 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import React, { useCallback, useMemo, useState } from 'react';
 import { css, cva } from 'styled-system/css';
 
-import { buildEditorLinkInsertion } from '@/entities/editor/model/markdown-link';
-import {
-  applyTextareaTransform,
-  continueMarkdownList,
-  indentMarkdownList,
-  insertTemplate,
-  outdentMarkdownList,
-} from '@/entities/editor-core/model/selection-utils';
+import { useMarkdownEditorAdapters } from '@/features/edit-markdown-adapter/model/use-markdown-editor-adapters';
 import { LOCALE_CODE_LABELS } from '@/shared/lib/i18n/locale-code-labels';
-import { getMarkdownOptions } from '@/shared/lib/markdown/markdown-config';
 import { Button } from '@/shared/ui/button/button';
-import { ChevronRightIcon, EditIcon, EyeIcon } from '@/shared/ui/icons/app-icons';
+import { ChevronRightIcon } from '@/shared/ui/icons/app-icons';
+import { Popover } from '@/shared/ui/popover/popover';
 import { TagSelector } from '@/shared/ui/tag-selector/tag-selector';
 import { type ToastItem, ToastViewport } from '@/shared/ui/toast/toast';
 import {
   EDITOR_LOCALES,
   type EditorCoreProps,
+  type EditorPaneMode,
   type EditorState,
   type Locale,
-  type MobileEditorPane,
 } from '@/widgets/editor/ui/core/editor-core.types';
 import {
   createEmptyTranslations,
@@ -37,14 +31,22 @@ import {
 import { EditorLocalePanel } from '@/widgets/editor/ui/core/editor-locale-panel';
 import { useEditorBeforeUnloadGuard } from '@/widgets/editor/ui/core/use-editor-before-unload-guard';
 import { useEditorLocaleState } from '@/widgets/editor/ui/core/use-editor-locale-state';
+import { useEditorPaneMode } from '@/widgets/editor/ui/core/use-editor-pane-mode';
 import { useEditorSubmitActions } from '@/widgets/editor/ui/core/use-editor-submit-actions';
 import { useIsMobileEditorLayout } from '@/widgets/editor/ui/core/use-mobile-editor-layout';
+
+const PANE_MODE_LABELS: Record<EditorPaneMode, string> = {
+  edit: '편집',
+  preview: '미리보기',
+  split: '나란히',
+};
 
 /**
  * locale별 textarea 편집 상호작용을 구성합니다.
  */
 export const EditorCore = ({
   availableTags,
+  backHref,
   contentType,
   enableAutosave = true,
   extraLocaleFieldLabel,
@@ -74,24 +76,17 @@ export const EditorCore = ({
       }),
     [initialSlug, initialTags, initialTranslations],
   );
-  const [mobileEditorPane, setMobileEditorPane] = useState<MobileEditorPane>('edit');
   const [slug] = useState(initialSlug);
   const [selectedTags, setSelectedTags] = useState(initialTags);
-  const [layoutShiftToken, setLayoutShiftToken] = useState(0);
-  const {
-    activeLocale,
-    handleLocaleChange,
-    handleTextareaScroll,
-    textareaRefs,
-    translations,
-    updateTranslationField,
-  } = useEditorLocaleState({
-    initialTranslations: initialSnapshot.translations,
-  });
+  const { activeLocale, handleLocaleChange, textareaRefs, translations, updateTranslationField } =
+    useEditorLocaleState({
+      initialTranslations: initialSnapshot.translations,
+    });
   const [savedState, setSavedState] = useState<EditorState>(initialSnapshot);
   const [toastItems, setToastItems] = useState<ToastItem[]>([]);
-  const isMobileLayout = useIsMobileEditorLayout();
-  const markdownOptions = useMemo(() => getMarkdownOptions(), []);
+  const { availableModes, changePaneMode, paneMode } = useEditorPaneMode(useIsMobileEditorLayout());
+  const tagLabel = contentType === 'project' ? '기술 스택' : '태그';
+  const adapters = useMarkdownEditorAdapters();
 
   const currentState = useMemo(
     () =>
@@ -112,15 +107,6 @@ export const EditorCore = ({
     validationResult.localeValidation[activeLocale].hasContentWithoutTitle;
 
   useEditorBeforeUnloadGuard(dirty);
-
-  /**
-   * 데스크톱으로 돌아오면 모바일 pane 상태를 기본값으로 정리합니다.
-   */
-  useEffect(() => {
-    if (!isMobileLayout) {
-      setMobileEditorPane('edit');
-    }
-  }, [isMobileLayout]);
 
   /**
    * autosave 기준을 만족하면 마지막 입력 후 180초 뒤 draft save를 실행합니다.
@@ -191,178 +177,124 @@ export const EditorCore = ({
   );
 
   /**
-   * URL 붙여넣기와 텍스트+URL 붙여넣기를 markdown 링크 문법으로 변환합니다.
+   * 저장하지 않은 글이 있으면 나가기 전에 확인합니다.
+   * 화면 안의 이동에는 `beforeunload`가 오지 않아 글이 조용히 사라집니다.
    */
-  const handleTextareaPaste = useCallback(
-    (locale: Locale, currentValue: string, event: React.ClipboardEvent<HTMLTextAreaElement>) => {
-      const selectedText = currentValue.slice(
-        event.currentTarget.selectionStart,
-        event.currentTarget.selectionEnd,
-      );
-      const insertion = buildEditorLinkInsertion({
-        clipboardText: event.clipboardData.getData('text'),
-        selectedText,
-      });
+  const handleBackClick = useCallback(
+    (event: React.MouseEvent<HTMLAnchorElement>) => {
+      const opensElsewhere = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
-      if (!insertion) return;
+      if (!dirty || opensElsewhere) return;
+      if (window.confirm('저장하지 않은 글이 있어요. 저장하지 않고 나갈까요?')) return;
 
       event.preventDefault();
-      applyTextareaTransform(
-        event.currentTarget,
-        nextValue => handleContentChange(locale, nextValue),
-        textarea => insertTemplate(textarea, insertion.text, insertion.text.length),
-      );
     },
-    [handleContentChange],
+    [dirty],
   );
 
-  /**
-   * markdown 목록 계열의 Enter/Tab 편집 보조 규칙을 유지합니다.
-   */
-  const handleTextareaKeyDown = useCallback(
-    (locale: Locale, event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (event.key === 'Enter') {
-        const nextValue = continueMarkdownList(event.currentTarget);
-
-        if (!nextValue) return;
-
-        event.preventDefault();
-        applyTextareaTransform(
-          event.currentTarget,
-          nextValueText => handleContentChange(locale, nextValueText),
-          () => nextValue,
-        );
-        return;
-      }
-
-      if (event.key !== 'Tab') return;
-
-      const nextValue = event.shiftKey
-        ? outdentMarkdownList(event.currentTarget)
-        : indentMarkdownList(event.currentTarget);
-
-      if (!nextValue) return;
-
-      event.preventDefault();
-      applyTextareaTransform(
-        event.currentTarget,
-        nextValueText => handleContentChange(locale, nextValueText),
-        () => nextValue,
-      );
-    },
-    [handleContentChange],
-  );
   return (
     <section
       className={rootClass}
       data-hide-app-frame-footer={hideAppFrameFooter ? 'true' : undefined}
     >
-      <div className={metaStackClass}>
-        <div className={actionRowClass}>
+      <header className={headerClass}>
+        {backHref ? (
+          <Link
+            aria-label="목록으로"
+            className={backLinkClass}
+            href={backHref}
+            onClick={handleBackClick}
+          >
+            <ChevronRightIcon aria-hidden className={backIconClass} color="current" size="md" />
+          </Link>
+        ) : null}
+        <div className={submitGroupClass}>
           <p aria-live="polite" className={saveStatusClass} role="status">
             {saveStatusLabel}
           </p>
-          <div className={buttonGroupClass}>
-            {onDraftSave ? (
-              <Button disabled={isSaving} onClick={handleManualSave} size="sm" tone="white">
-                임시저장
-              </Button>
-            ) : null}
-            {onDirectPublish || onOpenPublishPanel ? (
-              <Button
-                disabled={isPublishingDirectly}
-                onClick={() => {
-                  void handlePublishAction();
-                }}
-                size="sm"
-                tone="primary"
-                trailingVisual={<ChevronRightIcon aria-hidden color="current" size="md" />}
+          {onDraftSave ? (
+            <Button disabled={isSaving} onClick={handleManualSave} size="sm" tone="white">
+              임시저장
+            </Button>
+          ) : null}
+          {onDirectPublish || onOpenPublishPanel ? (
+            <Button
+              disabled={isPublishingDirectly}
+              onClick={() => {
+                void handlePublishAction();
+              }}
+              size="sm"
+              tone="primary"
+              trailingVisual={<ChevronRightIcon aria-hidden color="current" size="md" />}
+            >
+              {isPublishingDirectly ? publishPendingLabel : publishButtonLabel}
+            </Button>
+          ) : null}
+        </div>
+        <div className={viewGroupClass}>
+          <div aria-label="언어 선택" className={localeTabListClass} role="tablist">
+            {EDITOR_LOCALES.map(locale => (
+              <button
+                aria-controls={`editor-panel-${locale}`}
+                aria-selected={activeLocale === locale}
+                className={localeTabRecipe({ active: activeLocale === locale })}
+                id={`editor-tab-${locale}`}
+                key={locale}
+                onClick={() => handleLocaleChange(locale)}
+                role="tab"
+                type="button"
               >
-                {isPublishingDirectly ? publishPendingLabel : publishButtonLabel}
-              </Button>
-            ) : null}
+                {LOCALE_CODE_LABELS[locale]}
+              </button>
+            ))}
           </div>
+          <div aria-label="보기 방식" className={paneModeGroupClass} role="group">
+            {availableModes.map(mode => (
+              <button
+                aria-pressed={paneMode === mode}
+                className={paneModeRecipe({ active: paneMode === mode })}
+                key={mode}
+                onClick={() => changePaneMode(mode)}
+                type="button"
+              >
+                {PANE_MODE_LABELS[mode]}
+              </button>
+            ))}
+          </div>
+          {!hideTagSelector ? (
+            <Popover
+              panelClassName={tagPanelClass}
+              panelLabel={`${tagLabel} 선택`}
+              triggerAriaLabel={`${tagLabel} ${selectedTags.length}개 선택됨`}
+              triggerContent={`${tagLabel} ${selectedTags.length}`}
+            >
+              <TagSelector
+                availableTags={availableTags}
+                emptyText={
+                  contentType === 'project' ? '사용 가능한 기술 스택이 없습니다.' : undefined
+                }
+                onChange={setSelectedTags}
+                poolLabel={`${tagLabel} 선택기`}
+                selectLabel={tagLabel}
+                selectedTagSlugs={selectedTags}
+              />
+            </Popover>
+          ) : null}
         </div>
-        {!hideTagSelector ? (
-          <TagSelector
-            availableTags={availableTags}
-            className={tagSelectorClass}
-            emptyText={contentType === 'project' ? '사용 가능한 기술 스택이 없습니다.' : undefined}
-            onChange={setSelectedTags}
-            onExpandedChange={() => {
-              setLayoutShiftToken(previous => previous + 1);
-            }}
-            poolLabel={contentType === 'project' ? '기술 스택 선택기' : undefined}
-            poolTitle={contentType === 'project' ? 'Tech Stack' : undefined}
-            selectLabel={contentType === 'project' ? '기술 스택' : undefined}
-            selectedTagSlugs={selectedTags}
-          />
-        ) : null}
-      </div>
-
-      <div aria-label="언어 선택" className={localeTabListClass} role="tablist">
-        {EDITOR_LOCALES.map(locale => (
-          <button
-            aria-controls={`editor-panel-${locale}`}
-            aria-selected={activeLocale === locale}
-            className={localeTabRecipe({ active: activeLocale === locale })}
-            id={`editor-tab-${locale}`}
-            key={locale}
-            onClick={() => handleLocaleChange(locale)}
-            role="tab"
-            type="button"
-          >
-            {LOCALE_CODE_LABELS[locale]}
-          </button>
-        ))}
-      </div>
-
-      {isMobileLayout ? (
-        <div aria-label="편집 패널 선택" className={mobilePaneTabListClass} role="tablist">
-          <button
-            aria-controls={`editor-pane-edit-${activeLocale}`}
-            aria-selected={mobileEditorPane === 'edit'}
-            className={mobilePaneTabRecipe({ active: mobileEditorPane === 'edit' })}
-            onClick={() => setMobileEditorPane('edit')}
-            role="tab"
-            type="button"
-          >
-            <span aria-hidden className={tabIconClass}>
-              <EditIcon color="current" size="sm" />
-            </span>
-            편집
-          </button>
-          <button
-            aria-controls={`editor-pane-preview-${activeLocale}`}
-            aria-selected={mobileEditorPane === 'preview'}
-            className={mobilePaneTabRecipe({ active: mobileEditorPane === 'preview' })}
-            onClick={() => setMobileEditorPane('preview')}
-            role="tab"
-            type="button"
-          >
-            <span aria-hidden className={tabIconClass}>
-              <EyeIcon color="current" size="sm" />
-            </span>
-            미리보기
-          </button>
-        </div>
-      ) : null}
+      </header>
 
       {EDITOR_LOCALES.map(locale => {
         const isActive = locale === activeLocale;
 
         return (
           <EditorLocalePanel
+            adapters={adapters}
             activeLocaleHasTitleError={isActive && activeLocaleHasTitleError}
             contentType={contentType}
             extraLocaleFieldLabel={extraLocaleFieldLabel}
             isActive={isActive}
-            isMobileLayout={isMobileLayout}
             key={locale}
-            layoutShiftToken={layoutShiftToken}
             locale={locale}
-            markdownOptions={markdownOptions}
-            mobileEditorPane={mobileEditorPane}
             onContentChange={handleContentChange}
             onDescriptionChange={handleDescriptionChange}
             onExtraLocaleFieldChange={
@@ -371,10 +303,8 @@ export const EditorCore = ({
                     updateTranslationField(nextLocale, 'download_button_label', value)
                 : undefined
             }
-            onTextareaKeyDown={handleTextareaKeyDown}
-            onTextareaPaste={handleTextareaPaste}
-            onTextareaScroll={handleTextareaScroll}
             onTitleChange={handleTitleChange}
+            paneMode={paneMode}
             textareaRef={textareaRefs[locale]}
             translation={translations[locale]}
           />
@@ -389,156 +319,134 @@ export const EditorCore = ({
 };
 
 const rootClass = css({
+  display: 'flex',
+  flexDirection: 'column',
+  flex: '1',
   width: 'full',
   minWidth: '0',
-  display: 'grid',
-  gap: '4',
-  px: { base: '0', md: '0', lg: '1' },
-  py: '1',
+  minHeight: '0',
 });
 
-const metaStackClass = css({
-  display: 'grid',
-  gap: '6',
-});
-
-const tagSelectorClass = css({
-  borderRadius: 'xl',
-  borderWidth: '1px',
-  borderStyle: 'solid',
-  borderColor: 'border',
-  background: 'surface',
-  p: '4',
-  mt: '2',
-});
-
-const actionRowClass = css({
+const headerClass = css({
   display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: '4',
+  flex: 'none',
   flexWrap: 'wrap',
-  pb: '1',
+  alignItems: 'center',
+  columnGap: '3',
+  rowGap: '1',
+  px: { base: '2', md: '4' },
+  py: '1.5',
+  borderBottomWidth: '1px',
+  borderBottomStyle: 'solid',
+  borderBottomColor: 'border',
 });
 
-const saveStatusClass = css({
-  minHeight: '6',
-  fontSize: 'sm',
+const backLinkClass = css({
+  display: 'inline-flex',
+  flex: 'none',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '10',
+  height: '10',
+  borderRadius: 'full',
   color: 'muted',
+  _hover: { color: 'text' },
+  _focusVisible: {
+    outline: '[2px solid var(--colors-primary)]',
+    outlineOffset: '[-2px]',
+  },
 });
 
-const buttonGroupClass = css({
+const backIconClass = css({
+  transform: 'rotate(180deg)',
+});
+
+/** 넓은 화면에서는 오른쪽 끝, 좁은 화면에서는 첫 줄에 둡니다. */
+const submitGroupClass = css({
   display: 'flex',
   alignItems: 'center',
   gap: '2',
+  ml: 'auto',
+  _desktopUp: { order: '2' },
+});
+
+const saveStatusClass = css({
+  pr: '1',
+  fontSize: 'sm',
+  color: 'muted',
+  whiteSpace: 'nowrap',
+});
+
+const viewGroupClass = css({
+  display: 'flex',
+  alignItems: 'center',
+  gap: { base: '2', md: '4' },
+  minWidth: '0',
+  _tabletDown: { width: 'full', justifyContent: 'space-between' },
 });
 
 const localeTabListClass = css({
   display: 'flex',
   alignItems: 'center',
-  gap: '4',
-  minWidth: '0',
-  borderBottomWidth: '1px',
-  borderBottomStyle: 'solid',
-  borderBottomColor: 'border',
 });
 
 const localeTabRecipe = cva({
   base: {
-    position: 'relative',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: '11',
+    minHeight: '9',
     px: '2',
-    pb: '3',
+    borderRadius: 'md',
     fontSize: 'sm',
     fontWeight: 'semibold',
-    lineHeight: 'tight',
-    textAlign: 'center',
+    cursor: 'pointer',
     transition: 'colors',
     _focusVisible: {
-      outlineWidth: '0.5',
-      outlineStyle: 'solid',
-      outlineColor: 'focusRing',
-      outlineOffset: '0.5',
+      outline: '[2px solid var(--colors-primary)]',
+      outlineOffset: '[-2px]',
     },
   },
   variants: {
     active: {
-      false: {
-        color: 'muted',
-      },
-      true: {
-        color: 'primary',
-        _after: {
-          content: '""',
-          position: 'absolute',
-          left: '0',
-          right: '0',
-          bottom: '-0.5',
-          height: '0.5',
-          background: 'primary',
-        },
-      },
+      false: { color: 'muted', _hover: { color: 'text' } },
+      true: { color: 'primary' },
     },
   },
 });
 
-const mobilePaneTabListClass = css({
-  display: 'none',
-  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-  minWidth: '0',
-  borderBottomWidth: '1px',
-  borderBottomStyle: 'solid',
-  borderBottomColor: 'border',
-  _tabletDown: {
-    display: 'grid',
-  },
-});
-
-const mobilePaneTabRecipe = cva({
-  base: {
-    position: 'relative',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '1',
-    minHeight: '11',
-    px: '1',
-    pb: '3',
-    fontSize: 'sm',
-    fontWeight: 'semibold',
-    transition: 'colors',
-    _focusVisible: {
-      outlineWidth: '0.5',
-      outlineStyle: 'solid',
-      outlineColor: 'focusRing',
-      outlineOffset: '0.5',
-    },
-  },
-  variants: {
-    active: {
-      false: {
-        color: 'muted',
-      },
-      true: {
-        color: 'primary',
-        _after: {
-          content: '""',
-          position: 'absolute',
-          left: '0',
-          right: '0',
-          bottom: '-0.5',
-          height: '0.5',
-          background: 'primary',
-        },
-      },
-    },
-  },
-});
-
-const tabIconClass = css({
+const paneModeGroupClass = css({
   display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
+  flex: 'none',
+  p: '0.5',
+  borderRadius: 'full',
+  background: 'surfaceMuted',
+});
+
+const paneModeRecipe = cva({
+  base: {
+    minHeight: '8',
+    px: '3',
+    borderRadius: 'full',
+    fontSize: 'sm',
+    whiteSpace: 'nowrap',
+    cursor: 'pointer',
+    transition: 'colors',
+    _focusVisible: {
+      outline: '[2px solid var(--colors-primary)]',
+      outlineOffset: '[1px]',
+    },
+  },
+  variants: {
+    active: {
+      false: { color: 'muted', _hover: { color: 'text' } },
+      true: { background: 'surface', color: 'text', fontWeight: 'semibold' },
+    },
+  },
+});
+
+const tagPanelClass = css({
+  width: '[min(32rem, calc(100vw - 1rem))]',
+  maxHeight: '[60dvh]',
+  overflowY: 'auto',
+  overscrollBehaviorY: 'contain',
+  '&&': { p: '4' },
+  _desktopUp: { '&&': { left: '0', right: '[auto]' } },
 });

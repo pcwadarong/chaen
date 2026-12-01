@@ -23,6 +23,7 @@ type EditorClientProps = {
     label: string;
     slug: string;
   }[];
+  backHref?: string;
   contentId?: string;
   contentType: EditorContentType;
   hideAppFrameFooter?: boolean;
@@ -55,6 +56,7 @@ const MemoizedPublishPanel = React.memo(PublishPanel);
  */
 export const EditorClient = ({
   availableTags,
+  backHref,
   contentId,
   contentType,
   hideAppFrameFooter = false,
@@ -150,6 +152,7 @@ export const EditorClient = ({
     <>
       <MemoizedEditorCore
         availableTags={availableTags}
+        backHref={backHref}
         contentId={contentId}
         contentType={contentType}
         hideAppFrameFooter={hideAppFrameFooter}

@@ -39,6 +39,9 @@ const adminRootClass = css({
   width: 'full',
   minHeight: 'dvh',
   background: 'surface',
+  '&:has([data-editor-frame="true"]) > header': {
+    display: 'none',
+  },
   _desktopUp: {
     height: 'dvh',
     display: 'flex',

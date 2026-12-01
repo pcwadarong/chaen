@@ -46,4 +46,23 @@ describe('collectMarkdownImages', () => {
       },
     ]);
   });
+
+  it('주소에 이스케이프된 괄호가 있으면, 본문에 그려지는 주소와 같은 값을 돌려줘야 한다', () => {
+    expect(collectMarkdownImages('![하나](https://example.com/a_\\(1\\).png)')).toEqual([
+      { alt: '하나', src: 'https://example.com/a_(1).png', viewerId: 'markdown-image-0' },
+    ]);
+  });
+
+  it('설명에 이스케이프된 대괄호가 있어도, 빠뜨리지 않아 뒤따르는 이미지의 순서가 밀리지 않아야 한다', () => {
+    const markdown = [
+      '![a\\]b](https://example.com/one.png)',
+      '',
+      '![둘](https://example.com/two.png)',
+    ].join('\n');
+
+    expect(collectMarkdownImages(markdown)).toMatchObject([
+      { alt: 'a]b', src: 'https://example.com/one.png', viewerId: 'markdown-image-0' },
+      { alt: '둘', src: 'https://example.com/two.png', viewerId: 'markdown-image-1' },
+    ]);
+  });
 });
