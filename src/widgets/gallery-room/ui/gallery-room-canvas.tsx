@@ -4,9 +4,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import React, { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 
-import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import { useCanvasTexture } from '@/shared/lib/three/use-canvas-texture';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
+import type { MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import {
   GALLERY_ROOM,
   type GalleryInteriorProps,
@@ -14,11 +14,13 @@ import {
   getLoadedFrameIndexes,
   resolveCameraStop,
 } from '@/widgets/gallery-room/model/gallery-room-layout';
-import { GALLERY_ROOM_THEMES } from '@/widgets/gallery-room/model/gallery-room-theme';
+import {
+  GALLERY_ROOM_THEMES,
+  type WalkInHallId,
+} from '@/widgets/gallery-room/model/gallery-room-theme';
 import { createSwipeTracker } from '@/widgets/gallery-room/model/resolve-swipe-step';
 import { drawFrameShadow, drawPictureLight } from '@/widgets/gallery-room/model/room-textures';
 import { GalleryRoomFrame } from '@/widgets/gallery-room/ui/gallery-room-frame';
-import { CommercialInterior } from '@/widgets/gallery-room/ui/interior/commercial-interior';
 import { PortfolioInterior } from '@/widgets/gallery-room/ui/interior/portfolio-interior';
 import { WhimsicalInterior } from '@/widgets/gallery-room/ui/interior/whimsical-interior';
 
@@ -29,11 +31,6 @@ const MAX_LOOK_PITCH = 0.35;
 const ENTRANCE_DISTANCE = 3;
 
 const ARRIVAL_DISTANCE = 0.25;
-
-/** 화면에 보이는 액자의 위치와 크기입니다. 2D 감상 화면이 여기서부터 커집니다. */
-export type FrameRect = { height: number; left: number; top: number; width: number };
-
-export type MeasureFrame = (index: number) => FrameRect | null;
 
 type CameraRigProps = Pick<
   GalleryRoomCanvasProps,
@@ -215,8 +212,7 @@ const CameraRig = ({
   return null;
 };
 
-const INTERIORS: Record<GalleryHallId, React.ComponentType<GalleryInteriorProps>> = {
-  commission: CommercialInterior,
+const INTERIORS: Record<WalkInHallId, React.ComponentType<GalleryInteriorProps>> = {
   illustration: WhimsicalInterior,
   portfolio: PortfolioInterior,
 };
@@ -254,7 +250,7 @@ const Frames = ({
 
 type GalleryRoomCanvasProps = {
   activeIndex: number;
-  hallId: GalleryHallId;
+  hallId: WalkInHallId;
   layout: GalleryRoomLayout;
   measureFrameRef: RefObject<MeasureFrame | null>;
   onArrive: (index: number) => void;

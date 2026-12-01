@@ -1,0 +1,184 @@
+/* @vitest-environment jsdom */
+
+import { fireEvent, render, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import React from 'react';
+
+import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
+import { CommercialRoom } from '@/widgets/gallery-room/ui/commercial/commercial-room';
+import type { CommercialRoomRigProps } from '@/widgets/gallery-room/ui/commercial/commercial-room-rig';
+
+import '@testing-library/jest-dom/vitest';
+
+import messages from '../../../../../messages/ko.json';
+
+const canvasState = vi.hoisted(() => ({
+  props: null as unknown,
+  shouldFail: false,
+}));
+
+vi.mock('next/dynamic', () => ({
+  default: () => (props: unknown) => {
+    if (canvasState.shouldFail) throw new Error('파일을 받지 못했습니다.');
+    canvasState.props = props;
+
+    return <div data-testid="commercial-canvas" />;
+  },
+}));
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({
+    href,
+    prefetch: _prefetch,
+    ...props
+  }: React.ComponentProps<'a'> & { prefetch?: boolean }) => (
+    <a href={typeof href === 'string' ? href : '/lofi'} {...props} />
+  ),
+}));
+vi.mock('@/shared/lib/dom/use-scene-webgl-availability', () => ({
+  useSceneWebglAvailability: () => true,
+}));
+vi.mock('@/shared/lib/dom/use-prefers-reduced-motion', () => ({
+  usePrefersReducedMotion: () => true,
+}));
+
+/**
+ * 캔버스가 마지막으로 받은 값입니다.
+ */
+const canvas = () => canvasState.props as CommercialRoomRigProps;
+
+const createItems = (count: number): GalleryRoomItem[] =>
+  Array.from({ length: count }, (_, index) => ({
+    aspect: 1,
+    description: '',
+    fullSrc: `/full/${index}`,
+    id: String(index),
+    period: '',
+    title: `작품 제목 ${index + 1}`,
+    wallSrc: `/wall/${index}`,
+  }));
+
+const renderRoom = (count = 3) =>
+  render(
+    <NextIntlClientProvider locale="ko" messages={messages}>
+      <CommercialRoom items={createItems(count)} name="Commercial" />
+    </NextIntlClientProvider>,
+  );
+
+const press = (key: string) => fireEvent.keyDown(window, { code: key, key });
+const select = (index: number) => React.act(() => canvas().onSelect(index));
+
+describe('CommercialRoom', () => {
+  beforeEach(() => {
+    canvasState.shouldFail = false;
+  });
+
+  it('멀리 있는 작품을 고르면, 감상 화면을 열지 않고 그 앞으로만 가야 한다', () => {
+    renderRoom();
+    select(1);
+
+    expect(screen.getByText(/^2 \/ 3 · 작품 제목 2/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('앞에 선 작품을 다시 고르면, 감상 화면을 열어야 한다', () => {
+    renderRoom();
+    select(1);
+    select(1);
+
+    expect(screen.getByRole('dialog', { name: '작품 제목 2' })).toBeInTheDocument();
+  });
+
+  it('감상 화면에서 Escape를 누르면, 감상 화면만 닫고 작품 앞에 남아야 한다', () => {
+    renderRoom();
+    select(1);
+    select(1);
+    press('Escape');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(canvas().activeIndex).toBe(1);
+  });
+
+  it('작품 앞에서 Escape를 누르면, 방 전체로 물러나야 한다', () => {
+    renderRoom();
+    select(1);
+    press('Escape');
+
+    expect(canvas().activeIndex).toBe(-1);
+  });
+
+  it('방 전체를 볼 때 오른쪽 화살표를 누르면, 시선을 옮기는 키이므로 작품을 고르지 않아야 한다', () => {
+    renderRoom();
+    press('ArrowRight');
+
+    expect(canvas().activeIndex).toBe(-1);
+  });
+
+  it('작품 앞에서 오른쪽 화살표를 누르면, 다음 작품으로 가야 한다', () => {
+    renderRoom();
+    select(0);
+    press('ArrowRight');
+
+    expect(canvas().activeIndex).toBe(1);
+  });
+
+  it('벽에 걸리지 않은 작품을 감상하다 닫으면, 방 전체로 돌아가야 한다', () => {
+    renderRoom(30);
+    select(23);
+    select(23);
+    press('ArrowRight');
+    expect(screen.getByRole('dialog', { name: '작품 제목 25' })).toBeInTheDocument();
+
+    press('Escape');
+    expect(canvas().activeIndex).toBe(-1);
+  });
+
+  it('조명을 누르면, 그 조명만 꺼져야 한다', () => {
+    renderRoom();
+    React.act(() => canvas().onToggleLamp('stand'));
+
+    expect(canvas().lamps).toEqual({ shelf: true, stand: false });
+  });
+
+  it('빈 액자를 고르면, 그 앞으로 가되 다시 골라도 감상 화면을 열지 않아야 한다', () => {
+    renderRoom();
+    select(15);
+    expect(screen.getAllByText('비어 있는 액자')).not.toHaveLength(0);
+
+    select(15);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(canvas().activeIndex).toBe(-1);
+  });
+
+  it('작품 앞에서 되돌아가기를 누르면, 로비로 나가지 않고 방 전체로 물러나야 한다', () => {
+    renderRoom();
+    select(1);
+    fireEvent.click(screen.getByRole('link', { name: '전체 보기' }));
+
+    expect(canvas().activeIndex).toBe(-1);
+    expect(screen.getByRole('link', { name: '로비로' })).toBeInTheDocument();
+  });
+
+  it('초점이 링크에 없을 때 Enter를 누르면, 첫 작품 앞으로 간 뒤 감상 화면을 열어야 한다', () => {
+    renderRoom();
+    press('Enter');
+    expect(canvas().activeIndex).toBe(0);
+
+    press('Enter');
+    expect(screen.getByRole('dialog', { name: '작품 제목 1' })).toBeInTheDocument();
+  });
+
+  it('작품이 없으면, 준비 중이라고 알려야 한다', () => {
+    renderRoom(0);
+
+    expect(screen.getAllByText('전시 준비 중')).not.toHaveLength(0);
+  });
+
+  it('방을 그리지 못하면, 같은 작품을 글 목록으로 보여줘야 한다', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    canvasState.shouldFail = true;
+    renderRoom();
+
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    expect(screen.getByRole('link', { name: '로비로' })).toBeInTheDocument();
+  });
+});
