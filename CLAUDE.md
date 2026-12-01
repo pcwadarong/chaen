@@ -44,7 +44,12 @@
 
 - [ ] `pnpm check-types`, `pnpm lint`가 0 에러로 통과한다.
 - [ ] 새 파일이 FSD 레이어 규칙의 표(`component` 스킬 Step 1)와 정확히 일치하는 위치에 있다.
-- [ ] 컴포넌트 파일 안에 하드코딩된 픽셀 값이 0개다(`grep -nE '[0-9]+px' <파일>`로 찾는다. 반응형 값은 `src/shared/config/responsive.ts`나 토큰을 쓰는지 확인하고, 변수로 조합한 값은 검색에 안 걸리므로 직접 본다).
+- [ ] 새로 쓰거나 고친 줄에 **크기, 간격, 자리, 글자 크기**를 정하는 픽셀 값이 0개다. 테두리, 초점선, 1~2px 구분선, 그림자, 흐림, 움직이는 거리, 화면낭독기용 숨김, `0px` 기본값은 허용한다(`AGENTS.md` §2). 아래 명령으로 찾고, 한 줄에 테두리와 크기가 같이 있거나 변수로 조합한 값은 걸리지 않으므로 직접 본다.
+
+  ```bash
+  grep -nE '[0-9]px' <파일> | grep -vEi "border|outline|underline|shadow|blur|gradient|translate|var\(--|\[-?[12]px\]|'0px'"
+  ```
+
 - [ ] export된 함수/훅 수만큼 한국어 JSDoc 블록이 있다(1:1 대응, 파라미터·반환값 서술 포함).
 - [ ] 인터랙티브 요소 전부가 키보드 Tab만으로 도달·조작 가능하다(마우스 없이 수동 확인).
 - [ ] `className` 외의 레이아웃 관련 prop(margin/gap/padding)이 컴포넌트 시그니처에 없다.

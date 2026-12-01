@@ -37,7 +37,8 @@ The project follows FSD principles integrated with Next.js App Router best pract
 ### Styling with Panda CSS
 
 - **System**: Exclusively use Panda CSS. Do not introduce Emotion or CSS Modules.
-- **Responsive Design**: **Never hardcode pixel values.** Reference the central configuration in `src/shared/config/responsive.ts` (synced with `panda.config.ts`).
+- **Responsive Design**: **Never hardcode pixel values for layout**: width, height, spacing, position, font size. Use tokens or `rem` so they scale with the user's font size. Breakpoints come from `src/shared/config/responsive.ts` (synced with `panda.config.ts`).
+  - _Allowed in px_: borders, outlines, underlines, dividers of 1-2px, shadows, blur, movement distance, visually hidden elements, and `0px` fallbacks. These must not grow with the font size.
   - _Usage_: Use `token('breakpoints.sm')` or responsive object syntax: `{ base: '...', md: '...' }`.
 - **Co-location**: Declare styles (`css()`, `cva()`) within the component file. Do not use separate `*.styles.ts` files.
 - **Extensibility**: Only the `className` prop is permitted for external style overrides.
