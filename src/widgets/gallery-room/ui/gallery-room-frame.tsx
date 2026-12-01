@@ -139,18 +139,6 @@ export const GalleryRoomFrame = ({
           />
         </mesh>
       </group>
-      {theme.hasPictureLamp ? (
-        <group position={[0, outerHeight / 2 + 0.16, 0]}>
-          <mesh position={[0, 0.02, 0.14]} rotation-x={0.4}>
-            <boxGeometry args={[0.03, 0.03, 0.3]} />
-            <meshLambertMaterial color="#c79a4b" />
-          </mesh>
-          <mesh position={[0, -0.03, 0.3]} rotation-z={Math.PI / 2}>
-            <cylinderGeometry args={[0.04, 0.04, Math.min(0.7, outerWidth * 0.4), 18]} />
-            <meshLambertMaterial color="#c79a4b" />
-          </mesh>
-        </group>
-      ) : null}
     </group>
   );
 };

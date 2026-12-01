@@ -11,10 +11,13 @@ import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import { Button } from '@/shared/ui/button/button';
+import type { FrameRect, MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { createGalleryRoomLayout } from '@/widgets/gallery-room/model/gallery-room-layout';
+import type { WalkInHallId } from '@/widgets/gallery-room/model/gallery-room-theme';
+import { CommercialRoom } from '@/widgets/gallery-room/ui/commercial/commercial-room';
 import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
 import { GalleryReadingList } from '@/widgets/gallery-room/ui/gallery-reading-list';
-import type { FrameRect, MeasureFrame } from '@/widgets/gallery-room/ui/gallery-room-canvas';
+import { GalleryRoomBar } from '@/widgets/gallery-room/ui/gallery-room-bar';
 
 const GalleryRoomCanvas = dynamic(
   () =>
@@ -26,18 +29,12 @@ const GalleryRoomCanvas = dynamic(
 
 const OVERVIEW_INDEX = -1;
 
+type GalleryRoomProps = { items: GalleryRoomItem[]; name: string };
+
 /**
  * 걸어 다니며 보는 전시실입니다. WebGL을 쓸 수 없으면 같은 작품을 목록으로 보여줍니다.
  */
-export const GalleryRoom = ({
-  hallId,
-  items,
-  name,
-}: {
-  hallId: GalleryHallId;
-  items: GalleryRoomItem[];
-  name: string;
-}) => {
+const WalkInRoom = ({ hallId, items, name }: GalleryRoomProps & { hallId: WalkInHallId }) => {
   const t = useTranslations('Gallery');
   const isWebglAvailable = useSceneWebglAvailability();
   const reducedMotion = usePrefersReducedMotion();
@@ -114,6 +111,7 @@ export const GalleryRoom = ({
   if (isWebglAvailable === false) {
     return (
       <div className={fallbackClass}>
+        <GalleryRoomBar canToggle={false} hallId={hallId} isReading />
         <GalleryReadingList items={items} />
       </div>
     );
@@ -135,6 +133,7 @@ export const GalleryRoom = ({
       ) : (
         <SceneLoadingShell />
       )}
+      <GalleryRoomBar hallId={hallId} />
       <div className={panelClass}>
         <p aria-live="polite" className={statusClass}>
           {items.length === 0
@@ -184,6 +183,16 @@ export const GalleryRoom = ({
   );
 };
 
+/**
+ * 관에 맞는 전시실을 고릅니다.
+ */
+export const GalleryRoom = ({ hallId, ...props }: GalleryRoomProps & { hallId: GalleryHallId }) =>
+  hallId === 'commission' ? (
+    <CommercialRoom {...props} />
+  ) : (
+    <WalkInRoom hallId={hallId} {...props} />
+  );
+
 const roomClass = css({ position: 'absolute', inset: '0', overflow: 'hidden' });
 
 const fallbackClass = css({
@@ -191,7 +200,7 @@ const fallbackClass = css({
   inset: '0',
   overflowY: 'auto',
   px: '4',
-  pt: '24',
+  pt: '4',
   pb: '12',
 });
 

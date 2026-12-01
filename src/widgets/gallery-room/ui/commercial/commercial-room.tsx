@@ -1,0 +1,270 @@
+'use client';
+
+import dynamic from 'next/dynamic';
+import { useTranslations } from 'next-intl';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { css } from 'styled-system/css';
+
+import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
+import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
+import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
+import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
+import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
+import {
+  COMMERCIAL_SLOTS,
+  hangWorks,
+  resolveNextIndex,
+} from '@/widgets/gallery-room/model/commercial-room-layout';
+import type { CommercialLamp } from '@/widgets/gallery-room/model/create-commercial-room';
+import type { FrameRect, MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
+import { isTypingTarget } from '@/widgets/gallery-room/model/is-typing-target';
+import { ArtworkProgress } from '@/widgets/gallery-room/ui/artwork-progress';
+import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
+import { GalleryReadingList } from '@/widgets/gallery-room/ui/gallery-reading-list';
+import { GalleryRoomBar } from '@/widgets/gallery-room/ui/gallery-room-bar';
+import { RoomErrorBoundary } from '@/widgets/gallery-room/ui/room-error-boundary';
+
+const CommercialRoomCanvas = dynamic(
+  () =>
+    import('@/widgets/gallery-room/ui/commercial/commercial-room-canvas').then(
+      module => module.CommercialRoomCanvas,
+    ),
+  { ssr: false },
+);
+
+const OVERVIEW_INDEX = -1;
+/**
+ * 한 화면에서 방 전체를 내려다보는 커머셜 관입니다.
+ * 액자를 누르면 그 앞으로 가고, 앞에서 한 번 더 누르면 큰 그림과 설명이 열립니다.
+ */
+export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name: string }) => {
+  const t = useTranslations('Gallery');
+  const isWebglAvailable = useSceneWebglAvailability();
+  const reducedMotion = usePrefersReducedMotion();
+  const works = useMemo(() => hangWorks(items), [items]);
+  const [activeIndex, setActiveIndex] = useState(OVERVIEW_INDEX);
+  const [isArtworkOpen, setIsArtworkOpen] = useState(false);
+  const [isReady, setIsReady] = useState(false);
+  const [lamps, setLamps] = useState({ shelf: true, stand: true });
+  const [originRect, setOriginRect] = useState<FrameRect | null>(null);
+  /** 한 번 해 본 조작은 더 안내하지 않습니다. */
+  const [learned, setLearned] = useState({ focus: false, open: false });
+  const measureFrameRef = useRef<MeasureFrame | null>(null);
+  const activeItem = items[activeIndex];
+
+  /**
+   * 화면에 보이는 액자 자리에서부터 감상 화면을 엽니다.
+   */
+  const openArtwork = useCallback((index: number) => {
+    setLearned({ focus: true, open: true });
+    setOriginRect(measureFrameRef.current?.(index) ?? null);
+    setIsArtworkOpen(true);
+  }, []);
+
+  /**
+   * 처음 고르면 그 앞으로 가고, 앞에서 다시 고르면 감상 화면을 엽니다. 빈 액자에서는 물러납니다.
+   */
+  const handleSelect = useCallback(
+    (index: number) => {
+      setLearned(current => ({ ...current, focus: true }));
+      if (index !== activeIndex) setActiveIndex(index);
+      else if (works[index]) openArtwork(index);
+      else setActiveIndex(OVERVIEW_INDEX);
+    },
+    [activeIndex, openArtwork, works],
+  );
+
+  /**
+   * 이웃한 작품으로 한 칸 이동합니다.
+   */
+  const handleMove = useCallback(
+    (step: -1 | 1) =>
+      setActiveIndex(index =>
+        resolveNextIndex(index, step, { isArtworkOpen, itemCount: items.length }),
+      ),
+    [isArtworkOpen, items.length],
+  );
+
+  /**
+   * 작품 앞을 떠나 방 전체를 봅니다.
+   */
+  const handleLeave = useCallback(() => setActiveIndex(OVERVIEW_INDEX), []);
+
+  /**
+   * 감상 화면을 닫습니다. 벽에 걸리지 않은 작품을 보고 있었다면 돌아갈 액자가 없어 방 전체를 봅니다.
+   */
+  const handleClose = () => {
+    setIsArtworkOpen(false);
+    if (!works[activeIndex]) handleLeave();
+  };
+
+  /**
+   * 조명 하나를 켜거나 끕니다.
+   */
+  const handleToggleLamp = useCallback(
+    (lamp: CommercialLamp) => setLamps(current => ({ ...current, [lamp]: !current[lamp] })),
+    [],
+  );
+
+  /**
+   * 방이 준비되면 로딩 표시를 걷습니다.
+   */
+  const handleReady = useCallback(() => setIsReady(true), []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (isTypingTarget(event.target)) return;
+
+      // 방 전체를 볼 때의 방향키는 시선을 옮기는 데 씁니다.
+      const isViewing = isArtworkOpen || activeIndex !== OVERVIEW_INDEX;
+      if (event.key === 'ArrowLeft' && isViewing) handleMove(-1);
+      if (event.key === 'ArrowRight' && isViewing) handleMove(1);
+      if (event.key === 'Escape' && !isArtworkOpen) handleLeave();
+
+      // 링크에 초점이 있을 때의 Enter는 그 링크의 것입니다.
+      const isOnControl = event.target instanceof Element && event.target.closest('a, button');
+      if (
+        event.key === 'Enter' &&
+        !event.repeat &&
+        !isArtworkOpen &&
+        !isOnControl &&
+        works.length > 0
+      )
+        handleSelect(Math.max(0, activeIndex));
+      // 조명은 눌러 보다 발견하는 것이라 버튼이 없습니다. 키보드로도 켜고 끌 수 있게 합니다.
+      if (event.code === 'KeyL' && !event.repeat && !isArtworkOpen)
+        setLamps(({ shelf, stand }) => ({ shelf: !(shelf || stand), stand: !(shelf || stand) }));
+    };
+
+    // 감상 화면이 Escape로 먼저 닫히면 작품 앞까지 떠나게 되어, 그보다 앞서 듣습니다.
+    window.addEventListener('keydown', handleKeyDown, true);
+
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [activeIndex, handleLeave, handleMove, handleSelect, isArtworkOpen, works.length]);
+
+  const activeSlot = COMMERCIAL_SLOTS[activeIndex];
+  const title = activeItem?.title ?? (activeSlot ? t('emptyFrame') : '');
+  const hint =
+    items.length === 0 && !activeSlot
+      ? t('empty')
+      : activeItem
+        ? !learned.open && t('openHint')
+        : !activeSlot && !learned.focus && t('commercialHint');
+
+  const readingList = (
+    <div className={fallbackClass}>
+      <GalleryRoomBar canToggle={false} hallId="commission" isReading />
+      <GalleryReadingList items={items} />
+    </div>
+  );
+
+  if (isWebglAvailable === false) return readingList;
+
+  return (
+    <RoomErrorBoundary fallback={readingList}>
+      <section aria-label={name} className={roomClass} data-app-backdrop="dark">
+        {isWebglAvailable ? (
+          <CommercialRoomCanvas
+            activeIndex={activeIndex}
+            isPaused={isArtworkOpen}
+            lamps={lamps}
+            measureFrameRef={measureFrameRef}
+            onLeave={handleLeave}
+            onMove={handleMove}
+            onReady={handleReady}
+            onSelect={handleSelect}
+            onToggleLamp={handleToggleLamp}
+            reducedMotion={reducedMotion}
+            works={works}
+          />
+        ) : null}
+        {isReady ? null : <SceneLoadingShell className={loadingClass} />}
+        <GalleryRoomBar
+          hallId="commission"
+          onBack={activeIndex === OVERVIEW_INDEX ? undefined : handleLeave}
+        />
+        <div className={captionClass} data-visible={isReady && Boolean(activeSlot || hint)}>
+          <p aria-live="polite" className={srOnlyClass}>
+            {[activeItem ? `${activeIndex + 1} / ${items.length}` : '', title, hint]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          {title ? (
+            <p aria-hidden="true" className={titleClass}>
+              {title}
+            </p>
+          ) : null}
+          {activeItem ? <ArtworkProgress count={items.length} index={activeIndex} /> : null}
+          {hint ? (
+            <p aria-hidden="true" className={hintClass}>
+              {hint}
+            </p>
+          ) : null}
+        </div>
+        <GalleryArtworkDialog
+          index={activeIndex}
+          isOpen={isArtworkOpen}
+          items={items}
+          onClose={handleClose}
+          onMove={handleMove}
+          originRect={reducedMotion ? null : originRect}
+        />
+      </section>
+    </RoomErrorBoundary>
+  );
+};
+
+const roomClass = css({
+  position: 'absolute',
+  inset: '0',
+  overflow: 'hidden',
+  background: '[#14151a]',
+});
+
+const fallbackClass = css({
+  position: 'absolute',
+  inset: '0',
+  overflowY: 'auto',
+  px: '4',
+  pt: '4',
+  pb: '12',
+});
+
+const loadingClass = css({ position: 'absolute', inset: '0', pointerEvents: 'none' });
+
+/* 글자는 방의 검정 속에 놓습니다. 상자를 띄우면 그림을 가립니다. */
+const captionClass = css({
+  position: 'absolute',
+  insetInline: '0',
+  bottom: '0',
+  display: 'grid',
+  justifyItems: 'center',
+  gap: '3',
+  px: '6',
+  pt: '24',
+  pb: '[max(1.75rem, env(safe-area-inset-bottom))]',
+  background:
+    '[linear-gradient(to top, rgb(16 17 21 / 0.86), rgb(16 17 21 / 0.5) 45%, transparent)]',
+  color: 'white',
+  textAlign: 'center',
+  pointerEvents: 'none',
+  opacity: '0',
+  transition: '[opacity 280ms cubic-bezier(0.23, 1, 0.32, 1)]',
+  '&[data-visible="true"]': { opacity: '1' },
+  _motionReduce: { transition: '[none]' },
+});
+
+const titleClass = css({
+  fontSize: 'md',
+  fontWeight: 'medium',
+  lineHeight: 'tight',
+  wordBreak: 'keep-all',
+  overflowWrap: 'anywhere',
+});
+
+const hintClass = css({
+  fontSize: 'sm',
+  color: '[rgb(255 255 255 / 0.72)]',
+  wordBreak: 'keep-all',
+});

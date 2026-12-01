@@ -28,6 +28,7 @@ const appFrameRootClass = css({
   minHeight: '[100dvh]',
   _desktopUp: {
     p: '[1.25rem]',
+    '&:has([data-app-backdrop="dark"])': { backgroundColor: '[#0c0d10]' },
   },
 });
 
