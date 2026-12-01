@@ -1,5 +1,8 @@
 import { ADMIN_LOCALE } from '@/features/admin-session/model/admin-path';
-import { resolvePublicContentPathSegment } from '@/shared/lib/content/public-content';
+import {
+  isPubliclyVisible,
+  resolvePublicContentPathSegment,
+} from '@/shared/lib/content/public-content';
 
 type ContentIdentity = {
   id: string;
@@ -13,10 +16,10 @@ type ContentIdentity = {
  */
 const buildPath = (
   section: 'articles' | 'project',
-  { id, publish_at, slug, visibility }: ContentIdentity,
+  { id, slug, ...publication }: ContentIdentity,
   now: number,
 ) =>
-  slug && visibility === 'public' && publish_at && Date.parse(publish_at) <= now
+  slug && isPubliclyVisible(publication, now)
     ? `/${ADMIN_LOCALE}/${section}/${resolvePublicContentPathSegment({ id, slug })}`
     : null;
 

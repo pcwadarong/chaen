@@ -94,7 +94,10 @@ export const AdminAnalyticsPage = ({
   const [metric, setMetric] = useState<TrafficMetric>('clicks');
   const [areAllLogsShown, setAreAllLogsShown] = useState(false);
   const { daily, items, status } = googleArticleTraffic;
-  const total = daily.reduce((sum, day) => sum + day[metric], 0);
+  // 날짜별 조회만 실패해도 합계를 알 수 없으므로 0과 구분합니다.
+  const total =
+    status === 'configured' && daily ? daily.reduce((sum, day) => sum + day[metric], 0) : null;
+  const chartDays = daily && daily.length > 1 ? daily : null;
   const maxViewCount = Math.max(1, ...topArticles.map(({ view_count }) => view_count ?? 0));
   const shownLogs = areAllLogsShown ? pdfLogs : pdfLogs.slice(0, PREVIEW_COUNT);
   const shownDrafts = drafts.slice(0, PREVIEW_COUNT);
@@ -102,7 +105,7 @@ export const AdminAnalyticsPage = ({
   return (
     <AdminConsolePage
       action={
-        daily.length > 1 ? (
+        chartDays ? (
           <Segmented
             label="그래프에 보일 값"
             onChange={setMetric}
@@ -120,7 +123,7 @@ export const AdminAnalyticsPage = ({
         <Stat
           isMain
           label={`구글 검색 ${METRIC_LABELS[metric]}, 28일`}
-          value={status === 'configured' ? formatNumber(total) : null}
+          value={total === null ? null : formatNumber(total)}
         />
         <Stat
           label="누적 조회수"
@@ -131,15 +134,15 @@ export const AdminAnalyticsPage = ({
       </dl>
 
       <section aria-label="구글 검색 유입">
-        {daily.length > 1 ? (
-          <SearchTrendChart days={daily} metric={metric} metricLabel={METRIC_LABELS[metric]} />
+        {chartDays ? (
+          <SearchTrendChart days={chartDays} metric={metric} metricLabel={METRIC_LABELS[metric]} />
         ) : (
           <p className={heroEmptyClass}>
-            {status === 'configured'
-              ? '아직 그래프로 그릴 만큼 모이지 않았어요'
-              : status === 'error'
-                ? '검색 유입을 불러오지 못했어요'
-                : 'Search Console을 연결하면 여기에 보여요'}
+            {status === 'not_configured'
+              ? 'Search Console을 연결하면 여기에 보여요'
+              : daily
+                ? '아직 그래프로 그릴 만큼 모이지 않았어요'
+                : '검색 유입을 불러오지 못했어요'}
           </p>
         )}
       </section>

@@ -181,7 +181,7 @@ export const getAdminGoogleArticleTraffic = async ({
 
   if (!endDate || !formattedStartDate) {
     return {
-      daily: [],
+      daily: null,
       items: [],
       message: '유효한 날짜 범위를 만들지 못했습니다.',
       siteUrl: config.siteUrl,
@@ -194,7 +194,11 @@ export const getAdminGoogleArticleTraffic = async ({
       fetchGoogleArticleTrafficRows(formattedStartDate, endDate, limit),
       // 그래프를 그리지 못해도 글 목록은 볼 수 있어야 합니다.
       fetchGoogleArticleTrafficRows(formattedStartDate, endDate, PERIOD_DAYS, 'date').catch(
-        () => [],
+        (error: unknown) => {
+          console.error('[admin] 날짜별 검색 유입 조회 실패', error);
+
+          return null;
+        },
       ),
     ]);
     const items = rows
@@ -202,7 +206,7 @@ export const getAdminGoogleArticleTraffic = async ({
       .filter((item): item is AdminGoogleArticleTrafficItem => item !== null);
 
     return {
-      daily: mapDailyTraffic(dailyRows, formattedStartDate),
+      daily: dailyRows && mapDailyTraffic(dailyRows, formattedStartDate),
       items,
       siteUrl: config.siteUrl,
       status: 'configured',
@@ -211,7 +215,7 @@ export const getAdminGoogleArticleTraffic = async ({
     const message = error instanceof Error ? error.message : 'unknown error';
 
     return {
-      daily: [],
+      daily: null,
       items: [],
       message,
       siteUrl: config.siteUrl,

@@ -38,3 +38,15 @@ export const resolvePublicContentPublishedAt = ({
 
   return publish_at;
 };
+
+/**
+ * 방문자가 지금 볼 수 있는 콘텐츠인지 확인합니다. 예약된 글은 `public`이어도 아직 볼 수 없습니다.
+ *
+ * @param content - 공개 범위와 게시 시점
+ * @param now - 판단할 시각
+ * @returns 공개 목록과 상세에 나오는 콘텐츠이면 `true`
+ */
+export const isPubliclyVisible = (
+  { publish_at, visibility }: PublicContentPublication & { visibility?: string | null },
+  now: number,
+): boolean => visibility === 'public' && Boolean(publish_at) && Date.parse(publish_at ?? '') <= now;

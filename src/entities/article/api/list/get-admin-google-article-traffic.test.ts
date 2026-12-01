@@ -174,7 +174,7 @@ describe('getAdminGoogleArticleTraffic', () => {
     ]);
   });
 
-  it('날짜별 조회만 실패하면, 글 목록은 그대로 두고 daily만 비어 있어야 한다', async () => {
+  it('날짜별 조회만 실패하면, 글 목록은 그대로 두고 daily는 유입이 없는 것과 구분되게 null이어야 한다', async () => {
     process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_EMAIL = 'bot@example.iam.gserviceaccount.com';
     process.env.GOOGLE_SEARCH_CONSOLE_PRIVATE_KEY = 'private-key';
     process.env.GOOGLE_SEARCH_CONSOLE_SITE_URL = 'sc-domain:chaen.dev';
@@ -190,7 +190,7 @@ describe('getAdminGoogleArticleTraffic', () => {
       await import('@/entities/article/api/list/get-admin-google-article-traffic');
 
     await expect(getAdminGoogleArticleTraffic()).resolves.toMatchObject({
-      daily: [],
+      daily: null,
       items: [{ clicks: 3 }],
       status: 'configured',
     });

@@ -184,6 +184,31 @@ describe('AdminAnalyticsPage', () => {
     expect(screen.getAllByText('이력서 국문')).toHaveLength(7);
   });
 
+  it('날짜별 유입만 불러오지 못했을 때, 대시보드는 합계를 모른다고 보여주고 글 목록은 유지해야 한다', () => {
+    render(
+      <AdminAnalyticsPage
+        {...baseProps}
+        googleArticleTraffic={{ ...googleArticleTraffic, daily: null }}
+      />,
+    );
+
+    expect(screen.getByText('-')).toBeInTheDocument();
+    expect(screen.getByText('검색 유입을 불러오지 못했어요')).toBeInTheDocument();
+    expect(screen.getByText('ko / google-search-console')).toBeInTheDocument();
+  });
+
+  it('유입이 하나도 없을 때, 대시보드는 불러오지 못한 것과 구분되게 0을 보여줘야 한다', () => {
+    render(
+      <AdminAnalyticsPage
+        {...baseProps}
+        googleArticleTraffic={{ ...googleArticleTraffic, daily: [], items: [] }}
+      />,
+    );
+
+    expect(screen.getByText('0')).toBeInTheDocument();
+    expect(screen.getByText('아직 그래프로 그릴 만큼 모이지 않았어요')).toBeInTheDocument();
+  });
+
   it('합계를 불러오지 못했을 때, 대시보드는 0 대신 값을 모른다고 보여줘야 한다', () => {
     render(<AdminAnalyticsPage {...baseProps} articleSummary={null} pdfDownloadCount={null} />);
 

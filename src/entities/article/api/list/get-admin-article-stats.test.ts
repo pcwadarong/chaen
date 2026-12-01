@@ -1,10 +1,10 @@
 /* @vitest-environment node */
 
 import { getAdminArticleStats } from '@/entities/article/api/list/get-admin-article-stats';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { createServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
 
 vi.mock('@/shared/lib/supabase/service-role', () => ({
-  createOptionalServiceRoleSupabaseClient: vi.fn(),
+  createServiceRoleSupabaseClient: vi.fn(),
 }));
 
 /**
@@ -12,6 +12,7 @@ vi.mock('@/shared/lib/supabase/service-role', () => ({
  */
 const mockArticles = (count: number, maxRows = 1000) => {
   const rows = Array.from({ length: count }, (_, index) => ({
+    publish_at: '2026-11-30T00:00:00.000Z',
     view_count: index,
     visibility: 'public',
   }));
@@ -19,7 +20,7 @@ const mockArticles = (count: number, maxRows = 1000) => {
     Promise.resolve({ data: rows.slice(from, Math.min(to + 1, from + maxRows)), error: null }),
   );
 
-  vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
+  vi.mocked(createServiceRoleSupabaseClient).mockReturnValue({
     from: () => ({ order: vi.fn().mockReturnThis(), range, select: vi.fn().mockReturnThis() }),
   } as never);
 
@@ -43,8 +44,16 @@ describe('getAdminArticleStats', () => {
     await expect(getAdminArticleStats()).resolves.toEqual(rows);
   });
 
+  it('Supabase 설정이 없을 때, 글이 없는 것과 구분되도록 예외를 던져야 한다', async () => {
+    vi.mocked(createServiceRoleSupabaseClient).mockImplementation(() => {
+      throw new Error('Missing environment variable');
+    });
+
+    await expect(getAdminArticleStats()).rejects.toThrow('Missing environment variable');
+  });
+
   it('조회가 실패하면, 일부만 더한 합계를 돌려주지 않고 예외를 던져야 한다', async () => {
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
+    vi.mocked(createServiceRoleSupabaseClient).mockReturnValue({
       from: () => ({
         order: vi.fn().mockReturnThis(),
         range: vi.fn().mockResolvedValue({ data: null, error: { message: 'boom' } }),

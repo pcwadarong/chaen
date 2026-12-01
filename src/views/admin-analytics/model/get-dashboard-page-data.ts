@@ -18,7 +18,7 @@ const PDF_LOG_LIMIT = 100;
 const PDF_LOG_SHOWN_COUNT = 20;
 
 const FALLBACK_GOOGLE_ARTICLE_TRAFFIC: AdminGoogleArticleTraffic = {
-  daily: [],
+  daily: null,
   items: [],
   message: 'Google 아티클 유입 데이터를 불러오지 못했습니다.',
   status: 'error',
@@ -58,7 +58,7 @@ export const getDashboardPageData = async (now = Date.now()) => {
     ]);
 
   return {
-    articleSummary: articleStats && summarizeArticles(articleStats),
+    articleSummary: articleStats && summarizeArticles(articleStats, now),
     drafts,
     expiringTickets: pickExpiringTickets(tickets, now),
     googleArticleTraffic,

@@ -2,6 +2,7 @@ import type { AdminArticleListItem } from '@/entities/article/model/types';
 import type { GalleryTicket } from '@/entities/gallery/model/schema';
 import type { PdfFileDownloadLog } from '@/entities/pdf-file/model/types';
 import { getTicketStatus } from '@/features/manage-gallery/model/ticket-status';
+import { isPubliclyVisible } from '@/shared/lib/content/public-content';
 
 export type ExpiringTicket = Pick<GalleryTicket, 'expiresOn' | 'expiresTime' | 'id' | 'label'>;
 
@@ -21,12 +22,13 @@ export const countRecentDownloads = (
 };
 
 /**
- * 글 전체의 조회수를 더하고, 공개된 글의 수를 셉니다.
+ * 글 전체의 조회수를 더하고, 방문자가 지금 볼 수 있는 글의 수를 셉니다.
  */
 export const summarizeArticles = (
-  articles: readonly Pick<AdminArticleListItem, 'view_count' | 'visibility'>[],
+  articles: readonly Pick<AdminArticleListItem, 'publish_at' | 'view_count' | 'visibility'>[],
+  now: number,
 ) => ({
-  publicCount: articles.filter(({ visibility }) => visibility !== 'private').length,
+  publicCount: articles.filter(article => isPubliclyVisible(article, now)).length,
   viewCount: articles.reduce((sum, { view_count }) => sum + (view_count ?? 0), 0),
 });
 

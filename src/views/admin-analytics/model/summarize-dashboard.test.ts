@@ -28,14 +28,20 @@ describe('countRecentDownloads', () => {
 });
 
 describe('summarizeArticles', () => {
-  it('비공개 글과 조회수가 없는 글이 섞여 있을 때, 결과는 공개된 글만 세고 조회수는 모두 더해야 한다', () => {
+  it('비공개 글과 예약 글이 섞여 있을 때, 결과는 지금 볼 수 있는 글만 세고 조회수는 모두 더해야 한다', () => {
+    const publish_at = '2026-11-30T00:00:00.000Z';
+
     expect(
-      summarizeArticles([
-        { view_count: 10, visibility: 'public' },
-        { view_count: 5, visibility: 'private' },
-        { view_count: null, visibility: null },
-      ]),
-    ).toEqual({ publicCount: 2, viewCount: 15 });
+      summarizeArticles(
+        [
+          { publish_at, view_count: 10, visibility: 'public' },
+          { publish_at, view_count: 5, visibility: 'private' },
+          { publish_at: '2026-12-02T00:00:00.000Z', view_count: 1, visibility: 'public' },
+          { publish_at, view_count: null, visibility: 'public' },
+        ],
+        now,
+      ),
+    ).toEqual({ publicCount: 2, viewCount: 16 });
   });
 });
 
