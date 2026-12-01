@@ -4,6 +4,7 @@ import React from 'react';
 
 import { ToastViewport } from '@/shared/ui/toast/toast';
 import { useAdminContentPageState } from '@/views/admin-content/model/use-admin-content-page-state';
+import { useOrderLeaveGuard } from '@/views/admin-content/model/use-order-leave-guard';
 import {
   AdminArticleList,
   AdminContentHeaderAction,
@@ -36,6 +37,7 @@ export const AdminContentPage = ({
     handleProjectVisibilityChange,
     handleSaveProjectOrder,
     handleTabChange,
+    hasOrderChanges,
     isOrdering,
     isSavingOrder,
     moveProject,
@@ -49,6 +51,8 @@ export const AdminContentPage = ({
     onToggleProjectVisibility,
     projects,
   });
+
+  useOrderLeaveGuard(hasOrderChanges);
 
   return (
     <AdminConsolePage
