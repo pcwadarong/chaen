@@ -1,14 +1,17 @@
 /* @vitest-environment node */
 
 import {
+  Box3,
   BoxGeometry,
   CubeCamera,
   Group,
+  type InstancedMesh,
   Mesh,
   MeshBasicMaterial,
   Scene,
   ShaderLib,
   Texture,
+  Vector3,
   type WebGLProgramParametersWithUniforms,
   type WebGLRenderer,
 } from 'three';
@@ -22,20 +25,34 @@ import {
 /** 모델 파일에 들어 있는 메시의 이름과 재질 이름입니다. */
 const MESHES = [
   ['room__floor', 'floor'],
-  ['room__wall', 'wall'],
-  ['part__wall', 'wall'],
-  ['frm__cream', 'cream'],
-  ['C01__slate', 'slate'],
-  ['C05_screen_L', 'screen'],
+  ['room__wall', 'paint'],
+  ['part__wall', 'paint'],
+  ['C01__cloth', 'C01'],
+  ['rug__cloth', 'rug'],
   ['C07_back', 'glow'],
   ['C12_cap', 'glow'],
-  ...COMMERCIAL_SLOTS.map(({ id }) => [`art_${id}`, 'art']),
+  ['props__paint', 'paint'],
+] as const;
+
+/** 자리마다 놓을 조명의 틀입니다. 조립하면 방에서 빠집니다. */
+const LIGHT_PARTS = [
+  ['light__body', 'light'],
+  ['light__glow', 'light'],
+  ['light__mount', 'light'],
+] as const;
+
+const ADDED = ['frames', 'frame_shadows', 'light_bars_body', 'light_bars_glow'] as const;
+
+const DECOR = [
+  ['C05_screen_L', 'screen'],
+  ['C13_figure', 'figure'],
+  ['decor__paint', 'paint'],
 ] as const;
 
 /**
  * 모델 파일 대신 쓸 같은 이름의 메시 묶음을 만듭니다.
  */
-const createSource = (meshes: readonly (readonly string[])[] = MESHES) => {
+const createSource = (meshes: readonly (readonly string[])[] = [...MESHES, ...LIGHT_PARTS]) => {
   const group = new Group();
   meshes.forEach(([name, materialName]) => {
     const material = new MeshBasicMaterial();
@@ -51,12 +68,18 @@ const createSource = (meshes: readonly (readonly string[])[] = MESHES) => {
 /**
  * 방을 조립합니다.
  */
-const createRoom = (source = createSource()) =>
+const createRoom = (source = createSource(), aspects: number[] = []) =>
   createCommercialRoom(
     source,
     COMMERCIAL_TEXTURE_PATHS.map(() => new Texture()),
-    new Texture(),
+    aspects,
   );
+
+/**
+ * 장식을 놓습니다.
+ */
+const addDecor = (room: ReturnType<typeof createRoom>, light = new Texture()) =>
+  room.addDecor(createSource(DECOR), [new Texture(), light, new Texture()], new Texture());
 
 /**
  * 재질이 실제로 컴파일할 셰이더를 만듭니다.
@@ -83,7 +106,7 @@ describe('createCommercialRoom', () => {
     const room = createRoom();
     room.setArtwork(COMMERCIAL_SLOTS[0].id, new Texture());
 
-    MESHES.forEach(([name]) => {
+    [...MESHES.map(([name]) => name), ...ADDED, `art_${COMMERCIAL_SLOTS[0].id}`].forEach(name => {
       expect(() => compile(findMaterial(room, name))).not.toThrow();
     });
     expect(compile(findMaterial(room, 'room__floor')).fragmentShader).toContain('textureLod(uCube');
@@ -91,9 +114,7 @@ describe('createCommercialRoom', () => {
   });
 
   it('액자 빛은 켜고 끄는 조명과 무관하므로, 액자 재질은 조명 텍스처를 읽지 않아야 한다', () => {
-    expect(compile(findMaterial(createRoom(), 'frm__cream')).fragmentShader).not.toContain(
-      'uLamps',
-    );
+    expect(compile(findMaterial(createRoom(), 'frames')).fragmentShader).not.toContain('uLamps');
   });
 
   it('작품을 걸었다 내리면, 그 자리만 흰 액자로 돌아가야 한다', () => {
@@ -125,14 +146,60 @@ describe('createCommercialRoom', () => {
     update.mockRestore();
   });
 
-  it('카메라가 옆벽을 넘어가면, 액자와 걸린 그림과 빈 그림이 모두 함께 걷혀야 한다', () => {
+  it('카메라가 옆벽을 넘어가면, 액자와 그림자와 조명과 그림이 모두 함께 걷혀야 한다', () => {
     const room = createRoom();
     const [first, second] = COMMERCIAL_SLOTS.map(({ id }) => id);
     room.setArtwork(first, new Texture());
 
-    [`art_${first}`, `art_${second}`, 'frm__cream'].forEach(name => {
+    [`art_${first}`, `art_${second}`, ...ADDED].forEach(name => {
       expect(compile(findMaterial(room, name)).fragmentShader).toContain('isOnPassedWall');
     });
+  });
+
+  it('장식을 놓으면, 점에 담긴 빛을 쓰는 피규어와 나머지 장식이 모두 점점이 나타나야 한다', () => {
+    const room = createRoom();
+    addDecor(room);
+    const figure = compile(findMaterial(room, 'C13_figure'));
+
+    expect(figure.vertexShader).toContain('vFigureLight = color');
+    expect(figure.fragmentShader).toContain('uLamps');
+    DECOR.forEach(([name]) => {
+      expect(compile(findMaterial(room, name)).fragmentShader).toContain('uAppear');
+    });
+    expect(room.state.hasDecor).toBe(true);
+  });
+
+  it('장식이 아직 없어도, 방과 액자와 조명은 모두 갖춰져 있어야 한다', () => {
+    const room = createRoom();
+
+    expect(room.state.hasDecor).toBe(false);
+    expect(room.switches).toHaveLength(2);
+    expect(COMMERCIAL_SLOTS.every(({ id }) => room.getArt(id))).toBe(true);
+  });
+
+  it('장식을 놓으면, 가구의 빛도 장식의 그림자가 있는 것으로 바뀌고 치우면 되돌아와야 한다', () => {
+    const room = createRoom();
+    const bareLight = findMaterial(room, 'props__paint').lightMap;
+    const roomLight = findMaterial(room, 'room__wall').lightMap;
+    const decorLight = new Texture();
+
+    const removeDecor = addDecor(room, decorLight);
+    expect(findMaterial(room, 'props__paint').lightMap).toBe(decorLight);
+    expect(findMaterial(room, 'decor__paint').lightMap).toBe(decorLight);
+    expect(findMaterial(room, 'room__wall').lightMap).toBe(roomLight);
+
+    removeDecor();
+    expect(findMaterial(room, 'props__paint').lightMap).toBe(bareLight);
+  });
+
+  it('장식을 치우면, 방에서 빠지고 다음에 놓을 때 다시 처음부터 나타나야 한다', () => {
+    const room = createRoom();
+    const removeDecor = addDecor(room);
+    room.uniforms.appear.value = 1;
+    removeDecor();
+
+    expect(room.group.getObjectByName('C13_figure')).toBeUndefined();
+    expect(room.uniforms.appear.value).toBe(0);
   });
 
   it('스탠드와 선반이 있으면, 각각 눌러서 켜고 끌 자리를 하나씩 두어야 한다', () => {
@@ -143,16 +210,44 @@ describe('createCommercialRoom', () => {
     ).toEqual(['shelf', 'stand']);
   });
 
-  it('모델에 액자가 하나라도 없으면, 조용히 비우지 않고 오류를 내야 한다', () => {
-    const source = createSource(MESHES.filter(([name]) => name !== 'art_grid10'));
+  it('모델에 그림 위 조명이 없으면, 조용히 비우지 않고 오류를 내야 한다', () => {
+    const source = createSource([...MESHES, ...LIGHT_PARTS.slice(1)]);
 
-    expect(() => createRoom(source)).toThrow('grid10');
+    expect(() => createRoom(source)).toThrow('light__body');
+  });
+
+  it('작품의 비율을 주면, 그 자리의 종이만 작품의 모양을 따라야 한다', () => {
+    const toSize = (room: ReturnType<typeof createRoom>, id: string) =>
+      new Box3().setFromObject(room.getArt(id) as Mesh).getSize(new Vector3());
+    const [first, second] = COMMERCIAL_SLOTS.map(({ id }) => id);
+    const blank = createRoom();
+    const room = createRoom(createSource(), [2]);
+
+    expect(toSize(room, first).x).toBeGreaterThan(toSize(room, first).y * 1.5);
+    expect(toSize(room, second)).toEqual(toSize(blank, second));
+  });
+
+  it('조명을 달면, 큰 액자마다 하나씩이고 판대의 작은 액자에는 없어야 한다', () => {
+    const bars = createRoom().group.getObjectByName('light_bars_body') as InstancedMesh;
+
+    expect(bars.count).toBe(COMMERCIAL_SLOTS.filter(({ style }) => style.hasLight).length);
+  });
+
+  it('피규어가 놓이면, 누를 자리가 생기고 치우면 사라져야 한다', () => {
+    const room = createRoom();
+    expect(room.state.figure).toBeNull();
+
+    const removeDecor = addDecor(room);
+    expect(room.state.figure).toBeInstanceOf(Mesh);
+
+    removeDecor();
+    expect(room.state.figure).toBeNull();
   });
 
   it('방을 다시 만들어도, 캐시된 원본 모델의 재질은 바뀌지 않아야 한다', () => {
     const source = createSource();
     createRoom(source);
 
-    expect((source.getObjectByName('room__wall') as Mesh).material).toHaveProperty('name', 'wall');
+    expect((source.getObjectByName('room__wall') as Mesh).material).toHaveProperty('name', 'paint');
   });
 });

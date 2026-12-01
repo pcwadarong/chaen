@@ -44,6 +44,7 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
   const works = useMemo(() => hangWorks(items), [items]);
   const [activeIndex, setActiveIndex] = useState(OVERVIEW_INDEX);
   const [isArtworkOpen, setIsArtworkOpen] = useState(false);
+  const [isFigureFocused, setIsFigureFocused] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [lamps, setLamps] = useState({ shelf: true, stand: true });
   const [originRect, setOriginRect] = useState<FrameRect | null>(null);
@@ -67,6 +68,7 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
   const handleSelect = useCallback(
     (index: number) => {
       setLearned(current => ({ ...current, focus: true }));
+      setIsFigureFocused(false);
       if (index !== activeIndex) setActiveIndex(index);
       else if (works[index]) openArtwork(index);
       else setActiveIndex(OVERVIEW_INDEX);
@@ -86,9 +88,20 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
   );
 
   /**
-   * 작품 앞을 떠나 방 전체를 봅니다.
+   * 작품이나 피규어 앞을 떠나 방 전체를 봅니다.
    */
-  const handleLeave = useCallback(() => setActiveIndex(OVERVIEW_INDEX), []);
+  const handleLeave = useCallback(() => {
+    setActiveIndex(OVERVIEW_INDEX);
+    setIsFigureFocused(false);
+  }, []);
+
+  /**
+   * 탁자 위 피규어 앞으로 갑니다. 작품이 아니라서 넘겨 보는 순서에는 없습니다.
+   */
+  const handleSelectFigure = useCallback(() => {
+    setActiveIndex(OVERVIEW_INDEX);
+    setIsFigureFocused(true);
+  }, []);
 
   /**
    * 감상 화면을 닫습니다. 벽에 걸리지 않은 작품을 보고 있었다면 돌아갈 액자가 없어 방 전체를 봅니다.
@@ -129,10 +142,15 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
         !event.repeat &&
         !isArtworkOpen &&
         !isOnControl &&
+        !isFigureFocused &&
         works.length > 0
       )
         handleSelect(Math.max(0, activeIndex));
-      // 조명은 눌러 보다 발견하는 것이라 버튼이 없습니다. 키보드로도 켜고 끌 수 있게 합니다.
+      // 피규어와 조명은 눌러 보다 발견하는 것이라 버튼이 없습니다. 키보드로도 쓸 수 있게 합니다.
+      if (event.code === 'KeyF' && !event.repeat && !isArtworkOpen) {
+        if (isFigureFocused) handleLeave();
+        else handleSelectFigure();
+      }
       if (event.code === 'KeyL' && !event.repeat && !isArtworkOpen)
         setLamps(({ shelf, stand }) => ({ shelf: !(shelf || stand), stand: !(shelf || stand) }));
     };
@@ -141,7 +159,16 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
     window.addEventListener('keydown', handleKeyDown, true);
 
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [activeIndex, handleLeave, handleMove, handleSelect, isArtworkOpen, works.length]);
+  }, [
+    activeIndex,
+    handleLeave,
+    handleMove,
+    handleSelect,
+    handleSelectFigure,
+    isArtworkOpen,
+    isFigureFocused,
+    works.length,
+  ]);
 
   const activeSlot = COMMERCIAL_SLOTS[activeIndex];
   const title = activeItem?.title ?? (activeSlot ? t('emptyFrame') : '');
@@ -150,7 +177,7 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
       ? t('empty')
       : activeItem
         ? !learned.open && t('openHint')
-        : !activeSlot && !learned.focus && t('commercialHint');
+        : !activeSlot && !isFigureFocused && !learned.focus && t('commercialHint');
 
   const readingList = (
     <div className={fallbackClass}>
@@ -167,6 +194,7 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
         {isWebglAvailable ? (
           <CommercialRoomCanvas
             activeIndex={activeIndex}
+            isFigureFocused={isFigureFocused}
             isPaused={isArtworkOpen}
             lamps={lamps}
             measureFrameRef={measureFrameRef}
@@ -174,6 +202,7 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
             onMove={handleMove}
             onReady={handleReady}
             onSelect={handleSelect}
+            onSelectFigure={handleSelectFigure}
             onToggleLamp={handleToggleLamp}
             reducedMotion={reducedMotion}
             works={works}
@@ -182,7 +211,7 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
         {isReady ? null : <SceneLoadingShell className={loadingClass} />}
         <GalleryRoomBar
           hallId="commission"
-          onBack={activeIndex === OVERVIEW_INDEX ? undefined : handleLeave}
+          onBack={activeIndex === OVERVIEW_INDEX && !isFigureFocused ? undefined : handleLeave}
         />
         <div className={captionClass} data-visible={isReady && Boolean(activeSlot || hint)}>
           <p aria-live="polite" className={srOnlyClass}>

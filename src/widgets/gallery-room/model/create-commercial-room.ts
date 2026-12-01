@@ -1,10 +1,15 @@
 import {
+  AddOperation,
   Box3,
   BoxGeometry,
+  type BufferGeometry,
   Color,
+  type ColorSpace,
   CubeCamera,
   type Group,
+  InstancedMesh,
   LinearMipmapLinearFilter,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   NoColorSpace,
@@ -20,19 +25,40 @@ import {
   type WebGLRenderer,
 } from 'three';
 
-import { COMMERCIAL_SLOTS } from '@/widgets/gallery-room/model/commercial-room-layout';
+import {
+  COMMERCIAL_BOUNDS,
+  COMMERCIAL_FIGURE,
+  COMMERCIAL_SLOTS,
+  resolveFrame,
+} from '@/widgets/gallery-room/model/commercial-room-layout';
+import {
+  createArtGeometry,
+  createFramesGeometry,
+  createFrameShadowGeometry,
+  createSlotMatrix,
+  FRAME_SHADOW_SPREAD,
+} from '@/widgets/gallery-room/model/create-commercial-frames';
 
 export const COMMERCIAL_BACKGROUND = '#14151a';
-export const COMMERCIAL_MODEL_PATH = '/models/commercial_room.v1.glb';
+export const COMMERCIAL_MODEL_PATH = '/models/commercial_room.v3.glb';
 /** 순서가 `createCommercialRoom`이 받는 순서입니다. */
 export const COMMERCIAL_TEXTURE_PATHS = [
-  '/textures/commercial_light_room.v1.webp',
-  '/textures/commercial_light_props.v1.webp',
-  '/textures/commercial_light_frames.v1.webp',
-  '/textures/commercial_lamp_room.v1.webp',
-  '/textures/commercial_lamp_props.v1.webp',
+  '/textures/commercial_light_room.v3.webp',
+  '/textures/commercial_light_props.v3.webp',
+  '/textures/commercial_light_frames.v3.webp',
+  '/textures/commercial_lamp_room.v3.webp',
+  '/textures/commercial_lamp_props.v3.webp',
   '/textures/commercial_corduroy.v1.webp',
   '/textures/commercial_tile.v1.webp',
+  '/textures/commercial_rug.v1.webp',
+];
+/** 태블릿, 조형물, 책, 피규어 같은 장식입니다. 방과 작품을 먼저 보여준 뒤에 받습니다. */
+export const COMMERCIAL_DECOR_PATH = '/models/commercial_decor.v2.glb';
+/** 순서가 `addDecor`가 받는 순서입니다. 빛은 장식의 그림자까지 구운 것이라 가구의 빛을 대신합니다. */
+export const COMMERCIAL_DECOR_TEXTURE_PATHS = [
+  '/textures/commercial_figure.v1.webp',
+  '/textures/commercial_light_decor.v2.webp',
+  '/textures/commercial_lamp_decor.v2.webp',
 ];
 
 export type CommercialLamp = 'shelf' | 'stand';
@@ -43,23 +69,34 @@ type ShaderPatch = { key: string; patch: (shader: Shader) => void };
 
 /** 구운 빛은 1.45까지의 밝기를 0~1에 담았습니다. 굽는 스크립트와 같은 값이어야 합니다. */
 const LIGHT_RANGE = 1.45;
+/** 켜고 끄는 빛은 2.2까지의 밝기를 0~1에 담았습니다. */
+const LAMP_RANGE = 2.2;
+/** 스탠드와 선반의 빛을 더하고, 밝은 곳이 하얗게 날아가지 않게 누릅니다. */
+const ADD_LAMPS = `reflectedLight.indirectDiffuse += lampTexel.r * uLamps.x * vec3(1., .76, .47) + lampTexel.g * uLamps.y * vec3(1., .82, .54);
+float peak = max(reflectedLight.indirectDiffuse.r, max(reflectedLight.indirectDiffuse.g, reflectedLight.indirectDiffuse.b));
+reflectedLight.indirectDiffuse *= peak > .95 ? (.95 + (1. - exp(-(peak - .95) / .45)) * .45) / peak : 1.;`;
 /** MeshBasicMaterial은 lightMap을 π로 나눕니다. */
 const LIGHT_MAP_INTENSITY = Math.PI * LIGHT_RANGE;
 const CORDUROY_TILE_METERS = 1.6;
 const CORDUROY_UV_METERS = 3.39;
 /** 걷어낸 가장자리가 흐려지는 폭입니다. */
-const CUT_SOFTNESS = 0.35;
-const HALF_WIDTH = 4;
+const CUT_SOFTNESS = 0.15;
+const FLOOR_TILE_METERS = 2.18;
+/** 러그의 폭에 무늬를 두 번 놓습니다. */
+const RUG_REPEAT = 2;
 /** 벽에 걸린 액자와 조명이 튀어나온 깊이입니다. */
 const WALL_DEPTH = 0.45;
 const FLOOR_SHINE = 0.4;
 const REFLECTION_SIZE = 256;
 const REFLECTION_ORIGIN = new Vector3(0, 1.3, 0.4);
-const CLOTH_COLORS: Record<string, string> = { C01: '#647694', C02: '#efe8dc' };
+/** 액자 위 조명입니다. 폭은 액자를 따르고 이보다 길어지지 않습니다. */
+const LIGHT_BAR = { gap: 0.14, maxWidth: 0.8, ratio: 0.85 } as const;
+const LIGHT_BAR_COLORS = { body: '#34373f', glow: '#fff1d6', mount: '#34373f' } as const;
+const FRAME_COLOR = '#f2eee6';
 const BLANK_COLOR = '#f1eee9';
 const LAMPS = {
   C07: { area: [0.5, 0.5, 1.4], lamp: 'shelf', off: '#837c72', on: '#efdcb8' },
-  C12: { area: [0.5, 0.5, 0.5], lamp: 'stand', off: '#cdc5b9', on: '#ffe6bf' },
+  C12: { area: [0.32, 0.4, 0.32], lamp: 'stand', off: '#cdc5b9', on: '#ffe6bf' },
 } as const;
 
 /**
@@ -82,16 +119,41 @@ const patchMaterial = (material: MeshBasicMaterial, patches: ShaderPatch[]) => {
 };
 
 /**
+ * 구운 빛은 두 번째 UV에 펴 놓았습니다.
+ */
+const prepareLightMap = (texture: Texture, colorSpace: ColorSpace) => {
+  texture.anisotropy = 4;
+  texture.channel = 1;
+  texture.colorSpace = colorSpace;
+  texture.flipY = false;
+  texture.needsUpdate = true;
+};
+
+/**
+ * 안에 든 메시를 모두 모읍니다. 순회하는 동안 재질을 바꾸거나 물체를 더해도 되게 먼저 모읍니다.
+ */
+const collectMeshes = (root: Object3D) => {
+  const meshes: Mesh<BufferGeometry, MeshBasicMaterial>[] = [];
+  root.traverse(object => {
+    if (object instanceof Mesh) meshes.push(object);
+  });
+
+  return meshes;
+};
+
+/**
  * 블렌더에서 구운 빛으로 방을 조립합니다. 실행 중에 계산하는 조명이 없어, 조명을 몇 개 구웠든 비용이 같습니다.
  */
 export const createCommercialRoom = (
   source: Group,
   textures: Texture[],
-  screenTexture: Texture,
+  /** 걸 작품의 비율입니다. 모자라는 자리에는 빈 액자를 겁니다. */
+  aspects: readonly number[] = [],
 ) => {
-  const [lightRoom, lightProps, lightFrames, lampRoom, lampProps, corduroy, tile] = textures;
+  const [lightRoom, lightProps, lightFrames, lampRoom, lampProps, corduroy, tile, rug] = textures;
+  const frames = COMMERCIAL_SLOTS.map((slot, index) => resolveFrame(slot, aspects[index]));
   const lightMaps = { frames: lightFrames, props: lightProps, room: lightRoom };
-  const lampMaps = { frames: null, props: lampProps, room: lampRoom };
+  const lampMaps = { frames: null, props: { value: lampProps }, room: { value: lampRoom } };
   const group = source.clone(true);
   const materials: MeshBasicMaterial[] = [];
   const cube = new WebGLCubeRenderTarget(REFLECTION_SIZE, {
@@ -101,6 +163,8 @@ export const createCommercialRoom = (
   const uniforms = {
     /** 작품에 방의 빛을 얼마나 입힐지입니다. 가까이 보면 0이 되어 원래 색으로 보입니다. */
     artLight: { value: 0 },
+    /** 장식이 얼마나 나타났는지입니다. 늦게 도착해 갑자기 튀어나오지 않게 합니다. */
+    appear: { value: 0 },
     /** 카메라에서 이 거리까지는 방을 뺀 나머지를 그리지 않습니다. */
     cut: { value: 0 },
     background: { value: new Color(COMMERCIAL_BACKGROUND).convertLinearToSRGB() },
@@ -110,25 +174,17 @@ export const createCommercialRoom = (
     shine: { value: FLOOR_SHINE },
   };
 
-  [lightRoom, lightProps, lightFrames, lampRoom, lampProps].forEach(texture => {
-    texture.channel = 1;
-    texture.anisotropy = 4;
-    texture.flipY = false;
-    texture.colorSpace = SRGBColorSpace;
-  });
-  [lampRoom, lampProps].forEach(texture => {
-    texture.colorSpace = NoColorSpace;
-  });
-  [corduroy, tile].forEach(texture => {
+  [lightRoom, lightProps, lightFrames].forEach(map => prepareLightMap(map, SRGBColorSpace));
+  [lampRoom, lampProps].forEach(map => prepareLightMap(map, NoColorSpace));
+  [corduroy, tile, rug].forEach(texture => {
     texture.anisotropy = 8;
     texture.colorSpace = NoColorSpace;
     texture.flipY = false;
     texture.wrapS = RepeatWrapping;
     texture.wrapT = RepeatWrapping;
   });
-  screenTexture.flipY = false;
-  screenTexture.needsUpdate = true;
   corduroy.repeat.setScalar(CORDUROY_UV_METERS / CORDUROY_TILE_METERS);
+  rug.repeat.setScalar(RUG_REPEAT);
   textures.forEach(texture => {
     texture.needsUpdate = true;
   });
@@ -145,7 +201,12 @@ export const createCommercialRoom = (
           '#include <common>\nvarying vec3 vRoom;',
         ),
         '#include <project_vertex>',
-        '#include <project_vertex>\nvRoom = (modelMatrix * vec4(transformed, 1.)).xyz;',
+        `#include <project_vertex>
+        vec4 roomPosition = vec4(transformed, 1.);
+        #ifdef USE_INSTANCING
+          roomPosition = instanceMatrix * roomPosition;
+        #endif
+        vRoom = (modelMatrix * roomPosition).xyz;`,
       );
       shader.fragmentShader = replaceChunk(
         replaceChunk(
@@ -179,6 +240,24 @@ export const createCommercialRoom = (
     },
   };
 
+  /** 장식을 점점이 나타나게 합니다. */
+  const appear: ShaderPatch = {
+    key: 'appear',
+    patch: shader => {
+      shader.uniforms.uAppear = uniforms.appear;
+      shader.fragmentShader = replaceChunk(
+        replaceChunk(
+          shader.fragmentShader,
+          '#include <common>',
+          '#include <common>\nuniform float uAppear;',
+        ),
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        if (uAppear * 1.02 < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;`,
+      );
+    },
+  };
+
   /**
    * 카메라가 옆벽 밖으로 나가면 벽은 뒷면이라 사라지는데, 걸린 액자는 남아 허공에 뜹니다. 함께 걷어냅니다.
    */
@@ -189,8 +268,10 @@ export const createCommercialRoom = (
         shader.fragmentShader,
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
-        float outside = smoothstep(${(HALF_WIDTH - 0.5).toFixed(2)}, ${HALF_WIDTH.toFixed(2)}, abs(cameraPosition.x));
-        bool isOnPassedWall = vRoom.x * sign(cameraPosition.x) > ${(HALF_WIDTH - WALL_DEPTH).toFixed(2)};
+        bool isRight = cameraPosition.x > 0.;
+        float wallX = isRight ? ${COMMERCIAL_BOUNDS.right.toFixed(2)} : ${COMMERCIAL_BOUNDS.left.toFixed(2)};
+        float outside = smoothstep(abs(wallX) - .5, abs(wallX), abs(cameraPosition.x));
+        bool isOnPassedWall = abs(vRoom.x - wallX) < ${WALL_DEPTH.toFixed(2)};
         if (isOnPassedWall && outside > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;`,
       );
     },
@@ -199,10 +280,10 @@ export const createCommercialRoom = (
   /**
    * 켜고 끄는 조명의 빛입니다. R은 스탠드, G는 선반이고, 어두운 쪽의 단계를 지키려고 제곱근으로 저장했습니다.
    */
-  const createLampPatch = (lampMap: Texture): ShaderPatch => ({
+  const createLampPatch = (lampMap: { value: Texture }): ShaderPatch => ({
     key: 'lamp',
     patch: shader => {
-      Object.assign(shader.uniforms, { uLamp: { value: lampMap }, uLamps: uniforms.lamps });
+      Object.assign(shader.uniforms, { uLamp: lampMap, uLamps: uniforms.lamps });
       shader.fragmentShader = replaceChunk(
         replaceChunk(
           shader.fragmentShader,
@@ -212,13 +293,43 @@ export const createCommercialRoom = (
         '#include <aomap_fragment>',
         `#include <aomap_fragment>
         vec2 lampTexel = texture2D(uLamp, vLightMapUv).rg;
-        lampTexel *= lampTexel * 2.2;
-        reflectedLight.indirectDiffuse += lampTexel.r * uLamps.x * vec3(1., .76, .47) + lampTexel.g * uLamps.y * vec3(1., .82, .54);
-        float peak = max(reflectedLight.indirectDiffuse.r, max(reflectedLight.indirectDiffuse.g, reflectedLight.indirectDiffuse.b));
-        reflectedLight.indirectDiffuse *= peak > .95 ? (.95 + (1. - exp(-(peak - .95) / .45)) * .45) / peak : 1.;`,
+        lampTexel *= lampTexel * ${LAMP_RANGE};
+        ${ADD_LAMPS}`,
       );
     },
   });
+
+  /**
+   * 탁자 위 피규어의 빛입니다. 빛 텍스처에서는 몇 칸밖에 차지하지 못할 만큼 작아, 점마다 빛을 담았습니다.
+   * `color`는 켜고 끌 수 없는 빛, `uv1`은 스탠드와 선반의 빛입니다.
+   */
+  const figure: ShaderPatch = {
+    key: 'figure',
+    patch: shader => {
+      shader.uniforms.uLamps = uniforms.lamps;
+      shader.vertexShader = replaceChunk(
+        replaceChunk(
+          shader.vertexShader,
+          '#include <common>',
+          '#include <common>\nattribute vec3 color; attribute vec2 uv1; varying vec3 vFigureLight; varying vec2 vFigureLamp;',
+        ),
+        '#include <project_vertex>',
+        '#include <project_vertex>\nvFigureLight = color; vFigureLamp = uv1;',
+      );
+      shader.fragmentShader = replaceChunk(
+        replaceChunk(
+          shader.fragmentShader,
+          '#include <common>',
+          '#include <common>\nvarying vec3 vFigureLight; varying vec2 vFigureLamp; uniform vec2 uLamps;',
+        ),
+        '#include <aomap_fragment>',
+        `#include <aomap_fragment>
+        vec2 lampTexel = vFigureLamp * ${LAMP_RANGE};
+        reflectedLight.indirectDiffuse = vFigureLight * ${LIGHT_RANGE};
+        ${ADD_LAMPS}`,
+      );
+    },
+  };
 
   /** 무늬의 명암만 색에 곱합니다. 색은 재질의 색을 씁니다. */
   const cloth: ShaderPatch = {
@@ -248,7 +359,7 @@ export const createCommercialRoom = (
             '#include <common>\nuniform samplerCube uCube; uniform float uShine;',
           ),
           '#include <map_fragment>',
-          'float detail = texture2D(map, vRoom.xz * .5).r; diffuseColor.rgb *= detail * 1.2;',
+          `float detail = texture2D(map, vRoom.xz / ${FLOOR_TILE_METERS.toFixed(2)}).r; diffuseColor.rgb *= detail * 1.2;`,
         ),
         '#include <envmap_fragment>',
         `vec3 eye = normalize(vRoom - cameraPosition);
@@ -256,7 +367,7 @@ export const createCommercialRoom = (
         float polish = smoothstep(.79, .83, detail) * (.9 + (detail - .833) * 1.2);
         float lit = clamp(dot(reflectedLight.indirectDiffuse, vec3(1.1)) + .12, 0., 1.);
         vec3 bounce = reflect(eye, vec3(0., 1., 0.));
-        vec3 far = max((vec3(4., 4.2, 6.) - vRoom) / bounce, (vec3(-4., 0., -3.25) - vRoom) / bounce);
+        vec3 far = max((vec3(${COMMERCIAL_BOUNDS.right.toFixed(2)}, ${COMMERCIAL_BOUNDS.height.toFixed(2)}, 6.) - vRoom) / bounce, (vec3(${COMMERCIAL_BOUNDS.left.toFixed(2)}, 0., ${COMMERCIAL_BOUNDS.back.toFixed(2)}) - vRoom) / bounce);
         vec3 hit = vRoom + bounce * min(far.x, min(far.y, far.z)) - vec3(${REFLECTION_ORIGIN.toArray()
           .map(value => value.toFixed(2))
           .join(', ')});
@@ -285,6 +396,34 @@ export const createCommercialRoom = (
     },
   });
 
+  /** 액자 둘레로 퍼지는 그림자입니다. */
+  const shadow: ShaderPatch = {
+    key: 'shadow',
+    patch: shader => {
+      shader.vertexShader = replaceChunk(
+        replaceChunk(
+          shader.vertexShader,
+          '#include <common>',
+          '#include <common>\nattribute vec4 shadow; varying vec4 vShadow;',
+        ),
+        '#include <project_vertex>',
+        '#include <project_vertex>\nvShadow = shadow;',
+      );
+      shader.fragmentShader = replaceChunk(
+        replaceChunk(
+          shader.fragmentShader,
+          '#include <common>',
+          '#include <common>\nvarying vec4 vShadow;',
+        ),
+        '#include <map_fragment>',
+        `float spread = min(${FRAME_SHADOW_SPREAD.toFixed(2)}, min(vShadow.z, vShadow.w) * .4);
+        float away = length(max(abs(vShadow.xy) - vShadow.zw + spread * .5, 0.));
+        float shade = 1. - smoothstep(0., spread * 1.4, away);
+        diffuseColor.a *= shade * shade * .42;`,
+      );
+    },
+  };
+
   /**
    * 빛을 구워 둔 재질을 만듭니다.
    */
@@ -310,10 +449,20 @@ export const createCommercialRoom = (
   };
 
   /**
+   * 점에 담긴 색으로 칠한, 빛을 구워 둔 재질을 만듭니다. 색이 달라도 한 번에 그립니다.
+   */
+  const createPaintedMaterial = (layer: keyof typeof lightMaps, patches: ShaderPatch[] = []) => {
+    const material = createLitMaterial('#ffffff', layer, null, patches);
+    material.vertexColors = true;
+
+    return material;
+  };
+
+  /**
    * 빛을 받지 않고 제 색을 내는 재질을 만듭니다.
    */
-  const createGlowMaterial = (map: Texture | null = null) => {
-    const material = patchMaterial(new MeshBasicMaterial({ map }), [fade]);
+  const createGlowMaterial = (map: Texture | null = null, patches: ShaderPatch[] = []) => {
+    const material = patchMaterial(new MeshBasicMaterial({ map }), [fade, ...patches]);
     materials.push(material);
 
     return material;
@@ -326,6 +475,10 @@ export const createCommercialRoom = (
   materials.push(blankMaterial);
 
   const arts = new Map<string, Mesh>();
+  /** 자리마다 놓을 조명의 틀입니다. */
+  const lightBarParts = new Map<string, Mesh<BufferGeometry, MeshBasicMaterial>>();
+  const geometries: BufferGeometry[] = [];
+  const lightBars: InstancedMesh[] = [];
   /** 바닥 반사를 찍을 때 숨기는 것입니다. */
   const unreflected: Object3D[] = [];
   const occluders: Object3D[] = [];
@@ -338,20 +491,18 @@ export const createCommercialRoom = (
   }[] = [];
 
   group.updateMatrixWorld(true);
-  const meshes: Mesh<BoxGeometry, MeshBasicMaterial>[] = [];
-  group.traverse(object => {
-    if (object instanceof Mesh) meshes.push(object);
-  });
-  meshes.forEach(mesh => {
+  collectMeshes(group).forEach(mesh => {
     const { color, name: materialName } = mesh.material;
     const id = mesh.name.slice(0, 3);
     const lampConfig = LAMPS[id as keyof typeof LAMPS];
 
-    if (mesh.name.startsWith('C05_screen')) mesh.material = createGlowMaterial(screenTexture);
-    else if (mesh.name.startsWith('art_')) {
-      arts.set(mesh.name.slice('art_'.length), mesh);
-      mesh.material = blankMaterial;
-    } else if (materialName === 'glow' && lampConfig) {
+    if (mesh.name.startsWith('light__')) {
+      lightBarParts.set(mesh.name.slice('light__'.length), mesh);
+      mesh.removeFromParent();
+      return;
+    }
+
+    if (materialName.endsWith('glow') && lampConfig) {
       mesh.material = createGlowMaterial();
       // 손가락으로 누르기 쉽게 실제보다 큰 자리를 둡니다.
       const area = new Mesh(
@@ -372,38 +523,182 @@ export const createCommercialRoom = (
       });
     } else if (mesh.name.startsWith('room__floor'))
       mesh.material = createLitMaterial(color, 'room', tile, [floor]);
-    else if (CLOTH_COLORS[id])
-      mesh.material = createLitMaterial(CLOTH_COLORS[id], 'props', corduroy, [cloth, cutaway]);
-    else {
-      const layer = /^(room|part)/.test(mesh.name)
-        ? 'room'
-        : mesh.name.startsWith('frm')
-          ? 'frames'
-          : 'props';
-      // 방은 넓게 그려지고 앞을 가리지 않아, 픽셀마다 버릴지 묻지 않습니다.
+    else if (mesh.name.endsWith('__cloth'))
       mesh.material = createLitMaterial(
         color,
-        layer,
-        null,
-        mesh.name.startsWith('room') ? [] : layer === 'frames' ? [wallside, cutaway] : [cutaway],
+        'props',
+        mesh.name.startsWith('rug') ? rug : corduroy,
+        [cloth, cutaway],
       );
-      if (mesh.name.startsWith('part')) occluders.push(mesh);
+    else {
+      const isRoom = mesh.name.startsWith('room');
+      const isPartition = mesh.name.startsWith('part');
+      mesh.material = createPaintedMaterial(
+        isRoom || isPartition ? 'room' : 'props',
+        // 방은 넓게 그려지고 앞을 가리지 않아, 픽셀마다 버릴지 묻지 않습니다.
+        isRoom ? [] : [cutaway],
+      );
+      if (isPartition) occluders.push(mesh);
     }
 
-    if (mesh.name.startsWith('room__floor') || !/^(room|art|frm)/.test(mesh.name))
+    if (mesh.name.startsWith('room__floor') || !mesh.name.startsWith('room'))
       unreflected.push(mesh);
   });
 
-  const missingSlot = COMMERCIAL_SLOTS.find(({ id }) => !arts.has(id));
-  if (missingSlot) throw new Error(`모델에 액자 ${missingSlot.id}이(가) 없습니다.`);
+  /** 작품의 비율에 맞춘 액자를 걸고, 위에 조명을 답니다. */
+  const addFrames = () => {
+    const frameMaterial = createPaintedMaterial('frames', [wallside, cutaway]);
+    frameMaterial.color.set(FRAME_COLOR);
+    const shadowMaterial = patchMaterial(
+      new MeshBasicMaterial({ color: '#000000', depthWrite: false, transparent: true }),
+      [fade, shadow, wallside, cutaway],
+    );
+    materials.push(shadowMaterial);
+
+    const frameMesh = new Mesh(createFramesGeometry(frames), frameMaterial);
+    const shadowMesh = new Mesh(createFrameShadowGeometry(frames), shadowMaterial);
+    frameMesh.name = 'frames';
+    shadowMesh.name = 'frame_shadows';
+    group.add(frameMesh, shadowMesh);
+    geometries.push(frameMesh.geometry, shadowMesh.geometry);
+
+    COMMERCIAL_SLOTS.forEach(({ id }, index) => {
+      const art = new Mesh(createArtGeometry(frames[index], index), blankMaterial);
+      art.name = `art_${id}`;
+      arts.set(id, art);
+      group.add(art);
+      geometries.push(art.geometry);
+    });
+
+    const lit = COMMERCIAL_SLOTS.flatMap((slot, index) =>
+      slot.style.hasLight ? [{ frame: frames[index], slot }] : [],
+    );
+    (Object.keys(LIGHT_BAR_COLORS) as (keyof typeof LIGHT_BAR_COLORS)[]).forEach(part => {
+      const source = lightBarParts.get(part);
+      if (!source) throw new Error(`모델에 조명 light__${part}이(가) 없습니다.`);
+
+      const material = patchMaterial(
+        new MeshBasicMaterial({
+          color: LIGHT_BAR_COLORS[part],
+          // 금속에 비치는 것은 바닥에 비치는 것과 같은, 한 번 찍어 둔 방입니다.
+          ...(part === 'glow'
+            ? {}
+            : { combine: AddOperation, envMap: cube.texture, reflectivity: 0.32 }),
+        }),
+        [fade, wallside, cutaway],
+      );
+      const bars = new InstancedMesh(source.geometry, material, lit.length);
+      lit.forEach(({ frame, slot }, index) => {
+        const width = Math.min(LIGHT_BAR.maxWidth, frame.width * LIGHT_BAR.ratio);
+        bars.setMatrixAt(
+          index,
+          createSlotMatrix(slot)
+            .multiply(
+              new Matrix4().makeTranslation(0, frame.offsetY + frame.height / 2 + LIGHT_BAR.gap, 0),
+            )
+            .multiply(
+              new Matrix4().makeScale(part === 'mount' ? 1 : width / LIGHT_BAR.maxWidth, 1, 1),
+            )
+            .multiply(source.matrix),
+        );
+      });
+      bars.name = `light_bars_${part}`;
+      materials.push(material);
+      lightBars.push(bars);
+      group.add(bars);
+      // 찍고 있는 텍스처를 읽는 재질이라 함께 그릴 수 없습니다.
+      unreflected.push(bars);
+    });
+    group.updateMatrixWorld(true);
+  };
+  addFrames();
 
   const artMaterials = new Map<string, MeshBasicMaterial>();
+
+  const state: { figure: Mesh | null; hasDecor: boolean } = { figure: null, hasDecor: false };
+
+  /** 피규어를 누를 자리입니다. 실제 모양은 가늘어 손가락으로 누르기 어렵습니다. */
+  const createFigureArea = () => {
+    const { height, position, width } = COMMERCIAL_FIGURE;
+    const [x, y, z] = position;
+    const material = new MeshBasicMaterial({ visible: false });
+    const area = new Mesh(new BoxGeometry(width, height, width), material);
+    area.position.set(x, y + height / 2, z);
+    materials.push(material);
+
+    return area;
+  };
+
+  /** 가구와 장식이 받는 빛을 바꿉니다. */
+  const setPropsLight = (light: Texture, lamp: Texture) => {
+    materials.forEach(material => {
+      if (material.lightMap === lightMaps.props) material.lightMap = light;
+    });
+    // 쓰지 않게 된 빛은 GPU에서 내립니다. 다시 쓰면 three가 다시 올립니다.
+    lightMaps.props.dispose();
+    lampMaps.props.value.dispose();
+    lightMaps.props = light;
+    lampMaps.props.value = lamp;
+  };
 
   return {
     group,
     occluders,
+    state,
     switches,
     uniforms,
+
+    /**
+     * 장식을 방에 놓습니다. 돌려받은 함수를 부르면 치웁니다.
+     * 장식이 없을 때의 빛과 있을 때의 빛을 따로 구워, 장식과 함께 바꿉니다.
+     * 한 벌로 구우면 장식이 오기 전에 탁자에 물건 모양의 검은 자국이 남습니다.
+     */
+    addDecor: (
+      decorSource: Group,
+      [figureColor, lightDecor, lampDecor]: Texture[],
+      screenTexture: Texture,
+    ) => {
+      const decor = decorSource.clone(true);
+
+      [figureColor, screenTexture].forEach(texture => {
+        texture.anisotropy = 8;
+        texture.colorSpace = SRGBColorSpace;
+        texture.flipY = false;
+        texture.needsUpdate = true;
+      });
+      prepareLightMap(lightDecor, SRGBColorSpace);
+      prepareLightMap(lampDecor, NoColorSpace);
+      setPropsLight(lightDecor, lampDecor);
+      collectMeshes(decor).forEach(mesh => {
+        if (mesh.name.startsWith('C05_screen'))
+          mesh.material = createGlowMaterial(screenTexture, [appear, cutaway]);
+        else if (mesh.name === 'C13_figure') {
+          mesh.material = patchMaterial(new MeshBasicMaterial({ map: figureColor }), [
+            fade,
+            figure,
+            appear,
+            cutaway,
+          ]);
+          materials.push(mesh.material);
+          state.figure = createFigureArea();
+          decor.add(state.figure);
+        } else mesh.material = createPaintedMaterial('props', [appear, cutaway]);
+      });
+      group.add(decor);
+      decor.updateMatrixWorld(true);
+      unreflected.push(decor);
+      state.hasDecor = true;
+
+      return () => {
+        group.remove(decor);
+        unreflected.splice(unreflected.indexOf(decor), 1);
+        setPropsLight(lightProps, lampProps);
+        state.figure?.geometry.dispose();
+        state.figure = null;
+        state.hasDecor = false;
+        uniforms.appear.value = 0;
+      };
+    },
 
     /**
      * 바닥에 비칠 방을 찍습니다. 가구는 벽까지의 거리로 되비추면 위치가 어긋나 빼고,
@@ -431,8 +726,12 @@ export const createCommercialRoom = (
       materials.forEach(material => material.dispose());
       artMaterials.forEach(material => material.dispose());
       switches.forEach(({ area }) => area.geometry.dispose());
+      geometries.forEach(geometry => geometry.dispose());
+      lightBars.forEach(bars => bars.dispose());
       cube.dispose();
     },
+
+    frames,
 
     getArt: (slotId: string) => arts.get(slotId),
 

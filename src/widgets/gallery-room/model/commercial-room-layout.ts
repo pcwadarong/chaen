@@ -1,76 +1,109 @@
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 
-export type CommercialSlot = {
-  /** 그림 앞에 비어 있는 거리입니다. 카메라가 이보다 물러나면 그 사이에 있는 것을 걷어냅니다. */
-  clearance?: number;
-  height: number;
-  /** GLB 안의 그림 메시 이름(`art_<id>`)과 짝입니다. */
-  id: string;
-  position: readonly [number, number, number];
-  rotationY: number;
+type FrameStyle = {
+  /** 큰 그림은 위쪽 선을 맞춰 걸고, 판대의 작은 그림은 가운데를 맞춥니다. */
+  align: 'center' | 'top';
+  depth: number;
+  hasLight: boolean;
+  mat: number;
+  /** 액자 틀의 폭입니다. */
   width: number;
 };
 
+export type CommercialSlot = {
+  /** 그림 앞에 비어 있는 거리입니다. 카메라가 이보다 물러나면 그 사이에 있는 것을 걷어냅니다. */
+  clearance: number;
+  id: string;
+  /** 자리의 한가운데입니다. 벽에 닿는 면에 있습니다. */
+  position: readonly [number, number, number];
+  rotationY: number;
+  /** 액자의 긴 변입니다. 짧은 변은 작품의 비율을 따릅니다. */
+  size: number;
+  style: FrameStyle;
+};
+
 export type CommercialWork = { item: GalleryRoomItem; slot: CommercialSlot };
+export type CommercialFrame = ReturnType<typeof resolveFrame>;
+
+/** 벽의 안쪽 면입니다. 앞쪽은 어둠 속으로 이어집니다. */
+export const COMMERCIAL_BOUNDS = { back: -2.35, height: 4.2, left: -3.84, right: 3.69 } as const;
 
 const FACING_RIGHT = Math.PI / 2;
 const FACING_LEFT = -Math.PI / 2;
-/** 파티션과 벽 사이입니다. 벽에 걸린 액자와 조명이 나온 만큼 뺀 값입니다. */
+/** 파티션과 오른쪽 벽 사이입니다. 벽에 걸린 액자와 조명이 나온 만큼 뺀 값입니다. */
 const AISLE_CLEARANCE = 1.4;
 const ROOM_CLEARANCE = 4.8;
-/** 뒷벽 앞에는 탁자가 있습니다. 세로 화면에서 태블릿이 그림 아래를 가립니다. */
-const BACK_CLEARANCE = 0.8;
+/** 뒷벽 앞의 탁자와 태블릿이 그림 아래를 가리지 않게 걷어냅니다. */
+const BACK_CLEARANCE = 0.45;
+const WALL: FrameStyle = { align: 'top', depth: 0.045, hasLight: true, mat: 0.03, width: 0.03 };
+const BOARD: FrameStyle = {
+  align: 'center',
+  depth: 0.045,
+  hasLight: false,
+  mat: 0.012,
+  width: 0.016,
+};
+/** 작품이 없는 자리에 걸어 둘 빈 액자의 비율입니다. */
+const EMPTY_ASPECT = 0.8;
 
 /**
- * 액자 자리입니다. 빛을 이 자리에 맞춰 구웠으므로 모델 파일과 함께 바꿔야 합니다.
+ * 액자 자리입니다. 방 배치 도구에서 정한 값이고, 빛을 이 자리에 맞춰 구웠으므로 모델 파일과 함께 바꿔야 합니다.
  * 순서가 작품을 거는 순서입니다.
  */
 // prettier-ignore
 export const COMMERCIAL_SLOTS: readonly CommercialSlot[] = [
-  { id: 'back1', position: [-3.31, 1.5, -3.25], rotationY: 0, width: 0.78, height: 0.92, clearance: BACK_CLEARANCE },
-  { id: 'back2', position: [-2.22, 1.5, -3.25], rotationY: 0, width: 0.96, height: 0.76, clearance: BACK_CLEARANCE },
-  { id: 'back3', position: [-1.09, 1.5, -3.25], rotationY: 0, width: 0.86, height: 0.92, clearance: BACK_CLEARANCE },
-  { id: 'back4', position: [-0.09, 1.5, -3.25], rotationY: 0, width: 0.7, height: 0.88, clearance: BACK_CLEARANCE },
-  { id: 'back5', position: [0.93, 1.5, -3.25], rotationY: 0, width: 0.9, height: 0.76, clearance: BACK_CLEARANCE },
-  { id: 'right1', position: [4, 1.5, -1.75], rotationY: FACING_LEFT, width: 0.9, height: 1, clearance: AISLE_CLEARANCE },
-  { id: 'right2', position: [4, 1.5, -0.3], rotationY: FACING_LEFT, width: 1.15, height: 0.9, clearance: AISLE_CLEARANCE },
-  { id: 'right3', position: [4, 1.5, 1.2], rotationY: FACING_LEFT, width: 0.9, height: 1, clearance: AISLE_CLEARANCE },
-  { id: 'left1', position: [-4, 1.5, -1.15], rotationY: FACING_RIGHT, width: 1.15, height: 0.92, clearance: ROOM_CLEARANCE },
-  { id: 'left2', position: [-4, 1.5, 0.95], rotationY: FACING_RIGHT, width: 0.92, height: 1, clearance: ROOM_CLEARANCE },
-  { id: 'partL1', position: [1.66, 1.5, -0.75], rotationY: FACING_LEFT, width: 0.82, height: 1, clearance: ROOM_CLEARANCE },
-  { id: 'partL2', position: [1.66, 1.5, 0.55], rotationY: FACING_LEFT, width: 0.95, height: 0.95, clearance: ROOM_CLEARANCE },
-  { id: 'partR1', position: [1.84, 1.5, 0.55], rotationY: FACING_RIGHT, width: 0.95, height: 0.95, clearance: AISLE_CLEARANCE },
-  { id: 'partR2', position: [1.84, 1.5, -0.75], rotationY: FACING_RIGHT, width: 0.82, height: 1, clearance: AISLE_CLEARANCE },
-  { id: 'grid1', position: [2.31, 1.7, -3.23], rotationY: 0, width: 0.24, height: 0.31, clearance: BACK_CLEARANCE },
-  { id: 'grid2', position: [2.63, 1.7, -3.23], rotationY: 0, width: 0.24, height: 0.31, clearance: BACK_CLEARANCE },
-  { id: 'grid3', position: [2.95, 1.7, -3.23], rotationY: 0, width: 0.24, height: 0.31, clearance: BACK_CLEARANCE },
-  { id: 'grid4', position: [3.27, 1.7, -3.23], rotationY: 0, width: 0.24, height: 0.31, clearance: BACK_CLEARANCE },
-  { id: 'grid5', position: [3.59, 1.7, -3.23], rotationY: 0, width: 0.24, height: 0.31, clearance: BACK_CLEARANCE },
-  { id: 'grid6', position: [2.31, 1.27, -3.23], rotationY: 0, width: 0.24, height: 0.31, clearance: BACK_CLEARANCE },
-  { id: 'grid7', position: [2.63, 1.27, -3.23], rotationY: 0, width: 0.24, height: 0.31, clearance: BACK_CLEARANCE },
-  { id: 'grid8', position: [2.95, 1.27, -3.23], rotationY: 0, width: 0.24, height: 0.31, clearance: BACK_CLEARANCE },
-  { id: 'grid9', position: [3.27, 1.27, -3.23], rotationY: 0, width: 0.24, height: 0.31, clearance: BACK_CLEARANCE },
-  { id: 'grid10', position: [3.59, 1.27, -3.23], rotationY: 0, width: 0.24, height: 0.31, clearance: BACK_CLEARANCE },
+  { id: 'back1', style: WALL, size: 0.96, position: [-2.965, 1.5, -2.35], rotationY: 0, clearance: BACK_CLEARANCE },
+  { id: 'back2', style: WALL, size: 0.96, position: [-1.695, 1.5, -2.35], rotationY: 0, clearance: BACK_CLEARANCE },
+  { id: 'back3', style: WALL, size: 0.96, position: [-0.425, 1.5, -2.35], rotationY: 0, clearance: BACK_CLEARANCE },
+  { id: 'back4', style: WALL, size: 0.96, position: [0.845, 1.5, -2.35], rotationY: 0, clearance: BACK_CLEARANCE },
+  { id: 'right1', style: WALL, size: 0.96, position: [3.69, 1.5, -1.5], rotationY: FACING_LEFT, clearance: AISLE_CLEARANCE },
+  { id: 'right2', style: WALL, size: 0.96, position: [3.69, 1.5, -0.25], rotationY: FACING_LEFT, clearance: AISLE_CLEARANCE },
+  { id: 'right3', style: WALL, size: 0.96, position: [3.69, 1.5, 1], rotationY: FACING_LEFT, clearance: AISLE_CLEARANCE },
+  { id: 'left1', style: WALL, size: 0.96, position: [-3.84, 1.5, 0.15], rotationY: FACING_RIGHT, clearance: ROOM_CLEARANCE },
+  { id: 'left2', style: WALL, size: 0.96, position: [-3.84, 1.5, -1.2], rotationY: FACING_RIGHT, clearance: ROOM_CLEARANCE },
+  { id: 'partL1', style: WALL, size: 0.94, position: [1.51, 1.5, -0.62], rotationY: FACING_LEFT, clearance: ROOM_CLEARANCE },
+  { id: 'partL2', style: WALL, size: 0.94, position: [1.51, 1.5, 0.52], rotationY: FACING_LEFT, clearance: ROOM_CLEARANCE },
+  { id: 'partR1', style: WALL, size: 0.94, position: [1.69, 1.5, 0.52], rotationY: FACING_RIGHT, clearance: AISLE_CLEARANCE },
+  { id: 'partR2', style: WALL, size: 0.94, position: [1.69, 1.5, -0.62], rotationY: FACING_RIGHT, clearance: AISLE_CLEARANCE },
+  { id: 'grid1', style: BOARD, size: 0.28, position: [2.17, 1.72, -2.33], rotationY: 0, clearance: BACK_CLEARANCE },
+  { id: 'grid2', style: BOARD, size: 0.28, position: [2.53, 1.72, -2.33], rotationY: 0, clearance: BACK_CLEARANCE },
+  { id: 'grid3', style: BOARD, size: 0.28, position: [2.89, 1.72, -2.33], rotationY: 0, clearance: BACK_CLEARANCE },
+  { id: 'grid4', style: BOARD, size: 0.28, position: [3.25, 1.72, -2.33], rotationY: 0, clearance: BACK_CLEARANCE },
+  { id: 'grid5', style: BOARD, size: 0.28, position: [2.17, 1.3, -2.33], rotationY: 0, clearance: BACK_CLEARANCE },
+  { id: 'grid6', style: BOARD, size: 0.28, position: [2.53, 1.3, -2.33], rotationY: 0, clearance: BACK_CLEARANCE },
+  { id: 'grid7', style: BOARD, size: 0.28, position: [2.89, 1.3, -2.33], rotationY: 0, clearance: BACK_CLEARANCE },
+  { id: 'grid8', style: BOARD, size: 0.28, position: [3.25, 1.3, -2.33], rotationY: 0, clearance: BACK_CLEARANCE },
 ];
 
 export const COMMERCIAL_CAMERA = {
   far: 80,
   fov: 30,
-  home: [0, 0.95, -0.1],
+  home: [-0.175, 0.95, 0.35],
   /** 더 돌리면 카메라가 옆벽 밖으로 나가 방의 뒤편이 보입니다. */
   maxYaw: Math.PI / 6,
   maxZoom: 2.6,
   minZoom: 0.72,
   near: 0.1,
-  pitch: (25 * Math.PI) / 180,
+  pitch: (27 * Math.PI) / 180,
 } as const;
 
-const PAN_LIMIT = { maxX: 2.6, maxZ: 2.6, minX: -2.6, minZ: -2.2 } as const;
-const ROOM_HALF_WIDTH = 4.25;
+/** 작은 탁자 위 피규어입니다. 서 있는 바닥의 가운데, 바라보는 방향, 키입니다. */
+export const COMMERCIAL_FIGURE = {
+  height: 0.4,
+  pitch: (9 * Math.PI) / 180,
+  position: [-1.562, 0.5285, 0.382],
+  rotationY: (14 * Math.PI) / 180,
+  width: 0.2,
+} as const;
+
+const PAN_LIMIT = { maxX: 2.3, maxZ: 2.6, minX: -2.45, minZ: -1.3 } as const;
+const ROOM_HALF_WIDTH = 3.875;
 const ROOM_HALF_HEIGHT = 2.95;
 /** 작은 액자에는 더 다가가도록 여백을 액자 크기에 맞춥니다. */
 const FOCUS_MARGIN = { x: 0.12, y: 0.3 } as const;
-const MAT_RATIO = 0.06;
+/** 둘러볼 때 피규어의 옆얼굴까지만 돕니다. 더 돌면 조명이 앞을 가립니다. */
+export const FIGURE_MAX_YAW = (70 * Math.PI) / 180;
+const FIGURE_MARGIN = { x: 0.5, y: 0.34 } as const;
 const MAX_OVERSHOOT = 0.08;
 const TAN_HALF_FOV = Math.tan((COMMERCIAL_CAMERA.fov * Math.PI) / 360);
 
@@ -95,19 +128,56 @@ export const resolveOverviewDistance = (aspect: number, zoom: number) =>
   Math.min(ROOM_HALF_WIDTH / (TAN_HALF_FOV * aspect), ROOM_HALF_HEIGHT / TAN_HALF_FOV) / zoom;
 
 /**
+ * 작품의 비율에 맞춘 액자입니다. 여백의 폭은 어느 쪽이나 같고, 작품을 자르지 않습니다.
+ */
+export const resolveFrame = (
+  { position: [x, y, z], size, style }: CommercialSlot,
+  aspect: number = EMPTY_ASPECT,
+) => {
+  const border = 2 * (style.width + style.mat);
+  const width = Math.min(size, (size - border) * aspect + border);
+  const height = (width - border) / aspect + border;
+  const offsetY = style.align === 'top' ? (size - height) / 2 : 0;
+
+  return {
+    art: { height: height - border, width: width - border },
+    height,
+    offsetY,
+    /** 틀 안쪽의 크기입니다. 여백과 그림이 들어갑니다. */
+    opening: { height: height - 2 * style.width, width: width - 2 * style.width },
+    position: [x, y + offsetY, z] as const,
+    width,
+  };
+};
+
+/**
  * 액자 하나를 정면에서 화면에 꽉 차지 않게 보는 거리입니다.
  */
-export const resolveFocusDistance = ({ height, width }: CommercialSlot, aspect: number) =>
+export const resolveFocusDistance = (
+  { height, width }: Pick<CommercialFrame, 'height' | 'width'>,
+  aspect: number,
+) =>
   Math.max(
     (height * (0.5 + FOCUS_MARGIN.y)) / TAN_HALF_FOV,
     (width * (0.5 + FOCUS_MARGIN.x)) / (TAN_HALF_FOV * aspect),
   );
 
 /**
+ * 피규어를 눈높이에서 보는 거리입니다.
+ */
+export const resolveFigureDistance = (aspect: number) =>
+  Math.max(
+    (COMMERCIAL_FIGURE.height * (0.5 + FIGURE_MARGIN.y)) / TAN_HALF_FOV,
+    (COMMERCIAL_FIGURE.width * (0.5 + FIGURE_MARGIN.x)) / (TAN_HALF_FOV * aspect),
+  );
+
+/**
  * 카메라에서 이 거리까지의 파티션과 액자를 걷어냅니다. 가리는 것이 없으면 0입니다.
  */
-export const resolveCutDistance = ({ clearance }: CommercialSlot, distance: number) =>
-  clearance ? Math.max(0, distance - clearance) : 0;
+export const resolveCutDistance = (
+  { clearance }: Pick<CommercialSlot, 'clearance'>,
+  distance: number,
+) => Math.max(0, distance - clearance);
 
 /**
  * 끌어서 옮긴 시선을 방 안에 붙잡아 둡니다.
@@ -134,16 +204,17 @@ export const moveOnFloor = (
 /**
  * 좌우로 돌린 각도를 허용 범위로 맞춥니다.
  */
-export const clampYaw = (yaw: number) =>
-  clamp(yaw, -COMMERCIAL_CAMERA.maxYaw, COMMERCIAL_CAMERA.maxYaw);
+export const clampYaw = (yaw: number, limit: number = COMMERCIAL_CAMERA.maxYaw) =>
+  clamp(yaw, -limit, limit);
 
 /**
  * 끄는 동안의 각도입니다. 끝을 넘으면 조금만 따라가, 벽에 부딪힌 듯 뚝 멈추지 않습니다.
  */
-export const resistYaw = (yaw: number) => {
-  const excess = yaw - clampYaw(yaw);
+export const resistYaw = (yaw: number, limit: number = COMMERCIAL_CAMERA.maxYaw) => {
+  const inside = clampYaw(yaw, limit);
+  const excess = yaw - inside;
 
-  return clampYaw(yaw) + Math.sign(excess) * MAX_OVERSHOOT * (1 - Math.exp(-Math.abs(excess)));
+  return inside + Math.sign(excess) * MAX_OVERSHOOT * (1 - Math.exp(-Math.abs(excess)));
 };
 
 /**
@@ -151,19 +222,6 @@ export const resistYaw = (yaw: number) => {
  */
 export const clampZoom = (zoom: number) =>
   clamp(zoom, COMMERCIAL_CAMERA.minZoom, COMMERCIAL_CAMERA.maxZoom);
-
-/**
- * 액자 안에서 그림이 차지할 크기입니다. 비율이 다르면 자르지 않고 남는 자리를 여백으로 둡니다.
- */
-export const fitArtwork = (
-  { height, width }: Pick<CommercialSlot, 'height' | 'width'>,
-  aspect: number,
-) => {
-  const mat = Math.min(height, width) * MAT_RATIO;
-  const fittedHeight = Math.min(height - mat * 2, (width - mat * 2) / aspect);
-
-  return { height: fittedHeight, width: fittedHeight * aspect };
-};
 
 /**
  * 이웃한 작품의 번호입니다. 감상 중에는 작품 안에서, 방에서는 전체 시점(-1)과 걸린 작품 사이를 오갑니다.

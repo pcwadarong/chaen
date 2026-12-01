@@ -13,8 +13,11 @@ import {
 import { COMMERCIAL_CAMERA } from '@/widgets/gallery-room/model/commercial-room-layout';
 import {
   COMMERCIAL_BACKGROUND,
+  COMMERCIAL_DECOR_PATH,
+  COMMERCIAL_DECOR_TEXTURE_PATHS,
   COMMERCIAL_MODEL_PATH,
   COMMERCIAL_TEXTURE_PATHS,
+  type CommercialRoom,
   createCommercialRoom,
 } from '@/widgets/gallery-room/model/create-commercial-room';
 import { drawTabletScreen } from '@/widgets/gallery-room/model/room-textures';
@@ -23,6 +26,7 @@ import {
   CommercialRoomRig,
   type CommercialRoomRigProps,
 } from '@/widgets/gallery-room/ui/commercial/commercial-room-rig';
+import { RoomErrorBoundary } from '@/widgets/gallery-room/ui/room-error-boundary';
 
 // 모델을 기다리는 동안 텍스처도 받습니다. 컴포넌트 안에서는 모델을 다 받은 뒤에야 받기 시작합니다.
 useLoader.preload(TextureLoader, COMMERCIAL_TEXTURE_PATHS);
@@ -30,20 +34,41 @@ useLoader.preload(TextureLoader, COMMERCIAL_TEXTURE_PATHS);
 type CommercialRoomCanvasProps = Omit<CommercialRoomRigProps, 'room'> & { onReady: () => void };
 
 /**
+ * 태블릿, 조형물, 책, 피규어입니다. 방과 작품이 다 보인 뒤에 받기 시작하고, 받지 못해도 방은 그대로입니다.
+ */
+const Decor = ({ room }: { room: CommercialRoom }) => {
+  const invalidate = useThree(state => state.invalidate);
+  const { scene: source } = useSceneGltf(COMMERCIAL_DECOR_PATH);
+  const textures = useLoader(TextureLoader, COMMERCIAL_DECOR_TEXTURE_PATHS);
+  const screenTexture = useCanvasTexture(drawTabletScreen, 320, 208);
+
+  useEffect(() => {
+    const removeDecor = room.addDecor(source, textures, screenTexture);
+    invalidate();
+
+    return removeDecor;
+  }, [invalidate, room, screenTexture, source, textures]);
+
+  return null;
+};
+
+/**
  * 구운 방과 걸린 작품입니다.
  */
 const Room = ({ onReady, ...props }: CommercialRoomCanvasProps) => {
   const { activeIndex, works } = props;
+  const aspects = useMemo(() => works.map(({ item }) => item.aspect), [works]);
   const gl = useThree(state => state.gl);
   const scene = useThree(state => state.scene);
   const invalidate = useThree(state => state.invalidate);
   const { scene: source } = useSceneGltf(COMMERCIAL_MODEL_PATH);
   const textures = useLoader(TextureLoader, COMMERCIAL_TEXTURE_PATHS);
-  const screenTexture = useCanvasTexture(drawTabletScreen, 320, 208);
   const room = useMemo(
-    () => createCommercialRoom(source, textures, screenTexture),
-    [screenTexture, source, textures],
+    () => createCommercialRoom(source, textures, aspects),
+    [aspects, source, textures],
   );
+  /** 방을 다시 만들면 새 방에는 아직 작품이 없습니다. */
+  const [hungRoom, setHungRoom] = useState<CommercialRoom | null>(null);
 
   useEffect(() => {
     room.captureReflection(gl, scene);
@@ -68,7 +93,10 @@ const Room = ({ onReady, ...props }: CommercialRoomCanvasProps) => {
 
   useCommercialArtworks({
     focusedIndex: activeIndex,
-    onHung: () => room.captureReflection(gl, scene),
+    onHung: () => {
+      room.captureReflection(gl, scene);
+      setHungRoom(room);
+    },
     room,
     works,
   });
@@ -77,6 +105,13 @@ const Room = ({ onReady, ...props }: CommercialRoomCanvasProps) => {
     <>
       <primitive dispose={null} object={room.group} />
       <CommercialRoomRig {...props} room={room} />
+      {hungRoom === room ? (
+        <RoomErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <Decor room={room} />
+          </Suspense>
+        </RoomErrorBoundary>
+      ) : null}
     </>
   );
 };
