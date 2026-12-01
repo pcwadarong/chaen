@@ -3,8 +3,7 @@ import path from 'node:path';
 
 const CODE_FILE_PATTERN = /\.(cjs|cts|js|jsx|mjs|mts|ts|tsx)$/;
 const PLAYWRIGHT_SPEC_PATTERN = /^tests\/browser\/.+\.spec\.ts$/;
-const VITEST_TEST_FILE_PATTERN =
-  /(^|\/)(middleware\.test\.ts|.+\.test\.(cjs|cts|js|jsx|mjs|mts|ts|tsx))$/;
+const VITEST_TEST_FILE_PATTERN = /\.test\.(cjs|cts|js|jsx|mjs|mts|ts|tsx)$/;
 
 /**
  * Vitest 관련도 계산에 포함할 수 있는 제품 코드 경로인지 확인합니다.
@@ -12,8 +11,7 @@ const VITEST_TEST_FILE_PATTERN =
  * @param filePath staged 파일 상대 경로입니다.
  * @returns Vitest가 직접 해석할 제품 코드면 true를 반환합니다.
  */
-const isVitestRelatedSourceFile = filePath =>
-  filePath.startsWith('src/') || filePath === 'middleware.ts' || filePath === 'middleware.test.ts';
+const isVitestRelatedSourceFile = filePath => filePath.startsWith('src/');
 
 /**
  * 현재 index에 올라간 파일 목록을 반환합니다.
@@ -44,6 +42,8 @@ const findVitestFilesInDirectory = directoryPath => {
       [
         '--files',
         directoryPath,
+        // src 바로 아래 파일(middleware.ts)을 고쳤다고 전체 테스트를 돌리지 않는다.
+        ...(directoryPath === 'src' ? ['--max-depth', '1'] : []),
         '-g',
         '*.test.ts',
         '-g',

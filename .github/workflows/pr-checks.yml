@@ -37,3 +37,7 @@ jobs:
         env:
           # 없으면 robots.txt 프리렌더에서 빌드가 실패한다. 결과물은 배포하지 않으므로 자리표시 값이면 된다.
           NEXT_PUBLIC_SITE_URL: https://example.com
+
+      # 파일 위치가 틀려도 빌드는 경고 없이 성공하므로 결과물을 직접 확인한다.
+      - name: Check middleware build
+        run: pnpm run check:middleware
