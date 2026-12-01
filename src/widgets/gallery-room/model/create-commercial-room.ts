@@ -49,6 +49,9 @@ const CORDUROY_TILE_METERS = 1.6;
 const CORDUROY_UV_METERS = 3.39;
 /** 걷어낸 가장자리가 흐려지는 폭입니다. */
 const CUT_SOFTNESS = 0.35;
+const HALF_WIDTH = 4;
+/** 벽에 걸린 액자와 조명이 튀어나온 깊이입니다. */
+const WALL_DEPTH = 0.45;
 const FLOOR_SHINE = 0.4;
 const REFLECTION_SIZE = 256;
 const REFLECTION_ORIGIN = new Vector3(0, 1.3, 0.4);
@@ -172,6 +175,23 @@ export const createCommercialRoom = (
         '#include <clipping_planes_fragment>',
         `float cutNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
         if (1. / gl_FragCoord.w < uCut - cutNoise * ${CUT_SOFTNESS}) discard;`,
+      );
+    },
+  };
+
+  /**
+   * 카메라가 옆벽 밖으로 나가면 벽은 뒷면이라 사라지는데, 걸린 액자는 남아 허공에 뜹니다. 함께 걷어냅니다.
+   */
+  const wallside: ShaderPatch = {
+    key: 'wallside',
+    patch: shader => {
+      shader.fragmentShader = replaceChunk(
+        shader.fragmentShader,
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        float outside = smoothstep(${(HALF_WIDTH - 0.5).toFixed(2)}, ${HALF_WIDTH.toFixed(2)}, abs(cameraPosition.x));
+        bool isOnPassedWall = vRoom.x * sign(cameraPosition.x) > ${(HALF_WIDTH - WALL_DEPTH).toFixed(2)};
+        if (isOnPassedWall && outside > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;`,
       );
     },
   };
@@ -301,7 +321,7 @@ export const createCommercialRoom = (
 
   const blankMaterial = patchMaterial(
     new MeshBasicMaterial({ color: BLANK_COLOR, lightMap: lightFrames }),
-    [fade, cutaway, createArtPatch(true)],
+    [fade, wallside, cutaway, createArtPatch(true)],
   );
   materials.push(blankMaterial);
 
@@ -365,7 +385,7 @@ export const createCommercialRoom = (
         color,
         layer,
         null,
-        mesh.name.startsWith('room') ? [] : [cutaway],
+        mesh.name.startsWith('room') ? [] : layer === 'frames' ? [wallside, cutaway] : [cutaway],
       );
       if (mesh.name.startsWith('part')) occluders.push(mesh);
     }
@@ -430,6 +450,7 @@ export const createCommercialRoom = (
         artMaterials.get(slotId) ??
         patchMaterial(new MeshBasicMaterial({ lightMap: lightFrames, map: texture }), [
           fade,
+          wallside,
           cutaway,
           createArtPatch(false),
         ]);

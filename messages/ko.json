@@ -337,7 +337,7 @@
     "showRoom": "3D로 보기",
     "empty": "전시 준비 중",
     "roomHint": "액자를 누르거나 끌어서 둘러보세요",
-    "commercialHint": "그림을 눌러 가까이 가 보세요",
+    "commercialHint": "끌어서 둘러보고 그림을 눌러 가까이 가 보세요",
     "openHint": "한 번 더 누르면 크게 볼 수 있어요",
     "emptyFrame": "비어 있는 액자",
     "roomNavigation": "전시 보기",

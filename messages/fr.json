@@ -337,7 +337,7 @@
     "showRoom": "Version 3D",
     "empty": "Exposition en préparation",
     "roomHint": "Choisissez un cadre ou glissez pour regarder",
-    "commercialHint": "Choisissez une image pour vous approcher",
+    "commercialHint": "Glissez pour regarder autour, choisissez une image pour vous approcher",
     "openHint": "Choisissez-la encore pour l’agrandir",
     "emptyFrame": "Cadre vide",
     "roomNavigation": "Affichage de l’exposition",

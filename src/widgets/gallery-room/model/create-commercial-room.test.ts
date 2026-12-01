@@ -125,6 +125,16 @@ describe('createCommercialRoom', () => {
     update.mockRestore();
   });
 
+  it('카메라가 옆벽을 넘어가면, 액자와 걸린 그림과 빈 그림이 모두 함께 걷혀야 한다', () => {
+    const room = createRoom();
+    const [first, second] = COMMERCIAL_SLOTS.map(({ id }) => id);
+    room.setArtwork(first, new Texture());
+
+    [`art_${first}`, `art_${second}`, 'frm__cream'].forEach(name => {
+      expect(compile(findMaterial(room, name)).fragmentShader).toContain('isOnPassedWall');
+    });
+  });
+
   it('스탠드와 선반이 있으면, 각각 눌러서 켜고 끌 자리를 하나씩 두어야 한다', () => {
     expect(
       createRoom()
