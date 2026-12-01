@@ -124,8 +124,17 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
 
       // 링크에 초점이 있을 때의 Enter는 그 링크의 것입니다.
       const isOnControl = event.target instanceof Element && event.target.closest('a, button');
-      if (event.key === 'Enter' && !isArtworkOpen && !isOnControl && works.length > 0)
+      if (
+        event.key === 'Enter' &&
+        !event.repeat &&
+        !isArtworkOpen &&
+        !isOnControl &&
+        works.length > 0
+      )
         handleSelect(Math.max(0, activeIndex));
+      // 조명은 눌러 보다 발견하는 것이라 버튼이 없습니다. 키보드로도 켜고 끌 수 있게 합니다.
+      if (event.code === 'KeyL' && !event.repeat && !isArtworkOpen)
+        setLamps(({ shelf, stand }) => ({ shelf: !(shelf || stand), stand: !(shelf || stand) }));
     };
 
     // 감상 화면이 Escape로 먼저 닫히면 작품 앞까지 떠나게 되어, 그보다 앞서 듣습니다.

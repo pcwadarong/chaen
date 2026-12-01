@@ -240,7 +240,7 @@ export const createCommercialRoom = (
         vec3 hit = vRoom + bounce * min(far.x, min(far.y, far.z)) - vec3(${REFLECTION_ORIGIN.toArray()
           .map(value => value.toFixed(2))
           .join(', ')});
-        outgoingLight += textureLod(uCube, vec3(-hit.x, hit.yz), 2.4).rgb * fresnel * polish * lit * uShine * 1.9;`,
+        outgoingLight += textureLod(uCube, hit, 2.4).rgb * fresnel * polish * lit * uShine * 1.9;`,
       );
     },
   };
@@ -395,8 +395,12 @@ export const createCommercialRoom = (
       unreflected.forEach(object => {
         object.visible = false;
       });
+      // 작품을 가까이 보는 중에 찍어도, 걷어낸 것까지 모두 비쳐야 합니다.
+      const cut = uniforms.cut.value;
+      uniforms.cut.value = 0;
       uniforms.fade.value = 0;
       camera.update(renderer, scene);
+      uniforms.cut.value = cut;
       uniforms.fade.value = 1;
       unreflected.forEach(object => {
         object.visible = true;

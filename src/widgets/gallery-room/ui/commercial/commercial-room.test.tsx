@@ -139,6 +139,24 @@ describe('CommercialRoom', () => {
     expect(canvas().lamps).toEqual({ shelf: true, stand: false });
   });
 
+  it('L을 누르면, 켜진 조명이 하나라도 있을 때 모두 끄고 다시 누르면 모두 켜야 한다', () => {
+    renderRoom();
+    press('KeyL');
+    expect(canvas().lamps).toEqual({ shelf: false, stand: false });
+
+    press('KeyL');
+    expect(canvas().lamps).toEqual({ shelf: true, stand: true });
+  });
+
+  it('Enter를 길게 눌러 키가 반복되면, 작품 앞까지만 가고 감상 화면은 열지 않아야 한다', () => {
+    renderRoom();
+    press('Enter');
+    fireEvent.keyDown(window, { code: 'Enter', key: 'Enter', repeat: true });
+
+    expect(canvas().activeIndex).toBe(0);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('빈 액자를 고르면, 그 앞으로 가되 다시 골라도 감상 화면을 열지 않아야 한다', () => {
     renderRoom();
     select(15);

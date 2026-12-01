@@ -145,6 +145,8 @@ export const useCommercialArtworks = ({
       resolvers.forEach(resolve => resolve(null));
       works.forEach(({ slot }) => room.setArtwork(slot.id, null));
       wallTextures.forEach(texture => texture.dispose());
+      // 아래 효과의 정리가 이어서 실행되며 여기서 지운 그림을 다시 걸지 않게 합니다.
+      wallTextures.clear();
     };
   }, [gl, invalidate, room, works]);
 

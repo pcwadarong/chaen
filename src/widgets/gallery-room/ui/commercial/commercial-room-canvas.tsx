@@ -50,6 +50,19 @@ const Room = ({ onReady, ...props }: CommercialRoomCanvasProps) => {
     return () => room.dispose();
   }, [gl, invalidate, onReady, room, scene]);
 
+  useEffect(() => {
+    const canvas = gl.domElement;
+    // 잃었던 GPU 메모리를 되찾으면 three가 모델과 텍스처는 다시 올리지만, 찍어 둔 반사는 비어 있습니다.
+    const handleRestored = () => {
+      room.captureReflection(gl, scene);
+      invalidate();
+    };
+
+    canvas.addEventListener('webglcontextrestored', handleRestored);
+
+    return () => canvas.removeEventListener('webglcontextrestored', handleRestored);
+  }, [gl, invalidate, room, scene]);
+
   useCommercialArtworks({
     focusedIndex: activeIndex,
     onHung: () => room.captureReflection(gl, scene),

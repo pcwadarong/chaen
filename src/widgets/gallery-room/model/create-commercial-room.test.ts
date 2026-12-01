@@ -2,9 +2,11 @@
 
 import {
   BoxGeometry,
+  CubeCamera,
   Group,
   Mesh,
   MeshBasicMaterial,
+  Scene,
   ShaderLib,
   Texture,
   type WebGLProgramParametersWithUniforms,
@@ -106,6 +108,21 @@ describe('createCommercialRoom', () => {
 
     room.setArtwork(first, null);
     expect(findMaterial(room, `art_${first}`)).toBe(blank);
+  });
+
+  it('작품을 가까이 보는 중에 바닥 반사를 찍으면, 찍는 동안만 걷어내기를 끄고 되돌려야 한다', () => {
+    const room = createRoom();
+    const cutValues: number[] = [];
+    room.uniforms.cut.value = 2;
+    const update = vi.spyOn(CubeCamera.prototype, 'update').mockImplementation(() => {
+      cutValues.push(room.uniforms.cut.value);
+    });
+
+    room.captureReflection({} as WebGLRenderer, new Scene());
+
+    expect(cutValues).toEqual([0]);
+    expect(room.uniforms.cut.value).toBe(2);
+    update.mockRestore();
   });
 
   it('스탠드와 선반이 있으면, 각각 눌러서 켜고 끌 자리를 하나씩 두어야 한다', () => {

@@ -107,10 +107,12 @@ const ArtworkArticle = ({ index, item, items, label, onMove, originRect }: Artwo
       <ArtworkImage item={item} key={item.id} label={label} onMove={onMove} />
       <section className={captionClass}>
         {item.title || item.period || item.description ? (
-          <div className={textClass}>
+          // 좁은 화면에서는 안에서 스크롤되므로, 키보드로 내려 읽을 수 있게 초점을 받습니다.
+
+          <section aria-label={label} className={textClass} tabIndex={0}>
             {item.title ? <h2 className={titleClass}>{item.title}</h2> : null}
             <GalleryArtworkDetails item={item} />
-          </div>
+          </section>
         ) : null}
         <nav aria-label={t('artworkNavigation')} className={navigationClass}>
           <Button
@@ -220,6 +222,7 @@ const captionClass = css({
 });
 
 const textClass = css({
+  _focusVisible: { outline: '[2px solid var(--colors-primary)]', outlineOffset: '[2px]' },
   display: 'flex',
   flexDirection: 'column',
   gap: { base: '2', md: '4' },
