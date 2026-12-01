@@ -337,7 +337,7 @@ const editorPaneClass = css({
   borderRadius: '2xl',
   borderWidth: '1px',
   borderStyle: 'solid',
-  borderColor: 'surfaceStrong',
+  borderColor: 'border',
   background: 'surface',
 });
 
@@ -369,7 +369,7 @@ const previewPaneClass = css({
   borderRadius: '2xl',
   borderWidth: '1px',
   borderStyle: 'solid',
-  borderColor: 'surfaceStrong',
+  borderColor: 'border',
   background: 'surface',
 });
 
@@ -384,8 +384,6 @@ const editorTextareaClass = css({
   overflowY: 'auto',
   overscrollBehaviorY: 'contain',
   fontFamily: 'mono',
-  // 바깥 상자에 이미 테두리가 있어, 글을 쓸 때만 안쪽 테두리를 보여줍니다.
-  '&&:not(:focus)': { borderColor: 'transparent' },
 });
 
 const emptyPreviewClass = css({

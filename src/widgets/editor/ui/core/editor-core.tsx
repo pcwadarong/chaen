@@ -13,8 +13,8 @@ import {
 } from '@/entities/editor-core/model/selection-utils';
 import { LOCALE_CODE_LABELS } from '@/shared/lib/i18n/locale-code-labels';
 import { getMarkdownOptions } from '@/shared/lib/markdown/markdown-config';
-import { ActionButton } from '@/shared/ui/action-button/action-button';
-import { EditIcon, EyeIcon, SaveIcon, SendIcon } from '@/shared/ui/icons/app-icons';
+import { Button } from '@/shared/ui/button/button';
+import { ChevronRightIcon, EditIcon, EyeIcon } from '@/shared/ui/icons/app-icons';
 import { TagSelector } from '@/shared/ui/tag-selector/tag-selector';
 import { type ToastItem, ToastViewport } from '@/shared/ui/toast/toast';
 import {
@@ -264,25 +264,22 @@ export const EditorCore = ({
           </p>
           <div className={buttonGroupClass}>
             {onDraftSave ? (
-              <ActionButton
-                disabled={isSaving}
-                icon={<SaveIcon aria-hidden color="current" />}
-                onClick={handleManualSave}
-              >
+              <Button disabled={isSaving} onClick={handleManualSave} size="sm" tone="white">
                 임시저장
-              </ActionButton>
+              </Button>
             ) : null}
             {onDirectPublish || onOpenPublishPanel ? (
-              <ActionButton
+              <Button
                 disabled={isPublishingDirectly}
-                icon={<SendIcon aria-hidden color="current" />}
                 onClick={() => {
                   void handlePublishAction();
                 }}
+                size="sm"
                 tone="primary"
+                trailingVisual={<ChevronRightIcon aria-hidden color="current" size="md" />}
               >
                 {isPublishingDirectly ? publishPendingLabel : publishButtonLabel}
-              </ActionButton>
+              </Button>
             ) : null}
           </div>
         </div>
@@ -409,9 +406,10 @@ const tagSelectorClass = css({
   borderRadius: 'xl',
   borderWidth: '1px',
   borderStyle: 'solid',
-  borderColor: 'surfaceStrong',
+  borderColor: 'border',
   background: 'surface',
   p: '4',
+  mt: '2',
 });
 
 const actionRowClass = css({
