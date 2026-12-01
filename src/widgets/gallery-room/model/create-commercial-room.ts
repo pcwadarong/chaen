@@ -450,6 +450,7 @@ export const createCommercialRoom = (
         artMaterials.get(slotId) ??
         patchMaterial(new MeshBasicMaterial({ lightMap: lightFrames, map: texture }), [
           fade,
+          wallside,
           cutaway,
           createArtPatch(false),
         ]);
