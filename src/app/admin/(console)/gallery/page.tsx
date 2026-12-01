@@ -3,7 +3,6 @@ import React from 'react';
 
 import { readGalleryStateForAdmin } from '@/entities/gallery/api/gallery-store';
 import { listPhotoFiles } from '@/entities/hero-photo/api/list-photo-files';
-import { buildAdminPath } from '@/features/admin-session';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
 import { AdminGalleryPage } from '@/views/admin-gallery';
 
@@ -26,7 +25,6 @@ const AdminGalleryRoute = async () => {
       initialNow={Date.now()}
       initialPhotos={photos}
       initialState={{ ...state, tickets: tickets.map(ticket => ({ ...ticket, passSecret: '' })) }}
-      signOutRedirectPath={buildAdminPath({ section: 'login' })}
     />
   );
 };

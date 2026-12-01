@@ -8,15 +8,15 @@ import type { EditorDraftSummary } from '@/entities/editor/api/editor.types';
 import { buildDraftContinueHref } from '@/entities/editor/model/build-draft-continue-href';
 import { formatKoreanDateTime } from '@/shared/lib/date/format-korean-date-time';
 import { AdminRow, adminRowLinkClass } from '@/shared/ui/admin-list/admin-list';
+import { IconButton } from '@/shared/ui/icon-button/icon-button';
 import {
   type AppIconComponent,
   ContentIcon,
-  EditIcon,
   ProfileIcon,
   ProjectIcon,
   TrashIcon,
 } from '@/shared/ui/icons/app-icons';
-import { RowMenu } from '@/shared/ui/row-menu/row-menu';
+import { LinkPendingMark } from '@/shared/ui/link-pending/link-pending';
 
 type DraftRowProps = {
   isPending: boolean;
@@ -47,32 +47,22 @@ const DraftRowBase = ({ isPending, item, onDeleteDraft }: DraftRowProps) => {
       media={<Icon aria-label={label} className={iconClass} color="current" size={18} />}
       meta={isPending ? '삭제하는 중' : formatKoreanDateTime(item.updatedAt)}
       title={
-        <Link className={adminRowLinkClass} href={continueHref}>
+        <Link className={adminRowLinkClass} href={continueHref} prefetch={false}>
           {item.title}
+          <LinkPendingMark />
         </Link>
       }
     >
-      <RowMenu
-        items={[
-          {
-            href: continueHref,
-            icon: <EditIcon aria-hidden color="current" />,
-            label: '이어쓰기',
-          },
-          ...(onDeleteDraft
-            ? [
-                {
-                  icon: <TrashIcon aria-hidden color="current" />,
-                  isDanger: true,
-                  isDisabled: isPending,
-                  label: '삭제',
-                  onSelect: () => void onDeleteDraft(item),
-                },
-              ]
-            : []),
-        ]}
-        label={item.title}
-      />
+      {onDeleteDraft ? (
+        <IconButton
+          disabled={isPending}
+          label={`${item.title} 삭제`}
+          onClick={() => void onDeleteDraft(item)}
+          size="sm"
+        >
+          <TrashIcon aria-hidden color="current" data-small />
+        </IconButton>
+      ) : null}
     </AdminRow>
   );
 };

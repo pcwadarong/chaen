@@ -37,12 +37,10 @@ describe('EditorDraftsPage', () => {
   });
 
   /**
-   * 줄의 더보기 메뉴에서 삭제를 누릅니다.
+   * 줄의 삭제를 누릅니다.
    */
-  const clickDelete = (title: string) => {
-    fireEvent.click(screen.getByRole('button', { name: `${title} 메뉴 열기` }));
-    fireEvent.click(screen.getByRole('button', { name: '삭제' }));
-  };
+  const clickDelete = (title: string) =>
+    fireEvent.click(screen.getByRole('button', { name: `${title} 삭제` }));
 
   it('resume draft가 있을 때, 제목은 resume 전용 편집 화면으로 연결되어야 한다', () => {
     render(
@@ -66,7 +64,7 @@ describe('EditorDraftsPage', () => {
   });
 
   it('관리자 drafts 화면에서 새로 쓰기를 열면, 아티클과 프로젝트 작성 화면으로 연결되어야 한다', () => {
-    render(<EditorDraftsPage items={[]} signOutRedirectPath="/admin/login" />);
+    render(<EditorDraftsPage items={[]} />);
 
     fireEvent.click(screen.getByRole('button', { name: '새로 쓰기' }));
 

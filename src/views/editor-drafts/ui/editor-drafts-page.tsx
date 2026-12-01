@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { css } from 'styled-system/css';
 
 import type { EditorDraftSummary } from '@/entities/editor/api/editor.types';
 import { parseEditorError } from '@/entities/editor/model/editor-error';
@@ -12,7 +11,7 @@ import { MenuItem, menuPanelClass } from '@/shared/ui/menu-item/menu-item';
 import { Popover } from '@/shared/ui/popover/popover';
 import { type ToastItem, ToastViewport } from '@/shared/ui/toast/toast';
 import { DraftRow } from '@/views/editor-drafts/ui/editor-drafts-row';
-import { AdminConsoleShell } from '@/widgets/admin-console';
+import { AdminConsolePage } from '@/widgets/admin-console';
 
 type EditorDraftsPageProps = {
   items: EditorDraftSummary[];
@@ -20,17 +19,12 @@ type EditorDraftsPageProps = {
     draftId: string,
     contentType: EditorDraftSummary['contentType'],
   ) => Promise<void>;
-  signOutRedirectPath?: string;
 };
 
 /**
  * 관리자 임시저장 목록을 렌더링합니다.
  */
-export const EditorDraftsPage = ({
-  items,
-  onDeleteDraft,
-  signOutRedirectPath,
-}: EditorDraftsPageProps) => {
+export const EditorDraftsPage = ({ items, onDeleteDraft }: EditorDraftsPageProps) => {
   const [draftItems, setDraftItems] = React.useState(items);
   const [pendingDraftId, setPendingDraftId] = React.useState<string | null>(null);
   const [toastItems, setToastItems] = React.useState<ToastItem[]>([]);
@@ -89,33 +83,8 @@ export const EditorDraftsPage = ({
     [onDeleteDraft, pushToast],
   );
 
-  const content = (
-    <>
-      {draftItems.length > 0 ? (
-        <AdminList label="임시저장">
-          {draftItems.map(item => (
-            <DraftRow
-              isPending={pendingDraftId === item.id}
-              item={item}
-              key={item.id}
-              onDeleteDraft={onDeleteDraft ? handleDeleteDraft : undefined}
-            />
-          ))}
-        </AdminList>
-      ) : (
-        <p className={adminEmptyClass}>쓰다 만 글이 없어요</p>
-      )}
-
-      <ToastViewport items={toastItems} onClose={handleToastClose} />
-    </>
-  );
-
-  if (!signOutRedirectPath) {
-    return <main className={pageClass}>{content}</main>;
-  }
-
   return (
-    <AdminConsoleShell
+    <AdminConsolePage
       action={
         <Popover
           panelClassName={menuPanelClass}
@@ -149,16 +118,24 @@ export const EditorDraftsPage = ({
           )}
         </Popover>
       }
-      activeSection="drafts"
-      signOutRedirectPath={signOutRedirectPath}
       title="Drafts"
     >
-      <div className={pageClass}>{content}</div>
-    </AdminConsoleShell>
+      {draftItems.length > 0 ? (
+        <AdminList label="임시저장">
+          {draftItems.map(item => (
+            <DraftRow
+              isPending={pendingDraftId === item.id}
+              item={item}
+              key={item.id}
+              onDeleteDraft={onDeleteDraft ? handleDeleteDraft : undefined}
+            />
+          ))}
+        </AdminList>
+      ) : (
+        <p className={adminEmptyClass}>쓰다 만 글이 없어요</p>
+      )}
+
+      <ToastViewport items={toastItems} onClose={handleToastClose} />
+    </AdminConsolePage>
   );
 };
-
-const pageClass = css({
-  width: 'full',
-  py: '0',
-});

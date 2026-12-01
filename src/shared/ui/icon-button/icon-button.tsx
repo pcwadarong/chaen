@@ -1,8 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import React, { type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { css, cva, cx } from 'styled-system/css';
 
+import { LinkPendingIcon } from '@/shared/ui/link-pending/link-pending';
 import { Tooltip } from '@/shared/ui/tooltip/tooltip';
 
 type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
@@ -43,6 +45,35 @@ export const IconButton = ({
 
 /** 손가락으로 누르면 올려둔 것으로 남아, 툴팁이 사라지지 않고 화면을 가립니다. */
 const tooltipClass = css({ '@media (hover: none)': { display: 'none' } });
+
+type IconLinkProps = {
+  children: ReactNode;
+  href: string;
+  label: string;
+  size?: 'md' | 'sm';
+};
+
+/**
+ * 글자 대신 아이콘만 있는 링크입니다. 누르면 화면이 뜰 때까지 아이콘이 돌아가는 표시로 바뀝니다.
+ */
+export const IconLink = ({ children, href, label, size = 'md' }: IconLinkProps) => (
+  <Tooltip
+    content={label}
+    openOnFocus={false}
+    portalClassName={tooltipClass}
+    preferredPlacement="auto"
+  >
+    {/* 줄마다 있는 링크라, 보이는 만큼 모두 미리 요청하지 않습니다. */}
+    <Link
+      aria-label={label}
+      className={iconButtonClass({ size, tone: 'ghost' })}
+      href={href}
+      prefetch={false}
+    >
+      <LinkPendingIcon>{children}</LinkPendingIcon>
+    </Link>
+  </Tooltip>
+);
 
 export const iconButtonClass = cva({
   base: {

@@ -2,7 +2,7 @@ import React, { type ButtonHTMLAttributes, type ReactNode, type Ref } from 'reac
 import { cva, cx } from 'styled-system/css';
 
 type ActionButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  icon: ReactNode;
+  icon?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
   tone?: 'danger' | 'ghost' | 'primary';
 };

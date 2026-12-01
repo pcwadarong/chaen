@@ -12,18 +12,18 @@ import {
   AdminProjectOrderingList,
 } from '@/views/admin-content/ui/admin-content-blocks';
 import type { AdminContentPageProps } from '@/views/admin-content/ui/admin-content-page.types';
-import { AdminConsoleShell } from '@/widgets/admin-console';
+import { AdminConsolePage } from '@/widgets/admin-console';
 
 /**
  * 관리자 콘텐츠 화면에서 탭, 정렬, 상태 변경 블록을 조립합니다.
  */
 export const AdminContentPage = ({
   articles,
+  now,
   onSaveProjectOrder,
   onToggleArticleVisibility,
   onToggleProjectVisibility,
   projects,
-  signOutRedirectPath = '/admin/login',
 }: AdminContentPageProps) => {
   const {
     activeTab,
@@ -51,7 +51,7 @@ export const AdminContentPage = ({
   });
 
   return (
-    <AdminConsoleShell
+    <AdminConsolePage
       action={
         <AdminContentHeaderAction
           activeTab={activeTab}
@@ -63,8 +63,6 @@ export const AdminContentPage = ({
           onStartOrdering={() => setIsOrdering(true)}
         />
       }
-      activeSection="content"
-      signOutRedirectPath={signOutRedirectPath}
       title="Content"
     >
       <AdminContentTabs activeTab={activeTab} onChange={handleTabChange} />
@@ -73,6 +71,7 @@ export const AdminContentPage = ({
         <AdminArticleList
           articleItems={articleItems}
           articlePendingId={articlePendingId}
+          now={now}
           onArticleVisibilityChange={handleArticleVisibilityChange}
         />
       ) : isOrdering ? (
@@ -83,6 +82,7 @@ export const AdminContentPage = ({
         />
       ) : (
         <AdminProjectList
+          now={now}
           onProjectVisibilityChange={handleProjectVisibilityChange}
           orderedProjects={orderedProjects}
           projectPendingId={projectPendingId}
@@ -93,6 +93,6 @@ export const AdminContentPage = ({
         items={errorMessage ? [{ id: 'content-error', message: errorMessage, tone: 'error' }] : []}
         onClose={dismissError}
       />
-    </AdminConsoleShell>
+    </AdminConsolePage>
   );
 };

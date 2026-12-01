@@ -38,6 +38,7 @@ describe('AdminContentPage', () => {
     vi.restoreAllMocks();
   });
 
+  const now = Date.parse('2026-04-01T00:00:00.000Z');
   const articles = [
     {
       id: 'article-1',
@@ -78,15 +79,14 @@ describe('AdminContentPage', () => {
   ];
 
   /**
-   * 더보기 메뉴에서 정렬 모드를 켭니다.
+   * 정렬 모드를 켭니다.
    */
   const startOrdering = () => {
-    fireEvent.click(screen.getByRole('button', { name: '프로젝트 메뉴 열기' }));
     fireEvent.click(screen.getByRole('button', { name: '순서 바꾸기' }));
   };
 
   it('프로젝트 탭이 기본 활성 상태일 때, 정렬 모드를 시작하면 저장 액션과 이동 컨트롤이 렌더링되어야 한다', () => {
-    render(<AdminContentPage articles={articles} projects={projects} />);
+    render(<AdminContentPage now={now} articles={articles} projects={projects} />);
 
     expect(screen.getByRole('button', { name: 'Projects' })).toHaveAttribute(
       'aria-pressed',
@@ -105,6 +105,7 @@ describe('AdminContentPage', () => {
 
     render(
       <AdminContentPage
+        now={now}
         articles={articles}
         onSaveProjectOrder={handleSaveProjectOrder}
         projects={projects}
@@ -123,6 +124,7 @@ describe('AdminContentPage', () => {
   it('순서 저장이 실패하면, 정렬 모드에 남아 실패를 알리고 다시 저장할 수 있어야 한다', async () => {
     render(
       <AdminContentPage
+        now={now}
         articles={articles}
         onSaveProjectOrder={vi.fn().mockRejectedValue(new Error('failed'))}
         projects={projects}
@@ -139,6 +141,7 @@ describe('AdminContentPage', () => {
   it('공개 상태 변경이 실패하면, 스위치는 원래 상태로 돌아가고 실패를 알려야 한다', async () => {
     render(
       <AdminContentPage
+        now={now}
         articles={articles}
         onToggleProjectVisibility={vi.fn().mockRejectedValue(new Error('failed'))}
         projects={projects}
@@ -151,27 +154,35 @@ describe('AdminContentPage', () => {
     expect(screen.getByRole('switch', { name: '프로젝트 1 공개' })).toBeChecked();
   });
 
-  it('아티클 탭이 활성화되면, 각 항목은 조회수와 고치는 화면으로 가는 제목을 노출해야 한다', () => {
-    render(<AdminContentPage articles={articles} projects={[]} />);
+  it('공개된 글일 때, 제목은 공개된 원본으로 가고 연필은 고치는 화면으로 가야 한다', () => {
+    render(<AdminContentPage now={now} articles={articles} projects={[]} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Articles' }));
 
     expect(screen.getByText('조회 42')).toBeTruthy();
     expect(screen.getByRole('link', { name: '글 1' })).toHaveAttribute(
       'href',
+      '/ko/articles/article-1',
+    );
+    expect(screen.getByRole('link', { name: '글 1 수정' })).toHaveAttribute(
+      'href',
       '/admin/articles/article-1/edit',
     );
   });
 
-  it('공개 주소가 있는 글의 메뉴를 열면, 보기는 한국어 공개 화면으로 연결되어야 한다', () => {
-    render(<AdminContentPage articles={articles} projects={[]} />);
+  it('비공개 글일 때, 열 수 없는 원본 대신 글자만 보이고 고치는 화면으로는 갈 수 있어야 한다', () => {
+    render(
+      <AdminContentPage
+        now={now}
+        articles={[{ ...articles[0], visibility: 'private' as const }]}
+        projects={[]}
+      />,
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Articles' }));
-    fireEvent.click(screen.getByRole('button', { name: '글 1 메뉴 열기' }));
 
-    expect(screen.getByRole('link', { name: '보기' })).toHaveAttribute(
-      'href',
-      '/ko/articles/article-1',
-    );
+    expect(screen.getByText('글 1')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: '글 1' })).toBeNull();
+    expect(screen.getByRole('link', { name: '글 1 수정' })).toBeTruthy();
   });
 });

@@ -60,6 +60,7 @@ export const adminRowLinkClass = css({
   lineHeight: '[2.5rem]',
   transition: '[color 150ms ease]',
   '@media (hover: hover)': { _hover: { color: 'primary' } },
+  '&:has([data-pending])': { color: 'muted' },
   _focusVisible: { outline: '[2px solid var(--colors-primary)]', outlineOffset: '[-2px]' },
 });
 

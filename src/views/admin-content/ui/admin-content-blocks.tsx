@@ -14,21 +14,18 @@ import {
   AdminRow,
   adminRowLinkClass,
 } from '@/shared/ui/admin-list/admin-list';
-import { IconButton } from '@/shared/ui/icon-button/icon-button';
+import { IconButton, IconLink } from '@/shared/ui/icon-button/icon-button';
 import {
   type AppIconComponent,
   ArrowUpIcon,
   CheckIcon,
-  CloseIcon,
   ContentIcon,
   EditIcon,
-  EyeIcon,
   PlusIcon,
   ProjectIcon,
-  SortIcon,
 } from '@/shared/ui/icons/app-icons';
+import { LinkPendingIcon } from '@/shared/ui/link-pending/link-pending';
 import { LockSwitch } from '@/shared/ui/lock-switch/lock-switch';
-import { RowMenu } from '@/shared/ui/row-menu/row-menu';
 import { Segmented } from '@/shared/ui/segmented/segmented';
 import { buildArticlePath, buildProjectPath } from '@/views/admin-content/model/build-public-path';
 import type {
@@ -52,6 +49,7 @@ type ContentTabsProps = {
 };
 
 type ArticleListProps = {
+  now: number;
   articleItems: AdminArticleListItem[];
   articlePendingId: string | null;
   onArticleVisibilityChange: (
@@ -67,6 +65,7 @@ type ProjectOrderingListProps = {
 };
 
 type ProjectListProps = {
+  now: number;
   orderedProjects: AdminProjectListItem[];
   projectPendingId: string | null;
   onProjectVisibilityChange: (
@@ -82,7 +81,7 @@ type ContentRowProps = {
   item: AdminArticleListItem | AdminProjectListItem;
   meta: string;
   onVisibilityChange: (visibility: VisibilityValue) => Promise<void>;
-  /** 공개 화면 주소입니다. 주소가 정해지지 않은 글은 `null`입니다. */
+  /** 공개 화면 주소입니다. 지금 볼 수 없는 글은 `null`입니다. */
   publicPath: string | null;
 };
 
@@ -109,9 +108,9 @@ export const AdminContentHeaderAction = ({
   if (activeTab === 'projects' && isOrdering) {
     return (
       <>
-        <IconButton disabled={isSavingOrder} label="취소" onClick={onCancelOrdering}>
-          <CloseIcon {...iconProps} />
-        </IconButton>
+        <ActionButton disabled={isSavingOrder} onClick={onCancelOrdering}>
+          취소
+        </ActionButton>
         <ActionButton
           disabled={isSavingOrder}
           icon={<CheckIcon {...iconProps} />}
@@ -127,19 +126,15 @@ export const AdminContentHeaderAction = ({
   return (
     <>
       {activeTab === 'projects' && canReorder ? (
-        <RowMenu
-          items={[
-            { icon: <SortIcon {...iconProps} />, label: '순서 바꾸기', onSelect: onStartOrdering },
-          ]}
-          label="프로젝트"
-          size="md"
-        />
+        <ActionButton onClick={onStartOrdering}>순서 바꾸기</ActionButton>
       ) : null}
       <Link
         className={actionButtonClass({ tone: 'primary' })}
         href={activeTab === 'projects' ? '/admin/projects/new' : '/admin/articles/new'}
       >
-        <PlusIcon {...iconProps} />
+        <LinkPendingIcon>
+          <PlusIcon {...iconProps} />
+        </LinkPendingIcon>
         {activeTab === 'projects' ? '새 프로젝트' : '새 아티클'}
       </Link>
     </>
@@ -162,7 +157,7 @@ export const AdminContentTabs = ({ activeTab, onChange }: ContentTabsProps) => (
 );
 
 /**
- * 글이나 프로젝트 한 줄입니다. 제목을 누르면 고치는 화면으로 갑니다.
+ * 글이나 프로젝트 한 줄입니다. 제목은 공개된 원본으로, 연필은 고치는 화면으로 갑니다.
  */
 const ContentRow = ({
   editHref,
@@ -195,9 +190,14 @@ const ContentRow = ({
       }
       meta={meta}
       title={
-        <Link className={adminRowLinkClass} href={editHref}>
-          {item.title}
-        </Link>
+        publicPath ? (
+          // 줄마다 있는 링크라, 보이는 만큼 모두 미리 받지 않습니다.
+          <Link className={adminRowLinkClass} href={publicPath} prefetch={false}>
+            {item.title}
+          </Link>
+        ) : (
+          item.title
+        )
       }
     >
       <LockSwitch
@@ -206,15 +206,9 @@ const ContentRow = ({
         label={`${item.title} 공개`}
         onChange={isOpen => void onVisibilityChange(isOpen ? 'public' : 'private')}
       />
-      <RowMenu
-        items={[
-          { href: editHref, icon: <EditIcon {...iconProps} />, label: '수정' },
-          ...(publicPath
-            ? [{ href: publicPath, icon: <EyeIcon {...iconProps} />, label: '보기' }]
-            : []),
-        ]}
-        label={item.title}
-      />
+      <IconLink href={editHref} label={`${item.title} 수정`} size="sm">
+        <EditIcon {...iconProps} />
+      </IconLink>
     </AdminRow>
   );
 };
@@ -223,6 +217,7 @@ const ContentRow = ({
  * 관리자 아티클 목록을 렌더링합니다.
  */
 export const AdminArticleList = ({
+  now,
   articleItems,
   articlePendingId,
   onArticleVisibilityChange,
@@ -240,7 +235,7 @@ export const AdminArticleList = ({
           key={article.id}
           meta={`조회 ${(article.view_count ?? 0).toLocaleString('ko-KR')}`}
           onVisibilityChange={visibility => onArticleVisibilityChange(article, visibility)}
-          publicPath={buildArticlePath(article)}
+          publicPath={buildArticlePath(article, now)}
         />
       ))}
     </AdminList>
@@ -286,6 +281,7 @@ export const AdminProjectOrderingList = ({
  * 관리자 프로젝트 목록을 렌더링합니다.
  */
 export const AdminProjectList = ({
+  now,
   orderedProjects,
   projectPendingId,
   onProjectVisibilityChange,
@@ -303,7 +299,7 @@ export const AdminProjectList = ({
           key={project.id}
           meta={formatDate(project.publish_at)}
           onVisibilityChange={visibility => onProjectVisibilityChange(project, visibility)}
-          publicPath={buildProjectPath(project)}
+          publicPath={buildProjectPath(project, now)}
         />
       ))}
     </AdminList>

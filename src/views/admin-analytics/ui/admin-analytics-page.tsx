@@ -20,11 +20,12 @@ import { resolvePublicContentPathSegment } from '@/shared/lib/content/public-con
 import { formatKoreanDateTime } from '@/shared/lib/date/format-korean-date-time';
 import { adminRowLinkClass } from '@/shared/ui/admin-list/admin-list';
 import { DraftIcon, FileIcon, LockIcon } from '@/shared/ui/icons/app-icons';
+import { LinkPendingMark } from '@/shared/ui/link-pending/link-pending';
 import { Segmented } from '@/shared/ui/segmented/segmented';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import type { ExpiringTicket } from '@/views/admin-analytics/model/summarize-dashboard';
 import { SearchTrendChart } from '@/views/admin-analytics/ui/search-trend-chart';
-import { AdminConsoleShell } from '@/widgets/admin-console';
+import { AdminConsolePage } from '@/widgets/admin-console';
 import { formatDeadline } from '@/widgets/admin-gallery/model/describe-ticket';
 
 type AdminAnalyticsPageProps = {
@@ -38,7 +39,6 @@ type AdminAnalyticsPageProps = {
   /** 최근 28일 동안의 PDF 다운로드 수입니다. */
   pdfDownloadCount: string | null;
   pdfLogs: PdfFileDownloadLog[];
-  signOutRedirectPath?: string;
   topArticles: AdminArticleListItem[];
 };
 
@@ -89,7 +89,6 @@ export const AdminAnalyticsPage = ({
   now,
   pdfDownloadCount,
   pdfLogs,
-  signOutRedirectPath = '/admin/login',
   topArticles,
 }: AdminAnalyticsPageProps) => {
   const [metric, setMetric] = useState<TrafficMetric>('clicks');
@@ -101,7 +100,7 @@ export const AdminAnalyticsPage = ({
   const shownDrafts = drafts.slice(0, PREVIEW_COUNT);
 
   return (
-    <AdminConsoleShell
+    <AdminConsolePage
       action={
         daily.length > 1 ? (
           <Segmented
@@ -115,8 +114,6 @@ export const AdminAnalyticsPage = ({
           />
         ) : null
       }
-      activeSection="dashboard"
-      signOutRedirectPath={signOutRedirectPath}
       title="Dashboard"
     >
       <dl className={statsClass}>
@@ -159,6 +156,7 @@ export const AdminAnalyticsPage = ({
                     <LocalizedLink
                       className={adminRowLinkClass}
                       href={`/articles/${resolvePublicContentPathSegment(article)}`}
+                      prefetch={false}
                     >
                       {article.title}
                     </LocalizedLink>
@@ -222,6 +220,7 @@ export const AdminAnalyticsPage = ({
                 <DraftIcon aria-hidden className={rowIconClass} color="current" />
                 <Link className={adminRowLinkClass} href={buildDraftContinueHref(draft)}>
                   {draft.title}
+                  <LinkPendingMark />
                 </Link>
                 <span className={valueClass}>
                   {formatKoreanDateTime(draft.updatedAt).slice(5, 10).replace('-', '.')}
@@ -260,7 +259,7 @@ export const AdminAnalyticsPage = ({
           ) : null}
         </Panel>
       </div>
-    </AdminConsoleShell>
+    </AdminConsolePage>
   );
 };
 

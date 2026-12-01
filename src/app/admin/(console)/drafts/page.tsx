@@ -4,7 +4,6 @@ import React from 'react';
 import type { EditorDraftSummary } from '@/entities/editor/api/editor.types';
 import { getEditorDraftSummaries } from '@/entities/editor/api/editor-read';
 import { deleteEditorDraftAction } from '@/entities/editor/server';
-import { buildAdminPath } from '@/features/admin-session';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
 import { EditorDraftsPage } from '@/views/editor-drafts';
 
@@ -34,13 +33,7 @@ const AdminDraftsRoute = async () => {
     });
   };
 
-  return (
-    <EditorDraftsPage
-      items={items}
-      onDeleteDraft={handleDeleteDraft}
-      signOutRedirectPath={buildAdminPath({ section: 'login' })}
-    />
-  );
+  return <EditorDraftsPage items={items} onDeleteDraft={handleDeleteDraft} />;
 };
 
 export default AdminDraftsRoute;

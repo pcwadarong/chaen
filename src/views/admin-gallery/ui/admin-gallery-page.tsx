@@ -66,7 +66,7 @@ import { Segmented } from '@/shared/ui/segmented/segmented';
 import { ToastViewport } from '@/shared/ui/toast/toast';
 import { useDraftLeaveGuard } from '@/views/admin-gallery/model/use-draft-leave-guard';
 import { useGalleryLocation } from '@/views/admin-gallery/model/use-gallery-location';
-import { AdminConsoleShell } from '@/widgets/admin-console';
+import { AdminConsolePage } from '@/widgets/admin-console';
 import {
   DropZones,
   type ExpiryValue,
@@ -88,7 +88,6 @@ type AdminGalleryPageProps = {
   initialNow: number;
   initialPhotos: PhotoFileItem[] | null;
   initialState: GalleryState;
-  signOutRedirectPath: string;
 };
 
 const DEFAULT_VALID_DAYS = 30;
@@ -101,7 +100,6 @@ export const AdminGalleryPage = ({
   initialNow,
   initialPhotos,
   initialState,
-  signOutRedirectPath,
 }: AdminGalleryPageProps) => {
   const gallery = useAdminGallery(initialState, initialPhotos);
   const { arePhotosLoaded, notice, pendingKeys, photoFiles, run, setNotice, state } = gallery;
@@ -552,10 +550,8 @@ export const AdminGalleryPage = ({
   }
 
   return (
-    <AdminConsoleShell
+    <AdminConsolePage
       action={openedWork ? null : action}
-      activeSection="gallery"
-      signOutRedirectPath={signOutRedirectPath}
       title={
         openedWork ? null : selectedIds ? (
           <span aria-live="polite">{selectedWorks.length}점 선택</span>
@@ -751,7 +747,7 @@ export const AdminGalleryPage = ({
         }
         onClose={() => setNotice('')}
       />
-    </AdminConsoleShell>
+    </AdminConsolePage>
   );
 };
 

@@ -3,7 +3,6 @@ import React from 'react';
 
 import { getAdminArticles } from '@/entities/article/api/list/get-admin-articles';
 import { getAdminProjects } from '@/entities/project/api/list/get-admin-projects';
-import { buildAdminPath } from '@/features/admin-session';
 import { updateArticleVisibilityAction } from '@/features/manage-article/api/update-article-visibility';
 import { updateProjectDisplayOrderAction } from '@/features/manage-project/api/update-project-display-order';
 import { updateProjectVisibilityAction } from '@/features/manage-project/api/update-project-visibility';
@@ -64,11 +63,11 @@ const AdminContentRoute = async () => {
   return (
     <AdminContentPage
       articles={articles}
+      now={Date.now()}
       onToggleArticleVisibility={handleToggleArticleVisibility}
       onToggleProjectVisibility={handleToggleProjectVisibility}
       onSaveProjectOrder={handleSaveProjectOrder}
       projects={projects}
-      signOutRedirectPath={buildAdminPath({ section: 'login' })}
     />
   );
 };

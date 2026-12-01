@@ -22,7 +22,7 @@ vi.mock('@/i18n/navigation', () => ({
 }));
 
 vi.mock('@/widgets/admin-console', () => ({
-  AdminConsoleShell: ({
+  AdminConsolePage: ({
     action,
     children,
   }: {
