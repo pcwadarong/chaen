@@ -3,11 +3,14 @@
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import {
   clampPan,
+  clampYaw,
   clampZoom,
   COMMERCIAL_CAMERA,
   COMMERCIAL_SLOTS,
   fitArtwork,
   hangWorks,
+  moveOnFloor,
+  resistYaw,
   resolveCutDistance,
   resolveFocusDistance,
   resolveNextIndex,
@@ -100,6 +103,29 @@ describe('카메라', () => {
     expect(clampPan(9, -9)).toEqual({ x: 2.6, z: -2.2 });
     expect(clampZoom(100)).toBe(2.6);
     expect(clampZoom(0)).toBe(0.72);
+  });
+});
+
+describe('둘러보기', () => {
+  it('한계 안에서 돌리면, 손가락이 움직인 만큼 그대로 따라가야 한다', () => {
+    expect(resistYaw(0.3)).toBeCloseTo(0.3);
+    expect(resistYaw(-0.3)).toBeCloseTo(-0.3);
+  });
+
+  it('한계를 넘겨 돌리면, 조금만 더 따라가고 손을 떼면 한계로 돌아와야 한다', () => {
+    const { maxYaw } = COMMERCIAL_CAMERA;
+
+    expect(resistYaw(3)).toBeGreaterThan(maxYaw);
+    expect(resistYaw(3)).toBeLessThan(maxYaw + 0.09);
+    expect(clampYaw(3)).toBe(maxYaw);
+    expect(clampYaw(-3)).toBe(-maxYaw);
+  });
+
+  it('돌린 채로 앞으로 가면, 방의 앞뒤가 아니라 보고 있는 쪽으로 가야 한다', () => {
+    const { x, z } = moveOnFloor({ x: 0, z: 0 }, 0, -1, Math.PI / 6);
+
+    expect(x).toBeCloseTo(-0.5);
+    expect(z).toBeCloseTo(-Math.cos(Math.PI / 6));
   });
 });
 

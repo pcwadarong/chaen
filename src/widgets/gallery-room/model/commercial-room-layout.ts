@@ -57,6 +57,8 @@ export const COMMERCIAL_CAMERA = {
   far: 80,
   fov: 30,
   home: [0, 0.95, -0.1],
+  /** 더 돌리면 카메라가 옆벽 밖으로 나가 방의 뒤편이 보입니다. */
+  maxYaw: Math.PI / 6,
   maxZoom: 2.6,
   minZoom: 0.72,
   near: 0.1,
@@ -69,6 +71,7 @@ const ROOM_HALF_HEIGHT = 2.95;
 /** 작은 액자에는 더 다가가도록 여백을 액자 크기에 맞춥니다. */
 const FOCUS_MARGIN = { x: 0.12, y: 0.3 } as const;
 const MAT_RATIO = 0.06;
+const MAX_OVERSHOOT = 0.08;
 const TAN_HALF_FOV = Math.tan((COMMERCIAL_CAMERA.fov * Math.PI) / 360);
 
 /**
@@ -113,6 +116,35 @@ export const clampPan = (x: number, z: number) => ({
   x: clamp(x, PAN_LIMIT.minX, PAN_LIMIT.maxX),
   z: clamp(z, PAN_LIMIT.minZ, PAN_LIMIT.maxZ),
 });
+
+/**
+ * 보고 있는 방향을 기준으로 바닥 위를 움직입니다. `right`는 오른쪽, `back`은 카메라 쪽입니다.
+ */
+export const moveOnFloor = (
+  target: { x: number; z: number },
+  right: number,
+  back: number,
+  yaw: number,
+) =>
+  clampPan(
+    target.x + right * Math.cos(yaw) + back * Math.sin(yaw),
+    target.z - right * Math.sin(yaw) + back * Math.cos(yaw),
+  );
+
+/**
+ * 좌우로 돌린 각도를 허용 범위로 맞춥니다.
+ */
+export const clampYaw = (yaw: number) =>
+  clamp(yaw, -COMMERCIAL_CAMERA.maxYaw, COMMERCIAL_CAMERA.maxYaw);
+
+/**
+ * 끄는 동안의 각도입니다. 끝을 넘으면 조금만 따라가, 벽에 부딪힌 듯 뚝 멈추지 않습니다.
+ */
+export const resistYaw = (yaw: number) => {
+  const excess = yaw - clampYaw(yaw);
+
+  return clampYaw(yaw) + Math.sign(excess) * MAX_OVERSHOOT * (1 - Math.exp(-Math.abs(excess)));
+};
 
 /**
  * 확대 배율을 허용 범위로 맞춥니다.

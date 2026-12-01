@@ -337,7 +337,7 @@
     "showRoom": "3Dで見る",
     "empty": "展示準備中",
     "roomHint": "額縁を選ぶか、ドラッグで見回せます",
-    "commercialHint": "絵を選ぶと近くで見られます",
+    "commercialHint": "ドラッグで見回し、絵を選ぶと近くで見られます",
     "openHint": "もう一度選ぶと大きく見られます",
     "emptyFrame": "空の額縁",
     "roomNavigation": "展示の表示",

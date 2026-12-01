@@ -337,7 +337,7 @@
     "showRoom": "3D view",
     "empty": "Exhibition in preparation",
     "roomHint": "Select a frame, or drag to look around",
-    "commercialHint": "Select a picture to step closer",
+    "commercialHint": "Drag to look around, select a picture to step closer",
     "openHint": "Select again to enlarge",
     "emptyFrame": "Empty frame",
     "roomNavigation": "Exhibition view",

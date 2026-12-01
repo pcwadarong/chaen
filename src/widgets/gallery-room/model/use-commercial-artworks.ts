@@ -15,6 +15,8 @@ import type { CommercialRoom } from '@/widgets/gallery-room/model/create-commerc
 const WALL_EDGE = 512;
 const FOCUSED_EDGE = 1280;
 const CONCURRENT_LOADS = 4;
+/** 큰 그림을 그려 GPU에 올리는 동안 화면이 멈칫해, 카메라가 거의 도착한 뒤에 합니다. */
+const SHARPEN_DELAY_MS = 700;
 const MAT_COLOR = '#f4f1ec';
 const MAT_EDGE_COLOR = '#d9d4cb';
 
@@ -172,10 +174,11 @@ export const useCommercialArtworks = ({
     };
 
     // 선명한 그림을 못 만들어도 벽에 걸린 작은 그림이 남습니다.
-    sharpen().catch(() => undefined);
+    const timer = window.setTimeout(() => sharpen().catch(() => undefined), SHARPEN_DELAY_MS);
 
     return () => {
       isActive = false;
+      window.clearTimeout(timer);
       if (!sharpTexture) return;
 
       room.setArtwork(slot.id, wallTexturesRef.current.get(focusedIndex) ?? null);
