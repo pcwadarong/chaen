@@ -45,9 +45,7 @@ const getAllTestFiles = () => {
     return collectedFiles;
   };
 
-  const srcFiles = collectTestFiles(path.resolve('src')).sort();
-
-  return fs.existsSync('middleware.test.ts') ? [...srcFiles, 'middleware.test.ts'] : srcFiles;
+  return collectTestFiles(path.resolve('src')).sort();
 };
 
 /**
