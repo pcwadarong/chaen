@@ -14,11 +14,21 @@ import type { CommercialRoom } from '@/widgets/gallery-room/model/create-commerc
 /** 멀리서 볼 때의 긴 변입니다. 24점을 모두 올려도 휴대폰이 감당할 수 있는 크기입니다. */
 const WALL_EDGE = 512;
 const FOCUSED_EDGE = 1280;
-const CONCURRENT_LOADS = 4;
+const CONCURRENT_LOADS = 8;
 /** 큰 그림을 그려 GPU에 올리는 동안 화면이 멈칫해, 카메라가 거의 도착한 뒤에 합니다. */
 const SHARPEN_DELAY_MS = 700;
 const MAT_COLOR = '#f4f1ec';
 const MAT_EDGE_COLOR = '#d9d4cb';
+
+/**
+ * 이미지 파일을 받습니다.
+ */
+const fetchImage = async (src: string, signal: AbortSignal) => {
+  const response = await fetch(src, { signal });
+  if (!response.ok) throw new Error(`작품을 받지 못했습니다: ${response.status}`);
+
+  return response.blob();
+};
 
 /**
  * 액자 비율의 종이에 작품을 자르지 않고 올린 텍스처를 만듭니다.
@@ -70,8 +80,8 @@ type UseCommercialArtworksParams = {
 };
 
 /**
- * 작품을 작게 줄여 앞자리부터 걸고, 가까이 보는 작품만 선명한 것으로 바꿉니다.
- * 받은 파일은 압축된 채로 들고 있어, 다시 선명하게 볼 때 서버에 또 요청하지 않습니다.
+ * 작은 이미지를 앞자리부터 걸고, 가까이 보는 작품만 선명한 것을 받아 바꿉니다.
+ * 선명한 파일은 압축된 채로 들고 있어, 다시 볼 때 서버에 또 요청하지 않습니다.
  */
 export const useCommercialArtworks = ({
   focusedIndex,
@@ -82,7 +92,8 @@ export const useCommercialArtworks = ({
   const gl = useThree(state => state.gl);
   const invalidate = useThree(state => state.invalidate);
   const onHungRef = useRef(onHung);
-  const loadsRef = useRef<Promise<Blob | null>[]>([]);
+  const sharpBlobsRef = useRef(new Map<string, Blob>());
+  const sharpSlotIdRef = useRef<string | null>(null);
   const wallTexturesRef = useRef(new Map<number, CanvasTexture>());
 
   useEffect(() => {
@@ -93,36 +104,26 @@ export const useCommercialArtworks = ({
     const controller = new AbortController();
     const wallTextures = new Map<number, CanvasTexture>();
     const { signal } = controller;
-    const resolvers: ((blob: Blob | null) => void)[] = [];
     let nextIndex = 0;
 
     wallTexturesRef.current = wallTextures;
-    loadsRef.current = works.map(
-      (_, index) =>
-        new Promise(resolve => {
-          resolvers[index] = resolve;
-        }),
-    );
 
     /** 작품 하나를 받아 겁니다. 받지 못한 자리는 흰 액자로 남깁니다. */
     const hang = async (index: number) => {
       const { item, slot } = works[index];
 
       try {
-        const response = await fetch(item.wallSrc, { signal });
-        if (!response.ok) throw new Error(`작품을 받지 못했습니다: ${response.status}`);
-
-        const blob = await response.blob();
+        const blob = await fetchImage(item.thumbSrc, signal);
         const texture = await createArtworkTexture(blob, slot, item.aspect, WALL_EDGE);
         if (signal.aborted) return texture.dispose();
 
         wallTextures.set(index, texture);
         gl.initTexture(texture);
-        room.setArtwork(slot.id, texture);
-        resolvers[index](blob);
+        // 먼저 도착한 선명한 그림을 작은 그림으로 덮지 않습니다.
+        if (sharpSlotIdRef.current !== slot.id) room.setArtwork(slot.id, texture);
         invalidate();
       } catch {
-        resolvers[index](null);
+        // 받지 못한 자리는 흰 액자입니다.
       }
     };
 
@@ -144,7 +145,6 @@ export const useCommercialArtworks = ({
 
     return () => {
       controller.abort();
-      resolvers.forEach(resolve => resolve(null));
       works.forEach(({ slot }) => room.setArtwork(slot.id, null));
       wallTextures.forEach(texture => texture.dispose());
       // 아래 효과의 정리가 이어서 실행되며 여기서 지운 그림을 다시 걸지 않게 합니다.
@@ -157,30 +157,38 @@ export const useCommercialArtworks = ({
     if (!focusedWork) return;
 
     const { item, slot } = focusedWork;
-    let isActive = true;
+    const controller = new AbortController();
     let sharpTexture: CanvasTexture | null = null;
 
-    /** 받아 둔 파일로 선명한 그림을 만들어 바꿔 겁니다. */
+    /** 다가가는 동안 선명한 파일을 받아 두고, 거의 도착하면 그려서 바꿔 겁니다. */
     const sharpen = async () => {
-      const blob = await loadsRef.current[focusedIndex];
-      if (!blob || !isActive) return;
+      const arrival = new Promise(resolve => {
+        window.setTimeout(resolve, SHARPEN_DELAY_MS);
+      });
+      const blob =
+        sharpBlobsRef.current.get(item.id) ?? (await fetchImage(item.wallSrc, controller.signal));
+      sharpBlobsRef.current.set(item.id, blob);
+
+      await arrival;
+      if (controller.signal.aborted) return;
 
       const texture = await createArtworkTexture(blob, slot, item.aspect, FOCUSED_EDGE);
-      if (!isActive) return texture.dispose();
+      if (controller.signal.aborted) return texture.dispose();
 
       sharpTexture = texture;
+      sharpSlotIdRef.current = slot.id;
       room.setArtwork(slot.id, texture);
       invalidate();
     };
 
     // 선명한 그림을 못 만들어도 벽에 걸린 작은 그림이 남습니다.
-    const timer = window.setTimeout(() => sharpen().catch(() => undefined), SHARPEN_DELAY_MS);
+    sharpen().catch(() => undefined);
 
     return () => {
-      isActive = false;
-      window.clearTimeout(timer);
+      controller.abort();
       if (!sharpTexture) return;
 
+      sharpSlotIdRef.current = null;
       room.setArtwork(slot.id, wallTexturesRef.current.get(focusedIndex) ?? null);
       sharpTexture.dispose();
       invalidate();

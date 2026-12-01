@@ -16,6 +16,7 @@ const createItems = (aspects: number[]): GalleryRoomItem[] =>
     id: String(index),
     period: '',
     title: '',
+    thumbSrc: '',
     wallSrc: '',
   }));
 

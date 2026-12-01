@@ -24,6 +24,9 @@ import {
   type CommercialRoomRigProps,
 } from '@/widgets/gallery-room/ui/commercial/commercial-room-rig';
 
+// 모델을 기다리는 동안 텍스처도 받습니다. 컴포넌트 안에서는 모델을 다 받은 뒤에야 받기 시작합니다.
+useLoader.preload(TextureLoader, COMMERCIAL_TEXTURE_PATHS);
+
 type CommercialRoomCanvasProps = Omit<CommercialRoomRigProps, 'room'> & { onReady: () => void };
 
 /**

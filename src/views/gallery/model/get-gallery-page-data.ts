@@ -37,6 +37,7 @@ export const getGalleryHallPageData = async (
         fullSrc: buildGalleryImageUrl(artwork.id, 'full'),
         id: artwork.id,
         period: artwork.period,
+        thumbSrc: buildGalleryImageUrl(artwork.id, 'thumb'),
         wallSrc: buildGalleryImageUrl(artwork.id, 'wall'),
       })),
     name: getGalleryHallName(hallId, locale),

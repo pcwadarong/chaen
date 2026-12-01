@@ -71,6 +71,7 @@
     "rehype-pretty-code": "^0.14.3",
     "remark-breaks": "^4.0.0",
     "remark-gfm": "^4.0.1",
+    "sharp": "^0.35.3",
     "shiki": "^4.0.1",
     "three": "^0.180.0",
     "zod": "^4.3.6"
@@ -111,7 +112,6 @@
     "lint-staged": "^16.1.6",
     "meshoptimizer": "^1.2.0",
     "prettier": "^3.6.2",
-    "sharp": "^0.35.3",
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.43.0",
     "vitest": "^3.2.4"
