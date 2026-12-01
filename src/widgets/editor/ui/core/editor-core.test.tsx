@@ -69,6 +69,7 @@ const EDITOR_CORE_TEST_TIMEOUT_MS = 20_000;
  * 공용 EditorCore를 테스트 기본값과 함께 렌더링합니다.
  */
 const renderEditorCore = (options?: {
+  backHref?: string;
   initialTranslations?: React.ComponentProps<typeof EditorCore>['initialTranslations'];
   initialSavedAt?: string | null;
   onDirectPublish?: React.ComponentProps<typeof EditorCore>['onDirectPublish'];
@@ -83,6 +84,7 @@ const renderEditorCore = (options?: {
   render(
     <EditorCore
       availableTags={availableTags}
+      backHref={options?.backHref}
       contentType="article"
       initialPublished={false}
       initialSavedAt={options?.initialSavedAt ?? null}
@@ -111,6 +113,7 @@ const renderEditorCore = (options?: {
 describe('EditorCore', () => {
   beforeEach(() => {
     vi.useRealTimers();
+    window.localStorage.clear();
     Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
       configurable: true,
       value: vi.fn(),
@@ -218,22 +221,23 @@ describe('EditorCore', () => {
   );
 
   it(
-    '모바일에서는 편집과 미리보기 탭을 전환한다',
+    '모바일에서는 나란히 보기 없이 편집과 미리보기를 전환한다',
     async () => {
       installMatchMediaMock(true);
       renderEditorCore();
 
-      expect(screen.getByRole('tab', { name: '편집' })).toBeTruthy();
-      expect(screen.getByRole('tab', { name: '미리보기' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: '편집' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: '미리보기' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: '나란히' })).toBeNull();
       expect(screen.getByRole('textbox', { name: '본문 입력' })).toBeTruthy();
       expect(screen.queryByRole('region', { name: '본문 미리보기' })).toBeNull();
 
-      fireEvent.click(screen.getByRole('tab', { name: '미리보기' }));
+      fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
 
       await waitFor(() => {
         expect(screen.queryByRole('textbox', { name: '본문 입력' })).toBeNull();
-        expect(screen.getByRole('tab', { name: '미리보기' })).toHaveAttribute(
-          'aria-selected',
+        expect(screen.getByRole('button', { name: '미리보기' })).toHaveAttribute(
+          'aria-pressed',
           'true',
         );
       });
@@ -329,6 +333,7 @@ describe('EditorCore', () => {
       fireEvent.change(screen.getByRole('textbox', { name: '본문 입력' }), {
         target: { value: '저장 본문' },
       });
+      fireEvent.click(screen.getByRole('button', { name: '태그 0개 선택됨' }));
       fireEvent.click(screen.getByRole('button', { name: '리액트 태그 선택' }));
 
       fireEvent.click(screen.getByRole('button', { name: '임시저장' }));
@@ -428,6 +433,22 @@ describe('EditorCore', () => {
           ),
         ).toBeTruthy();
       });
+    },
+    EDITOR_CORE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '저장하지 않은 글이 있을 때 목록으로 나가기를 취소하면 이동하지 않는다',
+    () => {
+      const confirm = vi.fn().mockReturnValue(false);
+      vi.stubGlobal('confirm', confirm);
+      renderEditorCore({ backHref: '/admin/content' });
+
+      fireEvent.change(getTitleInput('KO'), { target: { value: '쓰던 글' } });
+      const isMoved = fireEvent.click(screen.getByRole('link', { name: '목록으로' }));
+
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(isMoved).toBe(false);
     },
     EDITOR_CORE_TEST_TIMEOUT_MS,
   );

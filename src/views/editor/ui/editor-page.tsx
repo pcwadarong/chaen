@@ -2,21 +2,19 @@ import React from 'react';
 
 import type { PublishActionResult } from '@/entities/editor/model/editor-types';
 import { EditorClient } from '@/views/editor/ui/editor-client';
-import { AdminConsoleShell } from '@/widgets/admin-console';
-import type {
-  DraftSaveResult,
-  EditorContentType,
-  EditorPublicationState,
-  EditorState,
-  Locale,
-  PublishSettings,
-  TranslationField,
+import {
+  type DraftSaveResult,
+  type EditorContentType,
+  EditorFrame,
+  type EditorPublicationState,
+  type EditorState,
+  type Locale,
+  type PublishSettings,
+  type TranslationField,
 } from '@/widgets/editor';
 
 type EditorPageProps = {
-  adminChrome?: {
-    signOutRedirectPath: string;
-  };
+  backHref?: string;
   availableTags: {
     id: string;
     label: string;
@@ -49,7 +47,7 @@ type EditorPageProps = {
  * 관리자 전용 article/project 공용 에디터 페이지입니다.
  */
 export const EditorPage = ({
-  adminChrome,
+  backHref,
   availableTags,
   contentId,
   contentType,
@@ -64,9 +62,10 @@ export const EditorPage = ({
   initialTranslations,
   onDraftSave,
   onPublishSubmit,
-}: EditorPageProps) => {
-  const content = (
+}: EditorPageProps) => (
+  <EditorFrame>
     <EditorClient
+      backHref={backHref}
       availableTags={availableTags}
       contentId={contentId}
       contentType={contentType}
@@ -82,19 +81,5 @@ export const EditorPage = ({
       onDraftSave={onDraftSave}
       onPublishSubmit={onPublishSubmit}
     />
-  );
-
-  if (!adminChrome) {
-    return content;
-  }
-
-  return (
-    <AdminConsoleShell
-      activeSection="content"
-      signOutRedirectPath={adminChrome.signOutRedirectPath}
-      title={null}
-    >
-      {content}
-    </AdminConsoleShell>
-  );
-};
+  </EditorFrame>
+);

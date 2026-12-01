@@ -3,6 +3,8 @@ import React from 'react';
 
 import { EditorLocalePanel } from '@/widgets/editor/ui/core/editor-locale-panel';
 
+import '@testing-library/jest-dom/vitest';
+
 vi.mock('@/features/edit-markdown/ui/markdown-toolbar', () => ({
   MarkdownToolbar: () => <div data-testid="markdown-toolbar" />,
 }));
@@ -15,10 +17,9 @@ const baseProps = {
   activeLocaleHasTitleError: false,
   contentType: 'article' as const,
   isActive: true,
-  isMobileLayout: false,
   locale: 'ko' as const,
   markdownOptions: {} as never,
-  mobileEditorPane: 'edit' as const,
+  paneMode: 'split' as const,
   onContentChange: vi.fn(),
   onDescriptionChange: vi.fn(),
   onTextareaKeyDown: vi.fn(),
@@ -62,81 +63,31 @@ describe('EditorLocalePanel', () => {
     expect(baseProps.onContentChange).toHaveBeenCalledWith('ko', '새 본문');
   });
 
-  it('본문 입력 변경으로 pane 측정 observer를 다시 만들지 않는다', () => {
-    const resizeObserver = {
-      disconnect: vi.fn(),
-      observe: vi.fn(),
-    };
-    const resizeObserverConstructor = vi.fn().mockImplementation(() => resizeObserver);
-    const boundingRect = {
-      bottom: 0,
-      height: 0,
-      left: 0,
-      right: 0,
-      toJSON: () => ({}),
-      top: 120,
-      width: 0,
-      x: 0,
-      y: 0,
-    } satisfies DOMRect;
-
-    vi.stubGlobal('ResizeObserver', resizeObserverConstructor);
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-      boundingRect as DOMRect,
-    );
-
+  it('보기 방식이 바뀌면 제목과 설명 높이를 새 폭에 맞춰 다시 계산한다', () => {
     const { rerender } = render(<EditorLocalePanel {...baseProps} />);
+    const titleField = screen.getByLabelText('제목');
 
-    expect(resizeObserverConstructor).toHaveBeenCalledTimes(1);
+    Object.defineProperty(titleField, 'scrollHeight', { configurable: true, value: 84 });
+    rerender(<EditorLocalePanel {...baseProps} paneMode="edit" />);
 
-    rerender(
-      <EditorLocalePanel
-        {...baseProps}
-        translation={{
-          ...baseProps.translation,
-          title: '제목 변경',
-        }}
-      />,
-    );
-
-    expect(resizeObserverConstructor).toHaveBeenCalledTimes(1);
+    expect(titleField.style.height).toBe('84px');
   });
 
-  it('layoutShiftToken이 바뀌면 editor pane 높이를 다시 계산한다', () => {
-    let top = 220;
+  it('창 폭이 바뀌면 제목 높이를 다시 계산한다', () => {
+    render(<EditorLocalePanel {...baseProps} />);
+    const titleField = screen.getByLabelText('제목');
 
-    vi.stubGlobal(
-      'ResizeObserver',
-      vi.fn().mockImplementation(() => ({
-        disconnect: vi.fn(),
-        observe: vi.fn(),
-      })),
-    );
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
-      () =>
-        ({
-          bottom: top + 120,
-          height: 120,
-          left: 0,
-          right: 600,
-          toJSON: () => ({}),
-          top,
-          width: 600,
-          x: 0,
-          y: top,
-        }) as DOMRect,
-    );
+    Object.defineProperty(titleField, 'scrollHeight', { configurable: true, value: 126 });
+    fireEvent(window, new Event('resize'));
 
-    const { rerender } = render(<EditorLocalePanel {...baseProps} layoutShiftToken={0} />);
-    const editRegion = screen.getByRole('region', { name: '본문 편집' });
-    const editorGrid = editRegion.parentElement as HTMLDivElement;
+    expect(titleField.style.height).toBe('126px');
+  });
 
-    expect(editorGrid.style.height).toBe(`${window.innerHeight - top - 24}px`);
+  it('미리보기만 볼 때는 본문 편집 영역과 서식 도구를 접근성 트리에서 숨긴다', () => {
+    render(<EditorLocalePanel {...baseProps} paneMode="preview" />);
 
-    top = 140;
-
-    rerender(<EditorLocalePanel {...baseProps} layoutShiftToken={1} />);
-
-    expect(editorGrid.style.height).toBe(`${window.innerHeight - top - 24}px`);
+    expect(screen.queryByRole('region', { name: '본문 편집' })).toBeNull();
+    expect(screen.getByTestId('markdown-toolbar')).not.toBeVisible();
+    expect(screen.getByRole('region', { name: '본문 미리보기' })).toBeVisible();
   });
 });

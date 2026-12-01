@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { MarkdownHooks } from 'react-markdown';
-import { css } from 'styled-system/css';
+import { css, cva } from 'styled-system/css';
 
 import type { EditorContentType } from '@/entities/editor/model/editor-types';
 import { MarkdownToolbar } from '@/features/edit-markdown/ui/markdown-toolbar';
@@ -10,11 +10,12 @@ import { LOCALE_CODE_LABELS } from '@/shared/lib/i18n/locale-code-labels';
 import { type getMarkdownOptions, markdownBodyClass } from '@/shared/lib/markdown/markdown-config';
 import { renderRichMarkdown } from '@/shared/lib/markdown/rich-markdown';
 import { Input } from '@/shared/ui/input/input';
+import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import { Textarea } from '@/shared/ui/textarea/textarea';
 import type {
+  EditorPaneMode,
   EditorState,
   Locale,
-  MobileEditorPane,
 } from '@/widgets/editor/ui/core/editor-core.types';
 import { resizeTextareaToContent } from '@/widgets/editor/ui/core/editor-core-textarea';
 
@@ -23,10 +24,7 @@ type EditorLocalePanelProps = {
   contentType: EditorContentType;
   extraLocaleFieldLabel?: string;
   isActive: boolean;
-  isMobileLayout: boolean;
-  layoutShiftToken?: number;
   locale: Locale;
-  mobileEditorPane: MobileEditorPane;
   markdownOptions: ReturnType<typeof getMarkdownOptions>;
   onContentChange: (locale: Locale, value: string) => void;
   onDescriptionChange: (locale: Locale, value: string) => void;
@@ -39,6 +37,7 @@ type EditorLocalePanelProps = {
   ) => void;
   onTextareaScroll: (locale: Locale, scrollTop: number) => void;
   onTitleChange: (locale: Locale, value: string) => void;
+  paneMode: EditorPaneMode;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   translation: EditorState['translations'][Locale];
 };
@@ -52,10 +51,7 @@ const EditorLocalePanelBase = ({
   contentType,
   extraLocaleFieldLabel,
   isActive,
-  isMobileLayout,
-  layoutShiftToken = 0,
   locale,
-  mobileEditorPane,
   markdownOptions,
   onContentChange,
   onDescriptionChange,
@@ -64,133 +60,32 @@ const EditorLocalePanelBase = ({
   onTextareaPaste,
   onTextareaScroll,
   onTitleChange,
+  paneMode,
   textareaRef,
   translation,
 }: EditorLocalePanelProps) => {
   const localeLabel = LOCALE_CODE_LABELS[locale];
   const titleTextareaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const descriptionTextareaRef = React.useRef<HTMLTextAreaElement | null>(null);
-  const editorGridRef = React.useRef<HTMLDivElement | null>(null);
-  const [paneHeight, setPaneHeight] = React.useState<string | undefined>(undefined);
-  const shouldRenderPreview = isActive && (!isMobileLayout || mobileEditorPane === 'preview');
-  const measurePaneHeight = React.useCallback(() => {
-    if (typeof window === 'undefined') return;
+  const shouldRenderPreview = isActive && paneMode !== 'edit';
 
-    const node = editorGridRef.current;
-    if (!node) return;
-
-    const nextHeight = Math.max(0, window.innerHeight - node.getBoundingClientRect().top - 24);
-    setPaneHeight(`${nextHeight}px`);
-  }, []);
-
-  React.useEffect(() => {
+  // 보기 방식이나 창 폭이 바뀌면 줄바꿈이 달라져 제목과 설명의 높이도 달라집니다.
+  React.useLayoutEffect(() => {
     if (!isActive) return;
 
-    resizeTextareaToContent(titleTextareaRef.current);
-    resizeTextareaToContent(descriptionTextareaRef.current);
-  }, [isActive, translation.description, translation.title]);
-
-  React.useEffect(() => {
-    if (!isActive || typeof window === 'undefined') return;
-
-    const node = editorGridRef.current;
-    if (!node) return;
-    measurePaneHeight();
-
-    window.addEventListener('resize', measurePaneHeight);
-    window.addEventListener('scroll', measurePaneHeight, { passive: true });
-
-    if (typeof ResizeObserver === 'undefined') {
-      return () => {
-        window.removeEventListener('resize', measurePaneHeight);
-        window.removeEventListener('scroll', measurePaneHeight);
-      };
-    }
-
-    const resizeObserver = new ResizeObserver(() => {
-      measurePaneHeight();
-    });
-
-    resizeObserver.observe(node);
-
-    if (node.parentElement) {
-      resizeObserver.observe(node.parentElement);
-    }
-
-    resizeObserver.observe(document.body);
-
-    return () => {
-      resizeObserver.disconnect();
-      window.removeEventListener('resize', measurePaneHeight);
-      window.removeEventListener('scroll', measurePaneHeight);
+    /**
+     * 제목과 설명 칸을 지금 폭에서 필요한 높이로 맞춥니다.
+     */
+    const resizeSummaryFields = () => {
+      resizeTextareaToContent(titleTextareaRef.current);
+      resizeTextareaToContent(descriptionTextareaRef.current);
     };
-  }, [
-    extraLocaleFieldLabel,
-    isActive,
-    isMobileLayout,
-    layoutShiftToken,
-    measurePaneHeight,
-    mobileEditorPane,
-  ]);
 
-  React.useEffect(() => {
-    if (!isActive) return;
+    resizeSummaryFields();
+    window.addEventListener('resize', resizeSummaryFields);
 
-    measurePaneHeight();
-  }, [isActive, layoutShiftToken, measurePaneHeight, translation.description, translation.title]);
-
-  const summaryFields = (
-    <div className={summaryGridClass}>
-      <div className={summaryFieldClass}>
-        <label className={fieldLabelClass} htmlFor={`editor-title-${locale}`}>
-          제목
-        </label>
-        <Textarea
-          aria-describedby={activeLocaleHasTitleError ? `editor-title-error-${locale}` : undefined}
-          aria-invalid={activeLocaleHasTitleError ? true : undefined}
-          className={textareaInfoClass}
-          id={`editor-title-${locale}`}
-          onChange={event => onTitleChange(locale, event.target.value)}
-          placeholder={`${localeLabel} 제목`}
-          ref={titleTextareaRef}
-          value={translation.title}
-        />
-        {activeLocaleHasTitleError ? (
-          <p className={titleErrorClass} id={`editor-title-error-${locale}`} role="alert">
-            제목을 입력해주세요
-          </p>
-        ) : null}
-      </div>
-
-      <div className={summaryFieldClass}>
-        <label className={fieldLabelClass} htmlFor={`editor-description-${locale}`}>
-          설명
-        </label>
-        <Textarea
-          className={textareaInfoClass}
-          id={`editor-description-${locale}`}
-          onChange={event => onDescriptionChange(locale, event.target.value)}
-          placeholder={`${localeLabel} 설명`}
-          ref={descriptionTextareaRef}
-          value={translation.description}
-        />
-      </div>
-      {extraLocaleFieldLabel && onExtraLocaleFieldChange ? (
-        <div className={summaryFieldClass}>
-          <label className={fieldLabelClass} htmlFor={`editor-extra-${locale}`}>
-            {extraLocaleFieldLabel}
-          </label>
-          <Input
-            aria-label={extraLocaleFieldLabel}
-            id={`editor-extra-${locale}`}
-            onChange={event => onExtraLocaleFieldChange(locale, event.target.value)}
-            placeholder={`${localeLabel} ${extraLocaleFieldLabel}`}
-            value={translation.download_button_label ?? ''}
-          />
-        </div>
-      ) : null}
-    </div>
-  );
+    return () => window.removeEventListener('resize', resizeSummaryFields);
+  }, [isActive, paneMode, translation.description, translation.title]);
 
   return (
     <section
@@ -200,67 +95,96 @@ const EditorLocalePanelBase = ({
       id={`editor-panel-${locale}`}
       role="tabpanel"
     >
-      {isMobileLayout ? summaryFields : null}
+      <div className={toolbarWrapClass} hidden={paneMode === 'preview'}>
+        <MarkdownToolbar
+          contentType={contentType}
+          onChange={nextValue => onContentChange(locale, nextValue)}
+          textareaRef={textareaRef}
+        />
+      </div>
 
-      <div
-        className={editorGridClass}
-        ref={editorGridRef}
-        style={paneHeight ? { height: paneHeight } : undefined}
-      >
+      <div className={panesRecipe({ split: paneMode === 'split' })}>
         <section
           aria-label="본문 편집"
-          className={editorPaneClass}
-          hidden={isMobileLayout && mobileEditorPane !== 'edit'}
-          id={isMobileLayout ? `editor-pane-edit-${locale}` : undefined}
+          className={editPaneRecipe({ solo: paneMode === 'edit' })}
+          hidden={paneMode === 'preview'}
         >
-          <div className={editorToolbarWrapClass}>
-            <MarkdownToolbar
-              contentType={contentType}
-              onChange={nextValue => onContentChange(locale, nextValue)}
-              textareaRef={textareaRef}
-            />
-          </div>
-          <div className={editorTextareaWrapClass}>
+          <div className={summaryClass}>
+            <label className={srOnlyClass} htmlFor={`editor-title-${locale}`}>
+              제목
+            </label>
             <Textarea
-              aria-label="본문 입력"
-              autoResize={false}
-              className={editorTextareaClass}
-              onChange={event => onContentChange(locale, event.target.value)}
-              onKeyDown={event => onTextareaKeyDown(locale, event)}
-              onPaste={event => onTextareaPaste(locale, translation.content, event)}
-              onScroll={event => onTextareaScroll(locale, event.currentTarget.scrollTop)}
-              placeholder="마크다운 본문을 입력하세요"
-              ref={textareaRef}
-              rows={18}
-              value={translation.content}
+              aria-describedby={
+                activeLocaleHasTitleError ? `editor-title-error-${locale}` : undefined
+              }
+              aria-invalid={activeLocaleHasTitleError ? true : undefined}
+              className={titleClass}
+              id={`editor-title-${locale}`}
+              onChange={event => onTitleChange(locale, event.target.value)}
+              placeholder={`${localeLabel} 제목`}
+              ref={titleTextareaRef}
+              value={translation.title}
             />
+            {activeLocaleHasTitleError ? (
+              <p className={titleErrorClass} id={`editor-title-error-${locale}`} role="alert">
+                제목을 입력해주세요
+              </p>
+            ) : null}
+            <label className={srOnlyClass} htmlFor={`editor-description-${locale}`}>
+              설명
+            </label>
+            <Textarea
+              className={descriptionClass}
+              id={`editor-description-${locale}`}
+              onChange={event => onDescriptionChange(locale, event.target.value)}
+              placeholder={`${localeLabel} 설명`}
+              ref={descriptionTextareaRef}
+              value={translation.description}
+            />
+            {extraLocaleFieldLabel && onExtraLocaleFieldChange ? (
+              <Input
+                aria-label={extraLocaleFieldLabel}
+                id={`editor-extra-${locale}`}
+                onChange={event => onExtraLocaleFieldChange(locale, event.target.value)}
+                placeholder={`${localeLabel} ${extraLocaleFieldLabel}`}
+                value={translation.download_button_label ?? ''}
+              />
+            ) : null}
           </div>
+          <Textarea
+            aria-label="본문 입력"
+            autoResize={false}
+            className={contentClass}
+            onChange={event => onContentChange(locale, event.target.value)}
+            onKeyDown={event => onTextareaKeyDown(locale, event)}
+            onPaste={event => onTextareaPaste(locale, translation.content, event)}
+            onScroll={event => onTextareaScroll(locale, event.currentTarget.scrollTop)}
+            placeholder="마크다운 본문을 입력하세요"
+            ref={textareaRef}
+            value={translation.content}
+          />
         </section>
 
-        <div className={previewStackClass}>
-          {!isMobileLayout ? summaryFields : null}
-          <section
-            aria-label="본문 미리보기"
-            className={previewPaneClass}
-            hidden={isMobileLayout && mobileEditorPane !== 'preview'}
-            id={isMobileLayout ? `editor-pane-preview-${locale}` : undefined}
-          >
-            {shouldRenderPreview && translation.content.trim().length > 0 ? (
-              <div className={markdownBodyClass}>
-                {renderRichMarkdown({
-                  markdown: translation.content,
-                  renderMarkdownFragment: (fragmentMarkdown, key) => (
-                    <MarkdownHooks key={key} {...markdownOptions}>
-                      {fragmentMarkdown}
-                    </MarkdownHooks>
-                  ),
-                })}
-              </div>
-            ) : (
-              <p className={emptyPreviewClass}>미리보기 내용이 없습니다.</p>
-            )}
-          </section>
-        </div>
+        <section
+          aria-label="본문 미리보기"
+          className={previewPaneRecipe({ solo: paneMode === 'preview' })}
+          hidden={paneMode === 'edit'}
+        >
+          {shouldRenderPreview && translation.content.trim().length > 0 ? (
+            <div className={markdownBodyClass}>
+              {renderRichMarkdown({
+                markdown: translation.content,
+                renderMarkdownFragment: (fragmentMarkdown, key) => (
+                  <MarkdownHooks key={key} {...markdownOptions}>
+                    {fragmentMarkdown}
+                  </MarkdownHooks>
+                ),
+              })}
+            </div>
+          ) : (
+            <p className={emptyPreviewClass}>미리보기 내용이 없습니다.</p>
+          )}
+        </section>
       </div>
     </section>
   );
@@ -270,35 +194,97 @@ EditorLocalePanelBase.displayName = 'EditorLocalePanel';
 
 export const EditorLocalePanel = React.memo(EditorLocalePanelBase);
 
-const textareaInfoClass = css({
-  minHeight: '[2.7rem]',
-});
-
 const localePanelClass = css({
-  display: 'grid',
-  gap: '4',
+  display: 'flex',
+  flexDirection: 'column',
+  flex: '1',
   minWidth: '0',
+  minHeight: '0',
 });
 
-const summaryGridClass = css({
-  display: 'grid',
-  gap: '4',
-  alignItems: 'stretch',
-  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-  _tabletDown: {
-    gridTemplateColumns: '1fr',
+/** 도구 20개가 한 줄에 다 보이도록, 본문 칸이 아니라 화면 폭 전체에 둡니다. */
+const toolbarWrapClass = css({
+  flex: 'none',
+  minWidth: '0',
+  px: { base: '2', md: '4' },
+  py: '1',
+  borderBottomWidth: '1px',
+  borderBottomStyle: 'solid',
+  borderBottomColor: 'border',
+  '& [role="toolbar"]': { pb: '0', gap: '1' },
+  '& [role="toolbar"] > *': { gap: '1' },
+});
+
+const panesRecipe = cva({
+  base: {
+    display: 'grid',
+    flex: '1',
+    minWidth: '0',
+    minHeight: '0',
+    gridTemplateRows: 'minmax(0, 1fr)',
+  },
+  variants: {
+    split: {
+      false: { gridTemplateColumns: 'minmax(0, 1fr)' },
+      true: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+    },
   },
 });
 
-const summaryFieldClass = css({
-  display: 'grid',
-  gap: '2',
-  alignContent: 'start',
+/** 하나만 볼 때는 스크롤바를 화면 끝에 두고, 글줄만 읽기 좋은 폭으로 모읍니다. */
+const soloPadding = '[max(1rem, calc((100% - 61.25rem) / 2))]';
+
+const editPaneRecipe = cva({
+  base: {
+    display: 'flex',
+    flexDirection: 'column',
+    minWidth: '0',
+    minHeight: '0',
+  },
+  variants: {
+    solo: {
+      false: { '&& > *': { px: '6' } },
+      true: { '&& > *': { px: soloPadding } },
+    },
+  },
 });
 
-const fieldLabelClass = css({
-  fontSize: 'sm',
-  fontWeight: 'semibold',
+const summaryClass = css({
+  display: 'grid',
+  flex: 'none',
+  pt: '4',
+});
+
+const plainFieldStyle = {
+  px: '0',
+  borderWidth: '0',
+  borderRadius: '[0]',
+} as const;
+
+/** 테두리를 없앤 입력칸은 커서로 위치를 알리고, 키보드 초점은 왼쪽 선으로도 보여줍니다. */
+const plainFieldFocusStyle = {
+  outline: '[none]',
+  boxShadow: '[-2px 0 0 var(--colors-primary)]',
+} as const;
+
+const titleClass = css({
+  '&&': {
+    ...plainFieldStyle,
+    py: '1',
+    fontSize: '2xl',
+    fontWeight: 'bold',
+    lineHeight: 'snug',
+    _focusVisible: plainFieldFocusStyle,
+  },
+});
+
+const descriptionClass = css({
+  '&&': {
+    ...plainFieldStyle,
+    py: '1',
+    color: 'muted',
+    _focusVisible: plainFieldFocusStyle,
+  },
 });
 
 const titleErrorClass = css({
@@ -306,84 +292,46 @@ const titleErrorClass = css({
   color: 'error',
 });
 
-const editorGridClass = css({
-  display: 'grid',
-  gap: '4',
-  minWidth: '0',
+const contentClass = css({
+  flex: '1',
   minHeight: '0',
-  alignItems: 'stretch',
-  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-  _tabletDown: {
-    gridTemplateColumns: '1fr',
+  '&&': {
+    borderWidth: '0',
+    borderRadius: '[0]',
+    pt: '4',
+    pb: '16',
+    resize: 'none',
+    overflowY: 'auto',
+    fontFamily: 'mono',
+    lineHeight: 'relaxed',
+    _focusVisible: {
+      outline: '[none]',
+      boxShadow: '[inset 2px 0 0 var(--colors-primary)]',
+    },
   },
-});
-
-const previewStackClass = css({
-  display: 'grid',
-  gap: '4',
-  minWidth: '0',
-  minHeight: '0',
-  alignContent: 'start',
-});
-
-const editorPaneClass = css({
-  display: 'flex',
-  flexDirection: 'column',
-  minWidth: '0',
-  minHeight: '0',
-  height: 'full',
-  overflow: 'hidden',
-  p: '4',
-  borderRadius: '2xl',
-  borderWidth: '1px',
-  borderStyle: 'solid',
-  borderColor: 'border',
-  background: 'surface',
-});
-
-const editorToolbarWrapClass = css({
-  flex: 'none',
-  minWidth: '0',
-  overflowX: 'auto',
-  overflowY: 'hidden',
-  scrollbarWidth: '[thin]',
-});
-
-const editorTextareaWrapClass = css({
-  display: 'flex',
-  flex: '1',
-  minHeight: '0',
-  minWidth: '0',
-  overflow: 'hidden',
-});
-
-const previewPaneClass = css({
-  display: 'flex',
-  flexDirection: 'column',
-  minWidth: '0',
-  minHeight: '0',
-  height: 'full',
-  overflowY: 'auto',
   overscrollBehaviorY: 'contain',
-  p: '4',
-  borderRadius: '2xl',
-  borderWidth: '1px',
-  borderStyle: 'solid',
-  borderColor: 'border',
-  background: 'surface',
 });
 
-const editorTextareaClass = css({
-  width: 'full',
-  minWidth: '0',
-  minHeight: '0',
-  height: 'full',
-  maxHeight: 'full',
-  flex: '1',
-  resize: 'none',
-  overflowY: 'auto',
-  overscrollBehaviorY: 'contain',
-  fontFamily: 'mono',
+const previewPaneRecipe = cva({
+  base: {
+    minWidth: '0',
+    minHeight: '0',
+    overflowY: 'auto',
+    overscrollBehaviorY: 'contain',
+    pt: '4',
+    pb: '16',
+  },
+  variants: {
+    solo: {
+      false: {
+        px: '6',
+        borderLeftWidth: '1px',
+        borderLeftStyle: 'solid',
+        borderLeftColor: 'border',
+      },
+      true: { px: soloPadding },
+    },
+  },
 });
 
 const emptyPreviewClass = css({
