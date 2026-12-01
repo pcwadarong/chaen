@@ -5,9 +5,21 @@ import React, { useActionState, useId } from 'react';
 import { css, cx } from 'styled-system/css';
 
 import { enterGallery } from '@/features/gallery-ticket/api/enter-gallery';
-import { createInitialActionResult } from '@/shared/lib/action/action-result';
+import { type ActionResult, createInitialActionResult } from '@/shared/lib/action/action-result';
+import { loadDocument } from '@/shared/lib/dom/load-document';
 import { Button } from '@/shared/ui/button/button';
 import { Input } from '@/shared/ui/input/input';
+
+/**
+ * 코드를 확인하고, 맞으면 열린 관으로 이동합니다.
+ * 입장권이 생기면 이 화면이 먼저 관으로 바뀌어 폼이 사라질 수 있어, 효과가 아니라 여기서 이동합니다.
+ */
+const enterAndLoad = async (previousResult: ActionResult<string>, formData: FormData) => {
+  const result = await enterGallery(previousResult, formData);
+  if (result.ok && result.data) loadDocument(result.data);
+
+  return result;
+};
 
 /**
  * 코드를 받는 매표소입니다.
@@ -18,8 +30,8 @@ export const TicketForm = ({ className }: { className?: string }) => {
   const inputId = useId();
   const errorId = useId();
   const [result, formAction, isPending] = useActionState(
-    enterGallery,
-    createInitialActionResult<null>(),
+    enterAndLoad,
+    createInitialActionResult<string>(),
   );
 
   return (
@@ -42,7 +54,7 @@ export const TicketForm = ({ className }: { className?: string }) => {
           required
           spellCheck={false}
         />
-        <Button disabled={isPending} tone="black" type="submit">
+        <Button disabled={isPending || result.ok} tone="black" type="submit">
           {t('ticketSubmit')}
         </Button>
       </div>

@@ -5,12 +5,11 @@ import { NextIntlClientProvider } from 'next-intl';
 import React from 'react';
 
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
+import { koMessages } from '@/i18n/testing/ko-messages';
 import { CommercialRoom } from '@/widgets/gallery-room/ui/commercial/commercial-room';
 import type { CommercialRoomRigProps } from '@/widgets/gallery-room/ui/commercial/commercial-room-rig';
 
 import '@testing-library/jest-dom/vitest';
-
-import messages from '../../../../../messages/ko.json';
 
 const canvasState = vi.hoisted(() => ({
   props: null as unknown,
@@ -59,7 +58,7 @@ const createItems = (count: number): GalleryRoomItem[] =>
 
 const renderRoom = (count = 3) =>
   render(
-    <NextIntlClientProvider locale="ko" messages={messages}>
+    <NextIntlClientProvider locale="ko" messages={koMessages}>
       <CommercialRoom items={createItems(count)} name="Commercial" />
     </NextIntlClientProvider>,
   );
