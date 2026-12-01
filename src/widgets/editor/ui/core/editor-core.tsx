@@ -4,16 +4,8 @@ import Link from 'next/link';
 import React, { useCallback, useMemo, useState } from 'react';
 import { css, cva } from 'styled-system/css';
 
-import { buildEditorLinkInsertion } from '@/entities/editor/model/markdown-link';
-import {
-  applyTextareaTransform,
-  continueMarkdownList,
-  indentMarkdownList,
-  insertTemplate,
-  outdentMarkdownList,
-} from '@/entities/editor-core/model/selection-utils';
+import { useMarkdownEditorAdapters } from '@/features/edit-markdown-adapter/model/use-markdown-editor-adapters';
 import { LOCALE_CODE_LABELS } from '@/shared/lib/i18n/locale-code-labels';
-import { getMarkdownOptions } from '@/shared/lib/markdown/markdown-config';
 import { Button } from '@/shared/ui/button/button';
 import { ChevronRightIcon } from '@/shared/ui/icons/app-icons';
 import { Popover } from '@/shared/ui/popover/popover';
@@ -86,21 +78,15 @@ export const EditorCore = ({
   );
   const [slug] = useState(initialSlug);
   const [selectedTags, setSelectedTags] = useState(initialTags);
-  const {
-    activeLocale,
-    handleLocaleChange,
-    handleTextareaScroll,
-    textareaRefs,
-    translations,
-    updateTranslationField,
-  } = useEditorLocaleState({
-    initialTranslations: initialSnapshot.translations,
-  });
+  const { activeLocale, handleLocaleChange, textareaRefs, translations, updateTranslationField } =
+    useEditorLocaleState({
+      initialTranslations: initialSnapshot.translations,
+    });
   const [savedState, setSavedState] = useState<EditorState>(initialSnapshot);
   const [toastItems, setToastItems] = useState<ToastItem[]>([]);
   const { availableModes, changePaneMode, paneMode } = useEditorPaneMode(useIsMobileEditorLayout());
   const tagLabel = contentType === 'project' ? '기술 스택' : '태그';
-  const markdownOptions = useMemo(() => getMarkdownOptions(), []);
+  const adapters = useMarkdownEditorAdapters();
 
   const currentState = useMemo(
     () =>
@@ -188,69 +174,6 @@ export const EditorCore = ({
       updateTranslationField(locale, 'content', value);
     },
     [updateTranslationField],
-  );
-
-  /**
-   * URL 붙여넣기와 텍스트+URL 붙여넣기를 markdown 링크 문법으로 변환합니다.
-   */
-  const handleTextareaPaste = useCallback(
-    (locale: Locale, currentValue: string, event: React.ClipboardEvent<HTMLTextAreaElement>) => {
-      const selectedText = currentValue.slice(
-        event.currentTarget.selectionStart,
-        event.currentTarget.selectionEnd,
-      );
-      const insertion = buildEditorLinkInsertion({
-        clipboardText: event.clipboardData.getData('text'),
-        selectedText,
-      });
-
-      if (!insertion) return;
-
-      event.preventDefault();
-      applyTextareaTransform(
-        event.currentTarget,
-        nextValue => handleContentChange(locale, nextValue),
-        textarea => insertTemplate(textarea, insertion.text, insertion.text.length),
-      );
-    },
-    [handleContentChange],
-  );
-
-  /**
-   * markdown 목록 계열의 Enter/Tab 편집 보조 규칙을 유지합니다.
-   */
-  const handleTextareaKeyDown = useCallback(
-    (locale: Locale, event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (event.key === 'Enter') {
-        const nextValue = continueMarkdownList(event.currentTarget);
-
-        if (!nextValue) return;
-
-        event.preventDefault();
-        applyTextareaTransform(
-          event.currentTarget,
-          nextValueText => handleContentChange(locale, nextValueText),
-          () => nextValue,
-        );
-        return;
-      }
-
-      if (event.key !== 'Tab') return;
-
-      const nextValue = event.shiftKey
-        ? outdentMarkdownList(event.currentTarget)
-        : indentMarkdownList(event.currentTarget);
-
-      if (!nextValue) return;
-
-      event.preventDefault();
-      applyTextareaTransform(
-        event.currentTarget,
-        nextValueText => handleContentChange(locale, nextValueText),
-        () => nextValue,
-      );
-    },
-    [handleContentChange],
   );
 
   /**
@@ -365,13 +288,13 @@ export const EditorCore = ({
 
         return (
           <EditorLocalePanel
+            adapters={adapters}
             activeLocaleHasTitleError={isActive && activeLocaleHasTitleError}
             contentType={contentType}
             extraLocaleFieldLabel={extraLocaleFieldLabel}
             isActive={isActive}
             key={locale}
             locale={locale}
-            markdownOptions={markdownOptions}
             onContentChange={handleContentChange}
             onDescriptionChange={handleDescriptionChange}
             onExtraLocaleFieldChange={
@@ -380,9 +303,6 @@ export const EditorCore = ({
                     updateTranslationField(nextLocale, 'download_button_label', value)
                 : undefined
             }
-            onTextareaKeyDown={handleTextareaKeyDown}
-            onTextareaPaste={handleTextareaPaste}
-            onTextareaScroll={handleTextareaScroll}
             onTitleChange={handleTitleChange}
             paneMode={paneMode}
             textareaRef={textareaRefs[locale]}

@@ -11,7 +11,6 @@ type UseEditorLocaleStateParams = {
 type UseEditorLocaleStateResult = {
   activeLocale: Locale;
   handleLocaleChange: (nextLocale: Locale) => void;
-  handleTextareaScroll: (locale: Locale, scrollTop: number) => void;
   textareaRefs: Record<Locale, MutableRefObject<HTMLTextAreaElement | null>>;
   translations: Record<Locale, TranslationField>;
   updateTranslationField: (locale: Locale, field: keyof TranslationField, value: string) => void;
@@ -92,17 +91,9 @@ export const useEditorLocaleState = ({
     [activeLocale, textareaRefs],
   );
 
-  /**
-   * 현재 locale textarea의 스크롤 위치를 기억합니다.
-   */
-  const handleTextareaScroll = useCallback((locale: Locale, scrollTop: number) => {
-    scrollTopByLocaleRef.current[locale] = scrollTop;
-  }, []);
-
   return {
     activeLocale,
     handleLocaleChange,
-    handleTextareaScroll,
     textareaRefs,
     translations,
     updateTranslationField,

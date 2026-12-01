@@ -6,6 +6,10 @@ import { EditorCore } from '@/widgets/editor';
 
 import '@testing-library/jest-dom/vitest';
 
+vi.mock('@/features/edit-markdown-adapter/model/use-markdown-editor-adapters', () => ({
+  useMarkdownEditorAdapters: () => ({}),
+}));
+
 type MatchMediaController = {
   setMatches: (matches: boolean) => void;
 };
@@ -143,7 +147,7 @@ describe('EditorCore', () => {
       fireEvent.change(getTitleInput('KO'), {
         target: { value: '한국어 제목' },
       });
-      fireEvent.change(screen.getByRole('textbox', { name: '본문 입력' }), {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Markdown editor input' }), {
         target: { value: '한국어 본문' },
       });
 
@@ -151,7 +155,7 @@ describe('EditorCore', () => {
       fireEvent.change(getTitleInput('EN'), {
         target: { value: 'English title' },
       });
-      fireEvent.change(screen.getByRole('textbox', { name: '본문 입력' }), {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Markdown editor input' }), {
         target: { value: 'English body' },
       });
 
@@ -159,14 +163,18 @@ describe('EditorCore', () => {
 
       await waitFor(() => {
         expect(getTitleInput('KO')).toHaveValue('한국어 제목');
-        expect(screen.getByRole('textbox', { name: '본문 입력' })).toHaveValue('한국어 본문');
+        expect(screen.getByRole('textbox', { name: 'Markdown editor input' })).toHaveValue(
+          '한국어 본문',
+        );
       });
 
       fireEvent.click(screen.getByRole('tab', { name: 'EN' }));
 
       await waitFor(() => {
         expect(getTitleInput('EN')).toHaveValue('English title');
-        expect(screen.getByRole('textbox', { name: '본문 입력' })).toHaveValue('English body');
+        expect(screen.getByRole('textbox', { name: 'Markdown editor input' })).toHaveValue(
+          'English body',
+        );
       });
     },
     EDITOR_CORE_TEST_TIMEOUT_MS,
@@ -177,7 +185,9 @@ describe('EditorCore', () => {
     async () => {
       renderEditorCore();
 
-      const koTextarea = screen.getByRole('textbox', { name: '본문 입력' }) as HTMLTextAreaElement;
+      const koTextarea = screen.getByRole('textbox', {
+        name: 'Markdown editor input',
+      }) as HTMLTextAreaElement;
       Object.defineProperty(koTextarea, 'scrollTop', {
         configurable: true,
         value: 120,
@@ -187,7 +197,9 @@ describe('EditorCore', () => {
 
       fireEvent.click(screen.getByRole('tab', { name: 'EN' }));
 
-      const enTextarea = screen.getByRole('textbox', { name: '본문 입력' }) as HTMLTextAreaElement;
+      const enTextarea = screen.getByRole('textbox', {
+        name: 'Markdown editor input',
+      }) as HTMLTextAreaElement;
       Object.defineProperty(enTextarea, 'scrollTop', {
         configurable: true,
         value: 48,
@@ -199,7 +211,8 @@ describe('EditorCore', () => {
 
       await waitFor(() => {
         expect(
-          (screen.getByRole('textbox', { name: '본문 입력' }) as HTMLTextAreaElement).scrollTop,
+          (screen.getByRole('textbox', { name: 'Markdown editor input' }) as HTMLTextAreaElement)
+            .scrollTop,
         ).toBe(120);
       });
     },
@@ -211,7 +224,7 @@ describe('EditorCore', () => {
     async () => {
       renderEditorCore();
 
-      fireEvent.change(screen.getByRole('textbox', { name: '본문 입력' }), {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Markdown editor input' }), {
         target: { value: '내용만 있음' },
       });
 
@@ -229,13 +242,13 @@ describe('EditorCore', () => {
       expect(screen.getByRole('button', { name: '편집' })).toBeTruthy();
       expect(screen.getByRole('button', { name: '미리보기' })).toBeTruthy();
       expect(screen.queryByRole('button', { name: '나란히' })).toBeNull();
-      expect(screen.getByRole('textbox', { name: '본문 입력' })).toBeTruthy();
-      expect(screen.queryByRole('region', { name: '본문 미리보기' })).toBeNull();
+      expect(screen.getByRole('textbox', { name: 'Markdown editor input' })).toBeTruthy();
+      expect(screen.queryByRole('region', { name: 'Markdown preview' })).toBeNull();
 
       fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
 
       await waitFor(() => {
-        expect(screen.queryByRole('textbox', { name: '본문 입력' })).toBeNull();
+        expect(screen.queryByRole('textbox', { name: 'Markdown editor input' })).toBeNull();
         expect(screen.getByRole('button', { name: '미리보기' })).toHaveAttribute(
           'aria-pressed',
           'true',
@@ -250,8 +263,8 @@ describe('EditorCore', () => {
     () => {
       renderEditorCore();
 
-      expect(screen.getByRole('region', { name: '본문 편집' })).toBeTruthy();
-      expect(screen.getByRole('region', { name: '본문 미리보기' })).toBeTruthy();
+      expect(screen.getByRole('region', { name: 'Editor input' })).toBeTruthy();
+      expect(screen.getByRole('region', { name: 'Markdown preview' })).toBeTruthy();
     },
     EDITOR_CORE_TEST_TIMEOUT_MS,
   );
@@ -303,19 +316,23 @@ describe('EditorCore', () => {
 
       fireEvent.click(screen.getByRole('tab', { name: 'EN' }));
 
-      const textarea = screen.getByRole('textbox', { name: '본문 입력' }) as HTMLTextAreaElement;
+      const textarea = screen.getByRole('textbox', {
+        name: 'Markdown editor input',
+      }) as HTMLTextAreaElement;
       fireEvent.change(textarea, { target: { value: 'OpenAI' } });
       textarea.setSelectionRange(0, 6);
 
-      fireEvent.click(screen.getByRole('button', { name: '굵게' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Bold' }));
 
       await waitFor(() => {
-        expect(screen.getByRole('textbox', { name: '본문 입력' })).toHaveValue('**OpenAI**');
+        expect(screen.getByRole('textbox', { name: 'Markdown editor input' })).toHaveValue(
+          '**OpenAI**',
+        );
       });
 
       fireEvent.click(screen.getByRole('tab', { name: 'KO' }));
 
-      expect(screen.getByRole('textbox', { name: '본문 입력' })).toHaveValue('');
+      expect(screen.getByRole('textbox', { name: 'Markdown editor input' })).toHaveValue('');
     },
     EDITOR_CORE_TEST_TIMEOUT_MS,
   );
@@ -330,7 +347,7 @@ describe('EditorCore', () => {
       fireEvent.change(getTitleInput('KO'), {
         target: { value: '저장 제목' },
       });
-      fireEvent.change(screen.getByRole('textbox', { name: '본문 입력' }), {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Markdown editor input' }), {
         target: { value: '저장 본문' },
       });
       fireEvent.click(screen.getByRole('button', { name: '태그 0개 선택됨' }));
@@ -370,7 +387,7 @@ describe('EditorCore', () => {
       fireEvent.change(getTitleInput('KO'), {
         target: { value: 'autosave title' },
       });
-      fireEvent.change(screen.getByRole('textbox', { name: '본문 입력' }), {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Markdown editor input' }), {
         target: { value: 'autosave body' },
       });
 
@@ -399,7 +416,7 @@ describe('EditorCore', () => {
       fireEvent.change(getTitleInput('KO'), {
         target: { value: '실패 제목' },
       });
-      fireEvent.change(screen.getByRole('textbox', { name: '본문 입력' }), {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Markdown editor input' }), {
         target: { value: '실패 본문' },
       });
       fireEvent.click(screen.getByRole('button', { name: '임시저장' }));

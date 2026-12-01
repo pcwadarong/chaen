@@ -5,26 +5,15 @@ import { EditorLocalePanel } from '@/widgets/editor/ui/core/editor-locale-panel'
 
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('@/features/edit-markdown/ui/markdown-toolbar', () => ({
-  MarkdownToolbar: () => <div data-testid="markdown-toolbar" />,
-}));
-
-vi.mock('@/shared/lib/markdown/rich-markdown', () => ({
-  renderRichMarkdown: ({ markdown }: { markdown: string }) => <div>{markdown}</div>,
-}));
-
 const baseProps = {
+  adapters: {},
   activeLocaleHasTitleError: false,
   contentType: 'article' as const,
   isActive: true,
   locale: 'ko' as const,
-  markdownOptions: {} as never,
   paneMode: 'split' as const,
   onContentChange: vi.fn(),
   onDescriptionChange: vi.fn(),
-  onTextareaKeyDown: vi.fn(),
-  onTextareaPaste: vi.fn(),
-  onTextareaScroll: vi.fn(),
   onTitleChange: vi.fn(),
   textareaRef: { current: null },
   translation: {
@@ -56,7 +45,7 @@ describe('EditorLocalePanel', () => {
   it('본문 입력 변경을 locale과 함께 전달한다', () => {
     render(<EditorLocalePanel {...baseProps} />);
 
-    fireEvent.change(screen.getByLabelText('본문 입력'), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Markdown editor input' }), {
       target: { value: '새 본문' },
     });
 
@@ -86,8 +75,21 @@ describe('EditorLocalePanel', () => {
   it('미리보기만 볼 때는 본문 편집 영역과 서식 도구를 접근성 트리에서 숨긴다', () => {
     render(<EditorLocalePanel {...baseProps} paneMode="preview" />);
 
-    expect(screen.queryByRole('region', { name: '본문 편집' })).toBeNull();
-    expect(screen.getByTestId('markdown-toolbar')).not.toBeVisible();
-    expect(screen.getByRole('region', { name: '본문 미리보기' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Editor input' })).toBeNull();
+    expect(screen.queryByRole('toolbar')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Markdown preview' })).toBeVisible();
+  });
+
+  it('보이지 않는 언어의 패널은 미리보기를 고른 상태여도 미리보기를 그리지 않는다', () => {
+    const { container } = render(
+      <EditorLocalePanel
+        {...baseProps}
+        isActive={false}
+        paneMode="preview"
+        translation={{ ...baseProps.translation, content: '# 제목' }}
+      />,
+    );
+
+    expect(container.querySelector('[data-slot="preview-pane"]')).toBeEmptyDOMElement();
   });
 });
