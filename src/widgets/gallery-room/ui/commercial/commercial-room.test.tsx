@@ -123,13 +123,50 @@ describe('CommercialRoom', () => {
 
   it('벽에 걸리지 않은 작품을 감상하다 닫으면, 방 전체로 돌아가야 한다', () => {
     renderRoom(30);
-    select(23);
-    select(23);
+    select(20);
+    select(20);
     press('ArrowRight');
-    expect(screen.getByRole('dialog', { name: '작품 제목 25' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: '작품 제목 22' })).toBeInTheDocument();
 
     press('Escape');
     expect(canvas().activeIndex).toBe(-1);
+  });
+
+  it('작품 앞에서 피규어를 고르면, 작품을 떠나 피규어 앞으로 가야 한다', () => {
+    renderRoom();
+    select(1);
+    React.act(() => canvas().onSelectFigure());
+
+    expect(canvas().activeIndex).toBe(-1);
+    expect(canvas().isFigureFocused).toBe(true);
+  });
+
+  it('피규어 앞에서 Escape를 누르면, 로비가 아니라 방 전체로 물러나야 한다', () => {
+    renderRoom();
+    press('KeyF');
+    expect(canvas().isFigureFocused).toBe(true);
+    expect(screen.getByRole('link', { name: '전체 보기' })).toBeInTheDocument();
+
+    press('Escape');
+    expect(canvas().isFigureFocused).toBe(false);
+  });
+
+  it('피규어 앞에서 Enter를 누르면, 작품으로 튀지 않고 그대로 있어야 한다', () => {
+    renderRoom();
+    press('KeyF');
+    press('Enter');
+
+    expect(canvas().activeIndex).toBe(-1);
+    expect(canvas().isFigureFocused).toBe(true);
+  });
+
+  it('피규어 앞에서 그림을 고르면, 피규어를 떠나 그 그림 앞으로 가야 한다', () => {
+    renderRoom();
+    press('KeyF');
+    select(2);
+
+    expect(canvas().activeIndex).toBe(2);
+    expect(canvas().isFigureFocused).toBe(false);
   });
 
   it('조명을 누르면, 그 조명만 꺼져야 한다', () => {

@@ -5,13 +5,13 @@ import { useEffect, useRef } from 'react';
 import { CanvasTexture, SRGBColorSpace } from 'three';
 
 import {
-  type CommercialSlot,
+  type CommercialFrame,
   type CommercialWork,
-  fitArtwork,
+  resolveFrame,
 } from '@/widgets/gallery-room/model/commercial-room-layout';
 import type { CommercialRoom } from '@/widgets/gallery-room/model/create-commercial-room';
 
-/** 멀리서 볼 때의 긴 변입니다. 24점을 모두 올려도 휴대폰이 감당할 수 있는 크기입니다. */
+/** 멀리서 볼 때의 긴 변입니다. 모두 걸어도 휴대폰이 감당할 수 있는 크기입니다. */
 const WALL_EDGE = 512;
 const FOCUSED_EDGE = 1280;
 const CONCURRENT_LOADS = 8;
@@ -31,24 +31,22 @@ const fetchImage = async (src: string, signal: AbortSignal) => {
 };
 
 /**
- * 액자 비율의 종이에 작품을 자르지 않고 올린 텍스처를 만듭니다.
+ * 액자 안의 종이에 작품을 자르지 않고 올린 텍스처를 만듭니다.
  */
 const createArtworkTexture = async (
   blob: Blob,
-  slot: CommercialSlot,
-  aspect: number,
+  { art, opening }: CommercialFrame,
   edge: number,
 ) => {
   const image = await createImageBitmap(blob);
-  const pixelsPerMeter = edge / Math.max(slot.height, slot.width);
+  const pixelsPerMeter = edge / Math.max(opening.height, opening.width);
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(slot.width * pixelsPerMeter);
-  canvas.height = Math.round(slot.height * pixelsPerMeter);
+  canvas.width = Math.round(opening.width * pixelsPerMeter);
+  canvas.height = Math.round(opening.height * pixelsPerMeter);
 
   const context = canvas.getContext('2d');
-  const size = fitArtwork(slot, aspect);
-  const width = size.width * pixelsPerMeter;
-  const height = size.height * pixelsPerMeter;
+  const width = art.width * pixelsPerMeter;
+  const height = art.height * pixelsPerMeter;
   const left = (canvas.width - width) / 2;
   const top = (canvas.height - height) / 2;
   const border = edge / 320;
@@ -114,7 +112,11 @@ export const useCommercialArtworks = ({
 
       try {
         const blob = await fetchImage(item.thumbSrc, signal);
-        const texture = await createArtworkTexture(blob, slot, item.aspect, WALL_EDGE);
+        const texture = await createArtworkTexture(
+          blob,
+          resolveFrame(slot, item.aspect),
+          WALL_EDGE,
+        );
         if (signal.aborted) return texture.dispose();
 
         wallTextures.set(index, texture);
@@ -172,7 +174,11 @@ export const useCommercialArtworks = ({
       await arrival;
       if (controller.signal.aborted) return;
 
-      const texture = await createArtworkTexture(blob, slot, item.aspect, FOCUSED_EDGE);
+      const texture = await createArtworkTexture(
+        blob,
+        resolveFrame(slot, item.aspect),
+        FOCUSED_EDGE,
+      );
       if (controller.signal.aborted) return texture.dispose();
 
       sharpTexture = texture;

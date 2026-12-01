@@ -5,14 +5,17 @@ import {
   clampPan,
   clampYaw,
   clampZoom,
+  COMMERCIAL_BOUNDS,
   COMMERCIAL_CAMERA,
+  COMMERCIAL_FIGURE,
   COMMERCIAL_SLOTS,
-  fitArtwork,
   hangWorks,
   moveOnFloor,
   resistYaw,
   resolveCutDistance,
+  resolveFigureDistance,
   resolveFocusDistance,
+  resolveFrame,
   resolveNextIndex,
   resolveOverviewDistance,
 } from '@/widgets/gallery-room/model/commercial-room-layout';
@@ -42,36 +45,88 @@ describe('hangWorks', () => {
   });
 
   it('작품이 자리보다 많으면, 자리 수만큼만 걸어야 한다', () => {
-    expect(hangWorks(createItems(40))).toHaveLength(24);
+    expect(hangWorks(createItems(40))).toHaveLength(21);
   });
 
   it('자리가 여러 개면, 이름이 겹치지 않아야 한다', () => {
-    expect(new Set(COMMERCIAL_SLOTS.map(({ id }) => id)).size).toBe(24);
+    expect(new Set(COMMERCIAL_SLOTS.map(({ id }) => id)).size).toBe(21);
   });
 });
 
-describe('fitArtwork', () => {
+describe('resolveFrame', () => {
   it.each([0.2, 0.7, 1, 1.6, 5])(
-    '작품 비율이 %s이면, 자르지 않고 액자 안에 넣어야 한다',
+    '작품 비율이 %s이면, 자르지 않고 네 변의 여백이 같은 액자를 자리 안에 만들어야 한다',
     aspect => {
       COMMERCIAL_SLOTS.forEach(slot => {
-        const { height, width } = fitArtwork(slot, aspect);
+        const { art, height, width } = resolveFrame(slot, aspect);
+        const border = 2 * (slot.style.mat + slot.style.width);
 
-        expect(width / height).toBeCloseTo(aspect);
-        expect(width).toBeLessThan(slot.width);
-        expect(height).toBeLessThan(slot.height);
+        expect(art.width / art.height).toBeCloseTo(aspect);
+        expect(width - art.width).toBeCloseTo(border);
+        expect(height - art.height).toBeCloseTo(border);
+        expect(Math.max(height, width)).toBeCloseTo(slot.size);
       });
     },
   );
+
+  it('큰 액자는 비율이 달라도 위쪽 선이 같고, 판대의 액자는 가운데가 같아야 한다', () => {
+    const [large, small] = ['back1', 'grid1'].map(
+      id => COMMERCIAL_SLOTS.find(slot => slot.id === id) ?? COMMERCIAL_SLOTS[0],
+    );
+    const tops = [0.6, 1.7].map(aspect => {
+      const { height, position } = resolveFrame(large, aspect);
+
+      return position[1] + height / 2;
+    });
+
+    expect(tops[0]).toBeCloseTo(tops[1]);
+    expect(resolveFrame(small, 0.6).position[1]).toBe(resolveFrame(small, 1.7).position[1]);
+  });
+});
+
+describe('액자 자리', () => {
+  it.each([0.5, 1, 2])('작품 비율이 %s이면, 같은 벽의 액자끼리 겹치지 않아야 한다', aspect => {
+    COMMERCIAL_SLOTS.forEach((slot, index) => {
+      const frame = resolveFrame(slot, aspect);
+
+      COMMERCIAL_SLOTS.slice(index + 1)
+        .filter(other => other.id.replace(/\d+/, '') === slot.id.replace(/\d+/, ''))
+        .forEach(other => {
+          const next = resolveFrame(other, aspect);
+          const along = Math.hypot(
+            frame.position[0] - next.position[0],
+            frame.position[2] - next.position[2],
+          );
+          const isBeside = along >= (frame.width + next.width) / 2;
+          const isAbove =
+            Math.abs(frame.position[1] - next.position[1]) >= (frame.height + next.height) / 2;
+
+          expect(isBeside || isAbove).toBe(true);
+        });
+    });
+  });
+
+  it('마주 보고 왼쪽부터 번호를 매겨, 다음 작품은 오른쪽에 있어야 한다', () => {
+    ['back', 'right', 'left', 'partL', 'partR'].forEach(wall => {
+      const slots = COMMERCIAL_SLOTS.filter(({ id }) => id.replace(/\d+/, '') === wall);
+      const toRight = ({ position: [x, , z], rotationY }: (typeof slots)[number]) =>
+        x * Math.cos(rotationY) - z * Math.sin(rotationY);
+
+      slots.slice(1).forEach((slot, index) => {
+        expect(toRight(slot)).toBeGreaterThan(toRight(slots[index]));
+      });
+    });
+  });
 });
 
 describe('카메라', () => {
   it.each([0.51, 1, 1.81])('화면 비율이 %s이면, 정면 시점에 액자 전체가 들어와야 한다', aspect => {
     COMMERCIAL_SLOTS.forEach(slot => {
-      const distance = resolveFocusDistance(slot, aspect);
+      const frame = resolveFrame(slot, 1.4);
+      const distance = resolveFocusDistance(frame, aspect);
 
-      expect(distance * TAN).toBeGreaterThan(slot.height / 2);
-      expect(distance * TAN * aspect).toBeGreaterThan(slot.width / 2);
+      expect(distance * TAN).toBeGreaterThan(frame.height / 2);
+      expect(distance * TAN * aspect).toBeGreaterThan(frame.width / 2);
       expect(resolveCutDistance(slot, distance)).toBeLessThan(distance);
     });
   });
@@ -82,8 +137,8 @@ describe('카메라', () => {
       const right = COMMERCIAL_SLOTS.filter(({ id }) => id.startsWith('right'));
 
       right.forEach(slot => {
-        const distance = resolveFocusDistance(slot, aspect);
-        const partitionDistance = distance - (slot.position[0] - 1.84);
+        const distance = resolveFocusDistance(resolveFrame(slot, 1), aspect);
+        const partitionDistance = distance - (COMMERCIAL_BOUNDS.right - 1.69);
 
         if (partitionDistance > 0)
           expect(resolveCutDistance(slot, distance)).toBeGreaterThan(partitionDistance + 0.35);
@@ -91,9 +146,19 @@ describe('카메라', () => {
     },
   );
 
+  it.each([0.45, 1, 1.81])(
+    '화면 비율이 %s이면, 피규어의 머리끝과 발끝이 다 들어와야 한다',
+    aspect => {
+      const distance = resolveFigureDistance(aspect);
+
+      expect(distance * TAN).toBeGreaterThan(COMMERCIAL_FIGURE.height / 2);
+      expect(distance * TAN * aspect).toBeGreaterThan(COMMERCIAL_FIGURE.width / 2);
+    },
+  );
+
   it('화면이 세로로 길면, 방의 폭 대신 높이에 맞춰 다가가야 한다', () => {
     expect(resolveOverviewDistance(0.51, 1) * TAN).toBeCloseTo(2.95);
-    expect(resolveOverviewDistance(1.81, 1) * TAN * 1.81).toBeCloseTo(4.25);
+    expect(resolveOverviewDistance(1.81, 1) * TAN * 1.81).toBeCloseTo(3.875);
   });
 
   it('두 배로 확대하면, 거리가 절반이 되어야 한다', () => {
@@ -101,7 +166,7 @@ describe('카메라', () => {
   });
 
   it('범위를 벗어나 옮기거나 확대하면, 한계에서 멈춰야 한다', () => {
-    expect(clampPan(9, -9)).toEqual({ x: 2.6, z: -2.2 });
+    expect(clampPan(9, -9)).toEqual({ x: 2.3, z: -1.3 });
     expect(clampZoom(100)).toBe(2.6);
     expect(clampZoom(0)).toBe(0.72);
   });
@@ -122,6 +187,11 @@ describe('둘러보기', () => {
     expect(clampYaw(-3)).toBe(-maxYaw);
   });
 
+  it('한계를 따로 주면, 방의 한계 대신 그 한계까지 돌아야 한다', () => {
+    expect(clampYaw(3, 1.2)).toBe(1.2);
+    expect(resistYaw(1, 1.2)).toBeCloseTo(1);
+  });
+
   it('돌린 채로 앞으로 가면, 방의 앞뒤가 아니라 보고 있는 쪽으로 가야 한다', () => {
     const { x, z } = moveOnFloor({ x: 0, z: 0 }, 0, -1, Math.PI / 6);
 
@@ -140,7 +210,7 @@ describe('resolveNextIndex', () => {
   });
 
   it('자리보다 작품이 많으면, 방에서는 마지막 자리에서 멈추고 감상 중에는 계속 넘어가야 한다', () => {
-    expect(resolveNextIndex(23, 1, { isArtworkOpen: false, itemCount: 30 })).toBe(23);
-    expect(resolveNextIndex(23, 1, { isArtworkOpen: true, itemCount: 30 })).toBe(24);
+    expect(resolveNextIndex(20, 1, { isArtworkOpen: false, itemCount: 30 })).toBe(20);
+    expect(resolveNextIndex(20, 1, { isArtworkOpen: true, itemCount: 30 })).toBe(21);
   });
 });
