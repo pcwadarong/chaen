@@ -1,15 +1,15 @@
 'use client';
 
 import React from 'react';
-import { css } from 'styled-system/css';
 
+import { ToastViewport } from '@/shared/ui/toast/toast';
 import { useAdminContentPageState } from '@/views/admin-content/model/use-admin-content-page-state';
 import {
-  AdminArticleTable,
+  AdminArticleList,
   AdminContentHeaderAction,
   AdminContentTabs,
+  AdminProjectList,
   AdminProjectOrderingList,
-  AdminProjectTable,
 } from '@/views/admin-content/ui/admin-content-blocks';
 import type { AdminContentPageProps } from '@/views/admin-content/ui/admin-content-page.types';
 import { AdminConsoleShell } from '@/widgets/admin-console';
@@ -29,6 +29,8 @@ export const AdminContentPage = ({
     activeTab,
     articleItems,
     articlePendingId,
+    dismissError,
+    errorMessage,
     handleArticleVisibilityChange,
     handleCancelOrdering,
     handleProjectVisibilityChange,
@@ -52,8 +54,9 @@ export const AdminContentPage = ({
     <AdminConsoleShell
       action={
         <AdminContentHeaderAction
+          activeTab={activeTab}
+          canReorder={orderedProjects.length > 1}
           isOrdering={isOrdering}
-          isProjectTab={activeTab === 'projects'}
           isSavingOrder={isSavingOrder}
           onCancelOrdering={handleCancelOrdering}
           onSaveProjectOrder={handleSaveProjectOrder}
@@ -64,12 +67,10 @@ export const AdminContentPage = ({
       signOutRedirectPath={signOutRedirectPath}
       title="Content"
     >
-      <div className={toolbarClass}>
-        <AdminContentTabs activeTab={activeTab} onChange={handleTabChange} />
-      </div>
+      <AdminContentTabs activeTab={activeTab} onChange={handleTabChange} />
 
       {activeTab === 'articles' ? (
-        <AdminArticleTable
+        <AdminArticleList
           articleItems={articleItems}
           articlePendingId={articlePendingId}
           onArticleVisibilityChange={handleArticleVisibilityChange}
@@ -81,20 +82,17 @@ export const AdminContentPage = ({
           orderedProjects={orderedProjects}
         />
       ) : (
-        <AdminProjectTable
+        <AdminProjectList
           onProjectVisibilityChange={handleProjectVisibilityChange}
           orderedProjects={orderedProjects}
           projectPendingId={projectPendingId}
         />
       )}
+      <ToastViewport
+        closeLabel="알림 닫기"
+        items={errorMessage ? [{ id: 'content-error', message: errorMessage, tone: 'error' }] : []}
+        onClose={dismissError}
+      />
     </AdminConsoleShell>
   );
 };
-
-const toolbarClass = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  gap: '3',
-});

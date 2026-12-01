@@ -19,6 +19,8 @@ type UseAdminContentPageStateParams = Pick<
   | 'projects'
 >;
 
+const VISIBILITY_FAILED_MESSAGE = '공개 상태를 바꾸지 못해 되돌렸어요. 다시 시도해주세요';
+
 /**
  * 아티클 리스트가 같은 순서와 핵심 표시값을 유지하는지 얕게 비교합니다.
  */
@@ -68,6 +70,7 @@ export const useAdminContentPageState = ({
   const [activeTab, setActiveTab] = React.useState<ContentTab>('projects');
   const [articleItems, setArticleItems] = React.useState(articles);
   const [articlePendingId, setArticlePendingId] = React.useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [isOrdering, setIsOrdering] = React.useState(false);
   const [isSavingOrder, setIsSavingOrder] = React.useState(false);
   const [orderedProjects, setOrderedProjects] = React.useState(projects);
@@ -84,6 +87,11 @@ export const useAdminContentPageState = ({
       areProjectItemsEqual(currentItems, projects) ? currentItems : projects,
     );
   }, [projects]);
+
+  /**
+   * 실패 알림을 닫습니다.
+   */
+  const dismissError = React.useCallback(() => setErrorMessage(null), []);
 
   /**
    * 탭 전환 시 프로젝트 정렬 모드를 필요한 경우 함께 초기화합니다.
@@ -123,11 +131,15 @@ export const useAdminContentPageState = ({
   const handleSaveProjectOrder = React.useCallback(async () => {
     if (!onSaveProjectOrder) return;
 
+    setErrorMessage(null);
     setIsSavingOrder(true);
 
     try {
       await onSaveProjectOrder(orderedProjects.map(project => project.id));
       setIsOrdering(false);
+    } catch {
+      // 바꾼 순서를 잃지 않도록 정렬 모드에 남아 다시 저장할 수 있게 합니다.
+      setErrorMessage('순서를 저장하지 못했어요. 다시 저장해주세요');
     } finally {
       setIsSavingOrder(false);
     }
@@ -150,6 +162,7 @@ export const useAdminContentPageState = ({
         return;
       }
 
+      setErrorMessage(null);
       setArticlePendingId(article.id);
       setArticleItems(currentItems =>
         currentItems.map(currentItem =>
@@ -164,6 +177,7 @@ export const useAdminContentPageState = ({
           visibility,
         });
       } catch {
+        setErrorMessage(VISIBILITY_FAILED_MESSAGE);
         setArticleItems(currentItems =>
           currentItems.map(currentItem =>
             currentItem.id === article.id
@@ -190,6 +204,7 @@ export const useAdminContentPageState = ({
         return;
       }
 
+      setErrorMessage(null);
       setProjectPendingId(project.id);
       setOrderedProjects(currentItems =>
         currentItems.map(currentItem =>
@@ -204,6 +219,7 @@ export const useAdminContentPageState = ({
           visibility,
         });
       } catch {
+        setErrorMessage(VISIBILITY_FAILED_MESSAGE);
         setOrderedProjects(currentItems =>
           currentItems.map(currentItem =>
             currentItem.id === project.id
@@ -225,6 +241,8 @@ export const useAdminContentPageState = ({
     activeTab,
     articleItems,
     articlePendingId,
+    dismissError,
+    errorMessage,
     handleArticleVisibilityChange,
     handleCancelOrdering,
     handleProjectVisibilityChange,
