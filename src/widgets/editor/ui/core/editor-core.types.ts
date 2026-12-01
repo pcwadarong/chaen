@@ -22,6 +22,7 @@ export {
 
 export interface EditorCoreProps {
   availableTags: { group?: string; id: string; label: string; slug: string }[];
+  backHref?: string;
   contentId?: string;
   contentType: EditorContentType;
   enableAutosave?: boolean;
@@ -41,7 +42,7 @@ export interface EditorCoreProps {
   publishPendingLabel?: string;
 }
 
-export type MobileEditorPane = 'edit' | 'preview';
+export type EditorPaneMode = 'edit' | 'preview' | 'split';
 
 export interface PublishPanelProps {
   contentId?: string;

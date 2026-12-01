@@ -43,21 +43,3 @@ export {
   isAllowedEditorVideoExtension,
   isAllowedEditorVideoFile,
 } from '@/entities/editor/model/editor-video-policy';
-export {
-  buildEditorLinkInsertion,
-  createMarkdownLink,
-  createMarkdownLinkByMode,
-} from '@/entities/editor/model/markdown-link';
-export {
-  applyTextareaTransform,
-  continueMarkdownList,
-  focusTextarea,
-  getPendingSelection,
-  indentMarkdownList,
-  insertTemplate,
-  outdentMarkdownList,
-  prefixLine,
-  restoreCursor,
-  toggleHeadingLine,
-  wrapSelection,
-} from '@/entities/editor-core/model/selection-utils';

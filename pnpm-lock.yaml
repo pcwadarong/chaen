@@ -23,6 +23,9 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.101.2
         version: 5.101.2(react@19.2.4)
+      chaeditor:
+        specifier: 0.2.0
+        version: 0.2.0(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       googleapis:
         specifier: ^171.4.0
         version: 171.4.0
@@ -3143,6 +3146,12 @@ packages:
 
   ccount@2.0.1:
     resolution: {integrity: sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg==}
+
+  chaeditor@0.2.0:
+    resolution: {integrity: sha512-DGrDdFYf6DpZPBWZ4lkPR6/h0e88VgE5IG7H6eU09AJ1eDtIvFacyNO8iQXdTcSsq84jh25bWfyKHxb5XQsPyg==}
+    peerDependencies:
+      react: ^19.0.0
+      react-dom: ^19.0.0
 
   chai@5.3.3:
     resolution: {integrity: sha512-4zNhdJD/iOjSH0A05ea+Ke6MU5mmpQcbQsSOkgdaUMJ9zTlDTD/GYlwohmIE2u0gaxHYiVHEn1Fw9mZ/ktJWgw==}
@@ -10020,6 +10029,21 @@ snapshots:
   caniuse-lite@1.0.30001774: {}
 
   ccount@2.0.1: {}
+
+  chaeditor@0.2.0(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4):
+    dependencies:
+      katex: 0.16.44
+      mermaid: 11.13.0
+      react: 19.2.4
+      react-dom: 19.2.4(react@19.2.4)
+      react-markdown: 10.1.0(@types/react@19.2.14)(react@19.2.4)
+      rehype-pretty-code: 0.14.3(shiki@4.0.1)
+      remark-breaks: 4.0.0
+      remark-gfm: 4.0.1
+      shiki: 4.0.1
+    transitivePeerDependencies:
+      - '@types/react'
+      - supports-color
 
   chai@5.3.3:
     dependencies:

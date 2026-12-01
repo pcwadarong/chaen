@@ -37,11 +37,13 @@ describe('rich-markdown segment parser', () => {
         items: [
           {
             alt: '첫 번째',
+            sourceOffset: expect.any(Number),
             src: 'https://example.com/one.png',
             viewerId: 'markdown-image-0',
           },
           {
             alt: '두 번째',
+            sourceOffset: expect.any(Number),
             src: 'https://example.com/two.png',
             viewerId: 'markdown-image-1',
           },
@@ -101,5 +103,50 @@ describe('rich-markdown segment parser', () => {
         type: 'toggle',
       },
     ]);
+  });
+
+  it('토글 안에 다른 블록이 있으면, 바깥 토글은 짝이 맞는 닫는 줄까지를 본문으로 가져야 한다', () => {
+    const segments = parseRichMarkdownSegments(
+      [':::toggle 겉', ':::align center', '안쪽', ':::', '이어지는 내용', ':::', '토글 뒤'].join(
+        '\n',
+      ),
+    );
+
+    expect(segments).toEqual([
+      {
+        content: [':::align center', '안쪽', ':::', '이어지는 내용'].join('\n'),
+        headingLevel: null,
+        title: '겉',
+        type: 'toggle',
+      },
+      { markdown: '토글 뒤', type: 'markdown' },
+    ]);
+  });
+
+  it('갤러리 이미지의 주소나 설명에 이스케이프가 있으면, 원래 주소와 설명으로 되돌려야 한다', () => {
+    const [gallery] = parseRichMarkdownSegments(
+      [
+        ':::gallery',
+        '![하나](https://example.com/a_\\(1\\).png)',
+        '![a\\]b](https://example.com/b.png)',
+        ':::',
+      ].join('\n'),
+    );
+
+    expect(gallery).toMatchObject({
+      items: [
+        { alt: '하나', src: 'https://example.com/a_(1).png' },
+        { alt: 'a]b', src: 'https://example.com/b.png' },
+      ],
+      type: 'gallery',
+    });
+  });
+
+  it('첨부 주소가 http나 사이트 안의 경로가 아니면, 첨부를 만들지 않아야 한다', () => {
+    expect(
+      parseRichMarkdownSegments(
+        '<Attachment href="javascript:alert(1)" name="x" size="1" type="t" />',
+      ),
+    ).toEqual([]);
   });
 });
