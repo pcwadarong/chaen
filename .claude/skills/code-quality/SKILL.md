@@ -40,7 +40,7 @@ git diff --name-only HEAD
 **스타일링 (Panda CSS)**
 
 - [ ] Emotion·CSS Modules·`*.styles.ts` 분리 파일 없이 컴포넌트 파일 내 `css()`/`cva()`로 co-locate했는가?
-- [ ] 픽셀 하드코딩 없이 `src/shared/config/responsive.ts`의 `VIEWPORT_BREAKPOINTS`/`viewportMediaQuery` 또는 `token('breakpoints.*')`/반응형 객체(`{base, md, ...}`)를 썼는가?
+- [ ] 크기·간격·자리·글자 크기에 픽셀 하드코딩 없이(테두리·그림자 등은 허용) `src/shared/config/responsive.ts`의 `VIEWPORT_BREAKPOINTS`/`viewportMediaQuery` 또는 `token('breakpoints.*')`/반응형 객체(`{base, md, ...}`)를 썼는가?
 - [ ] 외부 확장은 `className` prop만 노출하는가(margin/gap 같은 레이아웃 prop을 컴포넌트가 직접 받지 않는가)?
 - [ ] 조합은 `cx(localRecipe, props.className)` 패턴을 따르는가? 같은 속성을 `cx`로 겹쳐 덮어쓰지 않았는가(→ `component` Step 3의 함정)?
 

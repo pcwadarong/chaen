@@ -42,7 +42,7 @@ description: chaen에서 새 UI 컴포넌트·화면을 구현할 때의 절차 
 ## Step 3: 스타일 — Panda 토큰만
 
 - Emotion·CSS Modules·`*.styles.ts` 금지. `css()`/`cva()`를 컴포넌트 파일에 co-locate.
-- 픽셀 하드코딩 금지 — `src/shared/config/responsive.ts`의 `VIEWPORT_BREAKPOINTS`/`viewportMediaQuery`(panda.config.ts와 동기화됨)를 참조하거나 `token('breakpoints.sm')`/반응형 객체(`{base:'...', md:'...'}`) 사용.
+- 크기, 간격, 자리, 글자 크기에 픽셀 하드코딩 금지. 글자를 키운 사람에게는 글자만 커지고 나머지는 그대로라 어긋난다. 테두리나 그림자처럼 커지면 안 되는 것은 px로 쓴다(`AGENTS.md` §2) — `src/shared/config/responsive.ts`의 `VIEWPORT_BREAKPOINTS`/`viewportMediaQuery`(panda.config.ts와 동기화됨)를 참조하거나 `token('breakpoints.sm')`/반응형 객체(`{base:'...', md:'...'}`) 사용.
 - 외부에서 스타일을 얹는 유일한 통로는 `className` prop이다. margin/gap 같은 레이아웃 prop을 컴포넌트가 직접 받지 않는다 — 호출부가 `className`으로 감싼다.
 - 조합(로컬 recipe + 외부 className)은 `cx(localRecipe, props.className)` 패턴으로.
 
@@ -83,7 +83,7 @@ pnpm lint
 
 - [ ] 레이어 배치가 FSD 규칙(app/views/widgets/features/entities/shared)을 따르는가?
 - [ ] 같은 도메인/라이프사이클을 공유하는 로직이 여러 features 슬라이스로 쪼개지지 않았는가?
-- [ ] Panda 토큰만 썼는가(하드코딩 픽셀 없음)? `className` 외 레이아웃 prop을 노출하지 않는가?
+- [ ] Panda 토큰만 썼는가(크기·간격·자리에 하드코딩 픽셀 없음)? `className` 외 레이아웃 prop을 노출하지 않는가?
 - [ ] 의미 요소·`button`/`a`·키보드 접근성·포커스 아웃라인을 지켰는가?
 - [ ] 그리는 중에 현재 시각을 읽지 않고, `Suspense` 안에서 바깥의 바뀌는 값을 그대로 쓰지 않는가?
 - [ ] 같은 속성을 `cx`로 겹쳐 덮어쓰려 하지 않았는가?
