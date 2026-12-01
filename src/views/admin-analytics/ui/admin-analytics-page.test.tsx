@@ -23,14 +23,14 @@ vi.mock('@/i18n/navigation', () => ({
 
 vi.mock('@/widgets/admin-console', () => ({
   AdminConsoleShell: ({
+    action,
     children,
-    summary,
   }: {
+    action?: React.ReactNode;
     children: React.ReactNode;
-    summary?: React.ReactNode;
   }) => (
     <div>
-      {summary}
+      {action}
       {children}
     </div>
   ),
@@ -38,6 +38,10 @@ vi.mock('@/widgets/admin-console', () => ({
 
 describe('AdminAnalyticsPage', () => {
   const googleArticleTraffic = {
+    daily: [
+      { clicks: 5, date: '2026-03-28', impressions: 20 },
+      { clicks: 13, date: '2026-03-29', impressions: 30 },
+    ],
     items: [
       {
         clicks: 18,
@@ -49,7 +53,6 @@ describe('AdminAnalyticsPage', () => {
       },
     ],
     status: 'configured' as const,
-    totalClicks: 18,
   };
 
   const pdfLogs: PdfFileDownloadLog[] = [
@@ -83,59 +86,105 @@ describe('AdminAnalyticsPage', () => {
     },
   ];
 
-  it('Google 유입이 연결된 상태일 때, 대시보드는 요약 지표와 각 패널의 핵심 데이터를 함께 렌더링해야 한다', () => {
-    render(
-      <AdminAnalyticsPage
-        googleArticleTraffic={googleArticleTraffic}
-        pdfLogs={pdfLogs}
-        topArticles={topArticles}
-      />,
-    );
+  const baseProps = {
+    articleSummary: { publicCount: 3, viewCount: 1234 },
+    drafts: [],
+    expiringTickets: [],
+    googleArticleTraffic,
+    pdfDownloadCount: '7',
+    pdfLogs,
+    topArticles,
+  };
 
-    expect(screen.getByText('Top 5 아티클')).toBeTruthy();
-    expect(screen.getByText('글 1')).toBeTruthy();
+  it('Google 유입이 연결된 상태일 때, 대시보드는 합계와 요약 지표, 글 목록을 함께 렌더링해야 한다', () => {
+    render(<AdminAnalyticsPage {...baseProps} />);
+
+    expect(screen.getAllByText('18')).toHaveLength(2);
+    expect(screen.getByText('1,234')).toBeInTheDocument();
+    expect(screen.getByText('7')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '글 1' })).toHaveAttribute(
       'href',
       '/articles/article-1',
     );
-    expect(screen.getByText('PDF 로그')).toBeTruthy();
-    expect(screen.getByText('resume-page')).toBeTruthy();
-    expect(screen.getByText('Google 아티클 검색 유입')).toBeTruthy();
-    expect(screen.getByText('/ko/articles/google-search-console')).toBeTruthy();
-    expect(screen.getAllByText('18')).toHaveLength(2);
+    expect(screen.getByText('ko / google-search-console')).toBeInTheDocument();
+    expect(screen.getByText('이력서 국문')).toBeInTheDocument();
   });
 
-  it('패널 닫기 토글이 실행되면, 해당 패널 본문은 숨겨져야 한다', () => {
+  it('그래프의 값을 노출로 바꾸면, 대시보드는 노출 합계와 날짜별 노출을 보여줘야 한다', () => {
+    render(<AdminAnalyticsPage {...baseProps} />);
+
+    fireEvent.click(screen.getByRole('button', { name: '노출' }));
+
+    expect(screen.getByText('구글 검색 노출, 28일')).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: '날짜별 노출' });
+    expect(within(table).getByRole('row', { name: '3월 29일 30' })).toBeInTheDocument();
+  });
+
+  it('그래프에서 왼쪽 방향키를 누르면, 그래프는 하루 전의 값을 알려야 한다', () => {
+    render(<AdminAnalyticsPage {...baseProps} />);
+
+    const chart = screen.getByRole('slider', { name: /날짜별 클릭/ });
+    expect(chart).toHaveAttribute('aria-valuetext', '3월 29일 13');
+
+    fireEvent.keyDown(chart, { key: 'ArrowLeft' });
+
+    expect(chart).toHaveAttribute('aria-valuetext', '3월 28일 5');
+  });
+
+  it('Search Console이 연결되지 않았을 때, 대시보드는 그래프 대신 연결 안내를 보여줘야 한다', () => {
     render(
       <AdminAnalyticsPage
-        googleArticleTraffic={googleArticleTraffic}
-        pdfLogs={pdfLogs}
-        topArticles={topArticles}
+        {...baseProps}
+        googleArticleTraffic={{ daily: [], items: [], status: 'not_configured' }}
       />,
     );
 
-    const topArticlesPanel = screen.getByRole('region', { name: 'Top 5 아티클' });
-
-    expect(topArticlesPanel).toBeInTheDocument();
-    fireEvent.click(within(topArticlesPanel).getByRole('button', { name: '닫기' }));
-
-    expect(screen.queryByRole('link', { name: '글 1' })).toBeNull();
-    expect(screen.queryByText('2026-03-20')).toBeNull();
+    expect(screen.queryByRole('slider')).toBeNull();
+    expect(screen.getByText('Search Console을 연결하면 여기에 보여요')).toBeInTheDocument();
   });
 
-  it('slug가 없는 인기 아티클이 있을 때, 대시보드는 링크 대신 텍스트를 렌더링해야 한다', () => {
+  it('쓰다 만 글과 곧 만료되는 코드가 있을 때, 이어서 할 일은 각각의 처리 화면으로 연결되어야 한다', () => {
     render(
       <AdminAnalyticsPage
-        googleArticleTraffic={googleArticleTraffic}
-        pdfLogs={pdfLogs}
-        topArticles={[
+        {...baseProps}
+        drafts={[
           {
-            ...topArticles[0],
-            slug: null,
+            contentId: null,
+            contentType: 'article',
+            id: 'draft-1',
+            title: '쓰던 글',
+            updatedAt: '2026-03-30T10:00:00.000Z',
           },
+        ]}
+        expiringTickets={[
+          { expiresOn: '2026-04-01', expiresTime: null, id: 'ticket-1', label: '편집자' },
         ]}
       />,
     );
+
+    expect(screen.getByRole('link', { name: '쓰던 글' })).toHaveAttribute(
+      'href',
+      '/admin/articles/new?draftId=draft-1',
+    );
+    expect(screen.getByRole('link', { name: '편집자 코드' })).toHaveAttribute(
+      'href',
+      '/admin/gallery?view=codes',
+    );
+  });
+
+  it('다운로드 기록이 다섯 건보다 많을 때, 더 보기를 누르기 전에는 다섯 건만 보여줘야 한다', () => {
+    const logs = Array.from({ length: 7 }, (_, index) => ({ ...pdfLogs[0], id: `log-${index}` }));
+    render(<AdminAnalyticsPage {...baseProps} pdfLogs={logs} />);
+
+    expect(screen.getAllByText('이력서 국문')).toHaveLength(5);
+
+    fireEvent.click(screen.getByRole('button', { name: '2건 더 보기' }));
+
+    expect(screen.getAllByText('이력서 국문')).toHaveLength(7);
+  });
+
+  it('slug가 없는 인기 아티클이 있을 때, 대시보드는 링크 대신 텍스트를 렌더링해야 한다', () => {
+    render(<AdminAnalyticsPage {...baseProps} topArticles={[{ ...topArticles[0], slug: null }]} />);
 
     expect(screen.getByText('글 1')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '글 1' })).not.toBeInTheDocument();

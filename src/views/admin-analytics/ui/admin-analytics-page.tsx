@@ -1,401 +1,476 @@
 'use client';
 
-import React from 'react';
-import { css } from 'styled-system/css';
+import Link from 'next/link';
+import React, { type ReactNode, useState } from 'react';
+import { css, cva, cx } from 'styled-system/css';
 
 import type {
   AdminArticleListItem,
   AdminGoogleArticleTraffic,
 } from '@/entities/article/model/types';
-import type { PdfFileDownloadLog } from '@/entities/pdf-file/model/types';
-import { Link } from '@/i18n/navigation';
+import type { EditorDraftSummary } from '@/entities/editor/api/editor.types';
+import { buildDraftContinueHref } from '@/entities/editor/model/build-draft-continue-href';
+import type { GalleryTicket } from '@/entities/gallery/model/schema';
+import type {
+  PdfFileAssetKey,
+  PdfFileDownloadLog,
+  PdfFileDownloadSource,
+} from '@/entities/pdf-file/model/types';
+import { Link as LocalizedLink } from '@/i18n/navigation';
 import { resolvePublicContentPathSegment } from '@/shared/lib/content/public-content';
-import { AdminTable } from '@/shared/ui/admin-table';
-import { CollapsiblePanelHeader } from '@/shared/ui/collapsible-panel-header';
+import { formatKoreanDateTime } from '@/shared/lib/date/format-korean-date-time';
+import { adminRowLinkClass } from '@/shared/ui/admin-list/admin-list';
+import { DraftIcon, FileIcon, LockIcon } from '@/shared/ui/icons/app-icons';
+import { Segmented } from '@/shared/ui/segmented/segmented';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
+import { SearchTrendChart } from '@/views/admin-analytics/ui/search-trend-chart';
 import { AdminConsoleShell } from '@/widgets/admin-console';
+import { formatDeadline } from '@/widgets/admin-gallery/model/describe-ticket';
+
+export type ExpiringTicket = Pick<GalleryTicket, 'expiresOn' | 'expiresTime' | 'id' | 'label'>;
 
 type AdminAnalyticsPageProps = {
-  activeSection?: 'dashboard';
+  articleSummary: { publicCount: number; viewCount: number };
+  drafts: EditorDraftSummary[];
+  expiringTickets: ExpiringTicket[];
   googleArticleTraffic: AdminGoogleArticleTraffic;
+  /** 최근 28일 동안의 PDF 다운로드 수입니다. */
+  pdfDownloadCount: string;
   pdfLogs: PdfFileDownloadLog[];
   signOutRedirectPath?: string;
-  title?: string;
   topArticles: AdminArticleListItem[];
 };
 
+type TrafficMetric = 'clicks' | 'impressions';
+
+const PREVIEW_COUNT = 5;
+
+const METRIC_LABELS: Record<TrafficMetric, string> = { clicks: '클릭', impressions: '노출' };
+
+const PDF_ASSET_LABELS: Record<PdfFileAssetKey, string> = {
+  'portfolio-en': '포트폴리오 영문',
+  'portfolio-ko': '포트폴리오 국문',
+  'resume-en': '이력서 영문',
+  'resume-ko': '이력서 국문',
+};
+
+const PDF_SOURCE_LABELS: Record<PdfFileDownloadSource, string> = {
+  'project-page': '프로젝트 화면',
+  'resume-page': '이력 화면',
+};
+
 /**
- * 관리자 대시보드에서 내부 지표와 로그를 요약해 보여줍니다.
+ * 세 자리마다 쉼표를 찍습니다.
+ */
+const formatNumber = (value: number) => value.toLocaleString('ko-KR');
+
+/**
+ * 주소에 섞인 한글을 읽을 수 있게 풀고, 글마다 같은 앞부분은 뺍니다.
+ */
+const formatArticlePath = (path: string) => {
+  const shortPath = path.replace(/^\/(\w{2})\/articles\//, '$1 / ');
+
+  try {
+    return decodeURI(shortPath);
+  } catch {
+    return shortPath;
+  }
+};
+
+/**
+ * 관리자 대시보드입니다. 검색 유입의 흐름을 가장 크게, 나머지는 작게 보여줍니다.
  */
 export const AdminAnalyticsPage = ({
-  activeSection = 'dashboard',
+  articleSummary,
+  drafts,
+  expiringTickets,
   googleArticleTraffic,
+  pdfDownloadCount,
   pdfLogs,
   signOutRedirectPath = '/admin/login',
-  title = 'Dashboard',
   topArticles,
 }: AdminAnalyticsPageProps) => {
-  const summaryTitleId = React.useId();
-  const topArticlesTitleId = React.useId();
-  const googleTrafficTitleId = React.useId();
-  const pdfLogsTitleId = React.useId();
-  const [isSummaryCollapsed, setIsSummaryCollapsed] = React.useState(false);
-  const [isTopArticlesCollapsed, setIsTopArticlesCollapsed] = React.useState(false);
-  const [isGoogleTrafficCollapsed, setIsGoogleTrafficCollapsed] = React.useState(false);
-  const [isPdfLogsCollapsed, setIsPdfLogsCollapsed] = React.useState(false);
-  const latestArticleViewCount = topArticles[0]?.view_count ?? 0;
-  const latestPdfSourceCount = pdfLogs.length;
-  const googleClicksLabel =
-    googleArticleTraffic.status === 'configured'
-      ? String(googleArticleTraffic.totalClicks)
-      : googleArticleTraffic.status === 'error'
-        ? '오류'
-        : '연결 필요';
+  const [metric, setMetric] = useState<TrafficMetric>('clicks');
+  const [areAllLogsShown, setAreAllLogsShown] = useState(false);
+  const { daily, items, status } = googleArticleTraffic;
+  const total = daily.reduce((sum, day) => sum + day[metric], 0);
+  const maxViewCount = Math.max(1, ...topArticles.map(({ view_count }) => view_count ?? 0));
+  const shownLogs = areAllLogsShown ? pdfLogs : pdfLogs.slice(0, PREVIEW_COUNT);
+  const shownDrafts = drafts.slice(0, PREVIEW_COUNT);
 
   return (
     <AdminConsoleShell
-      activeSection={activeSection}
-      signOutRedirectPath={signOutRedirectPath}
-      title={title}
-    >
-      <section aria-labelledby={summaryTitleId} className={summaryPanelClass}>
-        <CollapsiblePanelHeader
-          className={summaryTitleClass}
-          isCollapsed={isSummaryCollapsed}
-          onToggle={() => setIsSummaryCollapsed(previous => !previous)}
-          title={<span className={summaryEyebrowClass}>Overview</span>}
-          titleId={summaryTitleId}
-        />
-        {!isSummaryCollapsed ? (
-          <div className={summaryMetricGridClass}>
-            <article className={metricCardClass}>
-              <span className={metricLabelClass}>PDF 최근 로그</span>
-              <strong className={metricValueClass}>{latestPdfSourceCount}</strong>
-            </article>
-            <article className={metricCardClass}>
-              <span className={metricLabelClass}>Top article views</span>
-              <strong className={metricValueClass}>{latestArticleViewCount}</strong>
-            </article>
-            <article className={metricCardClass}>
-              <span className={metricLabelClass}>Google article clicks</span>
-              <strong className={metricValueClass}>{googleClicksLabel}</strong>
-            </article>
-          </div>
-        ) : null}
-      </section>
-
-      <section className={detailGridClass}>
-        <section aria-labelledby={topArticlesTitleId} className={panelClass}>
-          <CollapsiblePanelHeader
-            isCollapsed={isTopArticlesCollapsed}
-            onToggle={() => setIsTopArticlesCollapsed(previous => !previous)}
-            title="Top 5 아티클"
-            titleId={topArticlesTitleId}
+      action={
+        daily.length > 1 ? (
+          <Segmented
+            label="그래프에 보일 값"
+            onChange={setMetric}
+            options={[
+              { label: METRIC_LABELS.clicks, value: 'clicks' },
+              { label: METRIC_LABELS.impressions, value: 'impressions' },
+            ]}
+            value={metric}
           />
-          {!isTopArticlesCollapsed ? (
-            <ol className={rankListClass}>
-              {topArticles.map(article => (
-                <li className={rankListItemClass} key={article.id}>
-                  <div className={rankMetaClass}>
-                    {article.slug ? (
-                      <Link
-                        className={articleLinkClass}
-                        href={`/articles/${resolvePublicContentPathSegment(article)}`}
-                      >
-                        {article.title}
-                      </Link>
-                    ) : (
-                      <strong className={articleTitleFallbackClass}>{article.title}</strong>
-                    )}
-                    <span className={rankMetaSubClass}>
-                      {article.publish_at?.slice(0, 10) ?? '-'}
-                    </span>
-                  </div>
-                  <span className={rankValueClass}>{article.view_count ?? 0}</span>
-                </li>
-              ))}
-            </ol>
-          ) : null}
-        </section>
+        ) : null
+      }
+      activeSection="dashboard"
+      signOutRedirectPath={signOutRedirectPath}
+      title="Dashboard"
+    >
+      <dl className={statsClass}>
+        <Stat
+          isMain
+          label={`구글 검색 ${METRIC_LABELS[metric]}, 28일`}
+          value={status === 'configured' ? formatNumber(total) : '-'}
+        />
+        <Stat label="누적 조회수" value={formatNumber(articleSummary.viewCount)} />
+        <Stat label="받은 PDF, 28일" value={pdfDownloadCount} />
+        <Stat label="공개 글" value={formatNumber(articleSummary.publicCount)} />
+      </dl>
 
-        <div className={rightPanelStackClass}>
-          <section aria-labelledby={googleTrafficTitleId} className={panelClass}>
-            <CollapsiblePanelHeader
-              isCollapsed={isGoogleTrafficCollapsed}
-              onToggle={() => setIsGoogleTrafficCollapsed(previous => !previous)}
-              title="Google 아티클 검색 유입"
-              titleId={googleTrafficTitleId}
-            />
-            {!isGoogleTrafficCollapsed ? (
-              googleArticleTraffic.status === 'configured' ? (
-                <AdminTable className={tableInsetClass}>
-                  <thead>
-                    <tr>
-                      <th>페이지</th>
-                      <th>클릭</th>
-                      <th>노출</th>
-                      <th>CTR</th>
-                      <th>평균 순위</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {googleArticleTraffic.items.map(item => (
-                      <tr key={item.url}>
-                        <td>
-                          <a
-                            className={externalArticleLinkClass}
-                            aria-label={`${item.path} (새 창에서 열림)`}
-                            href={item.url}
-                            rel="noopener noreferrer"
-                            target="_blank"
-                          >
-                            {item.path}
-                            <span className={srOnlyClass}> (새 창에서 열림)</span>
-                          </a>
-                        </td>
-                        <td>{item.clicks}</td>
-                        <td>{item.impressions}</td>
-                        <td>{`${(item.ctr * 100).toFixed(1)}%`}</td>
-                        <td>{item.position.toFixed(1)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </AdminTable>
-              ) : (
-                <p className={placeholderTextClass}>
-                  {googleArticleTraffic.status === 'error'
-                    ? `Search Console 조회 중 오류가 발생했습니다. ${googleArticleTraffic.message ?? ''}`.trim()
-                    : 'Search Console 서비스 계정과 사이트 속성 설정이 필요합니다.'}
-                </p>
-              )
-            ) : null}
-          </section>
-
-          <section aria-labelledby={pdfLogsTitleId} className={panelClass}>
-            <CollapsiblePanelHeader
-              isCollapsed={isPdfLogsCollapsed}
-              onToggle={() => setIsPdfLogsCollapsed(previous => !previous)}
-              title="PDF 로그"
-              titleId={pdfLogsTitleId}
-            />
-            {!isPdfLogsCollapsed ? (
-              <AdminTable className={tableInsetClass} tableClassName={pdfTableClass}>
-                <thead>
-                  <tr>
-                    <th>시각</th>
-                    <th>source</th>
-                    <th>utm_source</th>
-                    <th>referer</th>
-                    <th>파일</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pdfLogs.map(log => (
-                    <tr key={log.id}>
-                      <td>{log.created_at.slice(0, 16).replace('T', ' ')}</td>
-                      <td>{log.source}</td>
-                      <td>{log.utm_source ?? '-'}</td>
-                      <td>{log.referer_path ?? log.referer ?? '-'}</td>
-                      <td>{log.asset_key}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </AdminTable>
-            ) : null}
-          </section>
-        </div>
+      <section aria-label="구글 검색 유입">
+        {daily.length > 1 ? (
+          <SearchTrendChart days={daily} metric={metric} metricLabel={METRIC_LABELS[metric]} />
+        ) : (
+          <p className={heroEmptyClass}>
+            {status === 'configured'
+              ? '아직 그래프로 그릴 만큼 모이지 않았어요'
+              : status === 'error'
+                ? '검색 유입을 불러오지 못했어요'
+                : 'Search Console을 연결하면 여기에 보여요'}
+          </p>
+        )}
       </section>
+
+      <div className={panelsClass}>
+        <Panel emptyText="아직 글이 없어요" isEmpty={topArticles.length === 0} title="많이 읽힌 글">
+          <ol className={listClass}>
+            {topArticles.map(article => {
+              const viewCount = article.view_count ?? 0;
+
+              return (
+                <li className={rowClass} key={article.id}>
+                  {article.slug ? (
+                    <LocalizedLink
+                      className={adminRowLinkClass}
+                      href={`/articles/${resolvePublicContentPathSegment(article)}`}
+                    >
+                      {article.title}
+                    </LocalizedLink>
+                  ) : (
+                    <span className={textClass}>{article.title}</span>
+                  )}
+                  <span className={valueClass}>{formatNumber(viewCount)}</span>
+                  <span
+                    aria-hidden
+                    className={barClass}
+                    style={{ width: `${(viewCount / maxViewCount) * 100}%` }}
+                  />
+                </li>
+              );
+            })}
+          </ol>
+        </Panel>
+
+        <Panel
+          emptyText="최근 28일 동안 없었어요"
+          isEmpty={items.length === 0}
+          title="검색으로 들어온 글"
+        >
+          <ul className={listClass}>
+            {items.map(item => (
+              <li key={item.url}>
+                <DetailRow
+                  details={[
+                    ['노출', formatNumber(item.impressions)],
+                    ['클릭률', `${(item.ctr * 100).toFixed(1)}%`],
+                    ['평균 순위', item.position.toFixed(1)],
+                  ]}
+                  href={item.url}
+                  title={formatArticlePath(item.path)}
+                  value={formatNumber(item.clicks)}
+                />
+              </li>
+            ))}
+          </ul>
+        </Panel>
+
+        <Panel
+          emptyText="남은 일이 없어요"
+          isEmpty={shownDrafts.length === 0 && expiringTickets.length === 0}
+          title="이어서 할 일"
+        >
+          <ul className={listClass}>
+            {expiringTickets.map(ticket => (
+              <li className={rowClass} key={ticket.id}>
+                <LockIcon aria-hidden className={rowIconClass} color="current" />
+                <Link className={adminRowLinkClass} href="/admin/gallery?view=codes">
+                  {ticket.label} 코드
+                </Link>
+                <span className={cx(valueClass, soonClass)}>{formatDeadline(ticket)} 만료</span>
+              </li>
+            ))}
+            {shownDrafts.map(draft => (
+              <li className={rowClass} key={draft.id}>
+                <DraftIcon aria-hidden className={rowIconClass} color="current" />
+                <Link className={adminRowLinkClass} href={buildDraftContinueHref(draft)}>
+                  {draft.title}
+                </Link>
+                <span className={valueClass}>
+                  {formatKoreanDateTime(draft.updatedAt).slice(5, 10).replace('-', '.')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+
+        <Panel emptyText="아직 없어요" isEmpty={pdfLogs.length === 0} title="PDF 다운로드">
+          <ul className={listClass}>
+            {shownLogs.map(log => (
+              <li key={log.id}>
+                <DetailRow
+                  details={[
+                    ['받은 곳', PDF_SOURCE_LABELS[log.source]],
+                    ['유입', log.utm_source ?? '없음'],
+                    ['이전 주소', log.referer_path ?? log.referer ?? '없음'],
+                  ]}
+                  icon={<FileIcon aria-hidden className={rowIconClass} color="current" />}
+                  title={PDF_ASSET_LABELS[log.asset_key]}
+                  value={formatKoreanDateTime(log.created_at).slice(5).replace('-', '.')}
+                />
+              </li>
+            ))}
+          </ul>
+          {pdfLogs.length > PREVIEW_COUNT ? (
+            <button
+              aria-expanded={areAllLogsShown}
+              className={moreClass}
+              onClick={() => setAreAllLogsShown(previous => !previous)}
+              type="button"
+            >
+              {areAllLogsShown ? '접기' : `${pdfLogs.length - PREVIEW_COUNT}건 더 보기`}
+            </button>
+          ) : null}
+        </Panel>
+      </div>
     </AdminConsoleShell>
   );
 };
 
-const summaryPanelClass = css({
+type StatProps = { isMain?: boolean; label: string; value: string };
+
+/**
+ * 이름과 값으로 된 지표입니다. 가장 중요한 하나만 크게 보여줍니다.
+ */
+const Stat = ({ isMain = false, label, value }: StatProps) => (
+  <div className={statClass({ isMain })}>
+    <dt className={statLabelClass}>{label}</dt>
+    <dd className={statValueClass({ isMain })}>{value}</dd>
+  </div>
+);
+
+type PanelProps = { children: ReactNode; emptyText: string; isEmpty: boolean; title: string };
+
+/**
+ * 제목이 붙은 목록 한 구역입니다.
+ */
+const Panel = ({ children, emptyText, isEmpty, title }: PanelProps) => {
+  const titleId = React.useId();
+
+  return (
+    <section aria-labelledby={titleId} className={panelClass}>
+      <h2 className={panelTitleClass} id={titleId}>
+        {title}
+      </h2>
+      {isEmpty ? <p className={panelEmptyClass}>{emptyText}</p> : children}
+    </section>
+  );
+};
+
+type DetailRowProps = {
+  details: readonly (readonly [string, string])[];
+  /** 펼친 자리에 놓을 바로가기입니다. */
+  href?: string;
+  icon?: ReactNode;
+  title: string;
+  value: string;
+};
+
+/**
+ * 누르면 자세한 값이 펼쳐지는 한 줄입니다.
+ */
+const DetailRow = ({ details, href, icon, title, value }: DetailRowProps) => (
+  <details className={detailsClass}>
+    <summary className={cx(rowClass, summaryClass)}>
+      {icon}
+      <span className={textClass}>{title}</span>
+      <span className={valueClass}>{value}</span>
+    </summary>
+    <dl className={detailListClass}>
+      {details.map(([label, detail]) => (
+        <div className={detailClass} key={label}>
+          <dt>{label}</dt>
+          <dd>{detail}</dd>
+        </div>
+      ))}
+      {href ? (
+        <div>
+          <dt className={srOnlyClass}>바로가기</dt>
+          <dd className={detailLinkCellClass}>
+            <a className={detailLinkClass} href={href} rel="noopener noreferrer" target="_blank">
+              글 열기
+              <span className={srOnlyClass}> (새 창에서 열림)</span>
+            </a>
+          </dd>
+        </div>
+      ) : null}
+    </dl>
+  </details>
+);
+
+const heroEmptyClass = css({
   display: 'grid',
-  gap: '3',
-  padding: { base: '4', lg: '4.5' },
-  borderRadius: '3xl',
-  border: '[1px solid var(--colors-border)]',
-  background: 'surface',
-  boxShadow: 'sm',
-});
-
-const summaryEyebrowClass = css({
-  color: 'muted',
-  fontSize: 'xs',
-  letterSpacing: '[0.12em]',
-  textTransform: 'uppercase',
-});
-
-const summaryTitleClass = css({
-  margin: '0',
-});
-
-const summaryMetricGridClass = css({
-  display: 'flex',
-  gap: '2',
-  overflowX: 'auto',
-  paddingBottom: '1',
-  '&::-webkit-scrollbar': {
-    display: 'none',
-  },
-  md: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-    overflowX: 'visible',
-    paddingBottom: '0',
-  },
-  lg: {
-    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-  },
-});
-
-const metricCardClass = css({
-  display: 'grid',
-  gap: '1.5',
-  minWidth: { base: '48', md: '0' },
-  padding: '3',
+  placeItems: 'center',
+  minHeight: '40',
+  m: '0',
   borderRadius: '2xl',
   background: 'surfaceMuted',
-  md: {
-    minWidth: '0',
-  },
-});
-
-const metricLabelClass = css({
   color: 'muted',
-  fontSize: 'xs',
+  fontSize: 'sm',
 });
 
-const metricValueClass = css({
-  fontSize: { base: 'xl', lg: '2xl' },
-  lineHeight: 'tight',
-  letterSpacing: '[-0.03em]',
-});
-
-const detailGridClass = css({
+const statsClass = css({
   display: 'grid',
-  gap: '3',
-  alignItems: 'start',
-  gridTemplateColumns: 'minmax(0, 0.78fr) minmax(0, 1.22fr)',
-  _tabletDown: {
-    gridTemplateColumns: '1fr',
+  gridTemplateColumns: '[minmax(0, 2fr) repeat(3, minmax(0, 1fr))]',
+  alignItems: 'end',
+  gap: '6',
+  m: '0',
+  _mobileLargeDown: { gridTemplateColumns: '[repeat(3, minmax(0, 1fr))]', columnGap: '3' },
+});
+
+const statClass = cva({
+  base: { display: 'flex', flexDirection: 'column-reverse', gap: '1.5', minWidth: '0' },
+  variants: { isMain: { false: {}, true: { _mobileLargeDown: { gridColumn: '[1 / -1]' } } } },
+});
+
+const statLabelClass = css({ color: 'muted', fontSize: 'sm', whiteSpace: 'nowrap' });
+
+const statValueClass = cva({
+  base: {
+    m: '0',
+    fontWeight: 'semibold',
+    lineHeight: 'none',
+    letterSpacing: '[-0.03em]',
+    fontVariantNumeric: 'tabular-nums',
   },
+  variants: { isMain: { false: { fontSize: 'xl' }, true: { fontSize: '5xl' } } },
 });
 
-const rightPanelStackClass = css({
+const panelsClass = css({
   display: 'grid',
-  gap: '3',
-  alignContent: 'start',
+  gridTemplateColumns: '[repeat(2, minmax(0, 1fr))]',
+  columnGap: '16',
+  rowGap: '14',
+  mt: '8',
+  _desktopDown: { columnGap: '10' },
+  _tabletDown: { gridTemplateColumns: '[minmax(0, 1fr)]', rowGap: '12', mt: '4' },
 });
 
 const panelClass = css({
   display: 'grid',
-  gap: '3',
-  padding: { base: '4', lg: '4.5' },
-  borderRadius: '3xl',
-  border: '[1px solid var(--colors-border)]',
-  background: 'surface',
-  boxShadow: 'sm',
-});
-
-const rankListClass = css({
-  listStyle: 'none',
-  margin: '0',
-  padding: '0',
-  display: 'grid',
-});
-
-const rankListItemClass = css({
-  display: 'grid',
-  gridTemplateColumns: '[minmax(0,1fr) auto]',
-  gap: '3',
-  alignItems: 'start',
-  paddingY: '2.5',
-  borderBottom: '[1px solid var(--colors-border-subtle)]',
-  '&:last-child': {
-    borderBottom: 'none',
-    paddingBottom: '0',
-  },
-});
-
-const rankMetaClass = css({
-  display: 'grid',
-  gap: '0.5',
+  gridTemplateColumns: '[minmax(0, 1fr)]',
+  alignContent: 'start',
+  gap: '2',
   minWidth: '0',
 });
 
-const articleLinkClass = css({
-  display: 'block',
-  fontWeight: 'semibold',
-  lineClamp: '3',
-  textDecoration: 'none',
-  _hover: {
-    textDecoration: 'underline',
-    textUnderlineOffset: '[0.18em]',
-  },
-});
+const panelTitleClass = css({ m: '0', fontSize: 'md', fontWeight: 'semibold' });
 
-const articleTitleFallbackClass = css({
-  display: 'block',
-  fontWeight: 'semibold',
-  lineClamp: '3',
-});
+const panelEmptyClass = css({ m: '0', py: '3', color: 'muted', fontSize: 'sm' });
 
-const rankMetaSubClass = css({
-  color: 'muted',
-  fontSize: 'xs',
-});
+const listClass = css({ listStyle: 'none', m: '0', p: '0', fontSize: 'sm' });
 
-const rankValueClass = css({
-  minWidth: { base: '10', md: '12' },
-  textAlign: 'right',
-  fontVariantNumeric: 'tabular-nums',
-  fontSize: 'sm',
-  fontWeight: 'semibold',
-});
-
-const tableInsetClass = css({
-  borderRadius: 'xl',
-});
-
-const externalArticleLinkClass = css({
-  color: 'text',
-  display: 'inline-flex',
+const rowClass = css({
+  position: 'relative',
+  display: 'flex',
   alignItems: 'center',
-  gap: '1',
-  lineClamp: '2',
+  gap: '3',
+  minHeight: '12',
+  minWidth: '0',
+  borderBottom: '[1px solid var(--colors-surface-muted)]',
+});
+
+const textClass = css({
+  flex: '1',
+  minWidth: '0',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+});
+
+const rowIconClass = css({ '& [stroke]': { color: 'muted', strokeWidth: '[1.75]' } });
+
+const valueClass = css({
+  flex: 'none',
+  ml: 'auto',
+  color: 'muted',
+  fontVariantNumeric: 'tabular-nums',
+  whiteSpace: 'nowrap',
+});
+
+const soonClass = css({ '&&': { color: { base: 'amber.700', _dark: 'amber.400' } } });
+
+/** 줄 아래의 선이 곧 막대입니다. */
+const barClass = css({
+  position: 'absolute',
+  left: '0',
+  bottom: '[-1px]',
+  height: '[2px]',
+  background: { base: 'blue.500', _dark: 'blue.400' },
+});
+
+const detailsClass = css({ minWidth: '0' });
+
+const summaryClass = css({
+  listStyle: 'none',
+  cursor: 'pointer',
+  transition: '[color 150ms ease]',
+  '&::-webkit-details-marker': { display: 'none' },
+  '@media (hover: hover)': { _hover: { color: 'primary' } },
+  _focusVisible: { outline: '[2px solid var(--colors-primary)]', outlineOffset: '[-2px]' },
+});
+
+const detailListClass = css({
+  display: 'grid',
+  gap: '2',
+  m: '0',
+  py: '4',
+  borderBottom: '[1px solid var(--colors-surface-muted)]',
+});
+
+const detailClass = css({
+  display: 'flex',
+  justifyContent: 'space-between',
+  gap: '6',
+  '& dt': { flex: 'none', color: 'muted' },
+  '& dd': { m: '0', minWidth: '0', overflowWrap: 'anywhere', textAlign: 'right' },
+});
+
+const detailLinkCellClass = css({ m: '0' });
+
+const detailLinkClass = css({
+  color: { base: 'blue.600', _dark: 'primary' },
   textDecoration: 'none',
-  _hover: {
-    color: 'primary',
-    textDecoration: 'underline',
-  },
+  _hover: { textDecoration: 'underline', textUnderlineOffset: '[0.18em]' },
+  _focusVisible: { outline: '[2px solid var(--colors-primary)]', outlineOffset: '[2px]' },
 });
 
-const pdfTableClass = css({
-  tableLayout: 'fixed',
-  '& th:nth-child(1), & td:nth-child(1)': {
-    width: { base: '28', md: '32', lg: '36' },
-  },
-  '& th:nth-child(2), & td:nth-child(2)': {
-    width: { base: '20', md: '24', lg: '28' },
-  },
-  '& th:nth-child(3), & td:nth-child(3)': {
-    width: { base: '20', md: '24', lg: '28' },
-  },
-  '& th:nth-child(4), & td:nth-child(4)': {
-    width: { base: '20', md: '24', lg: '24' },
-  },
-  '& th:nth-child(5), & td:nth-child(5)': {
-    width: { base: '24', md: '28', lg: '32' },
-  },
-  '& td': {
-    wordBreak: 'break-word',
-  },
-});
-
-const placeholderTextClass = css({
-  margin: '0',
+const moreClass = css({
+  justifySelf: 'start',
+  minHeight: '10',
   color: 'muted',
   fontSize: 'sm',
-  lineHeight: 'relaxed',
+  cursor: 'pointer',
+  '@media (hover: hover)': { _hover: { color: 'text' } },
+  _focusVisible: { outline: '[2px solid var(--colors-primary)]', outlineOffset: '[2px]' },
 });
