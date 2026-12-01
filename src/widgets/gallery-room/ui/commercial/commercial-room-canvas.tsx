@@ -1,0 +1,122 @@
+'use client';
+
+import { Canvas, useLoader, useThree } from '@react-three/fiber';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import { TextureLoader } from 'three';
+
+import { useSceneGltf } from '@/entities/scene/model/use-scene-gltf';
+import { useCanvasTexture } from '@/shared/lib/three/use-canvas-texture';
+import {
+  type CanvasFrameloop,
+  useCanvasVisibilityFrameloop,
+} from '@/shared/lib/three/use-render-when-visible';
+import { COMMERCIAL_CAMERA } from '@/widgets/gallery-room/model/commercial-room-layout';
+import {
+  COMMERCIAL_BACKGROUND,
+  COMMERCIAL_MODEL_PATH,
+  COMMERCIAL_TEXTURE_PATHS,
+  createCommercialRoom,
+} from '@/widgets/gallery-room/model/create-commercial-room';
+import { drawTabletScreen } from '@/widgets/gallery-room/model/room-textures';
+import { useCommercialArtworks } from '@/widgets/gallery-room/model/use-commercial-artworks';
+import {
+  CommercialRoomRig,
+  type CommercialRoomRigProps,
+} from '@/widgets/gallery-room/ui/commercial/commercial-room-rig';
+
+type CommercialRoomCanvasProps = Omit<CommercialRoomRigProps, 'room'> & { onReady: () => void };
+
+/**
+ * 구운 방과 걸린 작품입니다.
+ */
+const Room = ({ onReady, ...props }: CommercialRoomCanvasProps) => {
+  const { activeIndex, works } = props;
+  const gl = useThree(state => state.gl);
+  const scene = useThree(state => state.scene);
+  const invalidate = useThree(state => state.invalidate);
+  const { scene: source } = useSceneGltf(COMMERCIAL_MODEL_PATH);
+  const textures = useLoader(TextureLoader, COMMERCIAL_TEXTURE_PATHS);
+  const screenTexture = useCanvasTexture(drawTabletScreen, 320, 208);
+  const room = useMemo(
+    () => createCommercialRoom(source, textures, screenTexture),
+    [screenTexture, source, textures],
+  );
+
+  useEffect(() => {
+    room.captureReflection(gl, scene);
+    invalidate();
+    onReady();
+
+    return () => room.dispose();
+  }, [gl, invalidate, onReady, room, scene]);
+
+  useEffect(() => {
+    const canvas = gl.domElement;
+    // 잃었던 GPU 메모리를 되찾으면 three가 모델과 텍스처는 다시 올리지만, 찍어 둔 반사는 비어 있습니다.
+    const handleRestored = () => {
+      room.captureReflection(gl, scene);
+      invalidate();
+    };
+
+    canvas.addEventListener('webglcontextrestored', handleRestored);
+
+    return () => canvas.removeEventListener('webglcontextrestored', handleRestored);
+  }, [gl, invalidate, room, scene]);
+
+  useCommercialArtworks({
+    focusedIndex: activeIndex,
+    onHung: () => room.captureReflection(gl, scene),
+    room,
+    works,
+  });
+
+  return (
+    <>
+      <primitive dispose={null} object={room.group} />
+      <CommercialRoomRig {...props} room={room} />
+    </>
+  );
+};
+
+/**
+ * 화면에 다시 보일 때 한 프레임을 그립니다. 멈춰 있던 방은 스스로 다시 그리지 않습니다.
+ */
+const RedrawOnReturn = ({ frameloop }: { frameloop: CanvasFrameloop }) => {
+  const invalidate = useThree(state => state.invalidate);
+
+  useEffect(() => {
+    if (frameloop !== 'never') invalidate();
+  }, [frameloop, invalidate]);
+
+  return null;
+};
+
+/**
+ * 커머셜 관의 3D 장면입니다. 같은 동작을 하는 버튼이 바깥에 있어 보조 기술에는 노출하지 않습니다.
+ */
+export const CommercialRoomCanvas = (props: CommercialRoomCanvasProps) => {
+  const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
+  const frameloop = useCanvasVisibilityFrameloop(canvasElement);
+
+  return (
+    <Canvas
+      aria-hidden="true"
+      camera={{
+        far: COMMERCIAL_CAMERA.far,
+        fov: COMMERCIAL_CAMERA.fov,
+        near: COMMERCIAL_CAMERA.near,
+      }}
+      dpr={[1, 1.75]}
+      flat
+      frameloop={frameloop === 'never' ? 'never' : 'demand'}
+      onCreated={({ gl }) => setCanvasElement(gl.domElement)}
+      style={{ touchAction: 'none' }}
+    >
+      <color args={[COMMERCIAL_BACKGROUND]} attach="background" />
+      <RedrawOnReturn frameloop={frameloop} />
+      <Suspense fallback={null}>
+        <Room {...props} />
+      </Suspense>
+    </Canvas>
+  );
+};

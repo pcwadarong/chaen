@@ -2,7 +2,7 @@
 
 import React, { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 
 import { useDialogFocusManagement } from '@/shared/lib/react/use-dialog-focus-management';
 import { XButton } from '@/shared/ui/x-button/x-button';
@@ -14,6 +14,8 @@ type ModalProps = {
   children: ReactNode;
   closeAriaLabel: string;
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /** 좁은 화면에서 카드 대신 화면 전체를 씁니다. 바탕이 어두워 닫기 버튼도 밝게 바뀝니다. */
+  isFullScreenOnMobile?: boolean;
   isOpen: boolean;
   onClose: () => void;
 };
@@ -29,6 +31,7 @@ export const Modal = ({
   children,
   closeAriaLabel,
   initialFocusRef,
+  isFullScreenOnMobile = false,
   isOpen,
   onClose,
 }: ModalProps) => {
@@ -64,7 +67,7 @@ export const Modal = ({
       onClick={event => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className={backdropClass}
+      className={cx(backdropClass, isFullScreenOnMobile && fullScreenBackdropClass)}
     >
       <div
         aria-describedby={ariaDescribedBy}
@@ -74,9 +77,13 @@ export const Modal = ({
         ref={frameRef}
         role="dialog"
         tabIndex={-1}
-        className={frameBaseClass}
+        className={cx(frameBaseClass, isFullScreenOnMobile && fullScreenFrameClass)}
       >
-        <XButton ariaLabel={closeAriaLabel} className={closeButtonClass} onClick={onClose} />
+        <XButton
+          ariaLabel={closeAriaLabel}
+          className={cx(closeButtonClass, isFullScreenOnMobile && fullScreenCloseClass)}
+          onClick={onClose}
+        />
         {children}
       </div>
     </div>,
@@ -113,4 +120,22 @@ const closeButtonClass = css({
   right: '[0.5rem]',
   zIndex: '10',
   lineHeight: 'none',
+});
+
+/* 같은 속성을 덮어써야 해서, 클래스 순서에 기대지 않도록 우선순위를 한 단계 올립니다. */
+const fullScreenBackdropClass = css({
+  '&&': { mdDown: { p: '0', backgroundColor: '[#101115]' } },
+});
+
+const fullScreenFrameClass = css({
+  '&&': { mdDown: { borderRadius: '[0]' } },
+});
+
+const fullScreenCloseClass = css({
+  '&&': {
+    mdDown: {
+      top: '[max(0.5rem, env(safe-area-inset-top))]',
+      '& span': { color: 'white' },
+    },
+  },
 });
