@@ -6,12 +6,11 @@ import React from 'react';
 
 import { enterGallery } from '@/features/gallery-ticket/api/enter-gallery';
 import { TicketForm } from '@/features/gallery-ticket/ui/ticket-form';
+import { koMessages } from '@/i18n/testing/ko-messages';
 import { createActionFailure, createActionSuccess } from '@/shared/lib/action/action-result';
 import { loadDocument } from '@/shared/lib/dom/load-document';
 
 import '@testing-library/jest-dom/vitest';
-
-import messages from '../../../../messages/ko.json';
 
 vi.mock('@/features/gallery-ticket/api/enter-gallery', () => ({ enterGallery: vi.fn() }));
 vi.mock('@/shared/lib/dom/load-document', () => ({ loadDocument: vi.fn() }));
@@ -21,7 +20,7 @@ vi.mock('@/shared/lib/dom/load-document', () => ({ loadDocument: vi.fn() }));
  */
 const submit = () => {
   render(
-    <NextIntlClientProvider locale="ko" messages={messages}>
+    <NextIntlClientProvider locale="ko" messages={koMessages}>
       <TicketForm />
     </NextIntlClientProvider>,
   );
