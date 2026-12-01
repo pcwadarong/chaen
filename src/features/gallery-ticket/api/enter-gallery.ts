@@ -1,7 +1,6 @@
 'use server';
 
 import { cookies, headers } from 'next/headers';
-import { redirect } from 'next/navigation';
 
 import { readGalleryState } from '@/entities/gallery/api/gallery-store';
 import { GALLERY_PASS_COOKIE_NAME } from '@/entities/gallery/api/get-gallery-visitor';
@@ -9,7 +8,11 @@ import { findTicketByCode } from '@/entities/gallery/lib/gallery-secret';
 import { buildGalleryPassCookie } from '@/features/gallery-ticket/api/gallery-pass-cookie';
 import { createAttemptLimiter } from '@/features/gallery-ticket/model/attempt-limiter';
 import { resolveTicketDestination } from '@/features/gallery-ticket/model/resolve-ticket-destination';
-import { type ActionResult, createActionFailure } from '@/shared/lib/action/action-result';
+import {
+  type ActionResult,
+  createActionFailure,
+  createActionSuccess,
+} from '@/shared/lib/action/action-result';
 import {
   getActionTranslations,
   resolveActionLocale,
@@ -29,12 +32,15 @@ const readText = (formData: FormData, name: string) => {
 };
 
 /**
- * 코드를 확인하고 입장권 쿠키를 발급한 뒤 갤러리로 보냅니다.
+ * 코드를 확인하고 입장권 쿠키를 발급한 뒤, 이동할 주소를 돌려줍니다.
+ *
+ * 여기서 redirect()하면 브라우저가 응답을 다 받고도 가끔 이동하지 않아, 맞는 코드를 넣은 사람이
+ * 잠긴 버튼 앞에 남습니다. 이동은 받는 쪽이 새 문서로 합니다.
  */
 export const enterGallery = async (
-  _previousState: ActionResult<null>,
+  _previousState: ActionResult<string>,
   formData: FormData,
-): Promise<ActionResult<null>> => {
+): Promise<ActionResult<string>> => {
   const locale = resolveActionLocale(readText(formData, 'locale'));
   const t = await getActionTranslations({ locale, namespace: 'Gallery' });
   const code = readText(formData, 'code');
@@ -54,5 +60,5 @@ export const enterGallery = async (
   const cookieStore = await cookies();
   cookieStore.set(buildGalleryPassCookie(cookieStore.get(GALLERY_PASS_COOKIE_NAME)?.value, ticket));
 
-  redirect(`/${locale}${resolveTicketDestination(ticket)}`);
+  return createActionSuccess(`/${locale}${resolveTicketDestination(ticket)}`);
 };
