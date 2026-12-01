@@ -10,6 +10,7 @@ import { ChevronRightIcon, TrashIcon } from '@/shared/ui/icons/app-icons';
 import { describeGrants, formatDeadline } from '@/widgets/admin-gallery/model/describe-ticket';
 
 type TicketArchiveProps = {
+  now: number;
   onDelete: (ticket: GalleryTicket) => void;
   onRevive: (id: string) => void;
   tickets: readonly GalleryTicket[];
@@ -18,7 +19,7 @@ type TicketArchiveProps = {
 /**
  * 기한이 지난 코드를 접어 둡니다. 쓸 수 없는 코드라 되살리기와 삭제만 있습니다.
  */
-export const TicketArchive = ({ onDelete, onRevive, tickets }: TicketArchiveProps) => {
+export const TicketArchive = ({ now, onDelete, onRevive, tickets }: TicketArchiveProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const listId = useId();
 
@@ -50,7 +51,7 @@ export const TicketArchive = ({ onDelete, onRevive, tickets }: TicketArchiveProp
               </span>
               <code className={codeClass}>{code}</code>
               <span className={dateClass} data-date>
-                {formatDeadline(ticket)} 만료
+                {formatDeadline(ticket, now)} 만료
               </span>
               <span className={actionsClass}>
                 <Button

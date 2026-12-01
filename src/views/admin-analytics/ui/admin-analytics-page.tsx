@@ -34,6 +34,8 @@ type AdminAnalyticsPageProps = {
   drafts: EditorDraftSummary[];
   expiringTickets: ExpiringTicket[];
   googleArticleTraffic: AdminGoogleArticleTraffic;
+  /** 서버가 화면을 만든 시각입니다. */
+  now: number;
   /** 최근 28일 동안의 PDF 다운로드 수입니다. */
   pdfDownloadCount: string;
   pdfLogs: PdfFileDownloadLog[];
@@ -85,6 +87,7 @@ export const AdminAnalyticsPage = ({
   drafts,
   expiringTickets,
   googleArticleTraffic,
+  now,
   pdfDownloadCount,
   pdfLogs,
   signOutRedirectPath = '/admin/login',
@@ -207,7 +210,9 @@ export const AdminAnalyticsPage = ({
                 <Link className={adminRowLinkClass} href="/admin/gallery?view=codes">
                   {ticket.label} 코드
                 </Link>
-                <span className={cx(valueClass, soonClass)}>{formatDeadline(ticket)} 만료</span>
+                <span className={cx(valueClass, soonClass)}>
+                  {formatDeadline(ticket, now)} 만료
+                </span>
               </li>
             ))}
             {shownDrafts.map(draft => (

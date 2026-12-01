@@ -23,6 +23,8 @@ import { hintClass } from '@/widgets/admin-gallery/ui/field-styles';
 import { WorkImage } from '@/widgets/admin-gallery/ui/work-image';
 
 type TicketTableProps = {
+  /** 만료를 판단할 시각입니다. */
+  now: number;
   onCopy: (code: string) => void;
   onDelete: (ticket: GalleryTicket) => void;
   onEdit: (id: string) => void;
@@ -41,6 +43,7 @@ const THUMB_COUNT = 3;
  * 입장 코드 목록입니다. 줄을 누르면 범위와 기한을 고칩니다.
  */
 export const TicketTable = ({
+  now,
   onCopy,
   onDelete,
   onEdit,
@@ -70,9 +73,9 @@ export const TicketTable = ({
         </tr>
       </thead>
       <tbody>
-        {sortTickets(tickets).map(ticket => {
+        {sortTickets(tickets, now).map(ticket => {
           const { code, enabled, grants, id, label } = ticket;
-          const status = getTicketStatus(ticket);
+          const status = getTicketStatus(ticket, now);
           const isPending = pendingKeys.includes(`ticket:${id}`);
           const summary = describeGrants(grants);
 
@@ -113,7 +116,7 @@ export const TicketTable = ({
                 </span>
               </td>
               <td className={expiryClass({ isSoon: status === 'expiring' })} data-cell="expiry">
-                <span>{formatDeadline(ticket) ?? '무기한'}</span>
+                <span>{formatDeadline(ticket, now) ?? '무기한'}</span>
               </td>
               <td data-cell="code">
                 <code className={codeClass}>{code}</code>

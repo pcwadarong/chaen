@@ -45,6 +45,7 @@ import {
   WORK_HALL_LABELS,
   type WorkHallId,
 } from '@/features/manage-gallery/model/works';
+import { useIsHydrated } from '@/shared/lib/react/use-is-hydrated';
 import { ActionButton, actionButtonClass } from '@/shared/ui/action-button/action-button';
 import { IconButton } from '@/shared/ui/icon-button/icon-button';
 import {
@@ -83,6 +84,8 @@ import {
 type GallerySelection = { hallId: WorkHallId | null; ids: ReadonlySet<string> };
 
 type AdminGalleryPageProps = {
+  /** 서버가 화면을 만든 시각입니다. */
+  initialNow: number;
   initialPhotos: PhotoFileItem[] | null;
   initialState: GalleryState;
   signOutRedirectPath: string;
@@ -95,6 +98,7 @@ const NEW_TICKET_ID = 'new';
  * 작품과 사진, 입장 코드를 한자리에서 관리하는 페이지입니다.
  */
 export const AdminGalleryPage = ({
+  initialNow,
   initialPhotos,
   initialState,
   signOutRedirectPath,
@@ -104,6 +108,9 @@ export const AdminGalleryPage = ({
   const { closeWork, go, location, openWork } = useGalleryLocation();
   const { hallId, view, workId } = location;
   const savedWorks = useMemo(() => createWorks(state, photoFiles), [photoFiles, state]);
+  const isHydrated = useIsHydrated();
+  // 브라우저의 시계가 서버와 다르면 만료 여부가 갈려, 이어받는 동안은 서버의 시각으로 그립니다.
+  const now = isHydrated ? Date.now() : initialNow;
   const [pendingOrder, setPendingOrder] = useState<readonly string[] | null>(null);
   const works = useMemo(
     () => (pendingOrder ? sortByIds(savedWorks, pendingOrder) : savedWorks),
@@ -563,6 +570,7 @@ export const AdminGalleryPage = ({
             draft={drafts.drafts[openedWork.id]}
             draftStatus={drafts.status}
             key={openedWork.id}
+            now={now}
             label={getWorkLabel(works, openedWork)}
             onAccessChange={(ticketId, isOpen) => {
               const { hallId: workHallId, id } = openedWork;
@@ -633,6 +641,7 @@ export const AdminGalleryPage = ({
             {view === 'codes' ? (
               <>
                 <TicketTable
+                  now={now}
                   onCopy={code => void copy(code)}
                   onDelete={confirmDeleteTicket}
                   onEdit={setEditingTicketId}
@@ -649,12 +658,13 @@ export const AdminGalleryPage = ({
                   onSend={setSendingTicketId}
                   pendingKeys={pendingKeys}
                   state={state}
-                  tickets={state.tickets.filter(ticket => !isTicketExpired(ticket))}
+                  tickets={state.tickets.filter(ticket => !isTicketExpired(ticket, now))}
                 />
                 <TicketArchive
+                  now={now}
                   onDelete={confirmDeleteTicket}
                   onRevive={setRevivingTicketId}
-                  tickets={state.tickets.filter(ticket => isTicketExpired(ticket))}
+                  tickets={state.tickets.filter(ticket => isTicketExpired(ticket, now))}
                 />
               </>
             ) : (

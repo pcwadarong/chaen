@@ -51,6 +51,8 @@ const loadOr = <T,>(name: string, request: Promise<T>, fallback: T): Promise<T> 
 const AdminRoute = async () => {
   await requireAdmin();
 
+  const now = Date.now();
+
   const [articles, topArticles, pdfLogs, googleArticleTraffic, drafts, tickets] = await Promise.all(
     [
       loadOr('getAdminArticles', getAdminArticles({ limit: 100 }), []),
@@ -76,10 +78,11 @@ const AdminRoute = async () => {
       drafts={drafts}
       // 코드와 서명 키는 이 화면에 필요하지 않으므로 브라우저로 내려보내지 않습니다.
       expiringTickets={tickets
-        .filter(ticket => getTicketStatus(ticket) === 'expiring')
+        .filter(ticket => getTicketStatus(ticket, now) === 'expiring')
         .map(({ expiresOn, expiresTime, id, label }) => ({ expiresOn, expiresTime, id, label }))}
       googleArticleTraffic={googleArticleTraffic}
-      pdfDownloadCount={countRecentDownloads(pdfLogs, { limit: PDF_LOG_LIMIT, now: Date.now() })}
+      now={now}
+      pdfDownloadCount={countRecentDownloads(pdfLogs, { limit: PDF_LOG_LIMIT, now })}
       pdfLogs={pdfLogs.slice(0, 20)}
       signOutRedirectPath={buildAdminPath({ section: 'login' })}
       topArticles={topArticles}

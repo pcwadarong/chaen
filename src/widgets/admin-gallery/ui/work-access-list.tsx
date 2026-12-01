@@ -16,6 +16,7 @@ import { LockSwitch } from '@/shared/ui/lock-switch/lock-switch';
 import { hintClass } from '@/widgets/admin-gallery/ui/field-styles';
 
 type WorkAccessListProps = {
+  now: number;
   artworkId: string;
   hallId: GalleryHallId;
   onChange: (ticketId: string, isOpen: boolean) => void;
@@ -27,6 +28,7 @@ type WorkAccessListProps = {
  * 이 작품을 볼 수 있는 코드를 정합니다. 쓸 수 없는 코드는 감춥니다.
  */
 export const WorkAccessList = ({
+  now,
   artworkId,
   hallId,
   onChange,
@@ -34,7 +36,8 @@ export const WorkAccessList = ({
   tickets,
 }: WorkAccessListProps) => {
   const usableTickets = sortTickets(
-    tickets.filter(ticket => isUsableStatus(getTicketStatus(ticket))),
+    tickets.filter(ticket => isUsableStatus(getTicketStatus(ticket, now))),
+    now,
   );
 
   if (usableTickets.length === 0) return <p className={hintClass}>쓸 수 있는 코드가 없어요</p>;

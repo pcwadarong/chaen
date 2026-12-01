@@ -25,6 +25,7 @@ type WorkDetailProps = {
   draft: GalleryArtworkText | undefined;
   draftStatus: DraftStatus;
   label: string;
+  now: number;
   onAccessChange: (ticketId: string, isOpen: boolean) => void;
   onClose: () => void;
   onDelete: () => void;
@@ -59,6 +60,7 @@ export const WorkDetail = ({
   draft,
   draftStatus,
   label,
+  now,
   onAccessChange,
   onClose,
   onDelete,
@@ -213,6 +215,7 @@ export const WorkDetail = ({
             <WorkAccessList
               artworkId={work.id}
               hallId={hallId}
+              now={now}
               onChange={onAccessChange}
               pendingKeys={pendingKeys}
               tickets={state.tickets}

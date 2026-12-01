@@ -23,6 +23,7 @@ const AdminGalleryRoute = async () => {
 
   return (
     <AdminGalleryPage
+      initialNow={Date.now()}
       initialPhotos={photos}
       initialState={{ ...state, tickets: tickets.map(ticket => ({ ...ticket, passSecret: '' })) }}
       signOutRedirectPath={buildAdminPath({ section: 'login' })}

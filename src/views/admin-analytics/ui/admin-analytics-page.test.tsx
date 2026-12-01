@@ -91,6 +91,7 @@ describe('AdminAnalyticsPage', () => {
     drafts: [],
     expiringTickets: [],
     googleArticleTraffic,
+    now: Date.parse('2026-03-30T12:00:00.000Z'),
     pdfDownloadCount: '7',
     pdfLogs,
     topArticles,
