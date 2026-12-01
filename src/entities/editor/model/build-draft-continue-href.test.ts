@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  buildDraftContinueHref,
-  formatDraftUpdatedAt,
-} from '@/views/editor-drafts/model/editor-drafts.utils';
+import { buildDraftContinueHref } from '@/entities/editor/model/build-draft-continue-href';
 
 describe('editor drafts utils', () => {
   it('resume draft는 resume 편집 화면으로 연결한다', () => {
@@ -16,9 +13,5 @@ describe('editor drafts utils', () => {
         updatedAt: '2026-03-13T09:00:00.000Z',
       }),
     ).toBe('/admin/resume/edit?draftId=resume-draft-1');
-  });
-
-  it('invalid date는 원본 문자열을 그대로 반환한다', () => {
-    expect(formatDraftUpdatedAt('not-a-date')).toBe('not-a-date');
   });
 });
