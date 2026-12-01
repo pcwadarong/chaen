@@ -7,7 +7,9 @@ import { css, cva } from 'styled-system/css';
 import { uploadPdfFileByAssetKey } from '@/entities/pdf-file/api/upload-pdf-file-by-asset-key';
 import type { PdfFileAssetKey } from '@/entities/pdf-file/model/types';
 import { pdf } from '@/shared/lib/query/query-keys';
-import { Button } from '@/shared/ui/button/button';
+import { ActionButton } from '@/shared/ui/action-button/action-button';
+import { IconButton, iconButtonClass } from '@/shared/ui/icon-button/icon-button';
+import { EyeIcon, FileIcon, UploadIcon } from '@/shared/ui/icons/app-icons';
 import type { AdminPdfUploadItem } from '@/widgets/admin-pdf-upload/model/admin-pdf-upload.types';
 
 type AdminPdfAvailabilityItem = {
@@ -223,38 +225,33 @@ const AdminPdfUploadRow = ({
   return (
     <article className={rowClass}>
       <div className={rowMainClass}>
-        <div className={rowCopyClass}>
-          <h3 className={rowTitleClass}>{item.title}</h3>
-          <p className={fileNameClass}>{item.downloadFileName}</p>
-        </div>
+        <FileIcon aria-hidden className={fileIconClass} color="current" size={20} />
+        <h3 className={rowTitleClass}>{item.title}</h3>
+        <p className={fileNameClass}>{item.downloadFileName}</p>
         <div className={actionRowClass}>
-          <Button
-            className={actionButtonClass}
-            disabled={isUploading}
-            onClick={() => onUploadButtonClick(item.assetKey)}
-            tone="white"
-            type="button"
-            variant="solid"
-          >
-            {isUploading ? '업로드 중...' : '업로드'}
-          </Button>
           {isDownloadReady ? (
-            <Button asChild className={actionButtonClass} tone="black" variant="solid">
-              <a href={item.downloadPath} rel="noopener noreferrer" target="_blank">
-                다운로드 확인
-              </a>
-            </Button>
-          ) : (
-            <Button
-              className={actionButtonClass}
-              disabled
-              tone="black"
-              type="button"
-              variant="solid"
+            <a
+              aria-label={`${item.title} 다운로드 확인 (새 창에서 열림)`}
+              className={iconButtonClass({ size: 'md', tone: 'ghost' })}
+              href={item.downloadPath}
+              rel="noopener noreferrer"
+              target="_blank"
             >
-              다운로드 확인
-            </Button>
+              <EyeIcon aria-hidden color="current" />
+            </a>
+          ) : (
+            <IconButton disabled label={`${item.title} 다운로드 확인`}>
+              <EyeIcon aria-hidden color="current" />
+            </IconButton>
           )}
+          <ActionButton
+            aria-label={`${item.title} ${isUploading ? '업로드 중' : '업로드'}`}
+            disabled={isUploading}
+            icon={<UploadIcon aria-hidden color="current" />}
+            onClick={() => onUploadButtonClick(item.assetKey)}
+          >
+            {isUploading ? '업로드 중' : '업로드'}
+          </ActionButton>
         </div>
       </div>
 
@@ -275,76 +272,66 @@ const AdminPdfUploadRow = ({
 
 const sectionClass = css({
   display: 'grid',
-  gap: '4',
+  gap: '3',
 });
 
 const sectionTitleClass = css({
   m: '0',
-  fontSize: 'xl',
+  fontSize: 'md',
+  fontWeight: 'semibold',
   lineHeight: 'tight',
 });
 
 const rowListClass = css({
   display: 'grid',
-  gap: '3',
+  borderRadius: '2xl',
+  border: '[1px solid var(--colors-surface-strong)]',
 });
 
 const rowClass = css({
+  position: 'relative',
   display: 'grid',
-  gap: '3',
-  p: '4',
-  borderWidth: '1px',
-  borderStyle: 'solid',
-  borderColor: 'border',
-  borderRadius: '2xl',
-  bg: 'surface',
+  gap: '2',
+  pl: '5',
+  pr: '3',
+  py: '3',
+  '& + &': { borderTop: '[1px solid var(--colors-surface-muted)]' },
+  _mobileLargeDown: { pl: '4', pr: '2' },
 });
 
 const rowMainClass = css({
   display: 'flex',
   alignItems: 'center',
-  justifyContent: 'space-between',
   gap: '4',
-  _mobileLargeDown: {
-    alignItems: 'start',
-    flexDirection: 'column',
-  },
+  _mobileLargeDown: { gap: '3' },
 });
 
-const rowCopyClass = css({
-  display: 'grid',
-  gap: '1',
-  minWidth: '0',
+const fileIconClass = css({
+  '& [stroke]': { color: 'muted', strokeWidth: '[1.75]' },
 });
 
 const rowTitleClass = css({
+  flex: '1',
   m: '0',
-  fontSize: 'md',
-  lineHeight: 'tight',
+  minWidth: '0',
+  fontSize: 'sm',
+  fontWeight: 'medium',
+  lineClamp: '1',
 });
 
 const fileNameClass = css({
   m: '0',
   fontSize: 'sm',
   color: 'muted',
-  lineHeight: 'relaxed',
-  wordBreak: 'break-all',
+  _tabletDown: { display: 'none' },
 });
 
 const actionRowClass = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '3',
   flex: 'none',
-  justifyContent: 'flex-end',
-  _mobileLargeDown: {
-    width: 'full',
-    justifyContent: 'flex-start',
-  },
-});
-
-const actionButtonClass = css({
-  minWidth: '[8.5rem]',
+  display: 'flex',
+  alignItems: 'center',
+  gap: '1',
+  ml: 'auto',
 });
 
 const hiddenInputClass = css({
@@ -377,7 +364,7 @@ const feedbackTextClass = cva({
         color: 'error',
       },
       success: {
-        color: 'green.700',
+        color: { base: 'green.700', _dark: 'success' },
       },
     },
   },

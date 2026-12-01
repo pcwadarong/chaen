@@ -352,7 +352,7 @@ export const GlobalNav = () => {
           submitText={searchSubmitLabel}
         />
       ) : null}
-      <div className={innerClass}>
+      <div className={cx(innerClass, isAdminRoute ? adminInnerClass : undefined)}>
         <Link className={brandLinkClass} href="/" prefetch>
           {brandLabel}
         </Link>
@@ -401,6 +401,13 @@ const adminHeaderClass = css({
     borderTopLeftRadius: '[0px]',
     borderTopRightRadius: '[0px]',
   },
+  '&&': { boxShadow: '[none]', backgroundColor: 'surface', borderBottomColor: 'transparent' },
+});
+
+/** 관리자 화면은 폭 전체를 쓰므로, 로고와 메뉴를 작업 영역의 양 끝에 맞춥니다. */
+const adminInnerClass = css({
+  '&&': { maxWidth: 'full' },
+  _desktopUp: { '&&': { px: '7' } },
 });
 
 const visibleHeaderClass = css({

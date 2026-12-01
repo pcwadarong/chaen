@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import React from 'react';
 
-import { Button } from '@/shared/ui/button/button';
+import { actionButtonClass } from '@/shared/ui/action-button/action-button';
+import { EditIcon } from '@/shared/ui/icons/app-icons';
 import { AdminConsoleShell } from '@/widgets/admin-console';
 import type { AdminPdfUploadItem } from '@/widgets/admin-pdf-upload';
 import { AdminPdfUploadPanel } from '@/widgets/admin-pdf-upload';
@@ -18,9 +19,10 @@ type AdminResumePageProps = {
 export const AdminResumePage = ({ pdfUploadItems, signOutRedirectPath }: AdminResumePageProps) => (
   <AdminConsoleShell
     action={
-      <Button asChild tone="white" variant="solid">
-        <Link href="/admin/resume/edit">이력서 편집</Link>
-      </Button>
+      <Link className={actionButtonClass({ tone: 'primary' })} href="/admin/resume/edit">
+        <EditIcon aria-hidden color="current" />
+        이력서 편집
+      </Link>
     }
     activeSection="resume"
     signOutRedirectPath={signOutRedirectPath}

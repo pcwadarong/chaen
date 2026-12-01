@@ -82,8 +82,8 @@ describe('AdminPdfUploadPanel', () => {
     expect(screen.getByText('ParkChaewon-Portfolio-kr.pdf')).toBeTruthy();
     expect(screen.getByText('ParkChaewon-Portfolio-en.pdf')).toBeTruthy();
     await waitFor(() => {
-      expect(screen.getAllByRole('button', { name: '다운로드 확인' })).toHaveLength(3);
-      expect(screen.getByRole('link', { name: '다운로드 확인' })).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: /다운로드 확인$/ })).toHaveLength(3);
+      expect(screen.getByRole('link', { name: /다운로드 확인/ })).toBeTruthy();
     });
   });
 
@@ -142,7 +142,9 @@ describe('AdminPdfUploadPanel', () => {
         within(resumeCard).getByText('이력서 PDF · 국문 파일을 최신 PDF로 교체했습니다.'),
       ).toBeTruthy();
       expect(
-        within(resumeCard).getByRole('link', { name: '다운로드 확인' }).getAttribute('href'),
+        within(resumeCard)
+          .getByRole('link', { name: /다운로드 확인/ })
+          .getAttribute('href'),
       ).toBe('/api/pdf/file/resume-ko');
     });
   });
@@ -259,10 +261,14 @@ describe('AdminPdfUploadPanel', () => {
 
     await waitFor(() => {
       expect(
-        within(resumeKoCard).getByRole('button', { name: '업로드 중...' }).hasAttribute('disabled'),
+        within(resumeKoCard)
+          .getByRole('button', { name: /업로드 중$/ })
+          .hasAttribute('disabled'),
       ).toBe(true);
       expect(
-        within(resumeEnCard).getByRole('button', { name: '업로드 중...' }).hasAttribute('disabled'),
+        within(resumeEnCard)
+          .getByRole('button', { name: /업로드 중$/ })
+          .hasAttribute('disabled'),
       ).toBe(true);
     });
 
@@ -274,19 +280,25 @@ describe('AdminPdfUploadPanel', () => {
 
     await waitFor(() => {
       expect(
-        within(resumeKoCard).getByRole('button', { name: '업로드' }).hasAttribute('disabled'),
+        within(resumeKoCard)
+          .getByRole('button', { name: /업로드$/ })
+          .hasAttribute('disabled'),
       ).toBe(false);
     });
 
     expect(
-      within(resumeEnCard).getByRole('button', { name: '업로드 중...' }).hasAttribute('disabled'),
+      within(resumeEnCard)
+        .getByRole('button', { name: /업로드 중$/ })
+        .hasAttribute('disabled'),
     ).toBe(true);
 
     resolveResumeEnUpload();
 
     await waitFor(() => {
       expect(
-        within(resumeEnCard).getByRole('button', { name: '업로드' }).hasAttribute('disabled'),
+        within(resumeEnCard)
+          .getByRole('button', { name: /업로드$/ })
+          .hasAttribute('disabled'),
       ).toBe(false);
     });
   });

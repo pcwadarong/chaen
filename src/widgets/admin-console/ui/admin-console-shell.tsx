@@ -20,6 +20,14 @@ import {
   GLOBAL_NAV_HEIGHT_CSS_VAR,
 } from '@/shared/lib/dom/global-nav-layout-vars';
 import {
+  type AppIconComponent,
+  ContentIcon,
+  DashboardIcon,
+  DraftIcon,
+  GalleryIcon,
+  ProfileIcon,
+} from '@/shared/ui/icons/app-icons';
+import {
   adminConsoleNavigationItems,
   type AdminConsoleSection,
 } from '@/widgets/admin-console/model/navigation-config';
@@ -32,6 +40,14 @@ type AdminConsoleShellProps = {
   signOutRedirectPath: string;
   summary?: ReactNode;
   title: ReactNode;
+};
+
+const SECTION_ICONS: Record<AdminConsoleSection, AppIconComponent> = {
+  content: ContentIcon,
+  dashboard: DashboardIcon,
+  drafts: DraftIcon,
+  gallery: GalleryIcon,
+  resume: ProfileIcon,
 };
 
 const ADMIN_MOBILE_NAV_HEIGHT_CSS_VAR = '--admin-mobile-nav-height';
@@ -127,34 +143,15 @@ export const AdminConsoleShell = ({
     <main className={shellClass} style={shellStyle}>
       <div className={mobileNavShellClass} ref={mobileNavRef} style={mobileNavStyle}>
         <nav aria-label="관리자 섹션" className={mobileNavClass}>
-          {adminConsoleNavigationItems.map(item => (
-            <Link
-              aria-current={item.section === activeSection ? 'page' : undefined}
-              className={mobileNavItemClass({ active: item.section === activeSection })}
-              href={item.href}
-              key={`mobile-${item.href}`}
-            >
-              {item.label}
-            </Link>
-          ))}
-          <AdminSignOutButton redirectPath={signOutRedirectPath} />
+          <AdminNavLinks activeSection={activeSection} className={mobileNavItemClass} />
         </nav>
       </div>
       <aside className={sidebarClass}>
         <nav aria-label="관리자 섹션" className={navClass}>
-          {adminConsoleNavigationItems.map(item => (
-            <Link
-              aria-current={item.section === activeSection ? 'page' : undefined}
-              className={navItemClass({ active: item.section === activeSection })}
-              href={item.href}
-              key={item.href}
-            >
-              {item.label}
-            </Link>
-          ))}
+          <AdminNavLinks activeSection={activeSection} className={navItemClass} />
         </nav>
         <div className={sidebarFooterClass}>
-          <AdminSignOutButton redirectPath={signOutRedirectPath} />
+          <AdminSignOutButton className={navItemClass()} redirectPath={signOutRedirectPath} />
         </div>
       </aside>
       <section
@@ -172,10 +169,38 @@ export const AdminConsoleShell = ({
         ) : null}
         {summary ? <section className={summaryWrapClass}>{summary}</section> : null}
         <section className={contentWrapClass}>{children}</section>
+        <div className={mobileFooterClass}>
+          <AdminSignOutButton className={navItemClass()} redirectPath={signOutRedirectPath} />
+        </div>
       </section>
     </main>
   );
 };
+
+type AdminNavLinksProps = {
+  activeSection: AdminConsoleSection;
+  className: () => string;
+};
+
+/**
+ * 관리자 섹션 링크입니다. 사이드바와 좁은 화면의 탭이 같은 아이콘과 이름을 씁니다.
+ */
+const AdminNavLinks = ({ activeSection, className }: AdminNavLinksProps) =>
+  adminConsoleNavigationItems.map(({ href, label, section }) => {
+    const Icon = SECTION_ICONS[section];
+
+    return (
+      <Link
+        aria-current={section === activeSection ? 'page' : undefined}
+        className={className()}
+        href={href}
+        key={href}
+      >
+        <Icon aria-hidden color="current" size="lg" />
+        {label}
+      </Link>
+    );
+  });
 
 const shellClass = css({
   display: 'grid',
@@ -183,8 +208,8 @@ const shellClass = css({
   width: 'full',
   minHeight: '0',
   alignItems: 'stretch',
-  px: '5',
-  gridTemplateColumns: '[16rem minmax(0, 1fr)]',
+  px: '4',
+  gridTemplateColumns: '[13.5rem minmax(0, 1fr)]',
   paddingTop: '0',
   _desktopUp: {
     flex: '[1 1 auto]',
@@ -214,74 +239,67 @@ const mobileNavShellClass = css({
   borderBottom: '[1px solid var(--colors-border)]',
   backgroundColor: '[color-mix(in srgb, var(--colors-surface) 92%, transparent)]',
   backdropFilter: '[blur(14px)]',
-  boxShadow: '[0 14px 32px rgba(15,23,42,0.08)]',
-  willChange: 'top, background-color, box-shadow',
-  transitionProperty: '[top, background-color, box-shadow]',
+  willChange: 'top',
+  transitionProperty: '[top]',
   transitionDuration: '[240ms]',
   transitionTimingFunction: '[ease]',
-  _dark: {
-    boxShadow: '[0 14px 32px rgba(0,0,0,0.32)]',
-  },
   _tabletDown: {
     display: 'block',
   },
 });
 
 const mobileNavClass = css({
-  display: 'flex',
-  gap: '5',
+  display: 'grid',
+  gridAutoFlow: 'column',
+  gridAutoColumns: '[minmax(4rem, 1fr)]',
   overflowX: 'auto',
   overscrollBehaviorX: 'contain',
-  whiteSpace: 'nowrap',
-  px: '4',
-  py: '3',
+  px: '1',
+  py: '1.5',
+  scrollbarWidth: '[none]',
   '&::-webkit-scrollbar': {
     display: 'none',
   },
 });
 
+const navFocusStyle = {
+  outline: '[2px solid var(--colors-primary)]',
+  outlineOffset: '[-2px]',
+} as const;
+
 const mobileNavItemClass = cva({
   base: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    minHeight: '8',
-    whiteSpace: 'nowrap',
+    display: 'grid',
+    justifyItems: 'center',
+    alignContent: 'center',
+    gap: '1',
+    width: 'full',
+    minHeight: '12',
+    borderRadius: 'xl',
     color: 'muted',
+    fontSize: '[0.6875rem]',
+    lineHeight: 'none',
+    whiteSpace: 'nowrap',
     textDecoration: 'none',
-    _focusVisible: {
-      outline: '[2px solid var(--colors-focus-ring)]',
-      outlineOffset: '[2px]',
-    },
-  },
-  variants: {
-    active: {
-      true: {
-        color: 'primary',
-        fontWeight: 'semibold',
-      },
-      false: {
-        _hover: {
-          color: 'primary',
-        },
-      },
-    },
+    cursor: 'pointer',
+    touchAction: 'manipulation',
+    '& [stroke]': { strokeWidth: '[1.75]' },
+    _focusVisible: navFocusStyle,
+    _currentPage: { color: 'text', fontWeight: 'semibold', '& [stroke]': { color: 'primary' } },
   },
 });
 
 const sidebarClass = css({
-  display: 'grid',
-  alignContent: 'start',
-  gap: '5',
+  display: 'flex',
+  flexDirection: 'column',
   pt: '5',
-  pr: '5',
-  mr: '5',
-  borderRight: '[1px solid var(--colors-border)]',
+  pb: '5',
+  pr: '4',
   alignSelf: 'stretch',
   minHeight: '0',
   height: 'full',
   overflowY: 'auto',
   overscrollBehaviorY: 'contain',
-  scrollbarGutter: 'stable',
   _tabletDown: {
     display: 'none',
   },
@@ -289,51 +307,53 @@ const sidebarClass = css({
 
 const navClass = css({
   display: 'grid',
-  gap: '2',
+  gap: '1',
 });
 
 const navItemClass = cva({
   base: {
     display: 'flex',
     alignItems: 'center',
-    minHeight: '9',
-    px: '0',
+    gap: '3',
+    width: 'full',
+    minHeight: '10',
+    px: '3',
+    borderRadius: 'xl',
     color: 'muted',
-    transition: 'common',
+    fontSize: 'md',
     textDecoration: 'none',
-    _focusVisible: {
-      outline: '[2px solid var(--colors-focus-ring)]',
-      outlineOffset: '[2px]',
-    },
-  },
-  variants: {
-    active: {
-      true: {
-        color: 'primary',
-        fontWeight: 'semibold',
-      },
-      false: {
-        _hover: {
-          color: 'primary',
-        },
-      },
+    cursor: 'pointer',
+    transition: '[background-color 150ms ease, color 150ms ease]',
+    '& [stroke]': { strokeWidth: '[1.75]' },
+    '@media (hover: hover)': { _hover: { color: 'text' } },
+    _focusVisible: navFocusStyle,
+    _currentPage: {
+      background: 'surfaceMuted',
+      color: 'text',
+      fontWeight: 'semibold',
+      // 아이콘의 색은 svg에 인라인으로 들어가 있어, 그 안의 획에 직접 줍니다.
+      '& [stroke]': { color: 'primary' },
     },
   },
 });
 
 const sidebarFooterClass = css({
-  display: 'flex',
-  justifyContent: 'flex-start',
   marginTop: 'auto',
   paddingTop: '6',
+});
+
+/** 사이드바가 없는 화면에서는 로그아웃을 맨 아래에 둡니다. */
+const mobileFooterClass = css({
+  display: 'none',
+  _tabletDown: { display: 'block', mt: '16', mx: '-3' },
 });
 
 const workspaceClass = cva({
   base: {
     display: 'grid',
     alignContent: 'start',
-    gap: '4',
-    pb: '5',
+    gap: '0',
+    pb: '16',
     minWidth: '0',
     minHeight: '0',
     height: 'full',
@@ -350,10 +370,16 @@ const workspaceClass = cva({
   },
   variants: {
     condensedTop: {
-      false: {},
+      // 글을 쓰거나 작품을 크게 보는 화면이 아니면, 줄이 길어지지 않게 폭을 모읍니다.
+      false: {
+        _desktopUp: { px: '[max(3rem, calc((100% - 62rem) / 2))]' },
+      },
       true: {
         paddingTop: '5',
+        pl: '6',
+        pr: '4',
         _tabletDown: {
+          px: '0',
           paddingTop: `[${buildAdminMobileWorkspacePaddingTopValue('1rem')}]`,
         },
       },
@@ -365,54 +391,57 @@ const workspaceClass = cva({
 });
 
 const workspaceHeaderClass = css({
-  display: 'grid',
-  gridTemplateColumns: '[minmax(0,1fr) auto]',
-  gap: '4',
-  alignItems: 'start',
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  columnGap: '4',
+  rowGap: '2',
+  minHeight: '10',
   position: 'sticky',
   top: '0',
   zIndex: '4',
   backgroundColor: 'surface',
-  paddingTop: '6',
-  paddingBottom: '4',
+  boxSizing: 'content-box',
+  paddingTop: '10',
+  paddingBottom: '8',
   transitionProperty: '[top, padding-top]',
   transitionDuration: '[240ms]',
   transitionTimingFunction: '[ease]',
   _tabletDown: {
-    position: 'sticky',
     top: `[${buildAdminMobileNavDockedTopValue()}]`,
-    paddingTop: '5',
-    paddingBottom: '3',
+    paddingTop: '6',
+    paddingBottom: '6',
   },
 });
 
 const workspaceHeadlineClass = css({
   display: 'grid',
-  gap: '2',
+  gap: '1',
 });
 
 const workspaceTitleClass = css({
   m: '0',
-  fontSize: '4xl',
-  lineHeight: 'none',
-  letterSpacing: '[-0.04em]',
+  fontSize: '2xl',
+  fontWeight: 'semibold',
+  lineHeight: 'tight',
+  letterSpacing: '[-0.02em]',
 });
 
 const workspaceDescriptionClass = css({
   m: '0',
   color: 'muted',
+  fontSize: 'sm',
 });
 
 const workspaceActionClass = css({
-  display: 'inline-flex',
+  display: 'flex',
+  flexWrap: 'wrap',
   alignItems: 'center',
   justifyContent: 'flex-end',
-  gap: '2',
+  gap: '1',
   minWidth: '0',
-  flexWrap: 'wrap',
-  _desktopDown: {
-    flexWrap: 'nowrap',
-  },
+  ml: 'auto',
 });
 
 const summaryWrapClass = css({
@@ -422,6 +451,7 @@ const summaryWrapClass = css({
 
 const contentWrapClass = css({
   display: 'grid',
-  gap: '3',
+  gridTemplateColumns: '[minmax(0, 1fr)]',
+  gap: '8',
   minWidth: '0',
 });
