@@ -14,7 +14,6 @@ import {
 import { IconButton } from '@/shared/ui/icon-button/icon-button';
 import { CheckIcon, ChevronRightIcon, CloseIcon, TrashIcon } from '@/shared/ui/icons/app-icons';
 import { Input } from '@/shared/ui/input/input';
-import { RowMenu } from '@/shared/ui/row-menu/row-menu';
 import { Segmented } from '@/shared/ui/segmented/segmented';
 import { fieldClass, fieldLabelClass, hintClass } from '@/widgets/admin-gallery/ui/field-styles';
 import { WorkAccessList } from '@/widgets/admin-gallery/ui/work-access-list';
@@ -47,7 +46,7 @@ const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && target.matches('input, textarea, [contenteditable="true"]');
 
 /**
- * 열린 메뉴 안에서 누른 키인지 확인합니다. 메뉴를 닫는 Esc가 작품까지 닫지 않게 합니다.
+ * 상단의 테마 메뉴처럼 열린 메뉴 안에서 누른 키인지 확인합니다. 메뉴를 닫는 Esc가 작품까지 닫지 않게 합니다.
  */
 const isInMenu = (target: EventTarget | null) =>
   target instanceof HTMLElement && target.closest('[role="dialog"]') !== null;
@@ -153,17 +152,9 @@ export const WorkDetail = ({
                 </button>
               ) : null}
             </span>
-            <RowMenu
-              items={[
-                {
-                  icon: <TrashIcon aria-hidden color="current" />,
-                  isDanger: true,
-                  label: '삭제',
-                  onSelect: onDelete,
-                },
-              ]}
-              label={label}
-            />
+            <IconButton label="삭제" onClick={onDelete} size="sm">
+              <TrashIcon aria-hidden color="current" data-small />
+            </IconButton>
           </span>
         </div>
         {hallId === 'photo' ? (
