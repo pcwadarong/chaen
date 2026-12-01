@@ -1,5 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
-import React from 'react';
+import React, { Suspense, use } from 'react';
+import { hydrateRoot, type Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client';
 import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
@@ -256,5 +258,63 @@ describe('AuthProvider', () => {
     unmount();
 
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('로그인 상태가 먼저 확인된 뒤 늦게 이어받는 영역이 있을 때, 그 영역은 서버와 같은 화면으로 이어받은 다음 로그인 상태를 보여줘야 한다', async () => {
+    const { client, emitAuthStateChange } = createSupabaseClientMock({
+      data: { user: { id: 'admin-user-id' } },
+      error: null,
+    });
+    vi.mocked(createBrowserSupabaseClient).mockReturnValue(client);
+
+    let release = () => {};
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    /** 코드가 늦게 도착한 메뉴처럼, 풀어주기 전까지 이어받지 못합니다. */
+    const LateMenu = ({ isServer = false }: { isServer?: boolean }) => {
+      if (!isServer) use(gate);
+      const { isAdmin } = useAuth();
+
+      return (
+        <ul>
+          <li>홈</li>
+          {isAdmin ? <li>관리자</li> : null}
+        </ul>
+      );
+    };
+    const renderTree = (isServer: boolean) => (
+      <AuthProvider adminUserId="admin-user-id">
+        <Suspense fallback={null}>
+          <LateMenu isServer={isServer} />
+        </Suspense>
+      </AuthProvider>
+    );
+
+    const container = document.createElement('div');
+    document.body.append(container);
+    container.innerHTML = renderToString(renderTree(true));
+    const serverMenu = container.querySelector('ul');
+    const onRecoverableError = vi.fn();
+    let root: Root | undefined;
+
+    await act(async () => {
+      root = hydrateRoot(container, renderTree(false), { onRecoverableError });
+    });
+    await act(async () => {
+      emitAuthStateChange('INITIAL_SESSION', { user: { id: 'admin-user-id' } });
+    });
+    await act(async () => {
+      release();
+      await gate;
+    });
+
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    // 처음부터 다시 만들지 않고, 서버가 만든 요소를 그대로 이어받았는지 확인합니다.
+    expect(container.querySelector('ul')).toBe(serverMenu);
+    expect(container).toHaveTextContent('홈관리자');
+
+    act(() => root?.unmount());
+    container.remove();
   });
 });
