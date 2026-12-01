@@ -19,7 +19,15 @@ chaen은 **서버 컴포넌트가 첫 페이지를 시드하고, 클라이언트
 export const articles = {
   all: ['articles'] as const,
   feed: (params: { locale: AppLocale; q?: string; tag?: string }) =>
-    [...articles.all, 'feed', { locale: params.locale, q: normalizeSearchQuery(params.q), tag: normalizeArticleTag(params.tag) }] as const,
+    [
+      ...articles.all,
+      'feed',
+      {
+        locale: params.locale,
+        q: normalizeSearchQuery(params.q),
+        tag: normalizeArticleTag(params.tag),
+      },
+    ] as const,
 };
 ```
 
@@ -60,7 +68,10 @@ if (!result.ok) {
   return;
 }
 
-queryClient.setQueryData(articleComments.page(articleId, locale, result.data.sort, result.data.page), result.data);
+queryClient.setQueryData(
+  articleComments.page(articleId, locale, result.data.sort, result.data.page),
+  result.data,
+);
 queryClient.invalidateQueries({ queryKey: articleComments.scope(articleId), refetchType: 'none' });
 ```
 

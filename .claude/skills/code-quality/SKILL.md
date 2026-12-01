@@ -21,6 +21,7 @@ git diff --name-only HEAD
 ## Step 2: 체크리스트 (AGENTS.md §1·§2 quick-reference)
 
 **레이어 배치 (FSD)**
+
 - [ ] `app/`은 라우팅·레이아웃·메타데이터·루트 프로바이더만 담당하는가(로직 없음)?
 - [ ] 페이지 컨테이너는 `src/views/{page}/ui/`에 있는가?
 - [ ] 여러 화면이 공유하는 독립 UI 블록은 `src/widgets/`에 있는가?
@@ -29,6 +30,7 @@ git diff --name-only HEAD
 - [ ] 재사용 가능한 원자 UI·범용 유틸·타입은 `src/shared/`에 있는가?
 
 **개발 표준**
+
 - [ ] 모든 함수 선언이 `const` 화살표 함수인가(`function` 불필요하게 사용하지 않았는가)?
 - [ ] 불필요한 `div` 래핑이 없고 의미 요소를 쓰는가?
 - [ ] 미사용 export·죽은 코드·임시 `console`이 없는가?
@@ -36,15 +38,18 @@ git diff --name-only HEAD
 - [ ] 모든 함수·훅에 **한국어 JSDoc**이 있는가(파라미터·반환값 포함)?
 
 **스타일링 (Panda CSS)**
+
 - [ ] Emotion·CSS Modules·`*.styles.ts` 분리 파일 없이 컴포넌트 파일 내 `css()`/`cva()`로 co-locate했는가?
 - [ ] 픽셀 하드코딩 없이 `src/shared/config/responsive.ts`의 `VIEWPORT_BREAKPOINTS`/`viewportMediaQuery` 또는 `token('breakpoints.*')`/반응형 객체(`{base, md, ...}`)를 썼는가?
 - [ ] 외부 확장은 `className` prop만 노출하는가(margin/gap 같은 레이아웃 prop을 컴포넌트가 직접 받지 않는가)?
 - [ ] 조합은 `cx(localRecipe, props.className)` 패턴을 따르는가?
 
 **Client/Server 경계**
+
 - [ ] `'use client'`는 State/Effect/브라우저 API/`next/navigation`/복잡한 포털-포커스 관리가 있을 때만 붙었는가? 스타일링 전용/정적 번역(`next-intl`) 컴포넌트가 불필요하게 client로 선언되지 않았는가?
 
 **중복**
+
 - [ ] 같은 패턴이 3회 이상/거의 동일하면 공통화했는가? (그 전엔 인라인 유지 — 이른 추상화 금지)
 
 ## Step 3: 검증 명령

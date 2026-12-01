@@ -13,13 +13,13 @@ description: chaen에서 새 UI 컴포넌트·화면을 구현할 때의 절차 
 
 새 UI를 어디 둘지는 "누가 이걸 소유하는가"로 정한다.
 
-| 대상 | 위치 |
-|---|---|
-| 재사용 원자 UI(버튼·인풋·시트) | `src/shared/ui/*` |
-| 여러 화면이 공유하는 독립 UI 블록 | `src/widgets/{block-name}/ui/*` |
+| 대상                                           | 위치                                            |
+| ---------------------------------------------- | ----------------------------------------------- |
+| 재사용 원자 UI(버튼·인풋·시트)                 | `src/shared/ui/*`                               |
+| 여러 화면이 공유하는 독립 UI 블록              | `src/widgets/{block-name}/ui/*`                 |
 | 사용자 상호작용/비즈니스 로직이 있는 기능 단위 | `src/features/{feature-name}/ui/*` (+ `model/`) |
-| 도메인 데이터를 렌더링하는 엔티티 UI | `src/entities/{domain}/ui/*` |
-| 페이지 컨테이너(화면 전체 조립) | `src/views/{page-name}/ui/{PageName}.tsx` |
+| 도메인 데이터를 렌더링하는 엔티티 UI           | `src/entities/{domain}/ui/*`                    |
+| 페이지 컨테이너(화면 전체 조립)                | `src/views/{page-name}/ui/{PageName}.tsx`       |
 
 - **기능 그룹핑 규칙**: 같은 도메인·상태 머신·라이프사이클을 공유하는 기능은 하나의 `features/` 슬라이스로 묶는다. 애니메이션 종류별로 슬라이스를 쪼개지 말고(나쁜 예: `play-character-blink`/`play-character-heart`), 상태를 공유하면 `character-animation/model/useBlink.ts`+`useHeart.ts`처럼 한 슬라이스 안에 모은다.
 - **`app/`은 라우팅/레이아웃/메타데이터만** — 실제 화면 UI는 위 레이어에 두고 `app/[locale]/{route}/page.tsx`는 해당 `views` 컨테이너를 렌더하는 얇은 진입점으로 유지한다.
@@ -38,7 +38,10 @@ description: chaen에서 새 UI 컴포넌트·화면을 구현할 때의 절차 
 - 조합(로컬 recipe + 외부 className)은 `cx(localRecipe, props.className)` 패턴으로.
 
 ```tsx
-const styles = cva({ base: { display: 'flex' }, variants: { active: { true: { bg: 'brand.9' } } } });
+const styles = cva({
+  base: { display: 'flex' },
+  variants: { active: { true: { bg: 'brand.9' } } },
+});
 
 const Card = ({ active, className }: CardProps) => (
   <div className={cx(styles({ active }), className)} />
