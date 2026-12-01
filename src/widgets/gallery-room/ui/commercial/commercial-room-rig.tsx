@@ -66,6 +66,7 @@ const TOUCH_OFFSETS = [
 const WHEEL_ZOOM_SPEED = 0.0016;
 const YAW_PER_PIXEL = 0.0032;
 const FIGURE_YAW_PER_PIXEL = 0.008;
+const FIGURE_YAW_STEP = Math.PI / 18;
 /** 피규어 앞에 서서, 그보다 가까이 있는 것을 걷어냅니다. */
 const FIGURE_CLEARANCE = 0.3;
 const FIGURE_LOOK_HEIGHT = 0.52;
@@ -309,6 +310,14 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
       invalidate();
     };
 
+    /** 피규어 앞에서 좌우 키를 누르면 한 걸음씩 둘레를 돕니다. */
+    const stepAround = (step: number) => {
+      state.isTraveling = false;
+      state.figureYaw = clampYaw(state.figureYaw + step * FIGURE_YAW_STEP, FIGURE_MAX_YAW);
+      goal.yaw = COMMERCIAL_FIGURE.rotationY + state.figureYaw;
+      invalidate();
+    };
+
     /** 손을 떼면 넘어간 만큼 되돌아옵니다. */
     const settleYaw = () => {
       state.yaw = clampYaw(state.yaw);
@@ -456,8 +465,16 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
     /** 방향키와 WASD를 누르는 동안 시선을 옮깁니다. */
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (!(event.code in PAN_KEYS) || isFocused() || propsRef.current.isPaused) return;
+      if (!(event.code in PAN_KEYS) || propsRef.current.isPaused) return;
       if (isTypingTarget(event.target)) return;
+
+      const [side] = PAN_KEYS[event.code];
+      if (propsRef.current.isFigureFocused && side !== 0) {
+        event.preventDefault();
+        stepAround(side);
+        return;
+      }
+      if (isFocused()) return;
 
       event.preventDefault();
       state.isTraveling = false;

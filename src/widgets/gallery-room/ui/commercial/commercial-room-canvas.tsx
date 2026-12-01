@@ -67,7 +67,8 @@ const Room = ({ onReady, ...props }: CommercialRoomCanvasProps) => {
     () => createCommercialRoom(source, textures, aspects),
     [aspects, source, textures],
   );
-  const [isHung, setIsHung] = useState(false);
+  /** 방을 다시 만들면 새 방에는 아직 작품이 없습니다. */
+  const [hungRoom, setHungRoom] = useState<CommercialRoom | null>(null);
 
   useEffect(() => {
     room.captureReflection(gl, scene);
@@ -94,7 +95,7 @@ const Room = ({ onReady, ...props }: CommercialRoomCanvasProps) => {
     focusedIndex: activeIndex,
     onHung: () => {
       room.captureReflection(gl, scene);
-      setIsHung(true);
+      setHungRoom(room);
     },
     room,
     works,
@@ -104,7 +105,7 @@ const Room = ({ onReady, ...props }: CommercialRoomCanvasProps) => {
     <>
       <primitive dispose={null} object={room.group} />
       <CommercialRoomRig {...props} room={room} />
-      {isHung ? (
+      {hungRoom === room ? (
         <RoomErrorBoundary fallback={null}>
           <Suspense fallback={null}>
             <Decor room={room} />
