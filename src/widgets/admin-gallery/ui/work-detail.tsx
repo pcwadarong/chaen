@@ -11,11 +11,12 @@ import {
   toWorkText,
   WORK_HALL_LABELS,
 } from '@/features/manage-gallery/model/works';
+import { IconButton } from '@/shared/ui/icon-button/icon-button';
 import { CheckIcon, ChevronRightIcon, CloseIcon, TrashIcon } from '@/shared/ui/icons/app-icons';
 import { Input } from '@/shared/ui/input/input';
+import { RowMenu } from '@/shared/ui/row-menu/row-menu';
+import { Segmented } from '@/shared/ui/segmented/segmented';
 import { fieldClass, fieldLabelClass, hintClass } from '@/widgets/admin-gallery/ui/field-styles';
-import { IconButton } from '@/widgets/admin-gallery/ui/icon-button';
-import { Segmented } from '@/widgets/admin-gallery/ui/segmented';
 import { WorkAccessList } from '@/widgets/admin-gallery/ui/work-access-list';
 import { WorkImage } from '@/widgets/admin-gallery/ui/work-image';
 import { WorkTextFields } from '@/widgets/admin-gallery/ui/work-text-fields';
@@ -24,6 +25,7 @@ type WorkDetailProps = {
   draft: GalleryArtworkText | undefined;
   draftStatus: DraftStatus;
   label: string;
+  now: number;
   onAccessChange: (ticketId: string, isOpen: boolean) => void;
   onClose: () => void;
   onDelete: () => void;
@@ -45,6 +47,12 @@ const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && target.matches('input, textarea, [contenteditable="true"]');
 
 /**
+ * 열린 메뉴 안에서 누른 키인지 확인합니다. 메뉴를 닫는 Esc가 작품까지 닫지 않게 합니다.
+ */
+const isInMenu = (target: EventTarget | null) =>
+  target instanceof HTMLElement && target.closest('[role="dialog"]') !== null;
+
+/**
  * 작품 한 점을 크게 보면서 설명과 공개 범위를 고치는 화면입니다.
  * 입력 중인 글은 저장된 값으로 되돌아가지 않도록 이 화면이 따로 들고 있습니다.
  */
@@ -52,6 +60,7 @@ export const WorkDetail = ({
   draft,
   draftStatus,
   label,
+  now,
   onAccessChange,
   onClose,
   onDelete,
@@ -78,7 +87,8 @@ export const WorkDetail = ({
      * 방향키로 앞뒤 작품을 넘기고 Esc로 닫습니다.
      */
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || isTyping(event.target)) return;
+      if (event.defaultPrevented || event.isComposing) return;
+      if (isTyping(event.target) || isInMenu(event.target)) return;
 
       if (event.key === 'Escape') onClose();
       if (event.key === 'ArrowLeft') onNavigate?.(-1);
@@ -133,7 +143,7 @@ export const WorkDetail = ({
             <span className={statusClass} role="status">
               {draftStatus === 'saved' ? (
                 <span className={savedClass} title="저장됨">
-                  <CheckIcon aria-label="저장됨" color="primary" />
+                  <CheckIcon aria-label="저장됨" color="muted" />
                 </span>
               ) : null}
               {draftStatus === 'saving' ? '저장하는 중' : null}
@@ -143,9 +153,17 @@ export const WorkDetail = ({
                 </button>
               ) : null}
             </span>
-            <IconButton label="삭제" onClick={onDelete} size="sm">
-              <TrashIcon aria-hidden color="current" data-small />
-            </IconButton>
+            <RowMenu
+              items={[
+                {
+                  icon: <TrashIcon aria-hidden color="current" />,
+                  isDanger: true,
+                  label: '삭제',
+                  onSelect: onDelete,
+                },
+              ]}
+              label={label}
+            />
           </span>
         </div>
         {hallId === 'photo' ? (
@@ -197,6 +215,7 @@ export const WorkDetail = ({
             <WorkAccessList
               artworkId={work.id}
               hallId={hallId}
+              now={now}
               onChange={onAccessChange}
               pendingKeys={pendingKeys}
               tickets={state.tickets}
@@ -224,10 +243,11 @@ const pictureClass = css({
   placeItems: 'center',
   minHeight: '0',
   height: '[calc(100dvh - 8.5rem)]',
-  p: '8',
+  p: '16',
   borderRadius: '2xl',
   background: 'surfaceMuted',
-  _tabletDown: { position: 'static', height: '[auto]', p: '4' },
+  _desktopDown: { p: '10' },
+  _tabletDown: { position: 'static', height: '[auto]', p: '6' },
 });
 
 const imageClass = css({
@@ -237,10 +257,10 @@ const imageClass = css({
   maxHeight: 'full',
   borderRadius: 'xs',
   boxShadow: '[0 12px 36px rgb(0 0 0 / 0.13)]',
-  _tabletDown: { maxHeight: '[60dvh]' },
+  _tabletDown: { maxHeight: '[36dvh]' },
 });
 
-const panelClass = css({ display: 'grid', alignContent: 'start', gap: '5', minWidth: '0' });
+const panelClass = css({ display: 'grid', alignContent: 'start', gap: '8', minWidth: '0' });
 
 const toolbarClass = css({
   display: 'grid',
@@ -264,7 +284,7 @@ const endClass = css({
   gap: '1',
 });
 
-const statusClass = css({ fontSize: 'xs', whiteSpace: 'nowrap' });
+const statusClass = css({ display: 'inline-flex', fontSize: 'xs', whiteSpace: 'nowrap' });
 
 const savedClass = css({ display: 'grid', placeItems: 'center', width: '8', height: '8' });
 

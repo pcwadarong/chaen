@@ -27,9 +27,14 @@ export const formatExpiryTime = (expiresTime: string): string => {
 /**
  * 만료되는 날짜를 만듭니다. 시간을 정했으면 시간도 붙입니다. 무기한이면 `null`입니다.
  */
-export const formatDeadline = ({ expiresOn, expiresTime }: TicketExpiry): string | null =>
+export const formatDeadline = (
+  { expiresOn, expiresTime }: TicketExpiry,
+  now = Date.now(),
+): string | null =>
   expiresOn &&
-  [formatExpiry(expiresOn), expiresTime && formatExpiryTime(expiresTime)].filter(Boolean).join(' ');
+  [formatExpiry(expiresOn, now), expiresTime && formatExpiryTime(expiresTime)]
+    .filter(Boolean)
+    .join(' ');
 
 /**
  * 언제까지 볼 수 있는지 한 줄로 만듭니다. 무기한이면 `null`입니다.

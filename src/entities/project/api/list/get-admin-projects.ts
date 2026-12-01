@@ -3,12 +3,10 @@ import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/s
 
 import 'server-only';
 
-type AdminProjectBaseRow = Omit<AdminProjectListItem, 'title'>;
+type AdminProjectTranslationRow = { locale: string; title: string };
 
-type AdminProjectTranslationRow = {
-  locale: string;
-  project_id: string;
-  title: string;
+type AdminProjectRow = Omit<AdminProjectListItem, 'title'> & {
+  project_translations: AdminProjectTranslationRow[];
 };
 
 type AdminProjectSupabaseClient = NonNullable<
@@ -24,16 +22,19 @@ const pickAdminProjectTranslation = (rows: AdminProjectTranslationRow[]) =>
 /**
  * 관리자 프로젝트 목록용 base row를 현재 공개 정렬 규칙과 동일한 우선순위로 조회합니다.
  */
-const fetchAdminProjectBaseRows = async ({
+const fetchAdminProjectRows = async ({
   limit,
   supabase,
 }: {
   limit: number;
   supabase: AdminProjectSupabaseClient;
-}): Promise<AdminProjectBaseRow[]> => {
+}): Promise<AdminProjectRow[]> => {
   const { data, error } = await supabase
     .from('projects')
-    .select('id,slug,visibility,publish_at,display_order,thumbnail_url,created_at,updated_at')
+    .select(
+      // 제목만 함께 받습니다. 본문도 같은 테이블에 있어 필요한 열을 적습니다.
+      'id,slug,visibility,publish_at,display_order,thumbnail_url,created_at,updated_at,project_translations(locale,title)',
+    )
     .order('display_order', {
       ascending: true,
       nullsFirst: false,
@@ -49,65 +50,23 @@ const fetchAdminProjectBaseRows = async ({
     throw new Error(`[admin-projects] base row 조회 실패: ${error.message}`);
   }
 
-  return (data ?? []) as AdminProjectBaseRow[];
+  return (data ?? []) as AdminProjectRow[];
 };
 
 /**
- * 관리자 프로젝트 id 집합에 대해 locale fallback 후보 번역 제목을 조회합니다.
+ * 함께 받은 번역에서 제목을 골라 목록 항목으로 만듭니다.
  */
-const fetchAdminProjectTranslations = async (
-  projectIds: string[],
-  supabase: AdminProjectSupabaseClient,
-): Promise<AdminProjectTranslationRow[]> => {
-  if (projectIds.length === 0) return [];
+const toAdminProjectItem = ({
+  project_translations: translations,
+  ...row
+}: AdminProjectRow): AdminProjectListItem => {
+  const translation = pickAdminProjectTranslation(translations);
 
-  const { data, error } = await supabase
-    .from('project_translations')
-    .select('project_id,locale,title')
-    .in('project_id', projectIds);
-
-  if (error) {
-    throw new Error(`[admin-projects] 번역 조회 실패: ${error.message}`);
+  if (!translation) {
+    throw new Error(`[admin-projects] 조회 가능한 번역이 없습니다. projectId=${row.id}`);
   }
 
-  return (data ?? []) as AdminProjectTranslationRow[];
-};
-
-/**
- * base row 순서를 유지한 채 locale fallback 제목을 결합합니다.
- */
-const resolveAdminProjectItems = async (
-  baseRows: AdminProjectBaseRow[],
-  supabase: AdminProjectSupabaseClient,
-): Promise<AdminProjectListItem[]> => {
-  if (baseRows.length === 0) return [];
-
-  const translationRows = await fetchAdminProjectTranslations(
-    baseRows.map(row => row.id),
-    supabase,
-  );
-  const translationsByProjectId = new Map<string, AdminProjectTranslationRow[]>();
-
-  translationRows.forEach(row => {
-    const rows = translationsByProjectId.get(row.project_id) ?? [];
-    rows.push(row);
-    translationsByProjectId.set(row.project_id, rows);
-  });
-
-  return baseRows.map(baseRow => {
-    const preferredTranslation = pickAdminProjectTranslation(
-      translationsByProjectId.get(baseRow.id) ?? [],
-    );
-
-    if (!preferredTranslation) {
-      throw new Error(`[admin-projects] 조회 가능한 번역이 없습니다. projectId=${baseRow.id}`);
-    }
-
-    return {
-      ...baseRow,
-      title: preferredTranslation.title,
-    };
-  });
+  return { ...row, title: translation.title };
 };
 
 /**
@@ -121,11 +80,10 @@ export const getAdminProjects = async ({
   const supabase = createOptionalServiceRoleSupabaseClient();
   if (!supabase) return [];
 
-  return resolveAdminProjectItems(
-    await fetchAdminProjectBaseRows({
-      limit,
-      supabase,
-    }),
+  const rows = await fetchAdminProjectRows({
+    limit,
     supabase,
-  );
+  });
+
+  return rows.map(toAdminProjectItem);
 };

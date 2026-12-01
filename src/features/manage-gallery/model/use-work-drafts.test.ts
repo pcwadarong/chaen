@@ -15,7 +15,6 @@ vi.mock('@/features/manage-gallery/api/manage-gallery-actions', () => ({
 const createText = (title: string) => ({ description: '', period: '', title, translations: {} });
 const work: GalleryWork = {
   ...createText(''),
-  aspect: 1,
   fullSrc: '',
   hallId: 'illustration',
   id: 'a',

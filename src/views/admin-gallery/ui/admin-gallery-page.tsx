@@ -45,6 +45,9 @@ import {
   WORK_HALL_LABELS,
   type WorkHallId,
 } from '@/features/manage-gallery/model/works';
+import { useIsHydrated } from '@/shared/lib/react/use-is-hydrated';
+import { ActionButton, actionButtonClass } from '@/shared/ui/action-button/action-button';
+import { IconButton } from '@/shared/ui/icon-button/icon-button';
 import {
   CloseIcon,
   EyeIcon,
@@ -55,21 +58,19 @@ import {
   TrashIcon,
   UploadIcon,
 } from '@/shared/ui/icons/app-icons';
+import { LockSwitch } from '@/shared/ui/lock-switch/lock-switch';
+import { MenuItem, menuPanelClass } from '@/shared/ui/menu-item/menu-item';
 import { Popover } from '@/shared/ui/popover/popover';
+import { RowMenu, type RowMenuItem } from '@/shared/ui/row-menu/row-menu';
+import { Segmented } from '@/shared/ui/segmented/segmented';
 import { ToastViewport } from '@/shared/ui/toast/toast';
 import { useDraftLeaveGuard } from '@/views/admin-gallery/model/use-draft-leave-guard';
 import { useGalleryLocation } from '@/views/admin-gallery/model/use-gallery-location';
-import { AdminConsoleShell } from '@/widgets/admin-console';
+import { AdminConsolePage } from '@/widgets/admin-console';
 import {
   DropZones,
   type ExpiryValue,
-  IconButton,
-  iconButtonClass,
-  LockSwitch,
-  MenuItem,
-  menuPanelClass,
   ReviveModal,
-  Segmented,
   SendModal,
   TicketArchive,
   TicketModal,
@@ -77,16 +78,16 @@ import {
   UploadQueue,
   WorkDetail,
   WorkGrid,
-  type WorkMenuAction,
   WorksBar,
 } from '@/widgets/admin-gallery';
 
 type GallerySelection = { hallId: WorkHallId | null; ids: ReadonlySet<string> };
 
 type AdminGalleryPageProps = {
+  /** 서버가 화면을 만든 시각입니다. */
+  initialNow: number;
   initialPhotos: PhotoFileItem[] | null;
   initialState: GalleryState;
-  signOutRedirectPath: string;
 };
 
 const DEFAULT_VALID_DAYS = 30;
@@ -96,15 +97,18 @@ const NEW_TICKET_ID = 'new';
  * 작품과 사진, 입장 코드를 한자리에서 관리하는 페이지입니다.
  */
 export const AdminGalleryPage = ({
+  initialNow,
   initialPhotos,
   initialState,
-  signOutRedirectPath,
 }: AdminGalleryPageProps) => {
   const gallery = useAdminGallery(initialState, initialPhotos);
   const { arePhotosLoaded, notice, pendingKeys, photoFiles, run, setNotice, state } = gallery;
   const { closeWork, go, location, openWork } = useGalleryLocation();
   const { hallId, view, workId } = location;
   const savedWorks = useMemo(() => createWorks(state, photoFiles), [photoFiles, state]);
+  const isHydrated = useIsHydrated();
+  // 브라우저의 시계가 서버와 다르면 만료 여부가 갈려, 이어받는 동안은 서버의 시각으로 그립니다.
+  const now = isHydrated ? Date.now() : initialNow;
   const [pendingOrder, setPendingOrder] = useState<readonly string[] | null>(null);
   const works = useMemo(
     () => (pendingOrder ? sortByIds(savedWorks, pendingOrder) : savedWorks),
@@ -389,19 +393,26 @@ export const AdminGalleryPage = ({
   /**
    * 작품 하나에서 할 수 있는 일입니다.
    */
-  const getMenuActions = (work: GalleryWork): WorkMenuAction[] => [
+  const getMenuActions = (work: GalleryWork): RowMenuItem[] => [
     ...(work.hallId === 'photo'
       ? [
           {
+            icon: <HomeIcon aria-hidden color="current" />,
             label: work.onHome ? '메인에서 내리기' : '메인에 걸기',
             onSelect: () => void setOnHome([work.id], !work.onHome),
           },
         ]
       : GALLERY_HALL_IDS.filter(id => id !== work.hallId).map(id => ({
+          icon: <FolderMoveIcon aria-hidden color="current" />,
           label: `${WORK_HALL_LABELS[id]}로 옮기기`,
           onSelect: () => void move([work], id),
         }))),
-    { isDanger: true, label: '삭제', onSelect: () => void remove([work]) },
+    {
+      icon: <TrashIcon aria-hidden color="current" />,
+      isDanger: true,
+      label: '삭제',
+      onSelect: () => void remove([work]),
+    },
   ];
 
   const isPhotoSelection =
@@ -412,19 +423,20 @@ export const AdminGalleryPage = ({
   let action: ReactNode = null;
   if (view === 'codes') {
     action = (
-      <IconButton label="새 코드" onClick={() => setEditingTicketId(NEW_TICKET_ID)} tone="primary">
-        <PlusIcon aria-hidden color="current" />
-      </IconButton>
+      <ActionButton
+        icon={<PlusIcon aria-hidden color="current" />}
+        onClick={() => setEditingTicketId(NEW_TICKET_ID)}
+        tone="primary"
+      >
+        새 코드
+      </ActionButton>
     );
   } else if (selectedIds) {
     action = (
       <>
-        <span aria-live="polite" className={selectionClass}>
-          {selectedWorks.length}점 선택
-        </span>
         {isPhotoSelection ? (
-          <IconButton
-            label={selectedWorks.every(({ onHome }) => onHome) ? '메인에서 내리기' : '메인에 걸기'}
+          <ActionButton
+            icon={<HomeIcon aria-hidden color="current" />}
             onClick={() => {
               void setOnHome(
                 selectedWorks.map(({ id }) => id),
@@ -433,17 +445,21 @@ export const AdminGalleryPage = ({
               setSelection(null);
             }}
           >
-            <HomeIcon aria-hidden color="current" />
-          </IconButton>
+            {selectedWorks.every(({ onHome }) => onHome) ? '메인에서 내리기' : '메인에 걸기'}
+          </ActionButton>
         ) : null}
         {isArtworkSelection ? (
           <Popover
             panelClassName={menuPanelClass}
             panelLabel="다른 관으로 옮기기"
             triggerAriaLabel="옮길 관 고르기"
-            triggerClassName={iconButtonClass({ size: 'md', tone: 'ghost' })}
-            triggerContent={<FolderMoveIcon aria-hidden color="current" />}
-            triggerTooltip="옮기기"
+            triggerClassName={actionButtonClass()}
+            triggerContent={
+              <>
+                <FolderMoveIcon aria-hidden color="current" />
+                옮기기
+              </>
+            }
           >
             {({ closePopover }) =>
               GALLERY_HALL_IDS.map(id => (
@@ -460,13 +476,14 @@ export const AdminGalleryPage = ({
             }
           </Popover>
         ) : null}
-        <IconButton
+        <ActionButton
           disabled={selectedWorks.length === 0}
-          label="삭제"
+          icon={<TrashIcon aria-hidden color="current" />}
           onClick={() => void remove(selectedWorks)}
+          tone="danger"
         >
-          <TrashIcon aria-hidden color="current" data-small />
-        </IconButton>
+          삭제
+        </ActionButton>
         <IconButton label="선택 끝내기" onClick={() => setSelection(null)}>
           <CloseIcon aria-hidden color="current" />
         </IconButton>
@@ -475,31 +492,43 @@ export const AdminGalleryPage = ({
   } else {
     action = (
       <>
-        <IconButton
-          disabled={worksInView.length === 0}
-          label="선택"
-          onClick={() => setSelection({ hallId, ids: new Set() })}
-        >
-          <SelectIcon aria-hidden color="current" />
-        </IconButton>
-        <IconButton
-          label="갤러리 열어보기"
-          onClick={() => window.open('/ko/gallery', '_blank', 'noreferrer')}
-        >
-          <EyeIcon aria-hidden color="current" />
-        </IconButton>
+        <RowMenu
+          items={[
+            {
+              icon: <SelectIcon aria-hidden color="current" />,
+              isDisabled: worksInView.length === 0,
+              label: '여러 점 선택',
+              onSelect: () => setSelection({ hallId, ids: new Set() }),
+            },
+            {
+              icon: <EyeIcon aria-hidden color="current" />,
+              label: '갤러리 열어보기',
+              onSelect: () => window.open('/ko/gallery', '_blank', 'noreferrer'),
+            },
+          ]}
+          label="갤러리"
+          size="md"
+        />
         {hallId ? (
-          <IconButton label="올리기" onClick={() => chooseFiles(hallId)} tone="primary">
-            <UploadIcon aria-hidden color="current" />
-          </IconButton>
+          <ActionButton
+            icon={<UploadIcon aria-hidden color="current" />}
+            onClick={() => chooseFiles(hallId)}
+            tone="primary"
+          >
+            올리기
+          </ActionButton>
         ) : (
           <Popover
             panelClassName={menuPanelClass}
             panelLabel="올릴 관"
             triggerAriaLabel="올리기"
-            triggerClassName={iconButtonClass({ size: 'md', tone: 'primary' })}
-            triggerContent={<UploadIcon aria-hidden color="current" />}
-            triggerTooltip="올리기"
+            triggerClassName={actionButtonClass({ tone: 'primary' })}
+            triggerContent={
+              <>
+                <UploadIcon aria-hidden color="current" />
+                올리기
+              </>
+            }
           >
             {({ closePopover }) =>
               WORK_HALL_IDS.map(id => (
@@ -521,11 +550,15 @@ export const AdminGalleryPage = ({
   }
 
   return (
-    <AdminConsoleShell
+    <AdminConsolePage
       action={openedWork ? null : action}
-      activeSection="gallery"
-      signOutRedirectPath={signOutRedirectPath}
-      title={openedWork ? null : 'Gallery'}
+      title={
+        openedWork ? null : selectedIds ? (
+          <span aria-live="polite">{selectedWorks.length}점 선택</span>
+        ) : (
+          'Gallery'
+        )
+      }
     >
       <div className={contentClass} ref={contentRef}>
         {openedWork ? (
@@ -533,6 +566,7 @@ export const AdminGalleryPage = ({
             draft={drafts.drafts[openedWork.id]}
             draftStatus={drafts.status}
             key={openedWork.id}
+            now={now}
             label={getWorkLabel(works, openedWork)}
             onAccessChange={(ticketId, isOpen) => {
               const { hallId: workHallId, id } = openedWork;
@@ -603,6 +637,7 @@ export const AdminGalleryPage = ({
             {view === 'codes' ? (
               <>
                 <TicketTable
+                  now={now}
                   onCopy={code => void copy(code)}
                   onDelete={confirmDeleteTicket}
                   onEdit={setEditingTicketId}
@@ -619,12 +654,13 @@ export const AdminGalleryPage = ({
                   onSend={setSendingTicketId}
                   pendingKeys={pendingKeys}
                   state={state}
-                  tickets={state.tickets.filter(ticket => !isTicketExpired(ticket))}
+                  tickets={state.tickets.filter(ticket => !isTicketExpired(ticket, now))}
                 />
                 <TicketArchive
+                  now={now}
                   onDelete={confirmDeleteTicket}
                   onRevive={setRevivingTicketId}
-                  tickets={state.tickets.filter(ticket => isTicketExpired(ticket))}
+                  tickets={state.tickets.filter(ticket => isTicketExpired(ticket, now))}
                 />
               </>
             ) : (
@@ -711,7 +747,7 @@ export const AdminGalleryPage = ({
         }
         onClose={() => setNotice('')}
       />
-    </AdminConsoleShell>
+    </AdminConsolePage>
   );
 };
 
@@ -755,28 +791,24 @@ const countByHall = (works: readonly GalleryWork[]): Record<WorkHallId, number> 
   return counts;
 };
 
-const contentClass = css({ display: 'grid', gap: '4', minWidth: '0' });
+const contentClass = css({ display: 'grid', gap: '6', minWidth: '0' });
 
 const barClass = css({
   display: 'flex',
   alignItems: 'center',
-  columnGap: '5',
+  columnGap: '8',
   minHeight: '11',
   minWidth: '0',
-  mt: '[-0.875rem]',
-  _tabletDown: { flexWrap: 'wrap', mt: '0' },
+  _tabletDown: { flexWrap: 'wrap' },
 });
 
 const hallSwitchClass = css({ ml: 'auto' });
-
-const selectionClass = css({ mr: '2', color: 'muted', fontSize: 'sm', whiteSpace: 'nowrap' });
 
 const emptyClass = css({
   display: 'grid',
   placeItems: 'center',
   minHeight: '64',
   borderRadius: '2xl',
-  background: 'surfaceMuted',
   color: 'muted',
   fontSize: 'sm',
 });

@@ -1,16 +1,17 @@
 'use client';
 
-import Link from 'next/link';
 import React from 'react';
-import { css } from 'styled-system/css';
 
 import type { EditorDraftSummary } from '@/entities/editor/api/editor.types';
 import { parseEditorError } from '@/entities/editor/model/editor-error';
-import { AdminTable } from '@/shared/ui/admin-table';
-import { Button } from '@/shared/ui/button/button';
+import { actionButtonClass } from '@/shared/ui/action-button/action-button';
+import { adminEmptyClass, AdminList } from '@/shared/ui/admin-list/admin-list';
+import { ContentIcon, PlusIcon, ProjectIcon } from '@/shared/ui/icons/app-icons';
+import { MenuItem, menuPanelClass } from '@/shared/ui/menu-item/menu-item';
+import { Popover } from '@/shared/ui/popover/popover';
 import { type ToastItem, ToastViewport } from '@/shared/ui/toast/toast';
-import { DraftTableRow } from '@/views/editor-drafts/ui/editor-drafts-row';
-import { AdminConsoleShell } from '@/widgets/admin-console';
+import { DraftRow } from '@/views/editor-drafts/ui/editor-drafts-row';
+import { AdminConsolePage } from '@/widgets/admin-console';
 
 type EditorDraftsPageProps = {
   items: EditorDraftSummary[];
@@ -18,17 +19,12 @@ type EditorDraftsPageProps = {
     draftId: string,
     contentType: EditorDraftSummary['contentType'],
   ) => Promise<void>;
-  signOutRedirectPath?: string;
 };
 
 /**
- * 관리자 임시저장 목록을 표 형태로 렌더링합니다.
+ * 관리자 임시저장 목록을 렌더링합니다.
  */
-export const EditorDraftsPage = ({
-  items,
-  onDeleteDraft,
-  signOutRedirectPath,
-}: EditorDraftsPageProps) => {
+export const EditorDraftsPage = ({ items, onDeleteDraft }: EditorDraftsPageProps) => {
   const [draftItems, setDraftItems] = React.useState(items);
   const [pendingDraftId, setPendingDraftId] = React.useState<string | null>(null);
   const [toastItems, setToastItems] = React.useState<ToastItem[]>([]);
@@ -87,89 +83,59 @@ export const EditorDraftsPage = ({
     [onDeleteDraft, pushToast],
   );
 
-  const content = (
-    <>
-      <section className={panelClass}>
-        {draftItems.length > 0 ? (
-          <AdminTable>
-            <thead>
-              <tr>
-                <th>타입</th>
-                <th>제목 (KO)</th>
-                <th>수정일</th>
-                <th aria-label="동작" />
-              </tr>
-            </thead>
-            <tbody>
-              {draftItems.map(item => (
-                <DraftTableRow
-                  isPending={pendingDraftId === item.id}
-                  item={item}
-                  key={item.id}
-                  onDeleteDraft={onDeleteDraft ? handleDeleteDraft : undefined}
-                />
-              ))}
-            </tbody>
-          </AdminTable>
-        ) : (
-          <div className={emptyStateClass}>저장된 draft가 없습니다.</div>
-        )}
-      </section>
-
-      <ToastViewport items={toastItems} onClose={handleToastClose} />
-    </>
-  );
-
-  if (!signOutRedirectPath) {
-    return <main className={pageClass}>{content}</main>;
-  }
-
   return (
-    <AdminConsoleShell
+    <AdminConsolePage
       action={
-        <div className={actionClass}>
-          <Button asChild tone="white" variant="solid">
-            <Link href="/admin/articles/new">새 아티클 작성</Link>
-          </Button>
-          <Button asChild tone="white" variant="solid">
-            <Link href="/admin/projects/new">새 프로젝트 작성</Link>
-          </Button>
-        </div>
+        <Popover
+          panelClassName={menuPanelClass}
+          panelLabel="새로 쓸 글"
+          triggerAriaLabel="새로 쓰기"
+          triggerClassName={actionButtonClass({ tone: 'primary' })}
+          triggerContent={
+            <>
+              <PlusIcon aria-hidden color="current" />
+              새로 쓰기
+            </>
+          }
+        >
+          {({ closePopover }) => (
+            <>
+              <MenuItem
+                href="/admin/articles/new"
+                icon={<ContentIcon aria-hidden color="current" />}
+                onClick={() => closePopover({ restoreFocus: false })}
+              >
+                아티클
+              </MenuItem>
+              <MenuItem
+                href="/admin/projects/new"
+                icon={<ProjectIcon aria-hidden color="current" />}
+                onClick={() => closePopover({ restoreFocus: false })}
+              >
+                프로젝트
+              </MenuItem>
+            </>
+          )}
+        </Popover>
       }
-      activeSection="drafts"
-      signOutRedirectPath={signOutRedirectPath}
       title="Drafts"
     >
-      <div className={pageClass}>{content}</div>
-    </AdminConsoleShell>
+      {draftItems.length > 0 ? (
+        <AdminList label="임시저장">
+          {draftItems.map(item => (
+            <DraftRow
+              isPending={pendingDraftId === item.id}
+              item={item}
+              key={item.id}
+              onDeleteDraft={onDeleteDraft ? handleDeleteDraft : undefined}
+            />
+          ))}
+        </AdminList>
+      ) : (
+        <p className={adminEmptyClass}>쓰다 만 글이 없어요</p>
+      )}
+
+      <ToastViewport items={toastItems} onClose={handleToastClose} />
+    </AdminConsolePage>
   );
 };
-
-const pageClass = css({
-  width: 'full',
-  py: '0',
-});
-
-const actionClass = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  justifyContent: 'flex-end',
-  gap: '3',
-});
-
-const panelClass = css({
-  width: 'full',
-  display: 'grid',
-  gap: '3',
-});
-
-const emptyStateClass = css({
-  borderWidth: '1px',
-  borderStyle: 'solid',
-  borderColor: 'border',
-  borderRadius: '2xl',
-  px: '5',
-  py: '8',
-  color: 'muted',
-  textAlign: 'center',
-});

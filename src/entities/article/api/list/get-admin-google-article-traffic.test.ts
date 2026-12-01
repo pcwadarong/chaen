@@ -74,7 +74,6 @@ describe('getAdminGoogleArticleTraffic', () => {
     await expect(getAdminGoogleArticleTraffic()).resolves.toMatchObject({
       items: [],
       status: 'not_configured',
-      totalClicks: 0,
     });
     expect(mockGoogleAuth).not.toHaveBeenCalled();
   });
@@ -127,7 +126,6 @@ describe('getAdminGoogleArticleTraffic', () => {
         },
       ],
       status: 'configured',
-      totalClicks: 19,
     });
     expect(mockGoogleAuth).toHaveBeenCalledWith({
       credentials: {
@@ -147,6 +145,57 @@ describe('getAdminGoogleArticleTraffic', () => {
     );
   });
 
+  it('날짜별 유입에 빠진 날이 있을 때, daily는 시작일부터 마지막 집계일까지 0으로 채워져야 한다', async () => {
+    process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_EMAIL = 'bot@example.iam.gserviceaccount.com';
+    process.env.GOOGLE_SEARCH_CONSOLE_PRIVATE_KEY = 'private-key';
+    process.env.GOOGLE_SEARCH_CONSOLE_SITE_URL = 'sc-domain:chaen.dev';
+    mockQuery.mockImplementation(({ requestBody }) =>
+      Promise.resolve({
+        data: {
+          rows:
+            requestBody.dimensions[0] === 'date'
+              ? [
+                  { clicks: 4, impressions: 40, keys: ['2026-03-06'] },
+                  { clicks: 1, impressions: 10, keys: ['2026-03-04'] },
+                ]
+              : [],
+        },
+      }),
+    );
+
+    const { getAdminGoogleArticleTraffic } =
+      await import('@/entities/article/api/list/get-admin-google-article-traffic');
+    const { daily } = await getAdminGoogleArticleTraffic({ today: new Date(2026, 2, 31, 12) });
+
+    expect(daily).toEqual([
+      { clicks: 1, date: '2026-03-04', impressions: 10 },
+      { clicks: 0, date: '2026-03-05', impressions: 0 },
+      { clicks: 4, date: '2026-03-06', impressions: 40 },
+    ]);
+  });
+
+  it('날짜별 조회만 실패하면, 글 목록은 그대로 두고 daily는 유입이 없는 것과 구분되게 null이어야 한다', async () => {
+    process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_EMAIL = 'bot@example.iam.gserviceaccount.com';
+    process.env.GOOGLE_SEARCH_CONSOLE_PRIVATE_KEY = 'private-key';
+    process.env.GOOGLE_SEARCH_CONSOLE_SITE_URL = 'sc-domain:chaen.dev';
+    mockQuery.mockImplementation(({ requestBody }) =>
+      requestBody.dimensions[0] === 'date'
+        ? Promise.reject(new Error('quota exceeded'))
+        : Promise.resolve({
+            data: { rows: [{ clicks: 3, keys: ['https://chaen.dev/ko/articles/a'] }] },
+          }),
+    );
+
+    const { getAdminGoogleArticleTraffic } =
+      await import('@/entities/article/api/list/get-admin-google-article-traffic');
+
+    await expect(getAdminGoogleArticleTraffic()).resolves.toMatchObject({
+      daily: null,
+      items: [{ clicks: 3 }],
+      status: 'configured',
+    });
+  });
+
   it('Search Console 조회가 실패하면 error 상태로 안전하게 반환해야 한다', async () => {
     process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_EMAIL = 'bot@example.iam.gserviceaccount.com';
     process.env.GOOGLE_SEARCH_CONSOLE_PRIVATE_KEY = 'private-key';
@@ -160,7 +209,6 @@ describe('getAdminGoogleArticleTraffic', () => {
       items: [],
       message: 'quota exceeded',
       status: 'error',
-      totalClicks: 0,
     });
   });
 

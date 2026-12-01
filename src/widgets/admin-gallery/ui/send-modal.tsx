@@ -4,10 +4,10 @@ import React, { useState } from 'react';
 import { css } from 'styled-system/css';
 
 import type { GalleryTicket } from '@/entities/gallery/model/schema';
+import { IconButton } from '@/shared/ui/icon-button/icon-button';
 import { CheckIcon, CopyIcon, LinkIcon } from '@/shared/ui/icons/app-icons';
 import { Modal } from '@/shared/ui/modal/modal';
 import { describeDeadline } from '@/widgets/admin-gallery/model/describe-ticket';
-import { IconButton } from '@/widgets/admin-gallery/ui/icon-button';
 
 type SendModalProps = {
   onClose: () => void;

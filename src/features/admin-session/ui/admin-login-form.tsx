@@ -5,7 +5,8 @@ import { css } from 'styled-system/css';
 
 import { signInAdmin } from '@/features/admin-session/api/sign-in-admin';
 import { initialSignInAdminState } from '@/features/admin-session/api/sign-in-admin.state';
-import { Button } from '@/shared/ui/button/button';
+import { ActionButton } from '@/shared/ui/action-button/action-button';
+import { LockOpenIcon } from '@/shared/ui/icons/app-icons';
 import { Input } from '@/shared/ui/input/input';
 
 type AdminLoginFormProps = {
@@ -53,18 +54,26 @@ export const AdminLoginForm = ({ successRedirectPath }: AdminLoginFormProps) => 
           </p>
         ) : null}
 
-        <div className={buttonRowClass}>
-          <Button disabled={isPending} tone="black" type="submit">
-            {isPending ? '로그인 중' : '로그인'}
-          </Button>
-        </div>
+        <ActionButton
+          className={submitClass}
+          disabled={isPending}
+          icon={<LockOpenIcon aria-hidden color="current" />}
+          tone="primary"
+          type="submit"
+        >
+          {isPending ? '로그인 중' : '로그인'}
+        </ActionButton>
       </form>
     </main>
   );
 };
 
 const pageClass = css({
+  display: 'grid',
+  alignContent: 'center',
+  flex: '1',
   width: 'full',
+  minHeight: '[70dvh]',
   px: '4',
   py: '8',
 });
@@ -80,6 +89,7 @@ const titleClass = css({
   mb: '2',
   mt: '0',
   fontSize: '2xl',
+  fontWeight: 'semibold',
   lineHeight: 'tight',
 });
 
@@ -93,14 +103,10 @@ const labelClass = css({
   fontWeight: 'medium',
 });
 
-const buttonRowClass = css({
-  display: 'flex',
-  gap: '2',
-  flexWrap: 'wrap',
-});
+const submitClass = css({ width: 'full', '&&': { minHeight: '11' } });
 
 const errorClass = css({
   m: '0',
-  color: '[rgb(190 24 93)]',
+  color: 'error',
   fontSize: 'sm',
 });

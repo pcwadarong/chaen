@@ -36,7 +36,13 @@ describe('EditorDraftsPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('resume draft 이어쓰기 링크를 resume 전용 편집 화면으로 연결한다', () => {
+  /**
+   * 줄의 삭제를 누릅니다.
+   */
+  const clickDelete = (title: string) =>
+    fireEvent.click(screen.getByRole('button', { name: `${title} 삭제` }));
+
+  it('resume draft가 있을 때, 제목은 resume 전용 편집 화면으로 연결되어야 한다', () => {
     render(
       <EditorDraftsPage
         items={[
@@ -51,20 +57,22 @@ describe('EditorDraftsPage', () => {
       />,
     );
 
-    expect(screen.getByRole('link', { name: '이어쓰기' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '이력서 초안' })).toHaveAttribute(
       'href',
       '/admin/resume/edit?draftId=resume-draft-1',
     );
   });
 
-  it('관리자 drafts 화면에서, EditorDraftsPage는 새 아티클 작성과 새 프로젝트 작성 CTA를 보여줘야 한다', () => {
-    render(<EditorDraftsPage items={[]} signOutRedirectPath="/admin/login" />);
+  it('관리자 drafts 화면에서 새로 쓰기를 열면, 아티클과 프로젝트 작성 화면으로 연결되어야 한다', () => {
+    render(<EditorDraftsPage items={[]} />);
 
-    expect(screen.getByRole('link', { name: '새 아티클 작성' })).toHaveAttribute(
+    fireEvent.click(screen.getByRole('button', { name: '새로 쓰기' }));
+
+    expect(screen.getByRole('link', { name: '아티클' })).toHaveAttribute(
       'href',
       '/admin/articles/new',
     );
-    expect(screen.getByRole('link', { name: '새 프로젝트 작성' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '프로젝트' })).toHaveAttribute(
       'href',
       '/admin/projects/new',
     );
@@ -90,7 +98,7 @@ describe('EditorDraftsPage', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+    clickDelete('이력서 초안');
 
     await waitFor(() => {
       expect(onDeleteDraft).toHaveBeenCalledWith('resume-draft-1', 'resume');
@@ -99,7 +107,7 @@ describe('EditorDraftsPage', () => {
       expect(screen.getByText('임시저장을 삭제했습니다.')).toBeTruthy();
     });
     await waitFor(() => {
-      expect(screen.getByText('저장된 draft가 없습니다.')).toBeTruthy();
+      expect(screen.getByText('쓰다 만 글이 없어요')).toBeTruthy();
     });
   });
 
@@ -129,7 +137,7 @@ describe('EditorDraftsPage', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+    clickDelete('글 초안');
 
     expect(
       await screen.findByText('임시저장을 삭제하지 못했습니다. 잠시 후 다시 시도해주세요.'),
@@ -169,20 +177,19 @@ describe('EditorDraftsPage', () => {
       />,
     );
 
-    const deleteButtons = screen.getAllByRole('button', { name: '삭제' });
-    fireEvent.click(deleteButtons[0]);
+    clickDelete('글 초안 1');
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: '삭제 중...' })).toBeTruthy();
+      expect(screen.getAllByText('삭제하는 중')).toHaveLength(1);
     });
-    expect(screen.getAllByRole('button', { name: '삭제' })).toHaveLength(1);
+    expect(screen.getByText('삭제하는 중').closest('li')).toHaveTextContent('글 초안 1');
 
     if (resolveDelete) {
       resolveDelete(undefined);
     }
 
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: '삭제 중...' })).toBeNull();
+      expect(screen.queryByText('삭제하는 중')).toBeNull();
     });
   });
 });

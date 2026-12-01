@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import React from 'react';
 
-import { buildAdminPath } from '@/features/admin-session';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
 import { AdminResumePage } from '@/views/admin-resume';
 import { getAdminPdfUploadItems } from '@/widgets/admin-pdf-upload/model/get-admin-pdf-upload-items';
@@ -21,12 +20,7 @@ const AdminResumeRoute = async () => {
 
   const pdfUploadItems = getAdminPdfUploadItems();
 
-  return (
-    <AdminResumePage
-      pdfUploadItems={pdfUploadItems}
-      signOutRedirectPath={buildAdminPath({ section: 'login' })}
-    />
-  );
+  return <AdminResumePage pdfUploadItems={pdfUploadItems} />;
 };
 
 export default AdminResumeRoute;

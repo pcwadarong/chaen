@@ -32,7 +32,9 @@ export const WorksBar = ({ countByHall, hallId, onChange }: WorksBarProps) => {
           type="button"
         >
           {id ? WORK_HALL_LABELS[id] : '전체'}
-          <small className={countClass}>({id ? countByHall[id] : total})</small>
+          {id === hallId ? (
+            <small className={countClass}>{id ? countByHall[id] : total}</small>
+          ) : null}
         </button>
       ))}
     </div>
@@ -41,7 +43,7 @@ export const WorksBar = ({ countByHall, hallId, onChange }: WorksBarProps) => {
 
 const listClass = css({
   display: 'flex',
-  gap: '4',
+  gap: '5',
   minWidth: '0',
   overflowX: 'auto',
   scrollbarWidth: '[none]',
@@ -51,7 +53,7 @@ const listClass = css({
 const itemClass = cva({
   base: {
     flex: 'none',
-    minHeight: '11',
+    minHeight: '10',
     fontSize: 'sm',
     whiteSpace: 'nowrap',
     cursor: 'pointer',
@@ -61,9 +63,15 @@ const itemClass = cva({
   variants: {
     isActive: {
       false: { color: 'muted', '@media (hover: hover)': { _hover: { color: 'text' } } },
-      true: { color: 'primary', fontWeight: 'semibold' },
+      true: { color: 'text', fontWeight: 'semibold' },
     },
   },
 });
 
-const countClass = css({ ml: '0.5', fontSize: '[0.6875rem]', fontVariantNumeric: 'tabular-nums' });
+const countClass = css({
+  ml: '1',
+  color: 'muted',
+  fontSize: 'xs',
+  fontWeight: 'normal',
+  fontVariantNumeric: 'tabular-nums',
+});
