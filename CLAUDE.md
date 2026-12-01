@@ -62,7 +62,7 @@
 
 - [ ] 커밋 메시지가 `.husky/commit-msg` 허용 타입(`✨ feat:`/`🐛 fix:`/`♻️ refactor:`/`💄 style:`/`📝 docs:`/`🔧 chore:`/`🔥 remove:`/`🧪 test:`/`⚡ perf`/`⚙️ ci:`/`🧹 lint:`, variation selector 없는 정확한 이모지)로 시작하고 본문이 한국어다.
 - [ ] `pnpm test:staged` 또는 `pnpm test:prepush`가 로컬에서 통과했다(husky 훅과 별개로 직접 실행해 확인).
-- [ ] PR 문서가 `docs/pr/`에 Goal → Changes → User-facing changes → Implementation Highlights → Verification results 순서로 있다.
+- [ ] PR 문서가 `docs/pr/`에 `목적 → 설계 → Changes → 리뷰 포인트 → Test plan → 후속` 순서로 있다.
 - [ ] `gh` 관련 명령을 `env -u GITHUB_TOKEN gh`로 실행했다(개인 계정 확인).
 
 ## 4. 불확실할 때 — 정확한 에스컬레이션 규칙
