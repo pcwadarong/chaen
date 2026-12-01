@@ -10,7 +10,6 @@ import type {
 } from '@/entities/article/model/types';
 import type { EditorDraftSummary } from '@/entities/editor/api/editor.types';
 import { buildDraftContinueHref } from '@/entities/editor/model/build-draft-continue-href';
-import type { GalleryTicket } from '@/entities/gallery/model/schema';
 import type {
   PdfFileAssetKey,
   PdfFileDownloadLog,
@@ -23,21 +22,21 @@ import { adminRowLinkClass } from '@/shared/ui/admin-list/admin-list';
 import { DraftIcon, FileIcon, LockIcon } from '@/shared/ui/icons/app-icons';
 import { Segmented } from '@/shared/ui/segmented/segmented';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
+import type { ExpiringTicket } from '@/views/admin-analytics/model/summarize-dashboard';
 import { SearchTrendChart } from '@/views/admin-analytics/ui/search-trend-chart';
 import { AdminConsoleShell } from '@/widgets/admin-console';
 import { formatDeadline } from '@/widgets/admin-gallery/model/describe-ticket';
 
-export type ExpiringTicket = Pick<GalleryTicket, 'expiresOn' | 'expiresTime' | 'id' | 'label'>;
-
 type AdminAnalyticsPageProps = {
-  articleSummary: { publicCount: number; viewCount: number };
+  /** 불러오지 못하면 `null`입니다. */
+  articleSummary: { publicCount: number; viewCount: number } | null;
   drafts: EditorDraftSummary[];
   expiringTickets: ExpiringTicket[];
   googleArticleTraffic: AdminGoogleArticleTraffic;
   /** 서버가 화면을 만든 시각입니다. */
   now: number;
   /** 최근 28일 동안의 PDF 다운로드 수입니다. */
-  pdfDownloadCount: string;
+  pdfDownloadCount: string | null;
   pdfLogs: PdfFileDownloadLog[];
   signOutRedirectPath?: string;
   topArticles: AdminArticleListItem[];
@@ -124,11 +123,14 @@ export const AdminAnalyticsPage = ({
         <Stat
           isMain
           label={`구글 검색 ${METRIC_LABELS[metric]}, 28일`}
-          value={status === 'configured' ? formatNumber(total) : '-'}
+          value={status === 'configured' ? formatNumber(total) : null}
         />
-        <Stat label="누적 조회수" value={formatNumber(articleSummary.viewCount)} />
+        <Stat
+          label="누적 조회수"
+          value={articleSummary && formatNumber(articleSummary.viewCount)}
+        />
         <Stat label="받은 PDF, 28일" value={pdfDownloadCount} />
-        <Stat label="공개 글" value={formatNumber(articleSummary.publicCount)} />
+        <Stat label="공개 글" value={articleSummary && formatNumber(articleSummary.publicCount)} />
       </dl>
 
       <section aria-label="구글 검색 유입">
@@ -262,15 +264,15 @@ export const AdminAnalyticsPage = ({
   );
 };
 
-type StatProps = { isMain?: boolean; label: string; value: string };
+type StatProps = { isMain?: boolean; label: string; value: string | null };
 
 /**
- * 이름과 값으로 된 지표입니다. 가장 중요한 하나만 크게 보여줍니다.
+ * 이름과 값으로 된 지표입니다. 값을 모르면 0으로 보이지 않게 줄로 표시합니다. 가장 중요한 하나만 크게 보여줍니다.
  */
 const Stat = ({ isMain = false, label, value }: StatProps) => (
   <div className={statClass({ isMain })}>
     <dt className={statLabelClass}>{label}</dt>
-    <dd className={statValueClass({ isMain })}>{value}</dd>
+    <dd className={statValueClass({ isMain })}>{value ?? '-'}</dd>
   </div>
 );
 

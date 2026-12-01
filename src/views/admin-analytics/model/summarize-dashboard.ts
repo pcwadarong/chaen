@@ -1,5 +1,9 @@
 import type { AdminArticleListItem } from '@/entities/article/model/types';
+import type { GalleryTicket } from '@/entities/gallery/model/schema';
 import type { PdfFileDownloadLog } from '@/entities/pdf-file/model/types';
+import { getTicketStatus } from '@/features/manage-gallery/model/ticket-status';
+
+export type ExpiringTicket = Pick<GalleryTicket, 'expiresOn' | 'expiresTime' | 'id' | 'label'>;
 
 const PERIOD_MS = 28 * 24 * 60 * 60 * 1000;
 
@@ -25,6 +29,17 @@ export const summarizeArticles = (
   publicCount: articles.filter(({ visibility }) => visibility !== 'private').length,
   viewCount: articles.reduce((sum, { view_count }) => sum + (view_count ?? 0), 0),
 });
+
+/**
+ * 곧 만료되는 코드만 고르고, 화면에 필요한 값만 남깁니다. 코드 값과 서명 키는 남기지 않습니다.
+ */
+export const pickExpiringTickets = (
+  tickets: readonly GalleryTicket[],
+  now: number,
+): ExpiringTicket[] =>
+  tickets
+    .filter(ticket => getTicketStatus(ticket, now) === 'expiring')
+    .map(({ expiresOn, expiresTime, id, label }) => ({ expiresOn, expiresTime, id, label }));
 
 /**
  * 눈금의 끝을 읽기 쉬운 수로 올립니다. 값이 모두 0이어도 선이 바닥에 놓이도록 1을 씁니다.

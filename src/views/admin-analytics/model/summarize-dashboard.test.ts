@@ -3,6 +3,7 @@
 import {
   countRecentDownloads,
   getNiceMax,
+  pickExpiringTickets,
   summarizeArticles,
 } from '@/views/admin-analytics/model/summarize-dashboard';
 
@@ -35,6 +36,37 @@ describe('summarizeArticles', () => {
         { view_count: null, visibility: null },
       ]),
     ).toEqual({ publicCount: 2, viewCount: 15 });
+  });
+});
+
+describe('pickExpiringTickets', () => {
+  const ticket = (id: string, expiresOn: string | null, enabled = true) => ({
+    code: 'ABCDE-FGHJK',
+    enabled,
+    expiresOn,
+    expiresTime: null,
+    grants: [],
+    id,
+    label: `코드 ${id}`,
+    passSecret: 'secret',
+  });
+
+  it('여러 상태의 코드가 섞여 있을 때, 결과는 켜져 있고 사흘 안에 끝나는 코드만 담아야 한다', () => {
+    const tickets = [
+      ticket('soon', '2026-12-03'),
+      ticket('later', '2027-01-31'),
+      ticket('past', '2026-11-20'),
+      ticket('off', '2026-12-03', false),
+      ticket('forever', null),
+    ];
+
+    expect(pickExpiringTickets(tickets, now).map(({ id }) => id)).toEqual(['soon']);
+  });
+
+  it('코드를 고르면, 결과에는 코드 값과 서명 키가 없어야 한다', () => {
+    expect(pickExpiringTickets([ticket('soon', '2026-12-03')], now)).toEqual([
+      { expiresOn: '2026-12-03', expiresTime: null, id: 'soon', label: '코드 soon' },
+    ]);
   });
 });
 

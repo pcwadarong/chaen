@@ -184,6 +184,13 @@ describe('AdminAnalyticsPage', () => {
     expect(screen.getAllByText('이력서 국문')).toHaveLength(7);
   });
 
+  it('합계를 불러오지 못했을 때, 대시보드는 0 대신 값을 모른다고 보여줘야 한다', () => {
+    render(<AdminAnalyticsPage {...baseProps} articleSummary={null} pdfDownloadCount={null} />);
+
+    expect(screen.queryByText('0')).toBeNull();
+    expect(screen.getAllByText('-')).toHaveLength(3);
+  });
+
   it('slug가 없는 인기 아티클이 있을 때, 대시보드는 링크 대신 텍스트를 렌더링해야 한다', () => {
     render(<AdminAnalyticsPage {...baseProps} topArticles={[{ ...topArticles[0], slug: null }]} />);
 
