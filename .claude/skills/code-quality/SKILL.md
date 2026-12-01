@@ -42,11 +42,15 @@ git diff --name-only HEAD
 - [ ] Emotion·CSS Modules·`*.styles.ts` 분리 파일 없이 컴포넌트 파일 내 `css()`/`cva()`로 co-locate했는가?
 - [ ] 픽셀 하드코딩 없이 `src/shared/config/responsive.ts`의 `VIEWPORT_BREAKPOINTS`/`viewportMediaQuery` 또는 `token('breakpoints.*')`/반응형 객체(`{base, md, ...}`)를 썼는가?
 - [ ] 외부 확장은 `className` prop만 노출하는가(margin/gap 같은 레이아웃 prop을 컴포넌트가 직접 받지 않는가)?
-- [ ] 조합은 `cx(localRecipe, props.className)` 패턴을 따르는가?
+- [ ] 조합은 `cx(localRecipe, props.className)` 패턴을 따르는가? 같은 속성을 `cx`로 겹쳐 덮어쓰지 않았는가(→ `component` Step 3의 함정)?
 
 **Client/Server 경계**
 
 - [ ] `'use client'`는 State/Effect/브라우저 API/`next/navigation`/복잡한 포털-포커스 관리가 있을 때만 붙었는가? 스타일링 전용/정적 번역(`next-intl`) 컴포넌트가 불필요하게 client로 선언되지 않았는가?
+
+**첫 화면**
+
+- [ ] 그리는 중에 `Date.now()`·`new Date()`를 부르지 않는가? `Suspense` 안에서 바깥의 바뀌는 값을 이어받기 전에 쓰지 않는가(→ `component` Step 2)?
 
 **중복**
 

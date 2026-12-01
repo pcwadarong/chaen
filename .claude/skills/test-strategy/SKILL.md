@@ -58,6 +58,13 @@ pnpm run test:browser:smoke   # 최소 공개 진입점 스모크
 TZ=UTC pnpm test:vitest
 ```
 
+## Step 6: 드문 버그와 시간 측정
+
+- **재현되지 않는다고 결론 내기 전에 일부러 깨뜨려 측정 도구가 잡는지 확인한다.** 도구가 틀렸으면 0번은 아무 뜻이 없다
+- **횟수는 근거가 약하다.** 1000번 중 3번이 0번이 된 것은 우연일 수 있다. 순서를 강제해 고치기 전에 항상 실패하는 테스트로 고정한다(`src/shared/providers/auth-provider.test.tsx`의 늦게 이어받는 영역)
+- **화면이 뜬 시각을 Playwright의 `waitFor`로 재지 않는다.** 확인 간격이 최대 500ms까지 벌어진다. 페이지 안에서 `MutationObserver`와 `performance.now()`로 잰다
+- 로컬 DB 없이 확인할 때는 환경변수를 가짜 서버로 돌려 **실제 라우트**를 연다. 서버는 빌드 전에 켠다. 켜지 않으면 정적 생성에서 빌드가 실패한다
+
 ## 자가 확인
 
 - [ ] 버킷 판별을 Step 1의 순서(node → dom:model → dom:ui → dom:heavy → browser)대로 했는가? `dom:heavy`에 새로 추가하지 않았는가?

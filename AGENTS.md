@@ -42,6 +42,7 @@ The project follows FSD principles integrated with Next.js App Router best pract
 - **Co-location**: Declare styles (`css()`, `cva()`) within the component file. Do not use separate `*.styles.ts` files.
 - **Extensibility**: Only the `className` prop is permitted for external style overrides.
 - **Composition**: Merge styles using the `cx(localRecipe, props.className)` pattern.
+  - `cx` only concatenates class names. When both sides set the same property, the stylesheet order decides, not the argument order, and nothing warns. Merge style objects with `css(base, override)`, or raise the specificity with `'&&'` when only a class name is available.
 - **Layout**: Do not add layout props (e.g., `margin`, `gap`) to components; handle offsets via `className`.
 
 ### Client/Server Strategy
