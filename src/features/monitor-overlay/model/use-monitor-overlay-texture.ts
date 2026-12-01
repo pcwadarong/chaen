@@ -132,9 +132,6 @@ const DESCRIPTION_LINE_HEIGHT = 22;
 // monitor 텍스트가 폰트 로드 전 사용할 폴백 패밀리.
 const MONITOR_FALLBACK_FONT_FAMILY = 'sans-serif';
 
-// document.fonts.load 시 실제 사용 글리프(한글/라틴/숫자)를 커버하기 위한 샘플 텍스트.
-const MONITOR_FONT_SAMPLE_TEXT = '프로젝트 Project 2024';
-
 // getComputedStyle 결과를 1회만 읽어 재사용하기 위한 모듈 메모.
 let cachedMonitorFontFamily: string | null = null;
 
@@ -154,6 +151,18 @@ export const resolveMonitorFontFamily = (): string => {
 
   return cachedMonitorFontFamily;
 };
+
+/**
+ * 카드에 그릴 글자를 모두 이어 붙입니다.
+ * 글꼴이 글자 범위별 조각이라 실제 글자로 요청해야 필요한 조각이 빠짐없이 로드됩니다.
+ *
+ * @param screenData - 액정에 그릴 카드 데이터입니다.
+ * @returns `document.fonts.load`에 넘길 문자열입니다.
+ */
+export const getMonitorFontText = ({ projects }: MonitorOverlayScreenData): string =>
+  projects
+    .map(({ description, periodLabel, title }) => `${title}${periodLabel}${description ?? ''}`)
+    .join('');
 
 /**
  * 해석된 monitor 폰트 패밀리로 canvas font shorthand 문자열을 구성합니다.
@@ -243,7 +252,9 @@ export const useMonitorOverlayTexture = ({
         buildMonitorFont(DESCRIPTION_FONT_WEIGHT, DESCRIPTION_FONT_SIZE),
       ];
 
-      void Promise.all(fontSpecs.map(spec => document.fonts.load(spec, MONITOR_FONT_SAMPLE_TEXT)))
+      const fontText = getMonitorFontText(screenData);
+
+      void Promise.all(fontSpecs.map(spec => document.fonts.load(spec, fontText)))
         .then(() => document.fonts.ready)
         .then(() => {
           if (isEffectActive) redraw();
