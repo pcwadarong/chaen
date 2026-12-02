@@ -4,6 +4,16 @@ export const GALLERY_HALL_IDS = ['photo', 'illustration', 'commission', 'portfol
 export type GalleryHallId = (typeof GALLERY_HALL_IDS)[number];
 
 /**
+ * 지금 갤러리에 여는 관입니다. 사무실(`portfolio`)은 마을의 사무실 건물로 옮겨 갈 예정이라 갤러리에서 뺐습니다.
+ * 저장된 코드와 작품에는 남아 있어 식별자 목록에서는 지우지 않습니다.
+ */
+export const GALLERY_SHOWN_HALL_IDS = [
+  'photo',
+  'illustration',
+  'commission',
+] as const satisfies readonly GalleryHallId[];
+
+/**
  * 주소에 쓰는 이름입니다. 저장된 코드와 작품은 식별자로 연결되어, 주소만 따로 바꿀 수 있습니다.
  */
 const GALLERY_HALL_SLUGS: Record<GalleryHallId, string> = {
@@ -23,4 +33,4 @@ export const buildGalleryHallPath = (hallId: GalleryHallId) =>
  * 주소의 이름으로 관을 찾습니다.
  */
 export const findGalleryHallBySlug = (slug: string): GalleryHallId | null =>
-  GALLERY_HALL_IDS.find(hallId => GALLERY_HALL_SLUGS[hallId] === slug) ?? null;
+  GALLERY_SHOWN_HALL_IDS.find(hallId => GALLERY_HALL_SLUGS[hallId] === slug) ?? null;

@@ -4,7 +4,7 @@ import {
   isPlacedHall,
   resolvePlacement,
 } from '@/entities/gallery/lib/placement';
-import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
+import { GALLERY_SHOWN_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
 import {
   buildGalleryImageUrl,
   type GalleryArtworkText,
@@ -17,7 +17,8 @@ import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
 
 export type WorkHallId = GalleryHallId;
 
-export const WORK_HALL_IDS: readonly WorkHallId[] = GALLERY_HALL_IDS;
+/** 관리자 화면에 보이는 관입니다. 뺀 관의 작품은 설정에 남지만 화면에는 나오지 않습니다. */
+export const WORK_HALL_IDS: readonly WorkHallId[] = GALLERY_SHOWN_HALL_IDS;
 
 /** 관리자 화면에서 쓰는 관 이름입니다. */
 export const WORK_HALL_LABELS: Record<WorkHallId, string> = {
@@ -60,7 +61,7 @@ export const createWorks = (state: GalleryState, photoFiles: PhotoFileItem[]): G
     }),
   );
 
-  return GALLERY_HALL_IDS.flatMap(hallId => {
+  return WORK_HALL_IDS.flatMap(hallId => {
     const artworks = state.artworks
       .filter(artwork => artwork.hallId === hallId)
       .map(

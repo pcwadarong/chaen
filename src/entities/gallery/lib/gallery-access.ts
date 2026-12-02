@@ -1,4 +1,4 @@
-import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
+import { GALLERY_SHOWN_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
 import type { GalleryArtwork, GalleryState, GalleryTicket } from '@/entities/gallery/model/schema';
 
 /** 현재 요청을 보낸 방문자입니다. `state`가 `null`이면 설정을 읽지 못한 것입니다. */
@@ -18,9 +18,9 @@ export const getOpenHallIds = ({
   state,
 }: GalleryVisitor): GalleryHallId[] => {
   if (!state) return [];
-  if (isAdmin) return [...GALLERY_HALL_IDS];
+  if (isAdmin) return [...GALLERY_SHOWN_HALL_IDS];
 
-  return GALLERY_HALL_IDS.filter(
+  return GALLERY_SHOWN_HALL_IDS.filter(
     hallId =>
       state.halls[hallId].enabled &&
       ((hallId === 'photo' && state.halls.photo.isPublic) ||

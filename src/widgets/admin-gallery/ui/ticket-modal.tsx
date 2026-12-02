@@ -4,7 +4,7 @@ import React, { type FormEvent, useRef, useState } from 'react';
 import { css, cva } from 'styled-system/css';
 
 import { isTicketExpired } from '@/entities/gallery/lib/ticket-expiry';
-import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
+import { GALLERY_SHOWN_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
 import type { GalleryState, GalleryTicketSettings } from '@/entities/gallery/model/schema';
 import { type GalleryWork, WORK_HALL_LABELS } from '@/features/manage-gallery/model/works';
 import { Button } from '@/shared/ui/button/button';
@@ -127,7 +127,7 @@ export const TicketModal = ({
             </div>
           </div>
           <div className={hallsClass}>
-            {GALLERY_HALL_IDS.map(hallId => {
+            {GALLERY_SHOWN_HALL_IDS.map(hallId => {
               const artworks = works.filter(work => work.hallId === hallId);
               const artworkIds = grants.find(grant => grant.hallId === hallId)?.artworkIds;
               const openIds = new Set(
