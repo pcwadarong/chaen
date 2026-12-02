@@ -137,7 +137,7 @@ export const COMMERCIAL_ROOM_SPEC = {
   /** 때마다 따로 구운 빛입니다. 해가 드는 아침과 노을에는 파티션 오른쪽 바닥에 창 모양 볕이 듭니다. */
   lighting: {
     dawn: createLighting('dawn', 0.9, [0.507, 0.496, 0.597]),
-    evening: createLighting('evening', 1, [0.408, 0.419, 0.476]),
+    evening: createLighting('evening', 1, [0.351, 0.356, 0.389]),
     morning: createLighting('morning', 0.8, [1, 1, 1]),
     sunset: createLighting('sunset', 0.9, [0.828, 0.662, 0.548]),
   },

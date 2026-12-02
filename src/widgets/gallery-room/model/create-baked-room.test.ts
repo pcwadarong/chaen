@@ -317,7 +317,7 @@ describe('createBakedRoom', () => {
     const evening = createSpecRoom(COMMERCIAL_ROOM_SPEC, createSource(), { time: 'evening' });
     evening.addDecor(createSource(DECOR), createDecorTextures(COMMERCIAL_ROOM_SPEC), new Texture());
 
-    expect(evening.uniforms.figureTint.value.toArray()).toEqual([0.408, 0.419, 0.476]);
+    expect(evening.uniforms.figureTint.value.toArray()).toEqual([0.351, 0.356, 0.389]);
     expect(compile(findMaterial(evening, 'C13_figure')).fragmentShader).toContain(
       'vFigureLight * uFigureTint',
     );
