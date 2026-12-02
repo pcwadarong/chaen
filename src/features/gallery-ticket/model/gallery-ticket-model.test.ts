@@ -29,6 +29,21 @@ describe('createAttemptLimiter', () => {
 });
 
 describe('resolveTicketDestination', () => {
+  it('갤러리에서 뺀 사무실만 허용하면, 없는 페이지가 아니라 로비로 보내야 한다', () => {
+    expect(resolveTicketDestination({ grants: [{ artworkIds: null, hallId: 'portfolio' }] })).toBe(
+      '/gallery',
+    );
+  });
+
+  it('사무실과 여는 관 하나를 허용하면, 여는 관으로 바로 보내야 한다', () => {
+    const grants = [
+      { artworkIds: null, hallId: 'portfolio' as const },
+      { artworkIds: [], hallId: 'commission' as const },
+    ];
+
+    expect(resolveTicketDestination({ grants })).toBe('/gallery/commercial');
+  });
+
   it('코드가 관 하나만 허용하면, 그 관으로 보내야 한다', () => {
     expect(resolveTicketDestination({ grants: [{ artworkIds: null, hallId: 'commission' }] })).toBe(
       '/gallery/commercial',

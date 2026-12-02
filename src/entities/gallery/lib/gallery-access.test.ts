@@ -36,6 +36,13 @@ describe('getOpenHallIds', () => {
     ]);
   });
 
+  it('갤러리에서 뺀 사무실 관은, 그 관의 코드가 있어도 관리자에게도 열리지 않아야 한다', () => {
+    const grants = [{ artworkIds: null, hallId: 'portfolio' as const }];
+
+    expect(getOpenHallIds(createVisitor(grants))).toEqual([]);
+    expect(getOpenHallIds(createVisitor(grants, true))).not.toContain('portfolio');
+  });
+
   it('관이 꺼져 있으면, 그 관의 코드가 있어도 열리지 않아야 한다', () => {
     const visitor = createVisitor([{ artworkIds: null, hallId: 'illustration' }]);
     visitor.state.halls.illustration.enabled = false;

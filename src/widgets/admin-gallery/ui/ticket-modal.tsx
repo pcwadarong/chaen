@@ -4,7 +4,11 @@ import React, { type FormEvent, useRef, useState } from 'react';
 import { css, cva } from 'styled-system/css';
 
 import { isTicketExpired } from '@/entities/gallery/lib/ticket-expiry';
-import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
+import {
+  GALLERY_SHOWN_HALL_IDS,
+  type GalleryHallId,
+  isShownHall,
+} from '@/entities/gallery/model/halls';
 import type { GalleryState, GalleryTicketSettings } from '@/entities/gallery/model/schema';
 import { type GalleryWork, WORK_HALL_LABELS } from '@/features/manage-gallery/model/works';
 import { Button } from '@/shared/ui/button/button';
@@ -49,6 +53,8 @@ export const TicketModal = ({
   );
   const labelRef = useRef<HTMLInputElement | null>(null);
   const workCount = listGrantedWorks(grants, works).length;
+  // 갤러리에서 뺀 관의 허용은 저장 데이터에 남기되, 화면에 없으니 고른 것으로 치지 않습니다.
+  const hasShownGrant = grants.some(({ hallId }) => isShownHall(hallId));
   const isDirty =
     label !== initialSettings.label ||
     expiry.expiresOn !== initialSettings.expiresOn ||
@@ -106,12 +112,10 @@ export const TicketModal = ({
             </label>
             <ExpiryField onChange={setExpiry} value={expiry} />
             <div className={submitClass}>
-              {grants.length === 0 ? (
-                <p className={hintClass}>볼 수 있는 작품을 골라주세요</p>
-              ) : null}
+              {!hasShownGrant ? <p className={hintClass}>볼 수 있는 작품을 골라주세요</p> : null}
               <Button
                 className={submitButtonClass}
-                disabled={isPending || grants.length === 0 || isTicketExpired(expiry)}
+                disabled={isPending || !hasShownGrant || isTicketExpired(expiry)}
                 tone="primary"
                 type="submit"
                 variant="solid"
@@ -127,7 +131,7 @@ export const TicketModal = ({
             </div>
           </div>
           <div className={hallsClass}>
-            {GALLERY_HALL_IDS.map(hallId => {
+            {GALLERY_SHOWN_HALL_IDS.map(hallId => {
               const artworks = works.filter(work => work.hallId === hallId);
               const artworkIds = grants.find(grant => grant.hallId === hallId)?.artworkIds;
               const openIds = new Set(

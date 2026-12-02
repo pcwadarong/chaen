@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
-import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
+import { GALLERY_SHOWN_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
 import type { GalleryArtworkText, GalleryState } from '@/entities/gallery/model/schema';
 import type { DraftStatus } from '@/features/manage-gallery/model/use-work-drafts';
 import {
@@ -216,7 +216,10 @@ export const WorkDetail = ({
               isFull
               label="관"
               onChange={onMove}
-              options={GALLERY_HALL_IDS.map(id => ({ label: WORK_HALL_LABELS[id], value: id }))}
+              options={GALLERY_SHOWN_HALL_IDS.map(id => ({
+                label: WORK_HALL_LABELS[id],
+                value: id,
+              }))}
               value={hallId}
             />
           </div>

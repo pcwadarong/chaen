@@ -14,7 +14,7 @@ import { css } from 'styled-system/css';
 import { isPlacedHall, placeWork, unplaceWork } from '@/entities/gallery/lib/placement';
 import { isTicketExpired } from '@/entities/gallery/lib/ticket-expiry';
 import { HALL_SLOT_IDS } from '@/entities/gallery/model/hall-walls';
-import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
+import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import type {
   GalleryPlacement,
   GalleryState,
@@ -516,7 +516,7 @@ export const AdminGalleryPage = ({
             onSelect: () => void setOnHome([work.id], !work.onHome),
           },
         ]
-      : GALLERY_HALL_IDS.filter(id => id !== work.hallId).map(id => ({
+      : WORK_HALL_IDS.filter(id => id !== work.hallId).map(id => ({
           icon: <FolderMoveIcon aria-hidden color="current" />,
           label: `${WORK_HALL_LABELS[id]}로 옮기기`,
           onSelect: () => void move([work], id),
@@ -606,7 +606,7 @@ export const AdminGalleryPage = ({
             }
           >
             {({ closePopover }) =>
-              GALLERY_HALL_IDS.map(id => (
+              WORK_HALL_IDS.map(id => (
                 <MenuItem
                   key={id}
                   onClick={() => {
