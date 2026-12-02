@@ -224,6 +224,35 @@ describe('CommercialRoom', () => {
     expect(screen.getByRole('dialog', { name: '작품 제목 1' })).toBeInTheDocument();
   });
 
+  it('빈 액자를 고르면, 벽에 걸리지 않은 다른 작품의 제목을 띄우지 않아야 한다', () => {
+    // 첫 자리만 걸고 나머지 둘은 벽 밖에 둡니다. 두 번째 자리는 빈 액자입니다.
+    const items = createItems(3).map((item, index) => ({
+      ...item,
+      slotId: index === 0 ? item.slotId : null,
+    }));
+    render(
+      <NextIntlClientProvider locale="ko" messages={koMessages}>
+        <CommercialRoom items={items} name="Commercial" />
+      </NextIntlClientProvider>,
+    );
+    select(1);
+
+    expect(screen.getAllByText('비어 있는 액자')).not.toHaveLength(0);
+    expect(screen.queryByText(/작품 제목 2/)).not.toBeInTheDocument();
+  });
+
+  it('걸린 작품 없이 벽 밖에만 작품이 있으면, Enter로 감상 화면을 열어야 한다', () => {
+    const items = createItems(2).map(item => ({ ...item, slotId: null }));
+    render(
+      <NextIntlClientProvider locale="ko" messages={koMessages}>
+        <CommercialRoom items={items} name="Commercial" />
+      </NextIntlClientProvider>,
+    );
+    press('Enter');
+
+    expect(screen.getByRole('dialog', { name: '작품 제목 1' })).toBeInTheDocument();
+  });
+
   it('작품이 없으면, 준비 중이라고 알려야 한다', () => {
     renderRoom(0);
 
