@@ -40,9 +40,12 @@ export const galleryPhotoSchema = galleryArtworkTextSchema.extend({
   onHome: z.boolean(),
 });
 
-/** `artworkIds`가 `null`이면 그 관의 모든 작품, 배열이면 적힌 작품만 볼 수 있습니다. */
+/**
+ * `artworkIds`가 `null`이면 그 관의 모든 작품, 배열이면 적힌 작품만 볼 수 있습니다.
+ * 누구나 보는 사진은 공개 저장소의 파일이라 작품 id가 없어, 파일 경로를 적습니다.
+ */
 const galleryGrantSchema = z.object({
-  artworkIds: z.array(z.uuid()).nullable(),
+  artworkIds: z.array(z.string().min(1).max(300)).nullable(),
   hallId: z.enum(GALLERY_HALL_IDS),
 });
 
@@ -69,14 +72,30 @@ const galleryTicketSchema = galleryTicketSettingsSchema.extend({
 });
 
 const galleryHallStateSchema = z.object({ enabled: z.boolean() });
+/** `isPublic`이면 코드가 없어도 들어옵니다. 홈에 걸던 사진에서 시작해, 켜기 전까지는 닫혀 있습니다. */
+const galleryPhotoHallStateSchema = galleryHallStateSchema.extend({ isPublic: z.boolean() });
+
+/** 자리의 이름에 걸린 작품의 id를 적습니다. 누구나 보는 사진은 id 대신 파일 경로입니다. */
+export const galleryPlacementSchema = z.record(
+  z.string().min(1).max(40),
+  z.string().min(1).max(300),
+);
 
 export const galleryStateSchema = z.object({
   artworks: z.array(galleryArtworkSchema),
   halls: z.object({
     commission: galleryHallStateSchema,
     illustration: galleryHallStateSchema,
+    photo: galleryPhotoHallStateSchema.default({ enabled: false, isPublic: false }),
     portfolio: galleryHallStateSchema,
   }),
+  /** 관마다 자리에 걸린 작품입니다. 자리를 정한 적이 없는 관은 없습니다. */
+  placements: z
+    .object({
+      commission: galleryPlacementSchema.optional(),
+      photo: galleryPlacementSchema.optional(),
+    })
+    .default({}),
   /** 사진을 합치기 전에 저장된 파일에는 없는 값입니다. */
   photos: z.array(galleryPhotoSchema).default([]),
   tickets: z.array(galleryTicketSchema),
@@ -88,6 +107,7 @@ export type GalleryArtwork = z.infer<typeof galleryArtworkSchema>;
 export type GalleryPhoto = z.infer<typeof galleryPhotoSchema>;
 export type GalleryTicketSettings = z.infer<typeof galleryTicketSettingsSchema>;
 export type GalleryTicket = z.infer<typeof galleryTicketSchema>;
+export type GalleryPlacement = z.infer<typeof galleryPlacementSchema>;
 export type GalleryState = z.infer<typeof galleryStateSchema>;
 
 /** 방문자 브라우저로 내려가도 되는 작품 정보입니다. */
@@ -95,6 +115,8 @@ export type GalleryRoomItem = Omit<GalleryArtworkText, 'translations'> & {
   aspect: number;
   fullSrc: string;
   id: string;
+  /** 걸린 자리입니다. 벽에 걸지 않았거나 자리가 없는 관이면 `null`입니다. */
+  slotId: string | null;
   thumbSrc: string;
   wallSrc: string;
 };

@@ -68,7 +68,7 @@ const createSource = (meshes: readonly (readonly string[])[] = [...MESHES, ...LI
 /**
  * 방을 조립합니다.
  */
-const createRoom = (source = createSource(), aspects: number[] = []) =>
+const createRoom = (source = createSource(), aspects: Record<string, number> = {}) =>
   createCommercialRoom(
     source,
     COMMERCIAL_TEXTURE_PATHS.map(() => new Texture()),
@@ -221,7 +221,7 @@ describe('createCommercialRoom', () => {
       new Box3().setFromObject(room.getArt(id) as Mesh).getSize(new Vector3());
     const [first, second] = COMMERCIAL_SLOTS.map(({ id }) => id);
     const blank = createRoom();
-    const room = createRoom(createSource(), [2]);
+    const room = createRoom(createSource(), { [first]: 2 });
 
     expect(toSize(room, first).x).toBeGreaterThan(toSize(room, first).y * 1.5);
     expect(toSize(room, second)).toEqual(toSize(blank, second));

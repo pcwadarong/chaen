@@ -22,6 +22,13 @@ export type CommercialSlot = {
   style: FrameStyle;
 };
 
+/** 방문자에게 보이는 작품과 자리입니다. 걸린 작품의 자리가 앞에 와서, 둘의 번호가 같습니다. */
+export type CommercialHanging = {
+  items: GalleryRoomItem[];
+  slots: CommercialSlot[];
+  works: CommercialWork[];
+};
+
 export type CommercialWork = { item: GalleryRoomItem; slot: CommercialSlot };
 export type CommercialFrame = ReturnType<typeof resolveFrame>;
 
@@ -48,7 +55,7 @@ const EMPTY_ASPECT = 0.8;
 
 /**
  * 액자 자리입니다. 방 배치 도구에서 정한 값이고, 빛을 이 자리에 맞춰 구웠으므로 모델 파일과 함께 바꿔야 합니다.
- * 순서가 작품을 거는 순서입니다.
+ * 순서가 작품을 넘겨 보는 순서이고, 구운 빛이 놓인 차례입니다.
  */
 // prettier-ignore
 export const COMMERCIAL_SLOTS: readonly CommercialSlot[] = [
@@ -113,13 +120,27 @@ const TAN_HALF_FOV = Math.tan((COMMERCIAL_CAMERA.fov * Math.PI) / 360);
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /**
- * 작품을 정해진 자리에 순서대로 겁니다. 자리보다 많은 작품은 감상 화면과 글 목록에서만 봅니다.
+ * 작품을 정해 둔 자리에 겁니다. 자리가 없는 작품은 감상 화면과 글 목록에서만 봅니다.
+ * 볼 수 없는 작품의 자리는 빈 자리와 구분되지 않게 빈 액자로 둡니다.
  */
-export const hangWorks = (items: GalleryRoomItem[]): CommercialWork[] =>
-  items.slice(0, COMMERCIAL_SLOTS.length).map((item, index) => ({
-    item,
-    slot: COMMERCIAL_SLOTS[index],
-  }));
+export const hangWorks = (items: readonly GalleryRoomItem[]): CommercialHanging => {
+  const itemBySlot = new Map(items.flatMap(item => (item.slotId ? [[item.slotId, item]] : [])));
+  const works = COMMERCIAL_SLOTS.flatMap(slot => {
+    const item = itemBySlot.get(slot.id);
+
+    return item ? [{ item, slot }] : [];
+  });
+  const hung = new Set(works.map(({ item }) => item));
+
+  return {
+    items: [...hung, ...items.filter(item => !hung.has(item))],
+    slots: [
+      ...works.map(({ slot }) => slot),
+      ...COMMERCIAL_SLOTS.filter(({ id }) => !itemBySlot.has(id)),
+    ],
+    works,
+  };
+};
 
 /**
  * 방 전체를 보는 거리입니다. 가로 화면은 방의 폭에, 세로 화면은 높이에 맞춥니다.
@@ -229,8 +250,14 @@ export const clampZoom = (zoom: number) =>
 export const resolveNextIndex = (
   index: number,
   step: -1 | 1,
-  { isArtworkOpen, itemCount }: { isArtworkOpen: boolean; itemCount: number },
+  {
+    hungCount,
+    isArtworkOpen,
+    itemCount,
+  }: {
+    hungCount: number;
+    isArtworkOpen: boolean;
+    itemCount: number;
+  },
 ) =>
-  isArtworkOpen
-    ? clamp(index + step, 0, itemCount - 1)
-    : clamp(index + step, -1, Math.min(itemCount, COMMERCIAL_SLOTS.length) - 1);
+  isArtworkOpen ? clamp(index + step, 0, itemCount - 1) : clamp(index + step, -1, hungCount - 1);

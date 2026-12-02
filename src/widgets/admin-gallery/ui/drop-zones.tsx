@@ -3,12 +3,14 @@
 import React, { type ReactNode, useEffect, useState } from 'react';
 import { css, cva } from 'styled-system/css';
 
-import { WORK_HALL_LABELS, type WorkHallId } from '@/features/manage-gallery/model/works';
+import type { UploadPlace } from '@/features/manage-gallery/model/use-work-upload';
+
+export type DropZone = { label: string; place: UploadPlace };
 
 type DropZonesProps = {
   children: ReactNode;
-  hallIds: readonly WorkHallId[];
-  onFiles: (files: File[], hallId: WorkHallId) => void;
+  onFiles: (files: File[], place: UploadPlace) => void;
+  zones: readonly DropZone[];
 };
 
 /**
@@ -19,9 +21,9 @@ const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files
 /**
  * 화면 어디로든 파일을 끌어오면 올릴 관을 고르는 자리를 펼칩니다.
  */
-export const DropZones = ({ children, hallIds, onFiles }: DropZonesProps) => {
+export const DropZones = ({ children, onFiles, zones }: DropZonesProps) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [activeHallId, setActiveHallId] = useState<WorkHallId | null>(null);
+  const [activeLabel, setActiveLabel] = useState<string | null>(null);
 
   useEffect(() => {
     /**
@@ -65,20 +67,20 @@ export const DropZones = ({ children, hallIds, onFiles }: DropZonesProps) => {
   return (
     <>
       {children}
-      {isOpen ? (
+      {isOpen && zones.length > 0 ? (
         <div className={overlayClass}>
-          {hallIds.map(hallId => (
+          {zones.map(({ label, place }) => (
             <div
-              className={zoneClass({ isActive: hallId === activeHallId })}
-              data-drop-hall={hallId}
-              key={hallId}
-              onDragEnter={() => setActiveHallId(hallId)}
+              className={zoneClass({ isActive: label === activeLabel })}
+              data-drop-hall={place.hallId}
+              key={label}
+              onDragEnter={() => setActiveLabel(label)}
               onDrop={event => {
-                setActiveHallId(null);
-                onFiles([...event.dataTransfer.files], hallId);
+                setActiveLabel(null);
+                onFiles([...event.dataTransfer.files], place);
               }}
             >
-              {WORK_HALL_LABELS[hallId]}에 올리기
+              {label}에 올리기
             </div>
           ))}
         </div>

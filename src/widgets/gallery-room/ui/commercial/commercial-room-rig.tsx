@@ -9,7 +9,7 @@ import {
   clampZoom,
   COMMERCIAL_CAMERA,
   COMMERCIAL_FIGURE,
-  COMMERCIAL_SLOTS,
+  type CommercialSlot,
   type CommercialWork,
   FIGURE_MAX_YAW,
   moveOnFloor,
@@ -45,6 +45,8 @@ export type CommercialRoomRigProps = {
   onToggleLamp: (lamp: CommercialLamp) => void;
   reducedMotion: boolean;
   room: CommercialRoom;
+  /** 걸린 작품의 자리가 앞에 오고, 빈 자리가 뒤따릅니다. */
+  slots: readonly CommercialSlot[];
   works: CommercialWork[];
 };
 
@@ -150,8 +152,16 @@ const placeCamera = (camera: Camera, { distance, pitch, target, yaw }: View) => 
  * 방의 카메라와 손 조작입니다. 움직이는 것이 없으면 다음 프레임을 요청하지 않습니다.
  */
 export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
-  const { activeIndex, isFigureFocused, lamps, measureFrameRef, reducedMotion, room, works } =
-    props;
+  const {
+    activeIndex,
+    isFigureFocused,
+    lamps,
+    measureFrameRef,
+    reducedMotion,
+    room,
+    slots,
+    works,
+  } = props;
   const camera = useThree(state => state.camera);
   const domElement = useThree(state => state.gl.domElement);
   const invalidate = useThree(state => state.invalidate);
@@ -178,7 +188,7 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
     figureYaw: 0,
     zoom: 1,
   });
-  const focusedSlot = COMMERCIAL_SLOTS[activeIndex];
+  const focusedSlot = slots[activeIndex] as CommercialSlot | undefined;
   const focusedAspect = works[activeIndex]?.item.aspect;
 
   useEffect(() => {
@@ -262,7 +272,7 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
 
     /** 지금 액자나 피규어 앞에 서 있는지 확인합니다. */
     const isFocused = () =>
-      propsRef.current.activeIndex in COMMERCIAL_SLOTS || propsRef.current.isFigureFocused;
+      propsRef.current.activeIndex in propsRef.current.slots || propsRef.current.isFigureFocused;
 
     /** 확대하거나 축소합니다. 작품 앞에서 축소하면 방 전체로 물러납니다. */
     const zoomBy = (factor: number) => {
@@ -335,8 +345,8 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
     /** 화면의 한 점에 있는 액자, 조명, 피규어를 찾습니다. 가려져 있거나 걷어낸 것은 고르지 않습니다. */
     const pickAt = (clientX: number, clientY: number) => {
       const rect = domElement.getBoundingClientRect();
-      const { room: currentRoom } = propsRef.current;
-      const arts = COMMERCIAL_SLOTS.map(({ id }) => currentRoom.getArt(id));
+      const { room: currentRoom, slots: currentSlots } = propsRef.current;
+      const arts = currentSlots.map(({ id }) => currentRoom.getArt(id));
       const targets = [
         ...arts,
         ...currentRoom.switches.map(({ area }) => area),
@@ -434,7 +444,7 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
         onSelectFigure,
         onToggleLamp,
       } = propsRef.current;
-      if (swipeStep && current in COMMERCIAL_SLOTS) return onMove(swipeStep);
+      if (swipeStep && current in propsRef.current.slots) return onMove(swipeStep);
       if (movedDistance > TAP_DISTANCE) return;
 
       const { index, isFigure, lamp } = pick(event);

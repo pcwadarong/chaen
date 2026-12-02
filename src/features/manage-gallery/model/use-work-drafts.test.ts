@@ -18,7 +18,9 @@ const work: GalleryWork = {
   fullSrc: '',
   hallId: 'illustration',
   id: 'a',
+  isPublicFile: false,
   onHome: false,
+  slotId: null,
   thumbSrc: '',
 };
 

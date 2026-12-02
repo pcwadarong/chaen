@@ -6,7 +6,10 @@ import { z } from 'zod';
 
 import {
   createArtworkUploadTargets,
+  downloadGalleryArtworkFile,
+  readGalleryStateForAdmin,
   removeGalleryArtworkFiles,
+  storePhotoAsArtwork,
   updateGalleryState,
 } from '@/entities/gallery/api/gallery-store';
 import { createGallerySecret, createTicketCode } from '@/entities/gallery/lib/gallery-secret';
@@ -15,6 +18,8 @@ import {
   GALLERY_UPLOAD_LIMIT,
   galleryArtworkTextSchema,
   galleryPhotoSchema,
+  type GalleryPlacement,
+  galleryPlacementSchema,
   type GalleryState,
   type GalleryTicket,
   galleryTicketSettingsSchema,
@@ -24,7 +29,10 @@ import { listPhotoFiles } from '@/entities/hero-photo/api/list-photo-files';
 import {
   createPhotoUploadTargets,
   deletePhotoFiles,
+  downloadPhotoFile,
+  uploadPhotoFile,
 } from '@/entities/hero-photo/api/manage-photo-files';
+import { buildUnlockedPhotoPath } from '@/entities/hero-photo/lib/build-unlocked-photo-path';
 import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
 import {
   type ActionResult,
@@ -35,6 +43,7 @@ import { validateActionInput } from '@/shared/lib/action/validate-action-input';
 import { AdminAuthorizationError, requireAdmin } from '@/shared/lib/auth/require-admin';
 
 const idSchema = z.object({ id: z.uuid() });
+const photoHallSchema = z.object({ enabled: z.boolean(), isPublic: z.boolean() });
 const hallSchema = z.object({ enabled: z.boolean(), hallId: z.enum(GALLERY_HALL_IDS) });
 const updateTicketSchema = z.object({ id: z.uuid(), settings: galleryTicketSettingsSchema });
 const uploadCountSchema = z.number().int().min(1).max(GALLERY_UPLOAD_LIMIT);
@@ -59,9 +68,24 @@ const artworkIdsSchema = z.object({ ids: z.array(z.uuid()).min(1) });
 const hallArtworksSchema = artworkIdsSchema.extend({ hallId: z.enum(GALLERY_HALL_IDS) });
 
 const MAX_PHOTOS = 1000;
-const photoPathsSchema = z.object({ filePaths: z.array(z.string().min(1)).min(1) });
+const photoPathSchema = z.string().min(1).max(300);
+const photoPathsSchema = z.object({ filePaths: z.array(photoPathSchema).min(1) });
+/** 옮기면 이름이 바뀌므로, 열어 둔 화면이 따라갈 수 있게 새 이름을 브라우저가 정합니다. */
+const lockPhotoSchema = z.object({
+  filePath: photoPathSchema,
+  id: z.uuid(),
+  placement: galleryPlacementSchema,
+});
+const unlockPhotoSchema = z.object({ id: z.uuid(), placement: galleryPlacementSchema });
+const placementSchema = z.object({
+  hallId: z.enum(['commission', 'photo']),
+  placement: galleryPlacementSchema,
+});
 
 type GalleryActionResult = Promise<ActionResult<GalleryState>>;
+
+/** 관리자가 직접 손봐야 하는 실패입니다. 뭉뚱그린 문구 대신 이 문구를 그대로 보여줍니다. */
+class GalleryRecoveryError extends Error {}
 
 /**
  * 관리자 확인, 입력 검증, 실패 메시지를 공통으로 처리합니다.
@@ -81,6 +105,10 @@ const runAdminAction = async <TInput, TResult>(
   } catch (error) {
     if (error instanceof AdminAuthorizationError) {
       return createActionFailure('관리자만 변경할 수 있습니다.');
+    }
+    if (error instanceof GalleryRecoveryError) {
+      console.error('[gallery] 관리자 확인이 필요한 실패', error);
+      return createActionFailure(error.message);
     }
 
     console.error('[gallery] 관리자 변경 실패', error);
@@ -114,7 +142,16 @@ const patchTicket = (id: string, patch: Partial<GalleryTicket>): Promise<Gallery
 /** 관 전체를 켜거나 끕니다. 끄면 코드가 있는 방문자도 바로 볼 수 없습니다. */
 export const setHallEnabled = async (input: unknown): GalleryActionResult =>
   runGalleryAction(hallSchema, input, ({ enabled, hallId }) =>
-    updateGalleryState(state => ({ ...state, halls: { ...state.halls, [hallId]: { enabled } } })),
+    updateGalleryState(state => ({
+      ...state,
+      halls: { ...state.halls, [hallId]: { ...state.halls[hallId], enabled } },
+    })),
+  );
+
+/** 사진관을 누구에게 열지 정합니다. */
+export const setPhotoHall = async (input: unknown): GalleryActionResult =>
+  runGalleryAction(photoHallSchema, input, photo =>
+    updateGalleryState(state => ({ ...state, halls: { ...state.halls, photo } })),
   );
 
 /** 볼 수 있는 범위와 만료일을 가진 새 코드를 만듭니다. */
@@ -328,5 +365,184 @@ export const deletePhotos = async (input: unknown): GalleryActionResult =>
     return updateGalleryState(state => ({
       ...state,
       photos: state.photos.filter(({ filePath }) => !filePaths.includes(filePath)),
+      tickets: dropFromGrants(state.tickets, new Set(filePaths)),
     }));
   });
+
+/** 관의 자리에 걸린 작품을 통째로 저장합니다. */
+export const savePlacement = async (input: unknown): GalleryActionResult =>
+  runGalleryAction(placementSchema, input, ({ hallId, placement }) =>
+    updateGalleryState(state => ({
+      ...state,
+      placements: { ...state.placements, [hallId]: placement },
+    })),
+  );
+
+/**
+ * 자리와 코드에 적힌 사진의 이름을 바꿉니다.
+ * 저장된 자리가 있으면 그것을 고칩니다. 화면의 자리는 다른 탭에서 바꾼 것보다 오래됐을 수 있습니다.
+ * 자리를 정한 적이 없으면 설정에 없으므로, 관리자가 보고 있던 자리를 받아 적습니다.
+ */
+const renamePhoto = (
+  state: GalleryState,
+  placement: GalleryPlacement,
+  from: string,
+  to: string,
+): GalleryState => ({
+  ...state,
+  placements: {
+    ...state.placements,
+    photo: Object.fromEntries(
+      Object.entries(state.placements.photo ?? placement).map(([slotId, id]) => [
+        slotId,
+        id === from ? to : id,
+      ]),
+    ),
+  },
+  tickets: state.tickets.map(ticket => ({
+    ...ticket,
+    grants: ticket.grants.map(grant => ({
+      ...grant,
+      artworkIds: grant.artworkIds?.map(id => (id === from ? to : id)) ?? null,
+    })),
+  })),
+});
+
+/**
+ * 사진을 비공개 저장소로 옮겨 코드로만 볼 수 있게 합니다.
+ * 공개 파일을 지우지 못하면 실패로 봅니다. 파일이 남으면 주소를 아는 사람이 계속 볼 수 있습니다.
+ */
+export const lockPhoto = async (input: unknown): GalleryActionResult =>
+  runGalleryAction(lockPhotoSchema, input, async ({ filePath, id, placement }) => {
+    const file = await downloadPhotoFile(filePath);
+    const image = await storePhotoAsArtwork(id, file);
+
+    try {
+      await deletePhotoFiles([filePath]);
+    } catch (error) {
+      await removeGalleryArtworkFiles([id]).catch(() => undefined);
+      throw error;
+    }
+
+    try {
+      return await updateGalleryState(state => {
+        const photo = state.photos.find(candidate => candidate.filePath === filePath);
+
+        return {
+          ...renamePhoto(state, placement, filePath, id),
+          artworks: [
+            ...state.artworks,
+            {
+              ...image,
+              createdAt: new Date().toISOString(),
+              description: photo?.description ?? '',
+              hallId: 'photo' as const,
+              id,
+              period: photo?.period ?? '',
+              title: photo?.title ?? '',
+              translations: photo?.translations ?? {},
+            },
+          ],
+          photos: state.photos.filter(candidate => candidate.filePath !== filePath),
+        };
+      });
+    } catch (error) {
+      // 저장하지 못하면 사진이 어느 목록에도 없게 되므로, 공개 저장소로 되돌립니다.
+      // 되돌리지도 못하면 비공개 복사본이 마지막 사본이라 지우지 않고, 찾을 수 있게 이름을 알립니다.
+      try {
+        await uploadPhotoFile(filePath, file);
+      } catch (restoreError) {
+        console.error('[gallery] 사진을 되돌리지 못했습니다.', { filePath, id }, restoreError);
+        throw new GalleryRecoveryError(
+          `사진을 되돌리지 못했습니다. 비공개 저장소에 ${id} 이름으로 남아 있습니다.`,
+        );
+      }
+      await removeGalleryArtworkFiles([id]).catch(() => undefined);
+      throw error;
+    }
+  });
+
+/**
+ * 코드로만 보던 사진을 공개 저장소로 옮겨 누구나 볼 수 있게 합니다. 메인에는 걸지 않습니다.
+ */
+export const unlockPhoto = async (input: unknown): GalleryActionResult =>
+  runGalleryAction(unlockPhotoSchema, input, async ({ id, placement }) => {
+    // 다른 관의 비공개 그림을 잠깐이라도 공개하지 않도록, 올리기 전에 확인합니다.
+    const { artworks } = await readGalleryStateForAdmin();
+    if (!artworks.some(artwork => artwork.id === id && artwork.hallId === 'photo')) {
+      throw new Error('[gallery] 사진관의 사진이 아닙니다.');
+    }
+
+    const filePath = buildUnlockedPhotoPath(id);
+    const file = await downloadGalleryArtworkFile(id, 'full');
+    if (!file) throw new Error('[gallery] 사진 파일을 찾지 못했습니다.');
+
+    const nextState = await openPhotoFile(filePath, file, () =>
+      updateGalleryState(state => {
+        const artwork = state.artworks.find(
+          candidate => candidate.id === id && candidate.hallId === 'photo',
+        );
+        if (!artwork) throw new Error('[gallery] 사진을 찾지 못했습니다.');
+
+        const { description, period, title, translations } = artwork;
+
+        return {
+          ...renamePhoto(state, placement, id, filePath),
+          artworks: state.artworks.filter(candidate => candidate.id !== id),
+          photos: [
+            ...state.photos,
+            { description, filePath, onHome: false, period, title, translations },
+          ],
+        };
+      }),
+    );
+
+    try {
+      await removeGalleryArtworkFiles([id]);
+    } catch (error) {
+      console.error('[gallery] 비공개 사진 파일을 지우지 못했습니다.', error);
+    }
+
+    return nextState;
+  });
+
+/**
+ * 사진을 공개 저장소에 올린 뒤 설정을 저장합니다. 저장하지 못하면 공개한 파일을 거둡니다.
+ */
+const openPhotoFile = async (
+  filePath: string,
+  file: Blob,
+  save: () => Promise<GalleryState>,
+): Promise<GalleryState> => {
+  // 지난 시도에서 거두지 못한 파일이 같은 이름으로 남아 있을 수 있어 덮어씁니다.
+  await uploadPhotoFile(filePath, new Blob([file], { type: 'image/jpeg' }), { upsert: true });
+
+  try {
+    return await save();
+  } catch (error) {
+    // 공개 저장소의 파일은 목록에 없어도 메인과 사진관에 보이므로, 거두지 못한 채 넘어가지 않습니다.
+    if (!(await retry(() => deletePhotoFiles([filePath])))) {
+      throw new GalleryRecoveryError(
+        `공개 저장소에 ${filePath} 사진이 남았습니다. 사진 목록에서 지워주세요.`,
+      );
+    }
+    throw error;
+  }
+};
+
+/**
+ * 실패하면 몇 번 더 해 봅니다. 끝내 실패하면 `false`입니다.
+ */
+const retry = async (task: () => Promise<unknown>, times = 3): Promise<boolean> => {
+  for (let attempt = 0; attempt < times; attempt += 1) {
+    try {
+      await task();
+
+      return true;
+    } catch (error) {
+      console.error('[gallery] 다시 시도합니다.', error);
+    }
+  }
+
+  return false;
+};

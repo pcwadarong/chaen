@@ -2,7 +2,10 @@
 
 import {
   createArtworkUploadTargets,
+  downloadGalleryArtworkFile,
+  readGalleryStateForAdmin,
   removeGalleryArtworkFiles,
+  storePhotoAsArtwork,
   updateGalleryState,
 } from '@/entities/gallery/api/gallery-store';
 import { createEmptyGalleryState } from '@/entities/gallery/lib/create-empty-gallery-state';
@@ -11,6 +14,8 @@ import { listPhotoFiles } from '@/entities/hero-photo/api/list-photo-files';
 import {
   createPhotoUploadTargets,
   deletePhotoFiles,
+  downloadPhotoFile,
+  uploadPhotoFile,
 } from '@/entities/hero-photo/api/manage-photo-files';
 import {
   addArtworks,
@@ -19,13 +24,17 @@ import {
   deletePhotos,
   deleteTicket,
   loadPhotos,
+  lockPhoto,
   moveArtworks,
   reissueTicket,
   reorderArtworks,
   requestArtworkUploads,
   requestPhotoUploads,
   savePhotos,
+  savePlacement,
   setHallEnabled,
+  setPhotoHall,
+  unlockPhoto,
   updateArtworks,
   updateTicket,
 } from '@/features/manage-gallery/api/manage-gallery-actions';
@@ -33,19 +42,25 @@ import { AdminAuthorizationError, requireAdmin } from '@/shared/lib/auth/require
 
 vi.mock('@/entities/gallery/api/gallery-store', () => ({
   createArtworkUploadTargets: vi.fn(),
+  downloadGalleryArtworkFile: vi.fn(),
+  readGalleryStateForAdmin: vi.fn(),
   removeGalleryArtworkFiles: vi.fn(),
+  storePhotoAsArtwork: vi.fn(),
   updateGalleryState: vi.fn(),
 }));
 vi.mock('@/entities/hero-photo/api/list-photo-files', () => ({ listPhotoFiles: vi.fn() }));
 vi.mock('@/entities/hero-photo/api/manage-photo-files', () => ({
   createPhotoUploadTargets: vi.fn(),
   deletePhotoFiles: vi.fn(),
+  downloadPhotoFile: vi.fn(),
+  uploadPhotoFile: vi.fn(),
 }));
 vi.mock('@/shared/lib/auth/require-admin', () => ({
   AdminAuthorizationError: class AdminAuthorizationError extends Error {},
   requireAdmin: vi.fn(),
 }));
 
+const PLACEMENT = { left1: 'first.jpg', left2: 'a.jpg', left3: 'last.jpg' };
 const ID = '11111111-1111-4111-8111-111111111111';
 const settings = {
   enabled: true,
@@ -84,6 +99,10 @@ describe('manage-gallery-actions', () => {
     ['requestPhotoUploads', requestPhotoUploads, 1],
     ['loadPhotos', loadPhotos, undefined],
     ['deletePhotos', deletePhotos, { filePaths: ['a.jpg'] }],
+    ['setPhotoHall', setPhotoHall, { enabled: true, isPublic: true }],
+    ['savePlacement', savePlacement, { hallId: 'photo', placement: { left1: 'a.jpg' } }],
+    ['lockPhoto', lockPhoto, { filePath: 'a.jpg', id: ID, placement: {} }],
+    ['unlockPhoto', unlockPhoto, { id: ID, placement: {} }],
     ['deleteArtworks', deleteArtworks, { ids: [ID] }],
     ['moveArtworks', moveArtworks, { hallId: 'illustration', ids: [ID] }],
     ['reorderArtworks', reorderArtworks, { hallId: 'commission', ids: [ID] }],
@@ -97,6 +116,153 @@ describe('manage-gallery-actions', () => {
     expect(createPhotoUploadTargets).not.toHaveBeenCalled();
     expect(deletePhotoFiles).not.toHaveBeenCalled();
     expect(listPhotoFiles).not.toHaveBeenCalled();
+    expect(downloadPhotoFile).not.toHaveBeenCalled();
+    expect(uploadPhotoFile).not.toHaveBeenCalled();
+    expect(storePhotoAsArtwork).not.toHaveBeenCalled();
+    expect(downloadGalleryArtworkFile).not.toHaveBeenCalled();
+  });
+
+  describe('사진을 코드로만 보게 하면', () => {
+    const file = new Blob(['photo']);
+    const photo = {
+      description: '설명',
+      filePath: 'a.jpg',
+      onHome: true,
+      period: '2026',
+      title: '제목',
+      translations: {},
+    };
+
+    beforeEach(() => {
+      vi.mocked(deletePhotoFiles).mockReset().mockResolvedValue(undefined);
+      vi.mocked(removeGalleryArtworkFiles).mockResolvedValue(undefined);
+      vi.mocked(readGalleryStateForAdmin).mockImplementation(async () => state);
+      vi.mocked(uploadPhotoFile).mockReset();
+      vi.mocked(downloadPhotoFile).mockReset().mockResolvedValue(file);
+      vi.mocked(storePhotoAsArtwork)
+        .mockReset()
+        .mockResolvedValue({ contentType: 'image/jpeg', height: 2, width: 3 });
+      state = {
+        ...state,
+        // 설명을 쓴 적 없는 사진은 설정에 없습니다.
+        photos: [photo, { ...photo, filePath: 'last.jpg' }],
+        tickets: [],
+      };
+    });
+
+    it('공개 파일을 지우고, 설명과 자리와 코드를 이어받아야 한다', async () => {
+      await createTicket({ ...settings, grants: [{ artworkIds: ['a.jpg'], hallId: 'photo' }] });
+      const result = await lockPhoto({ filePath: 'a.jpg', id: ID, placement: PLACEMENT });
+
+      expect(result.ok).toBe(true);
+      expect(deletePhotoFiles).toHaveBeenCalledWith(['a.jpg']);
+      expect(state.artworks).toMatchObject([{ hallId: 'photo', id: ID, title: '제목', width: 3 }]);
+      expect(state.photos.map(({ filePath }) => filePath)).toEqual(['last.jpg']);
+      expect(state.placements.photo).toEqual({ ...PLACEMENT, left2: ID });
+      expect(state.tickets[0].grants[0].artworkIds).toEqual([ID]);
+    });
+
+    it('다른 탭에서 자리를 바꿨다면, 화면의 오래된 자리가 아니라 저장된 자리를 고쳐야 한다', async () => {
+      state = { ...state, placements: { photo: { ...PLACEMENT, right1: 'last.jpg' } } };
+      await lockPhoto({ filePath: 'a.jpg', id: ID, placement: PLACEMENT });
+
+      expect(state.placements.photo).toEqual({ ...PLACEMENT, left2: ID, right1: 'last.jpg' });
+    });
+
+    it('설정 저장도 되돌리기도 실패하면, 마지막 사본인 비공개 파일을 지우지 않고 이름을 알려야 한다', async () => {
+      vi.mocked(updateGalleryState).mockRejectedValueOnce(new Error('storage'));
+      vi.mocked(uploadPhotoFile).mockRejectedValueOnce(new Error('storage'));
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.mocked(removeGalleryArtworkFiles).mockClear();
+      const result = await lockPhoto({ filePath: 'a.jpg', id: ID, placement: PLACEMENT });
+
+      expect(result).toMatchObject({ errorMessage: expect.stringContaining(ID), ok: false });
+      expect(removeGalleryArtworkFiles).not.toHaveBeenCalled();
+    });
+
+    it('공개 파일을 지우지 못하면, 잠갔다고 저장하지 않고 실패해야 한다', async () => {
+      vi.mocked(deletePhotoFiles).mockRejectedValueOnce(new Error('storage'));
+
+      expect((await lockPhoto({ filePath: 'a.jpg', id: ID, placement: PLACEMENT })).ok).toBe(false);
+      expect(removeGalleryArtworkFiles).toHaveBeenCalledWith([ID]);
+      expect(state.artworks).toEqual([]);
+    });
+
+    it('설정을 저장하지 못하면, 사진을 잃지 않게 공개 저장소로 되돌려야 한다', async () => {
+      vi.mocked(updateGalleryState).mockRejectedValueOnce(new Error('storage'));
+
+      expect((await lockPhoto({ filePath: 'a.jpg', id: ID, placement: PLACEMENT })).ok).toBe(false);
+      expect(uploadPhotoFile).toHaveBeenCalledWith('a.jpg', file);
+      expect(removeGalleryArtworkFiles).toHaveBeenCalledWith([ID]);
+    });
+
+    it('다시 누구나 보게 하면, 메인에는 걸지 않고 설명과 자리를 이어받아야 한다', async () => {
+      await lockPhoto({ filePath: 'a.jpg', id: ID, placement: PLACEMENT });
+      vi.mocked(downloadGalleryArtworkFile).mockReset().mockResolvedValue(file);
+      const result = await unlockPhoto({ id: ID, placement: { ...PLACEMENT, left2: ID } });
+      const filePath = `${ID}-photo.jpg`;
+
+      expect(result.ok).toBe(true);
+      expect(state.artworks).toEqual([]);
+      expect(state.photos.at(-1)).toMatchObject({ filePath, onHome: false, title: '제목' });
+      expect(state.placements.photo).toEqual({ ...PLACEMENT, left2: filePath });
+      expect(removeGalleryArtworkFiles).toHaveBeenCalledWith([ID]);
+    });
+
+    it('다른 관의 작품을 공개하라고 하면, 공개 저장소에 올리지 않고 실패해야 한다', async () => {
+      await addArtworks({ hallId: 'commission', items: [{ height: 1, id: ID, width: 1 }] });
+      vi.mocked(downloadGalleryArtworkFile).mockReset().mockResolvedValue(file);
+
+      expect((await unlockPhoto({ id: ID, placement: {} })).ok).toBe(false);
+      expect(uploadPhotoFile).not.toHaveBeenCalled();
+      expect(state.artworks).toHaveLength(1);
+    });
+  });
+
+  it('공개한 뒤 저장도 실패하고 파일도 끝내 못 거두면, 남은 공개 파일을 알려야 한다', async () => {
+    vi.mocked(deletePhotoFiles).mockReset().mockRejectedValue(new Error('storage'));
+    vi.mocked(downloadGalleryArtworkFile)
+      .mockReset()
+      .mockResolvedValue(new Blob(['photo']));
+    vi.mocked(readGalleryStateForAdmin).mockImplementation(async () => state);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await addArtworks({ hallId: 'photo', items: [{ height: 1, id: ID, width: 1 }] });
+    vi.mocked(updateGalleryState).mockRejectedValueOnce(new Error('storage'));
+    const result = await unlockPhoto({ id: ID, placement: {} });
+
+    expect(result).toMatchObject({
+      errorMessage: expect.stringContaining(`${ID}-photo.jpg`),
+      ok: false,
+    });
+    expect(deletePhotoFiles).toHaveBeenCalledTimes(3);
+  });
+
+  it('공개한 뒤 설정을 저장하지 못하면, 공개한 파일을 거두어야 한다', async () => {
+    vi.mocked(deletePhotoFiles).mockReset().mockResolvedValue(undefined);
+    vi.mocked(downloadGalleryArtworkFile)
+      .mockReset()
+      .mockResolvedValue(new Blob(['photo']));
+    vi.mocked(readGalleryStateForAdmin).mockImplementation(async () => state);
+    await addArtworks({ hallId: 'photo', items: [{ height: 1, id: ID, width: 1 }] });
+    vi.mocked(updateGalleryState).mockRejectedValueOnce(new Error('storage'));
+
+    expect((await unlockPhoto({ id: ID, placement: {} })).ok).toBe(false);
+    expect(deletePhotoFiles).toHaveBeenCalledWith([`${ID}-photo.jpg`]);
+    expect(state.artworks).toHaveLength(1);
+  });
+
+  it('한 관의 자리를 저장하면, 다른 관의 자리는 그대로 두어야 한다', async () => {
+    await savePlacement({ hallId: 'commission', placement: { back1: ID } });
+    await savePlacement({ hallId: 'photo', placement: { left1: 'a.jpg' } });
+
+    expect(state.placements).toEqual({ commission: { back1: ID }, photo: { left1: 'a.jpg' } });
+  });
+
+  it('관을 켜고 끄면, 사진관의 상시 개방 설정은 그대로 두어야 한다', async () => {
+    await setPhotoHall({ enabled: true, isPublic: true });
+    await setHallEnabled({ enabled: false, hallId: 'photo' });
+
+    expect(state.halls.photo).toEqual({ enabled: false, isPublic: true });
   });
 
   it('요청에 없는 사진이 이미 저장되어 있으면, 지우지 않고 뒤에 남겨야 한다', async () => {

@@ -10,11 +10,7 @@ import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
-import {
-  COMMERCIAL_SLOTS,
-  hangWorks,
-  resolveNextIndex,
-} from '@/widgets/gallery-room/model/commercial-room-layout';
+import { hangWorks, resolveNextIndex } from '@/widgets/gallery-room/model/commercial-room-layout';
 import type { CommercialLamp } from '@/widgets/gallery-room/model/create-commercial-room';
 import type { FrameRect, MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { isTypingTarget } from '@/widgets/gallery-room/model/is-typing-target';
@@ -37,11 +33,17 @@ const OVERVIEW_INDEX = -1;
  * 한 화면에서 방 전체를 내려다보는 커머셜 관입니다.
  * 액자를 누르면 그 앞으로 가고, 앞에서 한 번 더 누르면 큰 그림과 설명이 열립니다.
  */
-export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name: string }) => {
+export const CommercialRoom = ({
+  items: visibleItems,
+  name,
+}: {
+  items: GalleryRoomItem[];
+  name: string;
+}) => {
   const t = useTranslations('Gallery');
   const isWebglAvailable = useSceneWebglAvailability();
   const reducedMotion = usePrefersReducedMotion();
-  const works = useMemo(() => hangWorks(items), [items]);
+  const { items, slots, works } = useMemo(() => hangWorks(visibleItems), [visibleItems]);
   const [activeIndex, setActiveIndex] = useState(OVERVIEW_INDEX);
   const [isArtworkOpen, setIsArtworkOpen] = useState(false);
   const [isFigureFocused, setIsFigureFocused] = useState(false);
@@ -51,7 +53,9 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
   /** 한 번 해 본 조작은 더 안내하지 않습니다. */
   const [learned, setLearned] = useState({ focus: false, open: false });
   const measureFrameRef = useRef<MeasureFrame | null>(null);
-  const activeItem = items[activeIndex];
+  // 방에서 고른 번호는 액자 자리이고, 감상 화면의 번호는 작품입니다. 걸린 작품까지만 둘이 같습니다.
+  // 빈 자리 번호로 작품을 찾으면 벽에 걸리지 않은 다른 작품의 제목이 빈 액자에 뜹니다.
+  const activeItem = isArtworkOpen ? items[activeIndex] : works[activeIndex]?.item;
 
   /**
    * 화면에 보이는 액자 자리에서부터 감상 화면을 엽니다.
@@ -59,6 +63,16 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
   const openArtwork = useCallback((index: number) => {
     setLearned({ focus: true, open: true });
     setOriginRect(measureFrameRef.current?.(index) ?? null);
+    setIsArtworkOpen(true);
+  }, []);
+
+  /**
+   * 걸린 작품이 하나도 없을 때 벽 밖의 작품부터 감상 화면으로 봅니다. 돌아갈 액자가 없어 펼침 효과는 없습니다.
+   */
+  const openUnhung = useCallback(() => {
+    setLearned({ focus: true, open: true });
+    setActiveIndex(0);
+    setOriginRect(null);
     setIsArtworkOpen(true);
   }, []);
 
@@ -82,9 +96,13 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
   const handleMove = useCallback(
     (step: -1 | 1) =>
       setActiveIndex(index =>
-        resolveNextIndex(index, step, { isArtworkOpen, itemCount: items.length }),
+        resolveNextIndex(index, step, {
+          hungCount: works.length,
+          isArtworkOpen,
+          itemCount: items.length,
+        }),
       ),
-    [isArtworkOpen, items.length],
+    [isArtworkOpen, items.length, works.length],
   );
 
   /**
@@ -142,10 +160,11 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
         !event.repeat &&
         !isArtworkOpen &&
         !isOnControl &&
-        !isFigureFocused &&
-        works.length > 0
-      )
-        handleSelect(Math.max(0, activeIndex));
+        !isFigureFocused
+      ) {
+        if (works.length > 0) handleSelect(Math.max(0, activeIndex));
+        else if (items.length > 0) openUnhung();
+      }
       // 피규어와 조명은 눌러 보다 발견하는 것이라 버튼이 없습니다. 키보드로도 쓸 수 있게 합니다.
       if (event.code === 'KeyF' && !event.repeat && !isArtworkOpen) {
         if (isFigureFocused) handleLeave();
@@ -167,10 +186,12 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
     handleSelectFigure,
     isArtworkOpen,
     isFigureFocused,
+    items.length,
+    openUnhung,
     works.length,
   ]);
 
-  const activeSlot = COMMERCIAL_SLOTS[activeIndex];
+  const activeSlot = slots[activeIndex] as (typeof slots)[number] | undefined;
   const title = activeItem?.title ?? (activeSlot ? t('emptyFrame') : '');
   const hint =
     items.length === 0 && !activeSlot
@@ -205,6 +226,7 @@ export const CommercialRoom = ({ items, name }: { items: GalleryRoomItem[]; name
             onSelectFigure={handleSelectFigure}
             onToggleLamp={handleToggleLamp}
             reducedMotion={reducedMotion}
+            slots={slots}
             works={works}
           />
         ) : null}

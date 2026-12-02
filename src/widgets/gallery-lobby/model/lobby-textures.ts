@@ -175,3 +175,30 @@ export const createSignDraw =
     } while (context.measureText(text).width > width * 0.86 && size > 10);
     context.fillText(text, width / 2, height * 0.53);
   };
+
+/** 인화한 사진이 벽에 붙은 사진관의 진열창입니다. */
+export const drawPhotoWindow: DrawTexture = (context, width, height) => {
+  context.fillStyle = '#f6e4c4';
+  context.fillRect(0, 0, width, height);
+  const colors = ['#8fb3d9', '#e7a66b', '#7f9a5b', '#d98c7c', '#5f7da8', '#e9c46a'];
+  const columns = 6;
+  const cell = width / columns;
+
+  for (let row = 0; row < 3; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const isTall = (row + column) % 3 === 0;
+      const photoWidth = cell * (isTall ? 0.5 : 0.72);
+      const photoHeight = height * (isTall ? 0.22 : 0.16);
+      const x = cell * (column + 0.5) - photoWidth / 2;
+      const y = height * (0.1 + row * 0.25) + ((column * 17) % 9);
+      context.fillStyle = '#fffaf0';
+      context.fillRect(x - 3, y - 3, photoWidth + 6, photoHeight + 6);
+      context.fillStyle = colors[(row * 5 + column * 2) % colors.length];
+      context.fillRect(x, y, photoWidth, photoHeight);
+      context.fillStyle = 'rgb(60 70 40 / 0.4)';
+      context.fillRect(x, y + photoHeight * 0.64, photoWidth, photoHeight * 0.36);
+    }
+  }
+  context.fillStyle = '#6f7649';
+  context.fillRect(0, height * 0.88, width, height * 0.12);
+};

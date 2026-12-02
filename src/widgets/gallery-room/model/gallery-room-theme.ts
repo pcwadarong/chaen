@@ -22,6 +22,13 @@ export const GALLERY_ROOM_THEMES: Record<WalkInHallId, GalleryRoomTheme> = {
     mat: '#fffdf6',
     shadowOpacity: 0.28,
   },
+  photo: {
+    frameLight: { color: '#fff0d8', opacity: 0.24 },
+    frameWidth: 0.05,
+    frames: ['#c08a55'],
+    mat: '#fffdf6',
+    shadowOpacity: 0.28,
+  },
   portfolio: {
     frameLight: { color: '#ffffff', opacity: 0.2 },
     frameWidth: 0.06,

@@ -1,16 +1,23 @@
 import { mergePhotos } from '@/entities/gallery/lib/merge-photos';
+import {
+  arrangeByPlacement,
+  isPlacedHall,
+  resolvePlacement,
+} from '@/entities/gallery/lib/placement';
 import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
 import {
   buildGalleryImageUrl,
   type GalleryArtworkText,
   type GalleryPhoto,
+  type GalleryPlacement,
   type GalleryState,
 } from '@/entities/gallery/model/schema';
+import { buildPhotoImageUrl } from '@/entities/hero-photo/lib/build-photo-image-url';
 import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
 
-export type WorkHallId = GalleryHallId | 'photo';
+export type WorkHallId = GalleryHallId;
 
-export const WORK_HALL_IDS: readonly WorkHallId[] = ['photo', ...GALLERY_HALL_IDS];
+export const WORK_HALL_IDS: readonly WorkHallId[] = GALLERY_HALL_IDS;
 
 /** 관리자 화면에서 쓰는 관 이름입니다. */
 export const WORK_HALL_LABELS: Record<WorkHallId, string> = {
@@ -25,38 +32,36 @@ export type GalleryWork = GalleryArtworkText & {
   fullSrc: string;
   hallId: WorkHallId;
   id: string;
+  /** 공개 저장소에 있는 사진입니다. 작품 파일은 모두 비공개라, 코드로만 보는 사진은 작품입니다. */
+  isPublicFile: boolean;
   onHome: boolean;
+  /** 걸린 자리입니다. 벽에 걸지 않았거나 자리가 없는 관이면 `null`입니다. */
+  slotId: string | null;
   thumbSrc: string;
 };
-
-const PHOTO_THUMB_WIDTH = 640;
-const PHOTO_FULL_WIDTH = 1920;
-
-/**
- * 공개 사진은 이미지 최적화 경로로 작게 받습니다.
- */
-const buildPhotoUrl = (publicUrl: string, width: number) =>
-  `/_next/image?url=${encodeURIComponent(publicUrl)}&w=${width}&q=75`;
 
 /**
  * 사진과 그림을 관 순서대로 이어 붙입니다.
  */
-export const createWorks = (state: GalleryState, photoFiles: PhotoFileItem[]): GalleryWork[] => [
-  ...mergePhotos(photoFiles, state.photos).map(
+export const createWorks = (state: GalleryState, photoFiles: PhotoFileItem[]): GalleryWork[] => {
+  const photos = mergePhotos(photoFiles, state.photos).map(
     ({ description, filePath, onHome, period, publicUrl, title, translations }): GalleryWork => ({
       description,
-      fullSrc: buildPhotoUrl(publicUrl, PHOTO_FULL_WIDTH),
+      fullSrc: buildPhotoImageUrl(publicUrl, 'full'),
       hallId: 'photo',
       id: filePath,
+      isPublicFile: true,
       onHome,
       period,
-      thumbSrc: buildPhotoUrl(publicUrl, PHOTO_THUMB_WIDTH),
+      slotId: null,
+      thumbSrc: buildPhotoImageUrl(publicUrl, 'thumb'),
       title,
       translations,
     }),
-  ),
-  ...GALLERY_HALL_IDS.flatMap(hallId =>
-    state.artworks
+  );
+
+  return GALLERY_HALL_IDS.flatMap(hallId => {
+    const artworks = state.artworks
       .filter(artwork => artwork.hallId === hallId)
       .map(
         ({ description, id, period, title, translations }): GalleryWork => ({
@@ -64,15 +69,31 @@ export const createWorks = (state: GalleryState, photoFiles: PhotoFileItem[]): G
           fullSrc: buildGalleryImageUrl(id, 'full'),
           hallId,
           id,
+          isPublicFile: false,
           onHome: false,
           period,
+          slotId: null,
           thumbSrc: buildGalleryImageUrl(id, 'wall'),
           title,
           translations,
         }),
-      ),
-  ),
-];
+      );
+
+    const works = hallId === 'photo' ? [...photos, ...artworks] : artworks;
+    if (!isPlacedHall(hallId)) return works;
+
+    const placement = resolvePlacement(
+      state,
+      hallId,
+      works.map(({ id }) => id),
+    );
+
+    return arrangeByPlacement(works, hallId, placement, ({ id }) => id).map(({ slotId, work }) => ({
+      ...work,
+      slotId,
+    }));
+  });
+};
 
 /**
  * 이름이 없는 작품은 관과 순서로 부릅니다.
@@ -105,10 +126,18 @@ export const toPhotos = (
   patchById: Readonly<Record<string, Partial<Omit<GalleryPhoto, 'filePath'>>>> = {},
 ): GalleryPhoto[] =>
   works
-    .filter(({ hallId }) => hallId === 'photo')
+    .filter(({ isPublicFile }) => isPublicFile)
     .map(work => ({
       ...toWorkText(work),
       filePath: work.id,
       onHome: work.onHome,
       ...patchById[work.id],
     }));
+
+/**
+ * 화면의 작품에서 관의 자리를 다시 모읍니다.
+ */
+export const toPlacement = (works: readonly GalleryWork[], hallId: WorkHallId): GalleryPlacement =>
+  Object.fromEntries(
+    works.flatMap(work => (work.hallId === hallId && work.slotId ? [[work.slotId, work.id]] : [])),
+  );

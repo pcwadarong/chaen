@@ -5,7 +5,7 @@ import {
   resolveLobbyDistance,
 } from '@/widgets/gallery-lobby/model/lobby-layout';
 
-const CASES = [0, 1, 2, 3].flatMap(count => [[count, false] as const, [count, true] as const]);
+const CASES = [0, 1, 2, 3, 4].flatMap(count => [[count, false] as const, [count, true] as const]);
 
 describe('createLobbyLayout', () => {
   it.each(CASES)(

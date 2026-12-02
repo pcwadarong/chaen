@@ -1,8 +1,9 @@
 import type { TicketExpiry } from '@/entities/gallery/lib/ticket-expiry';
 import { GALLERY_HALL_IDS } from '@/entities/gallery/model/halls';
-import type { GalleryArtwork, GalleryTicket } from '@/entities/gallery/model/schema';
+import type { GalleryTicket } from '@/entities/gallery/model/schema';
+import { getWorkAccess } from '@/features/manage-gallery/model/ticket-access';
 import { getKoreanDate } from '@/features/manage-gallery/model/ticket-status';
-import { WORK_HALL_LABELS } from '@/features/manage-gallery/model/works';
+import { type GalleryWork, WORK_HALL_LABELS } from '@/features/manage-gallery/model/works';
 
 /**
  * 만료일을 읽기 쉬운 날짜로 바꿉니다. 올해가 아니면 연도를 붙입니다.
@@ -68,17 +69,8 @@ export const describeGrants = (grants: GalleryTicket['grants']): string => {
 /**
  * 코드로 볼 수 있는 작품만 전시 순서대로 고릅니다.
  */
-export const listGrantedArtworks = (
+export const listGrantedWorks = (
   grants: GalleryTicket['grants'],
-  artworks: readonly GalleryArtwork[],
-): GalleryArtwork[] =>
-  GALLERY_HALL_IDS.flatMap(hallId => {
-    const grant = grants.find(candidate => candidate.hallId === hallId);
-    if (!grant) return [];
-
-    return artworks.filter(
-      artwork =>
-        artwork.hallId === hallId &&
-        (grant.artworkIds === null || grant.artworkIds.includes(artwork.id)),
-    );
-  });
+  works: readonly GalleryWork[],
+): GalleryWork[] =>
+  works.filter(({ hallId, id }) => getWorkAccess(grants, hallId, id) !== 'closed');

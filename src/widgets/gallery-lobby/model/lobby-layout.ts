@@ -23,6 +23,7 @@ const WIDE_PLACEMENTS: readonly LobbyPlacement[] = [
   { booth: { x: -2.5, z: 1 }, shopXs: [1.6] },
   { booth: { x: 0, z: 1.4 }, shopXs: [-3.8, 3.8] },
   { booth: { x: -2.8, z: 2.6 }, shopXs: [-5.6, 0, 5.6] },
+  { booth: { x: 0, z: 3 }, shopXs: [-8.1, -2.7, 2.7, 8.1] },
 ];
 
 /** 세로 화면입니다. 가게를 붙여 크게 보이게 하고, 매표소는 앞으로 나옵니다. */
@@ -31,6 +32,7 @@ const TALL_PLACEMENTS: readonly LobbyPlacement[] = [
   { booth: { x: -1.75, z: 3 }, shopXs: [0.95] },
   { booth: { x: 0.1, z: 4.6 }, shopXs: [-2.5, 2.5] },
   { booth: { x: 0, z: 5 }, shopXs: [-4.9, 0, 4.9] },
+  { booth: { x: 0, z: 6 }, shopXs: [-7.5, -2.5, 2.5, 7.5] },
 ];
 
 /**

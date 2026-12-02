@@ -12,6 +12,8 @@ import {
 import { ChevronRightIcon } from '@/shared/ui/icons/app-icons';
 
 type WorkTextFieldsProps = {
+  /** 사진을 옮기는 동안처럼 작품 id가 바뀌는 중에는 고칠 수 없습니다. 고친 글이 옛 id에 남습니다. */
+  disabled?: boolean;
   onChange: (text: GalleryArtworkText) => void;
   text: GalleryArtworkText;
 };
@@ -20,15 +22,25 @@ type WorkTextFieldsProps = {
  * 제목과 설명을 고칩니다. 한국어만 먼저 보여주고 나머지 언어는 접어 둡니다.
  * 비워둔 언어에는 방문자에게 대신 보이는 한국어를 흐리게 보여줍니다.
  */
-export const WorkTextFields = ({ onChange, text }: WorkTextFieldsProps) => (
+export const WorkTextFields = ({ disabled = false, onChange, text }: WorkTextFieldsProps) => (
   <>
-    <LocaleFields locales={WORK_LOCALES.slice(0, 1)} onChange={onChange} text={text} />
+    <LocaleFields
+      disabled={disabled}
+      locales={WORK_LOCALES.slice(0, 1)}
+      onChange={onChange}
+      text={text}
+    />
     <details className={detailsClass}>
       <summary className={moreClass}>
         다른 언어
         <ChevronRightIcon aria-hidden color="current" size="sm" />
       </summary>
-      <LocaleFields locales={WORK_LOCALES.slice(1)} onChange={onChange} text={text} />
+      <LocaleFields
+        disabled={disabled}
+        locales={WORK_LOCALES.slice(1)}
+        onChange={onChange}
+        text={text}
+      />
     </details>
   </>
 );
@@ -40,7 +52,7 @@ type LocaleFieldsProps = WorkTextFieldsProps & {
 /**
  * 언어마다 제목과 설명을 적는 칸입니다.
  */
-const LocaleFields = ({ locales, onChange, text }: LocaleFieldsProps) => (
+const LocaleFields = ({ disabled, locales, onChange, text }: LocaleFieldsProps) => (
   <div className={boxClass}>
     {locales.map(locale => {
       const value = getLocalizedText(text, locale);
@@ -55,6 +67,7 @@ const LocaleFields = ({ locales, onChange, text }: LocaleFieldsProps) => (
             <input
               aria-label={`${locale.toUpperCase()} 제목`}
               className={titleClass}
+              disabled={disabled}
               maxLength={120}
               onChange={event =>
                 onChange(setLocalizedText(text, locale, { ...value, title: event.target.value }))
@@ -65,6 +78,7 @@ const LocaleFields = ({ locales, onChange, text }: LocaleFieldsProps) => (
             <textarea
               aria-label={`${locale.toUpperCase()} 설명`}
               className={descriptionClass}
+              disabled={disabled}
               maxLength={2000}
               onChange={event =>
                 onChange(

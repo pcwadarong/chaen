@@ -1,4 +1,4 @@
-export { DropZones } from '@/widgets/admin-gallery/ui/drop-zones';
+export { type DropZone, DropZones } from '@/widgets/admin-gallery/ui/drop-zones';
 export type { ExpiryValue } from '@/widgets/admin-gallery/ui/expiry-field';
 export { ReviveModal } from '@/widgets/admin-gallery/ui/revive-modal';
 export { SendModal } from '@/widgets/admin-gallery/ui/send-modal';
@@ -6,6 +6,7 @@ export { TicketArchive } from '@/widgets/admin-gallery/ui/ticket-archive';
 export { TicketModal } from '@/widgets/admin-gallery/ui/ticket-modal';
 export { TicketTable } from '@/widgets/admin-gallery/ui/ticket-table';
 export { UploadQueue } from '@/widgets/admin-gallery/ui/upload-queue';
+export { WallBoard } from '@/widgets/admin-gallery/ui/wall-board';
 export { WorkDetail } from '@/widgets/admin-gallery/ui/work-detail';
 export { WorkGrid } from '@/widgets/admin-gallery/ui/work-grid';
 export { WorksBar } from '@/widgets/admin-gallery/ui/works-bar';

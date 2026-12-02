@@ -3,12 +3,9 @@
 import React, { useState } from 'react';
 import { css, cva } from 'styled-system/css';
 
-import {
-  buildGalleryImageUrl,
-  type GalleryState,
-  type GalleryTicket,
-} from '@/entities/gallery/model/schema';
+import type { GalleryTicket } from '@/entities/gallery/model/schema';
 import { getTicketStatus, sortTickets } from '@/features/manage-gallery/model/ticket-status';
+import type { GalleryWork } from '@/features/manage-gallery/model/works';
 import { AdminTable } from '@/shared/ui/admin-table';
 import { IconButton } from '@/shared/ui/icon-button/icon-button';
 import { CopyIcon, RefreshIcon, SendIcon, TrashIcon } from '@/shared/ui/icons/app-icons';
@@ -17,7 +14,7 @@ import { RowMenu } from '@/shared/ui/row-menu/row-menu';
 import {
   describeGrants,
   formatDeadline,
-  listGrantedArtworks,
+  listGrantedWorks,
 } from '@/widgets/admin-gallery/model/describe-ticket';
 import { hintClass } from '@/widgets/admin-gallery/ui/field-styles';
 import { WorkImage } from '@/widgets/admin-gallery/ui/work-image';
@@ -32,9 +29,9 @@ type TicketTableProps = {
   onReissue: (id: string) => void;
   onSend: (id: string) => void;
   pendingKeys: readonly string[];
-  state: GalleryState;
   /** 기한이 지나지 않은 코드입니다. */
   tickets: readonly GalleryTicket[];
+  works: readonly GalleryWork[];
 };
 
 const THUMB_COUNT = 3;
@@ -51,8 +48,8 @@ export const TicketTable = ({
   onReissue,
   onSend,
   pendingKeys,
-  state,
   tickets,
+  works,
 }: TicketTableProps) => {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
@@ -100,15 +97,15 @@ export const TicketTable = ({
               <td data-cell="works">
                 <span className={worksClass}>
                   <span aria-hidden className={thumbsClass}>
-                    {listGrantedArtworks(grants, state.artworks)
+                    {listGrantedWorks(grants, works)
                       .slice(0, THUMB_COUNT)
-                      .map(artwork => (
+                      .map(work => (
                         <WorkImage
                           alt=""
                           className={thumbClass}
-                          key={artwork.id}
+                          key={work.id}
                           loading="lazy"
-                          src={buildGalleryImageUrl(artwork.id, 'wall')}
+                          src={work.thumbSrc}
                         />
                       ))}
                   </span>

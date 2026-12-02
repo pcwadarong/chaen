@@ -9,7 +9,7 @@ import {
   type WorkHallId,
 } from '@/features/manage-gallery/model/works';
 import { IconButton } from '@/shared/ui/icon-button/icon-button';
-import { CheckIcon, HomeIcon, SelectIcon } from '@/shared/ui/icons/app-icons';
+import { CheckIcon, HomeIcon, LockIcon, SelectIcon } from '@/shared/ui/icons/app-icons';
 import { RowMenu, type RowMenuItem } from '@/shared/ui/row-menu/row-menu';
 import { WorkImage } from '@/widgets/admin-gallery/ui/work-image';
 
@@ -105,6 +105,11 @@ export const WorkTile = ({
       {work.onHome ? (
         <span className={homeBadgeClass} title="메인에 걸려 있어요">
           <HomeIcon aria-hidden color="current" size="sm" />
+        </span>
+      ) : null}
+      {work.hallId === 'photo' && !work.isPublicFile ? (
+        <span className={homeBadgeClass} title="코드로만 볼 수 있어요">
+          <LockIcon aria-hidden color="current" size="sm" />
         </span>
       ) : null}
     </li>

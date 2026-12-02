@@ -1,7 +1,11 @@
 /* @vitest-environment node */
 
 import { createEmptyGalleryState } from '@/entities/gallery/lib/create-empty-gallery-state';
-import { canViewArtwork, getOpenHallIds } from '@/entities/gallery/lib/gallery-access';
+import {
+  canViewArtwork,
+  canViewPhoto,
+  getOpenHallIds,
+} from '@/entities/gallery/lib/gallery-access';
 import type { GalleryTicket } from '@/entities/gallery/model/schema';
 
 const createTicket = (grants: GalleryTicket['grants']): GalleryTicket => ({
@@ -64,5 +68,68 @@ describe('canViewArtwork', () => {
   it('다른 관의 작품 id를 코드에 적어도, 관이 다르면 볼 수 없어야 한다', () => {
     const visitor = createVisitor([{ artworkIds: ['a'], hallId: 'illustration' }]);
     expect(canViewArtwork(visitor, artwork)).toBe(false);
+  });
+});
+
+describe('사진관', () => {
+  const createPhotoVisitor = (
+    photo: { enabled: boolean; isPublic: boolean },
+    grants: GalleryTicket['grants'] = [],
+  ) => {
+    const visitor = createVisitor(grants);
+    visitor.state.halls.photo = photo;
+
+    return visitor;
+  };
+  const locked = { hallId: 'photo', id: 'locked' } as const;
+
+  it('상시 개방이면, 코드가 없어도 들어가서 누구나 보는 사진만 볼 수 있어야 한다', () => {
+    const visitor = createPhotoVisitor({ enabled: true, isPublic: true });
+
+    expect(getOpenHallIds(visitor)).toEqual(['photo']);
+    expect(canViewPhoto(visitor, 'a.jpg')).toBe(true);
+    expect(canViewArtwork(visitor, locked)).toBe(false);
+  });
+
+  it('상시 개방이어도, 코드가 허용한 잠근 사진은 함께 볼 수 있어야 한다', () => {
+    const visitor = createPhotoVisitor({ enabled: true, isPublic: true }, [
+      { artworkIds: ['locked'], hallId: 'photo' },
+    ]);
+
+    expect(canViewPhoto(visitor, 'a.jpg')).toBe(true);
+    expect(canViewArtwork(visitor, locked)).toBe(true);
+    expect(canViewArtwork(visitor, { hallId: 'photo', id: 'other' })).toBe(false);
+  });
+
+  it('상시 개방을 끄면, 코드가 허용한 사진만 볼 수 있어야 한다', () => {
+    const hall = { enabled: true, isPublic: false };
+    const visitor = createPhotoVisitor(hall, [{ artworkIds: ['a.jpg'], hallId: 'photo' }]);
+
+    expect(getOpenHallIds(createPhotoVisitor(hall))).toEqual([]);
+    expect(canViewPhoto(visitor, 'a.jpg')).toBe(true);
+    expect(canViewPhoto(visitor, 'b.jpg')).toBe(false);
+  });
+
+  it('다른 관의 코드만 있으면, 상시 개방을 끈 사진관에는 들어갈 수 없어야 한다', () => {
+    const visitor = createPhotoVisitor({ enabled: true, isPublic: false }, [
+      { artworkIds: null, hallId: 'commission' },
+    ]);
+
+    expect(getOpenHallIds(visitor)).toEqual(['commission']);
+    expect(canViewPhoto(visitor, 'a.jpg')).toBe(false);
+  });
+
+  it('사진관을 닫으면, 상시 개방이어도 코드가 있어도 볼 수 없어야 한다', () => {
+    const visitor = createPhotoVisitor({ enabled: false, isPublic: true }, [
+      { artworkIds: null, hallId: 'photo' },
+    ]);
+
+    expect(getOpenHallIds(visitor)).toEqual([]);
+    expect(canViewPhoto(visitor, 'a.jpg')).toBe(false);
+    expect(canViewArtwork(visitor, locked)).toBe(false);
+  });
+
+  it('처음에는, 켜기 전까지 닫혀 있어야 한다', () => {
+    expect(createEmptyGalleryState().halls.photo).toEqual({ enabled: false, isPublic: false });
   });
 });

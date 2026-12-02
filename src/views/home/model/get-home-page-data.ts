@@ -1,10 +1,27 @@
 import { readGalleryState } from '@/entities/gallery/api/gallery-store';
 import { mergePhotos } from '@/entities/gallery/lib/merge-photos';
+import { arrangeByPlacement, resolvePlacement } from '@/entities/gallery/lib/placement';
+import type { GalleryState } from '@/entities/gallery/model/schema';
 import { listPhotoFiles } from '@/entities/hero-photo/api/list-photo-files';
 import type { HomePageProps } from '@/views/home/ui/home-page';
 
 type GetHomePageDataInput = {
   locale: string;
+};
+
+/**
+ * 사진을 사진관에 걸린 순서로 늘어놓습니다. 자리를 정한 적이 없으면 받은 순서 그대로입니다.
+ */
+const arrangePhotos = <T extends { filePath: string }>(
+  photos: readonly T[],
+  state: GalleryState | null,
+): T[] => {
+  const filePaths = photos.map(({ filePath }) => filePath);
+  const placement = resolvePlacement({ placements: state?.placements ?? {} }, 'photo', filePaths);
+
+  return arrangeByPlacement(photos, 'photo', placement, ({ filePath }) => filePath).map(
+    ({ work }) => work,
+  );
 };
 
 /**
@@ -26,7 +43,7 @@ export const getHomePageData = ({ locale }: GetHomePageDataInput): HomePageProps
   locale,
   photoItemsPromise: Promise.all([listPhotoFiles(), readGalleryState()])
     .then(([files, state]) =>
-      mergePhotos(files, state?.photos ?? [])
+      arrangePhotos(mergePhotos(files, state?.photos ?? []), state)
         .filter(({ onHome }) => onHome)
         .map(({ fileName, publicUrl, title }, index) => ({
           alt: title || fileName || `Hero photo ${index + 1}`,

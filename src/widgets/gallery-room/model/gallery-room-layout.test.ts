@@ -15,6 +15,7 @@ const createItems = (aspects: number[]): GalleryRoomItem[] =>
     fullSrc: '',
     id: String(index),
     period: '',
+    slotId: null,
     title: '',
     thumbSrc: '',
     wallSrc: '',
