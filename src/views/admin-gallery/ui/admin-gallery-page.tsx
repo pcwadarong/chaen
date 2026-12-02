@@ -11,36 +11,45 @@ import React, {
 } from 'react';
 import { css } from 'styled-system/css';
 
+import { isPlacedHall, placeWork, unplaceWork } from '@/entities/gallery/lib/placement';
 import { isTicketExpired } from '@/entities/gallery/lib/ticket-expiry';
+import { HALL_SLOT_IDS } from '@/entities/gallery/model/hall-walls';
 import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
 import type {
+  GalleryPlacement,
   GalleryState,
   GalleryTicket,
   GalleryTicketSettings,
 } from '@/entities/gallery/model/schema';
+import { buildUnlockedPhotoPath } from '@/entities/hero-photo/lib/build-unlocked-photo-path';
 import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
 import {
   createTicket,
   deleteArtworks,
   deletePhotos,
   deleteTicket,
+  lockPhoto,
   moveArtworks,
   reissueTicket,
   reorderArtworks,
   savePhotos,
+  savePlacement,
   setHallEnabled,
+  setPhotoHall,
+  unlockPhoto,
   updateTicket,
 } from '@/features/manage-gallery/api/manage-gallery-actions';
 import { setWorkAccess } from '@/features/manage-gallery/model/ticket-access';
 import { getKoreanDate } from '@/features/manage-gallery/model/ticket-status';
 import { useAdminGallery } from '@/features/manage-gallery/model/use-admin-gallery';
 import { useWorkDrafts } from '@/features/manage-gallery/model/use-work-drafts';
-import { useWorkUpload } from '@/features/manage-gallery/model/use-work-upload';
+import { type UploadPlace, useWorkUpload } from '@/features/manage-gallery/model/use-work-upload';
 import {
   createWorks,
   type GalleryWork,
   getWorkLabel,
   toPhotos,
+  toPlacement,
   WORK_HALL_IDS,
   WORK_HALL_LABELS,
   type WorkHallId,
@@ -53,6 +62,7 @@ import {
   EyeIcon,
   FolderMoveIcon,
   HomeIcon,
+  LockIcon,
   PlusIcon,
   SelectIcon,
   TrashIcon,
@@ -68,6 +78,7 @@ import { useDraftLeaveGuard } from '@/views/admin-gallery/model/use-draft-leave-
 import { useGalleryLocation } from '@/views/admin-gallery/model/use-gallery-location';
 import { AdminConsolePage } from '@/widgets/admin-console';
 import {
+  type DropZone,
   DropZones,
   type ExpiryValue,
   ReviveModal,
@@ -76,6 +87,7 @@ import {
   TicketModal,
   TicketTable,
   UploadQueue,
+  WallBoard,
   WorkDetail,
   WorkGrid,
   WorksBar,
@@ -90,8 +102,27 @@ type AdminGalleryPageProps = {
   initialState: GalleryState;
 };
 
+type PhotoHallMode = 'closed' | 'code' | 'everyone';
+
+const PHOTO_HALL_MODES: readonly { label: string; value: PhotoHallMode }[] = [
+  { label: '닫힘', value: 'closed' },
+  { label: '코드로만', value: 'code' },
+  { label: '상시 개방', value: 'everyone' },
+];
+const PHOTO_HALL_NOTICES: Record<PhotoHallMode, string> = {
+  closed: '사진관을 닫았어요',
+  code: '코드가 있는 사람만 들어올 수 있어요',
+  everyone: '누구나 들어올 수 있어요',
+};
 const DEFAULT_VALID_DAYS = 30;
 const NEW_TICKET_ID = 'new';
+/** 사진만 두 곳에 올릴 수 있습니다. 잠글 사진을 공개 저장소에 먼저 올리지 않게 합니다. */
+const UPLOAD_ZONES: readonly DropZone[] = WORK_HALL_IDS.flatMap(hallId => [
+  { label: WORK_HALL_LABELS[hallId], place: { hallId, isPublicFile: hallId === 'photo' } },
+  ...(hallId === 'photo'
+    ? [{ label: 'Photo, 코드로만', place: { hallId, isPublicFile: false } }]
+    : []),
+]);
 
 /**
  * 작품과 사진, 입장 코드를 한자리에서 관리하는 페이지입니다.
@@ -115,7 +146,30 @@ export const AdminGalleryPage = ({
     [pendingOrder, savedWorks],
   );
   const drafts = useWorkDrafts(savedWorks, gallery);
-  const upload = useWorkUpload(gallery);
+  /**
+   * 관의 자리를 바꿉니다. 저장 직전의 상태에서 다시 계산해 앞선 저장을 되돌리지 않습니다.
+   */
+  const changePlacement = (
+    targetHallId: WorkHallId,
+    change: (placement: GalleryPlacement) => GalleryPlacement,
+  ) =>
+    run('place', latest =>
+      savePlacement({
+        hallId: targetHallId,
+        placement: change(toPlacement(createWorks(latest, gallery.getPhotoFiles()), targetHallId)),
+      }),
+    );
+  const upload = useWorkUpload({
+    ...gallery,
+    place: (targetHallId, added, slotIds) =>
+      changePlacement(targetHallId, placement =>
+        added.reduce(
+          (current, { id }, index) =>
+            slotIds[index] ? placeWork(current, id, slotIds[index]) : current,
+          placement,
+        ),
+      ),
+  });
   useDraftLeaveGuard(drafts);
   const [selection, setSelection] = useState<GallerySelection | null>(null);
   const [revivingTicketId, setRevivingTicketId] = useState<string | null>(null);
@@ -123,7 +177,7 @@ export const AdminGalleryPage = ({
   const [sendingTicketId, setSendingTicketId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   // 미리 정해둔 관이 남아 있으면 비공개 그림이 공개 저장소로 올라갈 수 있어, 쓰고 나면 비웁니다.
-  const uploadHallRef = useRef<WorkHallId | null>(null);
+  const uploadPlaceRef = useRef<UploadPlace | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const listScrollRef = useRef(0);
 
@@ -201,6 +255,16 @@ export const AdminGalleryPage = ({
   };
 
   /**
+   * 사진관을 누구에게 열지 바꿉니다.
+   */
+  const openPhotoHall = (mode: PhotoHallMode) =>
+    run(
+      'hall',
+      () => setPhotoHall({ enabled: mode !== 'closed', isPublic: mode === 'everyone' }),
+      PHOTO_HALL_NOTICES[mode],
+    );
+
+  /**
    * 사진의 메인 여부를 바꿉니다. 저장 직전의 상태에서 목록을 다시 만들어 앞선 저장을 되돌리지 않습니다.
    */
   const setOnHome = (ids: string[], onHome: boolean) =>
@@ -217,15 +281,50 @@ export const AdminGalleryPage = ({
     );
 
   /**
+   * 사진을 코드로만 보게 하거나 누구나 보게 합니다. 저장소를 옮기며 id가 바뀌어, 열어 둔 화면이 따라갑니다.
+   */
+  const setLocked = async (targets: readonly GalleryWork[], isLocked: boolean) => {
+    const moved = targets.filter(work => work.hallId === 'photo' && work.isPublicFile === isLocked);
+    if (moved.length === 0) return;
+
+    const isOnHome = moved.some(({ onHome }) => onHome);
+    const question = isLocked
+      ? `${moved.length === 1 ? '이 사진을' : `${moved.length}장을`} 코드로만 볼 수 있게 할까요?${isOnHome ? ' 메인에서도 내려가요.' : ''} 공개했던 동안 저장된 복사본은 한동안 보일 수 있어요.`
+      : `${moved.length === 1 ? '이 사진을' : `${moved.length}장을`} 누구나 볼 수 있게 할까요?`;
+    if (!window.confirm(question)) return;
+    // 옮기면 id가 바뀌므로, 고치던 글을 먼저 저장합니다.
+    if (!(await drafts.settle())) return;
+
+    let placement = toPlacement(works, 'photo');
+    let doneCount = 0;
+    for (const work of moved) {
+      const nextId = isLocked ? crypto.randomUUID() : buildUnlockedPhotoPath(work.id);
+      const isDone = await run('photo-lock', () =>
+        isLocked
+          ? lockPhoto({ filePath: work.id, id: nextId, placement })
+          : unlockPhoto({ id: work.id, placement }),
+      );
+      if (!isDone) break;
+
+      doneCount += 1;
+      placement = Object.fromEntries(
+        Object.entries(placement).map(([slotId, id]) => [slotId, id === work.id ? nextId : id]),
+      );
+      await gallery.refreshPhotos();
+      if (openedWork?.id === work.id) go({ workId: nextId }, 'replace');
+    }
+    if (doneCount === moved.length) {
+      setNotice(isLocked ? '코드로만 볼 수 있어요' : '누구나 볼 수 있어요');
+    }
+    endSelection(selection);
+  };
+
+  /**
    * 바꾼 순서를 먼저 보여주고 저장합니다. 저장하지 못하면 원래 순서로 돌아갑니다.
    */
   const reorder = async (targetHallId: WorkHallId, ids: string[]) => {
     setPendingOrder(ids);
-    await run('reorder', latest =>
-      targetHallId === 'photo'
-        ? savePhotos(toPhotos(sortByIds(createWorks(latest, photoFiles), ids)))
-        : reorderArtworks({ hallId: targetHallId, ids }),
-    );
+    await run('reorder', () => reorderArtworks({ hallId: targetHallId, ids }));
     setPendingOrder(current => (current === ids ? null : current));
   };
 
@@ -233,7 +332,7 @@ export const AdminGalleryPage = ({
    * 작품을 다른 관으로 옮깁니다. 이 작품만 따로 열어둔 코드가 있으면 먼저 알립니다.
    */
   const move = async (targets: readonly GalleryWork[], targetHallId: GalleryHallId) => {
-    const moved = targets.filter(work => work.hallId !== targetHallId);
+    const moved = targets.filter(work => !work.isPublicFile && work.hallId !== targetHallId);
     if (moved.length === 0) return;
 
     const ids = moved.map(({ id }) => id);
@@ -275,8 +374,8 @@ export const AdminGalleryPage = ({
       return;
     }
 
-    const photoIds = targets.filter(work => work.hallId === 'photo').map(({ id }) => id);
-    const artworkIds = targets.filter(work => work.hallId !== 'photo').map(({ id }) => id);
+    const photoIds = targets.filter(work => work.isPublicFile).map(({ id }) => id);
+    const artworkIds = targets.filter(work => !work.isPublicFile).map(({ id }) => id);
     if (openedWork && targets.includes(openedWork)) {
       const next = worksInView[openedIndex + 1] ?? worksInView[openedIndex - 1];
       if (next) go({ workId: next.id }, 'replace');
@@ -313,8 +412,8 @@ export const AdminGalleryPage = ({
   /**
    * 올릴 관을 정하고 파일 선택 창을 엽니다.
    */
-  const chooseFiles = (targetHallId: WorkHallId) => {
-    uploadHallRef.current = targetHallId;
+  const chooseFiles = (place: UploadPlace) => {
+    uploadPlaceRef.current = place;
     fileInputRef.current?.click();
   };
 
@@ -397,6 +496,15 @@ export const AdminGalleryPage = ({
     ...(work.hallId === 'photo'
       ? [
           {
+            icon: <LockIcon aria-hidden color="current" />,
+            label: work.isPublicFile ? '코드로만 보기' : '누구나 보기',
+            onSelect: () => void setLocked([work], work.isPublicFile),
+          },
+        ]
+      : []),
+    ...(work.isPublicFile
+      ? [
+          {
             icon: <HomeIcon aria-hidden color="current" />,
             label: work.onHome ? '메인에서 내리기' : '메인에 걸기',
             onSelect: () => void setOnHome([work.id], !work.onHome),
@@ -416,9 +524,30 @@ export const AdminGalleryPage = ({
   ];
 
   const isPhotoSelection =
-    selectedWorks.length > 0 && selectedWorks.every(work => work.hallId === 'photo');
+    selectedWorks.length > 0 && selectedWorks.every(work => work.isPublicFile);
   const isArtworkSelection =
-    selectedWorks.length > 0 && selectedWorks.every(work => work.hallId !== 'photo');
+    selectedWorks.length > 0 && selectedWorks.every(work => !work.isPublicFile);
+  const isLockedSelection = isArtworkSelection && selectedWorks.every(isPhotoWork);
+
+  /**
+   * 전개도에 올릴 곳입니다. 사진은 상시 개방일 때만 공개 저장소에 올려, 잠근 관의 사진이 공개되지 않게 합니다.
+   */
+  const getBoardPlace = (targetHallId: WorkHallId, slotId: string | null): UploadPlace => {
+    const taken = new Set(Object.keys(toPlacement(works, targetHallId)));
+    const slotIds = isPlacedHall(targetHallId) ? HALL_SLOT_IDS[targetHallId] : [];
+    const start = slotId ? slotIds.indexOf(slotId) : -1;
+
+    return {
+      hallId: targetHallId,
+      isPublicFile: targetHallId === 'photo' && state.halls.photo.isPublic,
+      slotIds:
+        slotId && start >= 0
+          ? [slotId, ...slotIds.slice(start + 1).filter(id => !taken.has(id))]
+          : [],
+    };
+  };
+
+  const uploadZones = UPLOAD_ZONES.filter(({ place }) => !hallId || place.hallId === hallId);
 
   let action: ReactNode = null;
   if (view === 'codes') {
@@ -446,6 +575,15 @@ export const AdminGalleryPage = ({
             }}
           >
             {selectedWorks.every(({ onHome }) => onHome) ? '메인에서 내리기' : '메인에 걸기'}
+          </ActionButton>
+        ) : null}
+        {isPhotoSelection || isLockedSelection ? (
+          <ActionButton
+            disabled={pendingKeys.includes('photo-lock')}
+            icon={<LockIcon aria-hidden color="current" />}
+            onClick={() => void setLocked(selectedWorks, isPhotoSelection)}
+          >
+            {isPhotoSelection ? '코드로만' : '누구나'}
           </ActionButton>
         ) : null}
         {isArtworkSelection ? (
@@ -509,10 +647,10 @@ export const AdminGalleryPage = ({
           label="갤러리"
           size="md"
         />
-        {hallId ? (
+        {uploadZones.length === 1 ? (
           <ActionButton
             icon={<UploadIcon aria-hidden color="current" />}
-            onClick={() => chooseFiles(hallId)}
+            onClick={() => chooseFiles(uploadZones[0].place)}
             tone="primary"
           >
             올리기
@@ -520,7 +658,7 @@ export const AdminGalleryPage = ({
         ) : (
           <Popover
             panelClassName={menuPanelClass}
-            panelLabel="올릴 관"
+            panelLabel="올릴 곳"
             triggerAriaLabel="올리기"
             triggerClassName={actionButtonClass({ tone: 'primary' })}
             triggerContent={
@@ -531,15 +669,15 @@ export const AdminGalleryPage = ({
             }
           >
             {({ closePopover }) =>
-              WORK_HALL_IDS.map(id => (
+              uploadZones.map(({ label, place }) => (
                 <MenuItem
-                  key={id}
+                  key={label}
                   onClick={() => {
                     closePopover({ restoreFocus: false });
-                    chooseFiles(id);
+                    chooseFiles(place);
                   }}
                 >
-                  {WORK_HALL_LABELS[id]}
+                  {label}
                 </MenuItem>
               ))
             }
@@ -570,8 +708,6 @@ export const AdminGalleryPage = ({
             label={getWorkLabel(works, openedWork)}
             onAccessChange={(ticketId, isOpen) => {
               const { hallId: workHallId, id } = openedWork;
-              if (workHallId === 'photo') return;
-
               void patchTicket(`access:${ticketId}:${id}`, ticketId, ({ grants }) => ({
                 grants: setWorkAccess(grants, workHallId, id, isOpen),
               }));
@@ -582,6 +718,7 @@ export const AdminGalleryPage = ({
             onHomeChange={onHome => {
               if (onHome !== openedWork.onHome) void setOnHome([openedWork.id], onHome);
             }}
+            onLockChange={isLocked => void setLocked([openedWork], isLocked)}
             onMove={id => void move([openedWork], id)}
             onNavigate={navigate}
             onRetry={() => void drafts.flush()}
@@ -615,6 +752,18 @@ export const AdminGalleryPage = ({
                       go({ hallId: next });
                     }}
                   />
+                  {hallId === 'photo' ? (
+                    <span className={hallSwitchClass}>
+                      <Segmented
+                        label="사진관을 볼 수 있는 사람"
+                        onChange={value => {
+                          if (!pendingKeys.includes('hall')) void openPhotoHall(value);
+                        }}
+                        options={PHOTO_HALL_MODES}
+                        value={getPhotoHallMode(state)}
+                      />
+                    </span>
+                  ) : null}
                   {managedHallId ? (
                     <span className={hallSwitchClass}>
                       <LockSwitch
@@ -653,8 +802,8 @@ export const AdminGalleryPage = ({
                   }}
                   onSend={setSendingTicketId}
                   pendingKeys={pendingKeys}
-                  state={state}
                   tickets={state.tickets.filter(ticket => !isTicketExpired(ticket, now))}
+                  works={works}
                 />
                 <TicketArchive
                   now={now}
@@ -664,13 +813,41 @@ export const AdminGalleryPage = ({
                 />
               </>
             ) : (
-              <DropZones hallIds={hallId ? [hallId] : WORK_HALL_IDS} onFiles={upload.add}>
+              <DropZones
+                onFiles={upload.add}
+                zones={hallId && isPlacedHall(hallId) && !selectedIds ? [] : uploadZones}
+              >
                 <UploadQueue
                   onDismissFailed={upload.dismissFailed}
                   onRetryFailed={upload.retryFailed}
                   queue={upload.queue}
                 />
-                {worksInView.length === 0 ? (
+                {hallId && isPlacedHall(hallId) && !selectedIds ? (
+                  <WallBoard
+                    getMenuActions={getMenuActions}
+                    hallId={hallId}
+                    onChooseFiles={slotId => chooseFiles(getBoardPlace(hallId, slotId))}
+                    onFiles={(files, slotId) => upload.add(files, getBoardPlace(hallId, slotId))}
+                    onOpen={open}
+                    onPlace={(workId, slotId) =>
+                      void changePlacement(hallId, placement =>
+                        placeWork(placement, workId, slotId),
+                      )
+                    }
+                    onSelect={toggleSelect}
+                    onUnplace={workId =>
+                      void changePlacement(hallId, placement => unplaceWork(placement, workId))
+                    }
+                    uploadHint={
+                      hallId === 'photo'
+                        ? state.halls.photo.isPublic
+                          ? '지금 올리면 누구나 볼 수 있어요'
+                          : '지금 올리면 코드로만 볼 수 있어요'
+                        : null
+                    }
+                    works={worksInView}
+                  />
+                ) : worksInView.length === 0 ? (
                   <p className={emptyClass}>그림을 여기로 끌어다 놓으면 올라가요</p>
                 ) : (
                   <WorkGrid
@@ -695,9 +872,11 @@ export const AdminGalleryPage = ({
         hidden
         multiple
         onChange={event => {
-          const targetHallId = uploadHallRef.current ?? hallId;
-          uploadHallRef.current = null;
-          if (targetHallId) upload.add([...(event.target.files ?? [])], targetHallId);
+          // 사진은 공개할지 먼저 골라야 하므로, 고르지 않았으면 올릴 곳이 하나뿐일 때만 올립니다.
+          const place =
+            uploadPlaceRef.current ?? (uploadZones.length === 1 ? uploadZones[0].place : null);
+          uploadPlaceRef.current = null;
+          if (place) upload.add([...(event.target.files ?? [])], place);
           event.target.value = '';
         }}
         ref={fileInputRef}
@@ -721,6 +900,7 @@ export const AdminGalleryPage = ({
           onClose={() => setEditingTicketId(null)}
           onSubmit={settings => void submitTicket(settings)}
           state={state}
+          works={works}
         />
       ) : null}
       {revivingTicket ? (
@@ -789,6 +969,20 @@ const countByHall = (works: readonly GalleryWork[]): Record<WorkHallId, number> 
   });
 
   return counts;
+};
+
+/**
+ * 사진관의 작품인지 확인합니다.
+ */
+const isPhotoWork = ({ hallId }: GalleryWork) => hallId === 'photo';
+
+/**
+ * 저장된 설정에서 사진관을 여는 방식을 읽습니다.
+ */
+const getPhotoHallMode = ({ halls: { photo } }: GalleryState): PhotoHallMode => {
+  if (!photo.enabled) return 'closed';
+
+  return photo.isPublic ? 'everyone' : 'code';
 };
 
 const contentClass = css({ display: 'grid', gap: '6', minWidth: '0' });

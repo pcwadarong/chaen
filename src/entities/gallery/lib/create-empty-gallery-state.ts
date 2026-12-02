@@ -8,9 +8,11 @@ export const createEmptyGalleryState = (): GalleryState => ({
   halls: {
     commission: { enabled: true },
     illustration: { enabled: true },
+    photo: { enabled: false, isPublic: false },
     portfolio: { enabled: true },
   },
   photos: [],
+  placements: {},
   tickets: [],
   version: 1,
 });

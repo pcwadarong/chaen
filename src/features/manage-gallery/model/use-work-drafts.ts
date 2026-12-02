@@ -50,9 +50,10 @@ export const useWorkDrafts = (
     setIsSaving(true);
     setHasFailed(false);
 
-    const hallById = new Map(worksRef.current.map(({ hallId, id }) => [id, hallId]));
-    const artworkIds = Object.keys(sent).filter(id => (hallById.get(id) ?? 'photo') !== 'photo');
-    const hasPhotos = Object.keys(sent).some(id => hallById.get(id) === 'photo');
+    const workById = new Map(worksRef.current.map(work => [work.id, work]));
+    const sentWorks = Object.keys(sent).flatMap(id => workById.get(id) ?? []);
+    const artworkIds = sentWorks.filter(work => !work.isPublicFile).map(({ id }) => id);
+    const hasPhotos = sentWorks.some(({ isPublicFile }) => isPublicFile);
     const results = await Promise.all([
       artworkIds.length === 0 ||
         run('autosave', () => updateArtworks(artworkIds.map(id => ({ id, text: sent[id] })))),

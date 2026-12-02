@@ -147,11 +147,11 @@ const collectMeshes = (root: Object3D) => {
 export const createCommercialRoom = (
   source: Group,
   textures: Texture[],
-  /** 걸 작품의 비율입니다. 모자라는 자리에는 빈 액자를 겁니다. */
-  aspects: readonly number[] = [],
+  /** 자리마다 걸 작품의 비율입니다. 없는 자리에는 빈 액자를 겁니다. */
+  aspects: Readonly<Record<string, number>> = {},
 ) => {
   const [lightRoom, lightProps, lightFrames, lampRoom, lampProps, corduroy, tile, rug] = textures;
-  const frames = COMMERCIAL_SLOTS.map((slot, index) => resolveFrame(slot, aspects[index]));
+  const frames = COMMERCIAL_SLOTS.map(slot => resolveFrame(slot, aspects[slot.id]));
   const lightMaps = { frames: lightFrames, props: lightProps, room: lightRoom };
   const lampMaps = { frames: null, props: { value: lampProps }, room: { value: lampRoom } };
   const group = source.clone(true);

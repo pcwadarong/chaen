@@ -20,6 +20,10 @@ const ARTWORK_DIRECTORY = 'artworks';
 const STATE_HISTORY_LIMIT = 5;
 const THUMBNAIL_EDGE = 512;
 const THUMBNAIL_TYPE = 'image/webp';
+/** 브라우저가 올릴 때와 같은 크기와 화질입니다. */
+const FULL_EDGE = 2400;
+const WALL_EDGE = 1024;
+const JPEG_QUALITY = 92;
 
 type StorageClient = ReturnType<typeof createServiceRoleSupabaseClient>;
 
@@ -259,4 +263,39 @@ export const downloadGalleryThumbnail = async ({
 
     return { contentType, file: wall };
   }
+};
+
+/**
+ * 공개 저장소에 있던 사진을 작품으로 저장합니다. 위치 정보는 남기지 않습니다.
+ */
+export const storePhotoAsArtwork = async (
+  artworkId: string,
+  file: Blob,
+): Promise<Pick<GalleryState['artworks'][number], 'contentType' | 'height' | 'width'>> => {
+  const supabase = createServiceRoleSupabaseClient();
+  await ensurePrivateBucket(supabase);
+
+  const { default: sharp } = await import('sharp');
+  const source = Buffer.from(await file.arrayBuffer());
+  const encode = (edge: number) =>
+    sharp(source)
+      .rotate()
+      .resize(edge, edge, { fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: JPEG_QUALITY })
+      .toBuffer({ resolveWithObject: true });
+  const upload = async (size: GalleryImageSize, bytes: Buffer) => {
+    const { error } = await supabase.storage
+      .from(GALLERY_BUCKET)
+      .upload(buildArtworkPath(artworkId, size), new Blob([new Uint8Array(bytes)]), {
+        contentType: 'image/jpeg',
+        upsert: true,
+      });
+    if (error) throw new Error(`[gallery] 사진 저장 실패: ${error.message}`);
+  };
+  const [full, wall] = await Promise.all([encode(FULL_EDGE), encode(WALL_EDGE)]);
+
+  await Promise.all([upload('full', full.data), upload('wall', wall.data)]);
+
+  return { contentType: 'image/jpeg', height: full.info.height, width: full.info.width };
 };

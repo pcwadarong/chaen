@@ -1,0 +1,175 @@
+import type { GalleryHallId } from '@/entities/gallery/model/halls';
+
+/** 자리입니다. `x`, `y`는 벽의 왼쪽 위에서 잰 가운데이고, 단위는 모두 m입니다. */
+export type HallSlot = {
+  /** 큰 액자는 위쪽 선을 맞춰 걸고, 작은 것은 가운데를 맞춥니다. 필름은 칸을 꽉 채웁니다. */
+  align: 'center' | 'film' | 'top';
+  height: number;
+  id: string;
+  width: number;
+  x: number;
+  y: number;
+};
+
+/** 펼쳐 놓은 벽 하나입니다. */
+export type HallWall = {
+  boards: readonly { color: string; height: number; width: number; x: number; y: number }[];
+  color: string;
+  id: string;
+  label: string;
+  slots: readonly HallSlot[];
+  width: number;
+};
+
+/** 자리가 정해진 관입니다. 나머지 관은 작품을 순서대로 겁니다. */
+export type PlacedHallId = Extract<GalleryHallId, 'commission' | 'photo'>;
+
+/** 바닥에서 이 높이까지만 펼칩니다. 그 위에는 작품이 없습니다. */
+export const HALL_WALL_HEIGHT = 2.6;
+
+/** 작품을 넘겨 보는 순서입니다. */
+// prettier-ignore
+export const HALL_SLOT_IDS: Record<PlacedHallId, readonly string[]> = {
+  commission: [
+    'back1', 'back2', 'back3', 'back4', 'right1', 'right2', 'right3', 'left1', 'left2', 'partL1',
+    'partL2', 'partR1', 'partR2', 'grid1', 'grid2', 'grid3', 'grid4', 'grid5', 'grid6', 'grid7',
+    'grid8',
+  ],
+  photo: [
+    'left1', 'left2', 'left3', 'right1', 'film1', 'film2', 'film3', 'wall1', 'wall2', 'wall3',
+    'wall4', 'wall5', 'wall6', 'wall7', 'wall8', 'wall9', 'wall10', 'wall11', 'wall12', 'wall13',
+    'wall14', 'wall15', 'wall16', 'wall17', 'wall18', 'wall19', 'wall20', 'wall21', 'wall22', 'wall23',
+    'wall24', 'wall25', 'wall26', 'wall27', 'wall28', 'wall29', 'wall30', 'wall31', 'wall32', 'wall33',
+    'wall34', 'wall35', 'wall36', 'wall37', 'wall38', 'wall39', 'wall40', 'wall41', 'wall42', 'wall43',
+    'wall44',
+  ],
+};
+
+/** 벽을 펼친 모습입니다. 방 배치 도구에서 정한 값이라, 배치를 바꾸면 함께 바꿉니다. */
+// prettier-ignore
+export const HALL_WALLS: Record<PlacedHallId, readonly HallWall[]> = {
+  commission: [
+    {
+      id: 'left', label: '왼쪽 벽', color: '#879aba', width: 4.35,
+      boards: [],
+      slots: [
+        { id: 'left1', align: 'top', x: 1.85, y: 1.1, width: 0.96, height: 0.96 },
+        { id: 'left2', align: 'top', x: 3.2, y: 1.1, width: 0.96, height: 0.96 },
+      ],
+    },
+    {
+      id: 'back', label: '뒷벽', color: '#ece9e5', width: 7.53,
+      boards: [{ color: '#647694', x: 6.55, y: 1.09, width: 1.58, height: 1.2 }],
+      slots: [
+        { id: 'back1', align: 'top', x: 0.875, y: 1.1, width: 0.96, height: 0.96 },
+        { id: 'back2', align: 'top', x: 2.145, y: 1.1, width: 0.96, height: 0.96 },
+        { id: 'back3', align: 'top', x: 3.415, y: 1.1, width: 0.96, height: 0.96 },
+        { id: 'back4', align: 'top', x: 4.685, y: 1.1, width: 0.96, height: 0.96 },
+        { id: 'grid1', align: 'center', x: 6.01, y: 0.88, width: 0.28, height: 0.28 },
+        { id: 'grid2', align: 'center', x: 6.37, y: 0.88, width: 0.28, height: 0.28 },
+        { id: 'grid3', align: 'center', x: 6.73, y: 0.88, width: 0.28, height: 0.28 },
+        { id: 'grid4', align: 'center', x: 7.09, y: 0.88, width: 0.28, height: 0.28 },
+        { id: 'grid5', align: 'center', x: 6.01, y: 1.3, width: 0.28, height: 0.28 },
+        { id: 'grid6', align: 'center', x: 6.37, y: 1.3, width: 0.28, height: 0.28 },
+        { id: 'grid7', align: 'center', x: 6.73, y: 1.3, width: 0.28, height: 0.28 },
+        { id: 'grid8', align: 'center', x: 7.09, y: 1.3, width: 0.28, height: 0.28 },
+      ],
+    },
+    {
+      id: 'right', label: '오른쪽 벽', color: '#ece9e5', width: 4.35,
+      boards: [],
+      slots: [
+        { id: 'right3', align: 'top', x: 3.35, y: 1.1, width: 0.96, height: 0.96 },
+        { id: 'right2', align: 'top', x: 2.1, y: 1.1, width: 0.96, height: 0.96 },
+        { id: 'right1', align: 'top', x: 0.85, y: 1.1, width: 0.96, height: 0.96 },
+      ],
+    },
+    {
+      id: 'part:A', label: '파티션 왼쪽 면', color: '#ece9e5', width: 2.3,
+      boards: [],
+      slots: [
+        { id: 'partL2', align: 'top', x: 1.72, y: 1.1, width: 0.94, height: 0.94 },
+        { id: 'partL1', align: 'top', x: 0.58, y: 1.1, width: 0.94, height: 0.94 },
+      ],
+    },
+    {
+      id: 'part:B', label: '파티션 오른쪽 면', color: '#ece9e5', width: 2.3,
+      boards: [],
+      slots: [
+        { id: 'partR1', align: 'top', x: 0.58, y: 1.1, width: 0.94, height: 0.94 },
+        { id: 'partR2', align: 'top', x: 1.72, y: 1.1, width: 0.94, height: 0.94 },
+      ],
+    },
+  ],
+  photo: [
+    {
+      id: 'left', label: '왼쪽 벽', color: '#747b4e', width: 4.45,
+      boards: [],
+      slots: [
+        { id: 'left1', align: 'center', x: 1.95, y: 1, width: 1.3, height: 1.3 },
+        { id: 'left2', align: 'center', x: 3.2, y: 0.56, width: 0.82, height: 0.82 },
+        { id: 'left3', align: 'center', x: 3.2, y: 1.44, width: 0.82, height: 0.82 },
+      ],
+    },
+    {
+      id: 'back', label: '뒷벽', color: '#ede6d9', width: 7.6,
+      boards: [{ color: '#2a2624', x: 6.52, y: 0.98, width: 0.62, height: 1.16 }],
+      slots: [
+        { id: 'wall1', align: 'center', x: 0.55, y: 0.383, width: 0.37, height: 0.37 },
+        { id: 'wall2', align: 'center', x: 1.007, y: 0.351, width: 0.28, height: 0.28 },
+        { id: 'wall3', align: 'center', x: 1.35, y: 0.427, width: 0.3, height: 0.3 },
+        { id: 'wall4', align: 'center', x: 1.819, y: 0.357, width: 0.35, height: 0.35 },
+        { id: 'wall5', align: 'center', x: 2.236, y: 0.369, width: 0.33, height: 0.33 },
+        { id: 'wall6', align: 'center', x: 2.619, y: 0.394, width: 0.31, height: 0.31 },
+        { id: 'wall7', align: 'center', x: 3.075, y: 0.388, width: 0.37, height: 0.37 },
+        { id: 'wall8', align: 'center', x: 3.488, y: 0.358, width: 0.37, height: 0.37 },
+        { id: 'wall9', align: 'center', x: 3.888, y: 0.411, width: 0.28, height: 0.28 },
+        { id: 'wall10', align: 'center', x: 4.368, y: 0.39, width: 0.3, height: 0.3 },
+        { id: 'wall11', align: 'center', x: 4.737, y: 0.373, width: 0.35, height: 0.35 },
+        { id: 'wall12', align: 'center', x: 0.575, y: 0.834, width: 0.33, height: 0.33 },
+        { id: 'wall13', align: 'center', x: 0.944, y: 0.809, width: 0.31, height: 0.31 },
+        { id: 'wall14', align: 'center', x: 1.39, y: 0.812, width: 0.37, height: 0.37 },
+        { id: 'wall15', align: 'center', x: 1.814, y: 0.794, width: 0.37, height: 0.37 },
+        { id: 'wall16', align: 'center', x: 2.18, y: 0.861, width: 0.28, height: 0.28 },
+        { id: 'wall17', align: 'center', x: 2.674, y: 0.763, width: 0.3, height: 0.3 },
+        { id: 'wall18', align: 'center', x: 3.073, y: 0.811, width: 0.35, height: 0.35 },
+        { id: 'wall19', align: 'center', x: 3.468, y: 0.818, width: 0.33, height: 0.33 },
+        { id: 'wall20', align: 'center', x: 3.943, y: 0.808, width: 0.31, height: 0.31 },
+        { id: 'wall21', align: 'center', x: 4.328, y: 0.789, width: 0.37, height: 0.37 },
+        { id: 'wall22', align: 'center', x: 4.748, y: 0.821, width: 0.37, height: 0.37 },
+        { id: 'wall23', align: 'center', x: 0.537, y: 1.222, width: 0.28, height: 0.28 },
+        { id: 'wall24', align: 'center', x: 0.948, y: 1.196, width: 0.3, height: 0.3 },
+        { id: 'wall25', align: 'center', x: 1.405, y: 1.261, width: 0.35, height: 0.35 },
+        { id: 'wall26', align: 'center', x: 1.791, y: 1.225, width: 0.33, height: 0.33 },
+        { id: 'wall27', align: 'center', x: 2.231, y: 1.213, width: 0.31, height: 0.31 },
+        { id: 'wall28', align: 'center', x: 2.654, y: 1.226, width: 0.37, height: 0.37 },
+        { id: 'wall29', align: 'center', x: 3.065, y: 1.25, width: 0.37, height: 0.37 },
+        { id: 'wall30', align: 'center', x: 3.52, y: 1.175, width: 0.28, height: 0.28 },
+        { id: 'wall31', align: 'center', x: 3.918, y: 1.247, width: 0.3, height: 0.3 },
+        { id: 'wall32', align: 'center', x: 4.317, y: 1.237, width: 0.35, height: 0.35 },
+        { id: 'wall33', align: 'center', x: 4.774, y: 1.232, width: 0.33, height: 0.33 },
+        { id: 'wall34', align: 'center', x: 0.518, y: 1.687, width: 0.31, height: 0.31 },
+        { id: 'wall35', align: 'center', x: 0.974, y: 1.657, width: 0.37, height: 0.37 },
+        { id: 'wall36', align: 'center', x: 1.389, y: 1.673, width: 0.37, height: 0.37 },
+        { id: 'wall37', align: 'center', x: 1.783, y: 1.638, width: 0.28, height: 0.28 },
+        { id: 'wall38', align: 'center', x: 2.269, y: 1.717, width: 0.3, height: 0.3 },
+        { id: 'wall39', align: 'center', x: 2.638, y: 1.648, width: 0.35, height: 0.35 },
+        { id: 'wall40', align: 'center', x: 3.071, y: 1.658, width: 0.33, height: 0.33 },
+        { id: 'wall41', align: 'center', x: 3.515, y: 1.683, width: 0.31, height: 0.31 },
+        { id: 'wall42', align: 'center', x: 3.905, y: 1.678, width: 0.37, height: 0.37 },
+        { id: 'wall43', align: 'center', x: 4.333, y: 1.648, width: 0.37, height: 0.37 },
+        { id: 'wall44', align: 'center', x: 4.759, y: 1.698, width: 0.28, height: 0.28 },
+        { id: 'film1', align: 'film', x: 6.52, y: 0.633, width: 0.41, height: 0.335 },
+        { id: 'film2', align: 'film', x: 6.52, y: 0.988, width: 0.41, height: 0.335 },
+        { id: 'film3', align: 'film', x: 6.52, y: 1.343, width: 0.41, height: 0.335 },
+      ],
+    },
+    {
+      id: 'right', label: '오른쪽 벽', color: '#ede6d9', width: 4.45,
+      boards: [],
+      slots: [
+        { id: 'right1', align: 'center', x: 1.75, y: 0.98, width: 1.25, height: 1.25 },
+      ],
+    },
+  ],
+};

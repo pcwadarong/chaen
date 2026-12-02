@@ -57,7 +57,10 @@ const Decor = ({ room }: { room: CommercialRoom }) => {
  */
 const Room = ({ onReady, ...props }: CommercialRoomCanvasProps) => {
   const { activeIndex, works } = props;
-  const aspects = useMemo(() => works.map(({ item }) => item.aspect), [works]);
+  const aspects = useMemo(
+    () => Object.fromEntries(works.map(({ item, slot }) => [slot.id, item.aspect])),
+    [works],
+  );
   const gl = useThree(state => state.gl);
   const scene = useThree(state => state.scene);
   const invalidate = useThree(state => state.invalidate);

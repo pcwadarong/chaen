@@ -23,9 +23,21 @@ export const getOpenHallIds = ({
   return GALLERY_HALL_IDS.filter(
     hallId =>
       state.halls[hallId].enabled &&
-      heldTickets.some(ticket => ticket.grants.some(grant => grant.hallId === hallId)),
+      ((hallId === 'photo' && state.halls.photo.isPublic) ||
+        heldTickets.some(ticket => ticket.grants.some(grant => grant.hallId === hallId))),
   );
 };
+
+/**
+ * 가진 코드 중 하나라도 작품을 허용하는지 정합니다.
+ */
+const isGranted = ({ heldTickets }: GalleryVisitor, hallId: GalleryHallId, id: string): boolean =>
+  heldTickets.some(ticket =>
+    ticket.grants.some(
+      grant =>
+        grant.hallId === hallId && (grant.artworkIds === null || grant.artworkIds.includes(id)),
+    ),
+  );
 
 /**
  * 방문자가 작품 하나를 볼 수 있는지 정합니다.
@@ -38,10 +50,19 @@ export const canViewArtwork = (
   if (!getOpenHallIds(visitor).includes(hallId)) return false;
   if (visitor.isAdmin) return true;
 
-  return visitor.heldTickets.some(ticket =>
-    ticket.grants.some(
-      grant =>
-        grant.hallId === hallId && (grant.artworkIds === null || grant.artworkIds.includes(id)),
-    ),
+  return isGranted(visitor, hallId, id);
+};
+
+/**
+ * 방문자가 공개 저장소의 사진 하나를 전시에서 볼 수 있는지 정합니다.
+ * 상시 개방이면 누구나, 아니면 코드가 허용한 사람만 봅니다.
+ */
+export const canViewPhoto = (visitor: GalleryVisitor, filePath: string): boolean => {
+  if (!getOpenHallIds(visitor).includes('photo')) return false;
+
+  return (
+    visitor.isAdmin ||
+    Boolean(visitor.state?.halls.photo.isPublic) ||
+    isGranted(visitor, 'photo', filePath)
   );
 };

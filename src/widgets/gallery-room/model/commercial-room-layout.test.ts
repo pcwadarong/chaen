@@ -1,5 +1,6 @@
 /* @vitest-environment node */
 
+import { HALL_SLOT_IDS, HALL_WALLS } from '@/entities/gallery/model/hall-walls';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import {
   clampPan,
@@ -27,6 +28,7 @@ const createItems = (count: number): GalleryRoomItem[] =>
     fullSrc: '',
     id: String(index),
     period: '',
+    slotId: COMMERCIAL_SLOTS[index]?.id ?? null,
     title: '',
     thumbSrc: '',
     wallSrc: '',
@@ -35,21 +37,51 @@ const createItems = (count: number): GalleryRoomItem[] =>
 const TAN = Math.tan((COMMERCIAL_CAMERA.fov * Math.PI) / 360);
 
 describe('hangWorks', () => {
-  it('작품이 자리보다 적으면, 앞자리부터 순서대로 걸고 나머지 자리는 비워야 한다', () => {
-    const works = hangWorks(createItems(3));
+  it('가운데 자리가 비어 있으면, 당겨 채우지 않고 정한 자리에 걸어야 한다', () => {
+    const [first, , third] = createItems(3);
+    const { slots, works } = hangWorks([first, third]);
 
-    expect(works.map(({ item }) => item.id)).toEqual(['0', '1', '2']);
-    expect(works.map(({ slot }) => slot.id)).toEqual(
-      COMMERCIAL_SLOTS.slice(0, 3).map(({ id }) => id),
+    expect(works.map(({ slot }) => slot.id)).toEqual(['back1', 'back3']);
+    expect(slots.slice(0, 3).map(({ id }) => id)).toEqual(['back1', 'back3', 'back2']);
+  });
+
+  it('자리의 번호와 작품의 번호가, 걸린 작품에서는 같아야 한다', () => {
+    const { items, slots, works } = hangWorks(createItems(5).reverse());
+
+    works.forEach(({ item, slot }, index) => {
+      expect(items[index]).toBe(item);
+      expect(slots[index]).toBe(slot);
+    });
+    expect(slots).toHaveLength(COMMERCIAL_SLOTS.length);
+  });
+
+  it('자리가 없는 작품이면, 벽에 걸지 않고 넘겨 보는 끝에 두어야 한다', () => {
+    const { items, works } = hangWorks(createItems(30));
+
+    expect(works).toHaveLength(21);
+    expect(items.map(({ id }) => id)).toEqual(Array.from({ length: 30 }, (_, i) => String(i)));
+  });
+
+  it('모르는 자리에 걸린 작품이면, 벽에 걸지 않아야 한다', () => {
+    const [item] = createItems(1);
+    const { items, works } = hangWorks([{ ...item, slotId: 'nowhere' }]);
+
+    expect(works).toEqual([]);
+    expect(items).toHaveLength(1);
+  });
+});
+
+describe('관리자의 전개도', () => {
+  it('3D 방의 자리를 바꾸면, 전개도의 순서와 크기도 같아야 한다', () => {
+    expect(HALL_SLOT_IDS.commission).toEqual(COMMERCIAL_SLOTS.map(({ id }) => id));
+
+    const slotById = new Map(
+      HALL_WALLS.commission.flatMap(({ slots }) => slots.map(slot => [slot.id, slot])),
     );
-  });
-
-  it('작품이 자리보다 많으면, 자리 수만큼만 걸어야 한다', () => {
-    expect(hangWorks(createItems(40))).toHaveLength(21);
-  });
-
-  it('자리가 여러 개면, 이름이 겹치지 않아야 한다', () => {
-    expect(new Set(COMMERCIAL_SLOTS.map(({ id }) => id)).size).toBe(21);
+    COMMERCIAL_SLOTS.forEach(({ id, position, size, style }) => {
+      expect(slotById.get(id)).toMatchObject({ align: style.align, height: size, width: size });
+      expect(slotById.get(id)?.y).toBeCloseTo(2.6 - position[1]);
+    });
   });
 });
 
@@ -202,15 +234,17 @@ describe('둘러보기', () => {
 
 describe('resolveNextIndex', () => {
   it('방에서 첫 작품의 이전을 고르면, 전체 시점으로 돌아가야 한다', () => {
-    expect(resolveNextIndex(0, -1, { isArtworkOpen: false, itemCount: 5 })).toBe(-1);
+    expect(resolveNextIndex(0, -1, { hungCount: 5, isArtworkOpen: false, itemCount: 5 })).toBe(-1);
   });
 
   it('감상 중에 첫 작품의 이전을 고르면, 그대로 있어야 한다', () => {
-    expect(resolveNextIndex(0, -1, { isArtworkOpen: true, itemCount: 5 })).toBe(0);
+    expect(resolveNextIndex(0, -1, { hungCount: 5, isArtworkOpen: true, itemCount: 5 })).toBe(0);
   });
 
   it('자리보다 작품이 많으면, 방에서는 마지막 자리에서 멈추고 감상 중에는 계속 넘어가야 한다', () => {
-    expect(resolveNextIndex(20, 1, { isArtworkOpen: false, itemCount: 30 })).toBe(20);
-    expect(resolveNextIndex(20, 1, { isArtworkOpen: true, itemCount: 30 })).toBe(21);
+    expect(resolveNextIndex(20, 1, { hungCount: 21, isArtworkOpen: false, itemCount: 30 })).toBe(
+      20,
+    );
+    expect(resolveNextIndex(20, 1, { hungCount: 21, isArtworkOpen: true, itemCount: 30 })).toBe(21);
   });
 });

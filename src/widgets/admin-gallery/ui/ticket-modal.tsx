@@ -5,18 +5,14 @@ import { css, cva } from 'styled-system/css';
 
 import { isTicketExpired } from '@/entities/gallery/lib/ticket-expiry';
 import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
-import {
-  buildGalleryImageUrl,
-  type GalleryState,
-  type GalleryTicketSettings,
-} from '@/entities/gallery/model/schema';
-import { WORK_HALL_LABELS } from '@/features/manage-gallery/model/works';
+import type { GalleryState, GalleryTicketSettings } from '@/entities/gallery/model/schema';
+import { type GalleryWork, WORK_HALL_LABELS } from '@/features/manage-gallery/model/works';
 import { Button } from '@/shared/ui/button/button';
 import { CheckIcon } from '@/shared/ui/icons/app-icons';
 import { Input } from '@/shared/ui/input/input';
 import { LockSwitch } from '@/shared/ui/lock-switch/lock-switch';
 import { Modal } from '@/shared/ui/modal/modal';
-import { listGrantedArtworks } from '@/widgets/admin-gallery/model/describe-ticket';
+import { listGrantedWorks } from '@/widgets/admin-gallery/model/describe-ticket';
 import { ExpiryField, type ExpiryValue } from '@/widgets/admin-gallery/ui/expiry-field';
 import { fieldClass, fieldLabelClass, hintClass } from '@/widgets/admin-gallery/ui/field-styles';
 import { WorkImage } from '@/widgets/admin-gallery/ui/work-image';
@@ -28,6 +24,7 @@ type TicketModalProps = {
   onClose: () => void;
   onSubmit: (settings: GalleryTicketSettings) => void;
   state: GalleryState;
+  works: readonly GalleryWork[];
 };
 
 /**
@@ -40,6 +37,7 @@ export const TicketModal = ({
   onClose,
   onSubmit,
   state,
+  works,
 }: TicketModalProps) => {
   const [label, setLabel] = useState(initialSettings.label);
   const [expiry, setExpiry] = useState<ExpiryValue>(() => ({
@@ -50,7 +48,7 @@ export const TicketModal = ({
     initialSettings.grants.filter(({ artworkIds }) => artworkIds?.length !== 0),
   );
   const labelRef = useRef<HTMLInputElement | null>(null);
-  const workCount = listGrantedArtworks(grants, state.artworks).length;
+  const workCount = listGrantedWorks(grants, works).length;
   const isDirty =
     label !== initialSettings.label ||
     expiry.expiresOn !== initialSettings.expiresOn ||
@@ -130,7 +128,7 @@ export const TicketModal = ({
           </div>
           <div className={hallsClass}>
             {GALLERY_HALL_IDS.map(hallId => {
-              const artworks = state.artworks.filter(artwork => artwork.hallId === hallId);
+              const artworks = works.filter(work => work.hallId === hallId);
               const artworkIds = grants.find(grant => grant.hallId === hallId)?.artworkIds;
               const openIds = new Set(
                 artworkIds === null ? artworks.map(({ id }) => id) : (artworkIds ?? []),
@@ -149,6 +147,9 @@ export const TicketModal = ({
                             ? `${openIds.size}점`
                             : '',
                         isClosed && artworkIds !== undefined ? '관이 닫혀 있어요' : '',
+                        hallId === 'photo' && !isClosed && state.halls.photo.isPublic
+                          ? '잠근 사진만 골라도 돼요'
+                          : '',
                       ]
                         .filter(Boolean)
                         .join(', ')}
@@ -165,7 +166,7 @@ export const TicketModal = ({
                     <p className={hintClass}>걸린 작품이 없어요</p>
                   ) : (
                     <ul className={thumbsClass}>
-                      {artworks.map(({ id, title }, index) => (
+                      {artworks.map(({ id, thumbSrc, title }, index) => (
                         <li key={id}>
                           <button
                             aria-label={title || `${WORK_HALL_LABELS[hallId]} ${index + 1}`}
@@ -187,7 +188,7 @@ export const TicketModal = ({
                               alt=""
                               className={thumbImageClass}
                               loading="lazy"
-                              src={buildGalleryImageUrl(id, 'wall')}
+                              src={thumbSrc}
                             />
                             {openIds.has(id) ? (
                               <span aria-hidden className={markClass}>

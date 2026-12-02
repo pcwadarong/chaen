@@ -202,6 +202,7 @@ const doorClass = css({
   _hover: { translate: '[0 -0.25rem]', boxShadow: 'floating' },
   _focusVisible: { outline: '[3px solid var(--colors-primary)]', outlineOffset: '[3px]' },
   _motionReduce: { transition: '[none]', _hover: { translate: '[none]' } },
+  '&[data-hall="photo"]': { background: '[#cfd3b4]' },
   '&[data-hall="portfolio"]': { background: '[#cfdae4]' },
   '&[data-hall="illustration"]': { background: '[#f3e6cb]' },
   '&[data-hall="commission"]': { background: '[#54406b]', color: 'white' },

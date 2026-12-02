@@ -6,6 +6,7 @@ import React from 'react';
 
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { koMessages } from '@/i18n/testing/ko-messages';
+import { COMMERCIAL_SLOTS } from '@/widgets/gallery-room/model/commercial-room-layout';
 import { CommercialRoom } from '@/widgets/gallery-room/ui/commercial/commercial-room';
 import type { CommercialRoomRigProps } from '@/widgets/gallery-room/ui/commercial/commercial-room-rig';
 
@@ -52,6 +53,7 @@ const createItems = (count: number): GalleryRoomItem[] =>
     fullSrc: `/full/${index}`,
     id: String(index),
     period: '',
+    slotId: COMMERCIAL_SLOTS[index]?.id ?? null,
     title: `작품 제목 ${index + 1}`,
     thumbSrc: `/thumb/${index}`,
     wallSrc: `/wall/${index}`,

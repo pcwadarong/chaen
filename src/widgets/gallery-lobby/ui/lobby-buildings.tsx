@@ -11,6 +11,7 @@ import {
   createSignDraw,
   drawBookWindow,
   drawOfficeWindow,
+  drawPhotoWindow,
   drawStudioWindow,
 } from '@/widgets/gallery-lobby/model/lobby-textures';
 
@@ -298,9 +299,39 @@ const OfficeShop = ({ index, isInstant, name }: ShopProps) => (
   </>
 );
 
+/**
+ * 사진관의 바깥 모습입니다.
+ */
+const PhotoShop = ({ index, isInstant, name }: ShopProps) => (
+  <>
+    <Box args={[4.4, 3.6, 3]} color="#ede6d9" position={[0, 1.8, -1.5]} />
+    <Box args={[4.46, 0.72, 3.06]} color="#747b4e" position={[0, 0.36, -1.5]} />
+    <Box args={[4.6, 0.2, 3.2]} color="#5f6640" position={[0, 3.68, -1.5]} />
+    <Box args={[4.46, 0.1, 0.1]} color="#b74335" position={[0, 3.3, 0.02]} />
+    <Box args={[2.5, 1.56, 0.1]} color="#c08a55" position={[-0.75, 1.56, 0.03]} />
+    <LitWindow
+      delay={0.25 + index * 0.4}
+      draw={drawPhotoWindow}
+      isInstant={isInstant}
+      position={[-0.75, 1.56, 0.09]}
+      size={[2.34, 1.4]}
+    />
+    <Awning colors={['#747b4e', '#f3eee0']} position={[-0.75, 2.5, 0.1]} width={2.7} />
+    <Door color="#c08a55" x={1.4} />
+    <Sign
+      background="#5f6640"
+      color="#f6efdd"
+      position={[0, 2.98, 0.14]}
+      size={[2.6, 0.44]}
+      text={name}
+    />
+  </>
+);
+
 const SHOPS: Record<GalleryHallId, React.ComponentType<ShopProps>> = {
   commission: CommercialShop,
   illustration: WhimsicalShop,
+  photo: PhotoShop,
   portfolio: OfficeShop,
 };
 

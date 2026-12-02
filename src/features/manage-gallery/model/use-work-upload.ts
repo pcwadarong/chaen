@@ -2,7 +2,6 @@
 
 import { useRef, useState } from 'react';
 
-import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import {
   GALLERY_BUCKET,
   GALLERY_UPLOAD_LIMIT,
@@ -25,8 +24,16 @@ import type { AdminGallery } from '@/features/manage-gallery/model/use-admin-gal
 import type { WorkHallId } from '@/features/manage-gallery/model/works';
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client';
 
-export type QueuedUpload = UploadJob & {
+/** 올릴 곳입니다. 사진은 공개 저장소에, 나머지와 코드로만 볼 사진은 비공개 저장소에 올립니다. */
+export type UploadPlace = {
   hallId: WorkHallId;
+  isPublicFile: boolean;
+  /** 올린 순서대로 걸 자리입니다. 모자라면 나머지는 벽에 걸지 않습니다. */
+  slotIds?: readonly string[];
+};
+
+export type QueuedUpload = UploadJob & {
+  place: UploadPlace;
   previewUrl: string | null;
   status: UploadStatus;
 };
@@ -37,10 +44,17 @@ type PreparedFiles = Awaited<ReturnType<typeof prepareArtworkFiles>>;
  * 그림과 사진의 업로드 대기열을 관리합니다.
  */
 export const useWorkUpload = ({
+  place,
   refreshPhotos,
   run,
   setNotice,
-}: Pick<AdminGallery, 'refreshPhotos' | 'run' | 'setNotice'>) => {
+}: Pick<AdminGallery, 'refreshPhotos' | 'run' | 'setNotice'> & {
+  place: (
+    hallId: WorkHallId,
+    works: readonly { id: string }[],
+    slotIds: readonly string[],
+  ) => Promise<unknown>;
+}) => {
   const [queue, setQueue] = useState<QueuedUpload[]>([]);
   const keyCountRef = useRef(0);
 
@@ -64,12 +78,11 @@ export const useWorkUpload = ({
     );
 
   /**
-   * 관에 따라 다른 저장소와 저장 방법을 고릅니다. 사진은 공개 저장소에 한 크기만 올립니다.
+   * 올릴 곳에 따라 다른 저장소와 저장 방법을 고릅니다. 공개 사진은 한 크기만 올립니다.
    */
-  const createTransport = (hallId: WorkHallId) => {
+  const createTransport = ({ hallId, isPublicFile, slotIds = [] }: UploadPlace) => {
     const client = createBrowserSupabaseClient();
-    const isPhoto = hallId === 'photo';
-    const storage = client.storage.from(isPhoto ? PHOTO_STORAGE_BUCKET : GALLERY_BUCKET);
+    const storage = client.storage.from(isPublicFile ? PHOTO_STORAGE_BUCKET : GALLERY_BUCKET);
     const send = async ({ path, token }: GalleryUploadTarget['full'], blob: Blob) => {
       const { error } = await storage.uploadToSignedUrl(path, token, blob, {
         contentType: 'image/jpeg',
@@ -78,29 +91,34 @@ export const useWorkUpload = ({
     };
 
     return {
-      addArtworks: (items: UploadedArtwork[]) =>
-        isPhoto
+      addArtworks: async (items: UploadedArtwork[]) => {
+        const isAdded = await (isPublicFile
           ? refreshPhotos()
-          : run(`upload:${hallId}`, () =>
-              addArtworks({ hallId: hallId satisfies GalleryHallId, items }),
-            ),
+          : run(`upload:${hallId}`, () => addArtworks({ hallId, items })));
+        // 걸지 못해도 올린 것은 벽에 걸지 않은 쪽에 남으므로, 올리기는 성공으로 봅니다.
+        if (isAdded && slotIds.length > 0) await place(hallId, items, slotIds);
+
+        return isAdded;
+      },
       requestTargets: async (count: number) => {
-        const result = await (isPhoto ? requestPhotoUploads(count) : requestArtworkUploads(count));
+        const result = await (isPublicFile
+          ? requestPhotoUploads(count)
+          : requestArtworkUploads(count));
         if (!result.data) throw new Error(result.errorMessage ?? '업로드를 시작하지 못했어요');
 
         return result.data;
       },
       upload: async (target: GalleryUploadTarget, files: PreparedFiles) => {
-        if (!isPhoto) await send(target.wall, files.wall);
+        if (!isPublicFile) await send(target.wall, files.wall);
         await send(target.full, files.full);
       },
     };
   };
 
   /**
-   * 같은 관의 항목을 올리고, 끝난 항목을 대기열에서 뺍니다.
+   * 같은 곳의 항목을 올리고, 끝난 항목을 대기열에서 뺍니다.
    */
-  const start = async (items: QueuedUpload[], hallId: WorkHallId) => {
+  const start = async (items: QueuedUpload[], destination: UploadPlace) => {
     const keyByFile = new Map(items.map(({ file, key }) => [file, key]));
     const statusByKey = new Map<string, UploadStatus>();
     const onStatus = (key: string, status: UploadStatus) => {
@@ -112,7 +130,7 @@ export const useWorkUpload = ({
 
     try {
       await runUploadBatch(items, {
-        ...createTransport(hallId),
+        ...createTransport(destination),
         onStatus,
         onUploaded: (key, uploaded) => patch(key, { uploaded }),
         prepare: async file => {
@@ -140,7 +158,7 @@ export const useWorkUpload = ({
   /**
    * 고른 파일을 대기열에 넣고 올리기 시작합니다.
    */
-  const add = (files: File[], hallId: WorkHallId) => {
+  const add = (files: File[], destination: UploadPlace) => {
     const images = files.filter(({ type }) => type.startsWith('image/'));
 
     if (images.length === 0) return setNotice('올릴 수 있는 이미지가 없어요', 'error');
@@ -151,15 +169,15 @@ export const useWorkUpload = ({
     const items = images.map(
       (file): QueuedUpload => ({
         file,
-        hallId,
         key: `upload-${++keyCountRef.current}`,
+        place: destination,
         previewUrl: null,
         status: 'waiting',
         uploaded: null,
       }),
     );
     setQueue(previous => [...previous, ...items]);
-    void start(items, hallId);
+    void start(items, destination);
   };
 
   return {
@@ -168,12 +186,22 @@ export const useWorkUpload = ({
     queue,
     retryFailed: () => {
       const failed = queue.filter(({ status }) => status === 'failed');
-      const hallIds = new Set(failed.map(({ hallId }) => hallId));
+      // 걸려던 자리에는 그사이 다른 작품이 걸렸을 수 있어, 다시 올린 것은 벽에 걸지 않습니다.
+      const places = new Map(
+        failed.map(({ place: { hallId, isPublicFile } }) => [
+          `${hallId}:${isPublicFile}`,
+          { hallId, isPublicFile },
+        ]),
+      );
 
-      hallIds.forEach(hallId => {
+      places.forEach(destination => {
         void start(
-          failed.filter(item => item.hallId === hallId),
-          hallId,
+          failed.filter(
+            item =>
+              item.place.hallId === destination.hallId &&
+              item.place.isPublicFile === destination.isPublicFile,
+          ),
+          destination,
         );
       });
     },

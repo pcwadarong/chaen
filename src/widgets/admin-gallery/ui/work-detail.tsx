@@ -30,6 +30,7 @@ type WorkDetailProps = {
   onDelete: () => void;
   onEdit: (text: GalleryArtworkText) => void;
   onHomeChange: (onHome: boolean) => void;
+  onLockChange: (isLocked: boolean) => void;
   onMove: (hallId: GalleryHallId) => void;
   onNavigate: ((offset: -1 | 1) => void) | null;
   onRetry: () => void;
@@ -52,6 +53,18 @@ const isInMenu = (target: EventTarget | null) =>
   target instanceof HTMLElement && target.closest('[role="dialog"]') !== null;
 
 /**
+ * 사진 하나를 누가 볼 수 있는지 한 줄로 설명합니다.
+ */
+const describePhotoAccess = ({ isPublicFile }: GalleryWork, { halls }: GalleryState): string => {
+  if (!isPublicFile) return '비공개 저장소에 있어서 코드가 있어야 볼 수 있어요';
+  if (!halls.photo.enabled) return '사진관은 닫혀 있지만, 주소를 아는 사람은 볼 수 있어요';
+
+  return halls.photo.isPublic
+    ? '사진관에서 누구나 볼 수 있어요'
+    : '사진관에는 코드가 있어야 들어오지만, 주소를 아는 사람은 볼 수 있어요';
+};
+
+/**
  * 작품 한 점을 크게 보면서 설명과 공개 범위를 고치는 화면입니다.
  * 입력 중인 글은 저장된 값으로 되돌아가지 않도록 이 화면이 따로 들고 있습니다.
  */
@@ -65,6 +78,7 @@ export const WorkDetail = ({
   onDelete,
   onEdit,
   onHomeChange,
+  onLockChange,
   onMove,
   onNavigate,
   onRetry,
@@ -157,7 +171,7 @@ export const WorkDetail = ({
             </IconButton>
           </span>
         </div>
-        {hallId === 'photo' ? (
+        {work.isPublicFile ? (
           <div className={fieldClass}>
             <span className={fieldLabelClass}>메인 화면</span>
             <Segmented
@@ -170,6 +184,30 @@ export const WorkDetail = ({
               ]}
               value={work.onHome ? 'on' : 'off'}
             />
+          </div>
+        ) : null}
+        {hallId === 'photo' ? (
+          <div className={fieldClass}>
+            <span className={fieldLabelClass}>볼 수 있는 사람</span>
+            <Segmented
+              isFull
+              label="볼 수 있는 사람"
+              onChange={value => {
+                const isLocked = value === 'code';
+                if (isLocked === work.isPublicFile && !pendingKeys.includes('photo-lock'))
+                  onLockChange(isLocked);
+              }}
+              options={[
+                { label: '누구나', value: 'everyone' },
+                { label: '코드로만', value: 'code' },
+              ]}
+              value={work.isPublicFile ? 'everyone' : 'code'}
+            />
+            <p className={hintClass}>
+              {pendingKeys.includes('photo-lock')
+                ? '사진을 옮기는 중이에요'
+                : describePhotoAccess(work, state)}
+            </p>
           </div>
         ) : (
           <div className={fieldClass}>
@@ -195,7 +233,7 @@ export const WorkDetail = ({
             value={text.period}
           />
         </label>
-        {hallId === 'photo' ? null : (
+        {work.isPublicFile && state.halls.photo.isPublic ? null : (
           <div className={fieldClass}>
             <span className={fieldLabelClass}>열리는 코드</span>
             {state.halls[hallId].enabled ? null : (

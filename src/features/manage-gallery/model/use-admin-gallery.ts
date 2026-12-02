@@ -38,6 +38,8 @@ export const useAdminGallery = (
   const [pendingKeys, setPendingKeys] = useState<readonly string[]>([]);
   const [notice, setNoticeState] = useState<GalleryNotice | null>(null);
   const stateRef = useRef(initialState);
+  /** 방금 올린 사진까지 담긴 목록입니다. 화면이 다시 그려지기 전에 이어서 저장할 때 씁니다. */
+  const photoFilesRef = useRef(initialPhotos ?? []);
   const queueRef = useRef<Promise<unknown>>(Promise.resolve());
   const noticeCountRef = useRef(0);
 
@@ -97,14 +99,18 @@ export const useAdminGallery = (
     const result = await loadPhotos().catch(() => null);
     if (!result?.data) return false;
 
+    photoFilesRef.current = result.data;
     setPhotoFiles(result.data);
     setArePhotosLoaded(true);
 
     return true;
   }, []);
 
+  const getPhotoFiles = useCallback(() => photoFilesRef.current, []);
+
   return {
     arePhotosLoaded,
+    getPhotoFiles,
     notice,
     pendingKeys,
     photoFiles,

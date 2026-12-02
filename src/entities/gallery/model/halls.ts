@@ -1,5 +1,5 @@
 /** 갤러리 관 식별자 목록입니다. 코드와 작품에 저장되므로 값을 바꾸면 안 됩니다. */
-export const GALLERY_HALL_IDS = ['illustration', 'commission', 'portfolio'] as const;
+export const GALLERY_HALL_IDS = ['photo', 'illustration', 'commission', 'portfolio'] as const;
 
 export type GalleryHallId = (typeof GALLERY_HALL_IDS)[number];
 
@@ -9,6 +9,7 @@ export type GalleryHallId = (typeof GALLERY_HALL_IDS)[number];
 const GALLERY_HALL_SLUGS: Record<GalleryHallId, string> = {
   commission: 'commercial',
   illustration: 'whimsical',
+  photo: 'photography',
   portfolio: 'portfolio',
 };
 
