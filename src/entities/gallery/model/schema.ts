@@ -93,6 +93,7 @@ export const galleryStateSchema = z.object({
   placements: z
     .object({
       commission: galleryPlacementSchema.optional(),
+      illustration: galleryPlacementSchema.optional(),
       photo: galleryPlacementSchema.optional(),
     })
     .default({}),

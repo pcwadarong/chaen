@@ -22,7 +22,7 @@ export type HallWall = {
 };
 
 /** 자리가 정해진 관입니다. 나머지 관은 작품을 순서대로 겁니다. */
-export type PlacedHallId = Extract<GalleryHallId, 'commission' | 'photo'>;
+export type PlacedHallId = Extract<GalleryHallId, 'commission' | 'illustration' | 'photo'>;
 
 /** 바닥에서 이 높이까지만 펼칩니다. 그 위에는 작품이 없습니다. */
 export const HALL_WALL_HEIGHT = 2.6;
@@ -34,6 +34,9 @@ export const HALL_SLOT_IDS: Record<PlacedHallId, readonly string[]> = {
     'back1', 'back2', 'back3', 'back4', 'right1', 'right2', 'right3', 'left1', 'left2', 'partL1',
     'partL2', 'partR1', 'partR2', 'grid1', 'grid2', 'grid3', 'grid4', 'grid5', 'grid6', 'grid7',
     'grid8',
+  ],
+  illustration: [
+    'back1', 'back2', 'back3', 'back4', 'right1', 'right2', 'right3', 'right4', 'sub1', 'sub2',
   ],
   photo: [
     'left1', 'left2', 'left3', 'right1', 'film1', 'film2', 'film3', 'wall1', 'wall2', 'wall3',
@@ -98,6 +101,43 @@ export const HALL_WALLS: Record<PlacedHallId, readonly HallWall[]> = {
       slots: [
         { id: 'partR1', align: 'top', x: 0.58, y: 1.1, width: 0.94, height: 0.94 },
         { id: 'partR2', align: 'top', x: 1.72, y: 1.1, width: 0.94, height: 0.94 },
+      ],
+    },
+  ],
+  illustration: [
+    {
+      id: 'back', label: '뒷벽', color: '#f6e3d0', width: 7.8,
+      boards: [
+        { color: '#728c69', x: 3.9, y: 2.19, width: 7.8, height: 0.82 },
+        { color: '#3b3a36', x: 6.05, y: 1.525, width: 1.5, height: 2.15 },
+      ],
+      slots: [
+        { id: 'back1', align: 'center', x: 1.4, y: 0.65, width: 0.72, height: 0.72 },
+        { id: 'back2', align: 'center', x: 1.4, y: 1.38, width: 0.6, height: 0.6 },
+        { id: 'back3', align: 'center', x: 2.7, y: 1.05, width: 1.35, height: 1.35 },
+        { id: 'back4', align: 'center', x: 4.1, y: 1.05, width: 0.98, height: 0.98 },
+      ],
+    },
+    {
+      id: 'right', label: '오른쪽 벽', color: '#f6e3d0', width: 4.6,
+      boards: [
+        { color: '#728c69', x: 2.3, y: 2.19, width: 4.6, height: 0.82 },
+      ],
+      slots: [
+        { id: 'right1', align: 'center', x: 0.85, y: 1.05, width: 1, height: 1 },
+        { id: 'right2', align: 'center', x: 2.15, y: 1, width: 1.25, height: 1.25 },
+        { id: 'right3', align: 'center', x: 3.35, y: 0.62, width: 0.6, height: 0.6 },
+        { id: 'right4', align: 'center', x: 3.35, y: 1.34, width: 0.6, height: 0.6 },
+      ],
+    },
+    {
+      id: 'sub', label: '안쪽 방 뒷벽', color: '#f6e3d0', width: 3.3,
+      boards: [
+        { color: '#728c69', x: 1.65, y: 2.19, width: 3.3, height: 0.82 },
+      ],
+      slots: [
+        { id: 'sub1', align: 'center', x: 1.72, y: 1.32, width: 0.62, height: 0.62 },
+        { id: 'sub2', align: 'center', x: 2.41, y: 1.32, width: 0.62, height: 0.62 },
       ],
     },
   ],

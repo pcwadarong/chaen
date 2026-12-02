@@ -1,15 +1,10 @@
 /* @vitest-environment node */
 
-import { HALL_SLOT_IDS, HALL_WALLS } from '@/entities/gallery/model/hall-walls';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import {
   clampPan,
   clampYaw,
   clampZoom,
-  COMMERCIAL_BOUNDS,
-  COMMERCIAL_CAMERA,
-  COMMERCIAL_FIGURE,
-  COMMERCIAL_SLOTS,
   hangWorks,
   moveOnFloor,
   resistYaw,
@@ -19,7 +14,16 @@ import {
   resolveFrame,
   resolveNextIndex,
   resolveOverviewDistance,
-} from '@/widgets/gallery-room/model/commercial-room-layout';
+} from '@/widgets/gallery-room/model/room-layout';
+import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
+
+const {
+  bounds: COMMERCIAL_BOUNDS,
+  camera: COMMERCIAL_CAMERA,
+  figure: COMMERCIAL_FIGURE,
+  panLimit: COMMERCIAL_PAN_LIMIT,
+  slots: COMMERCIAL_SLOTS,
+} = COMMERCIAL_ROOM_SPEC;
 
 const createItems = (count: number): GalleryRoomItem[] =>
   Array.from({ length: count }, (_, index) => ({
@@ -36,17 +40,22 @@ const createItems = (count: number): GalleryRoomItem[] =>
 
 const TAN = Math.tan((COMMERCIAL_CAMERA.fov * Math.PI) / 360);
 
+/**
+ * 커머셜 관의 자리에 작품을 겁니다.
+ */
+const hang = (items: GalleryRoomItem[]) => hangWorks(COMMERCIAL_SLOTS, items);
+
 describe('hangWorks', () => {
   it('가운데 자리가 비어 있으면, 당겨 채우지 않고 정한 자리에 걸어야 한다', () => {
     const [first, , third] = createItems(3);
-    const { slots, works } = hangWorks([first, third]);
+    const { slots, works } = hang([first, third]);
 
     expect(works.map(({ slot }) => slot.id)).toEqual(['back1', 'back3']);
     expect(slots.slice(0, 3).map(({ id }) => id)).toEqual(['back1', 'back3', 'back2']);
   });
 
   it('자리의 번호와 작품의 번호가, 걸린 작품에서는 같아야 한다', () => {
-    const { items, slots, works } = hangWorks(createItems(5).reverse());
+    const { items, slots, works } = hang(createItems(5).reverse());
 
     works.forEach(({ item, slot }, index) => {
       expect(items[index]).toBe(item);
@@ -56,7 +65,7 @@ describe('hangWorks', () => {
   });
 
   it('자리가 없는 작품이면, 벽에 걸지 않고 넘겨 보는 끝에 두어야 한다', () => {
-    const { items, works } = hangWorks(createItems(30));
+    const { items, works } = hang(createItems(30));
 
     expect(works).toHaveLength(21);
     expect(items.map(({ id }) => id)).toEqual(Array.from({ length: 30 }, (_, i) => String(i)));
@@ -64,24 +73,10 @@ describe('hangWorks', () => {
 
   it('모르는 자리에 걸린 작품이면, 벽에 걸지 않아야 한다', () => {
     const [item] = createItems(1);
-    const { items, works } = hangWorks([{ ...item, slotId: 'nowhere' }]);
+    const { items, works } = hang([{ ...item, slotId: 'nowhere' }]);
 
     expect(works).toEqual([]);
     expect(items).toHaveLength(1);
-  });
-});
-
-describe('관리자의 전개도', () => {
-  it('3D 방의 자리를 바꾸면, 전개도의 순서와 크기도 같아야 한다', () => {
-    expect(HALL_SLOT_IDS.commission).toEqual(COMMERCIAL_SLOTS.map(({ id }) => id));
-
-    const slotById = new Map(
-      HALL_WALLS.commission.flatMap(({ slots }) => slots.map(slot => [slot.id, slot])),
-    );
-    COMMERCIAL_SLOTS.forEach(({ id, position, size, style }) => {
-      expect(slotById.get(id)).toMatchObject({ align: style.align, height: size, width: size });
-      expect(slotById.get(id)?.y).toBeCloseTo(2.6 - position[1]);
-    });
   });
 });
 
@@ -155,7 +150,7 @@ describe('카메라', () => {
   it.each([0.51, 1, 1.81])('화면 비율이 %s이면, 정면 시점에 액자 전체가 들어와야 한다', aspect => {
     COMMERCIAL_SLOTS.forEach(slot => {
       const frame = resolveFrame(slot, 1.4);
-      const distance = resolveFocusDistance(frame, aspect);
+      const distance = resolveFocusDistance(COMMERCIAL_CAMERA, frame, aspect);
 
       expect(distance * TAN).toBeGreaterThan(frame.height / 2);
       expect(distance * TAN * aspect).toBeGreaterThan(frame.width / 2);
@@ -169,7 +164,7 @@ describe('카메라', () => {
       const right = COMMERCIAL_SLOTS.filter(({ id }) => id.startsWith('right'));
 
       right.forEach(slot => {
-        const distance = resolveFocusDistance(resolveFrame(slot, 1), aspect);
+        const distance = resolveFocusDistance(COMMERCIAL_CAMERA, resolveFrame(slot, 1), aspect);
         const partitionDistance = distance - (COMMERCIAL_BOUNDS.right - 1.69);
 
         if (partitionDistance > 0)
@@ -181,7 +176,7 @@ describe('카메라', () => {
   it.each([0.45, 1, 1.81])(
     '화면 비율이 %s이면, 피규어의 머리끝과 발끝이 다 들어와야 한다',
     aspect => {
-      const distance = resolveFigureDistance(aspect);
+      const distance = resolveFigureDistance(COMMERCIAL_CAMERA, COMMERCIAL_FIGURE, aspect);
 
       expect(distance * TAN).toBeGreaterThan(COMMERCIAL_FIGURE.height / 2);
       expect(distance * TAN * aspect).toBeGreaterThan(COMMERCIAL_FIGURE.width / 2);
@@ -189,43 +184,45 @@ describe('카메라', () => {
   );
 
   it('화면이 세로로 길면, 방의 폭 대신 높이에 맞춰 다가가야 한다', () => {
-    expect(resolveOverviewDistance(0.51, 1) * TAN).toBeCloseTo(2.95);
-    expect(resolveOverviewDistance(1.81, 1) * TAN * 1.81).toBeCloseTo(3.875);
+    expect(resolveOverviewDistance(COMMERCIAL_ROOM_SPEC, 0.51, 1) * TAN).toBeCloseTo(2.95);
+    expect(resolveOverviewDistance(COMMERCIAL_ROOM_SPEC, 1.81, 1) * TAN * 1.81).toBeCloseTo(3.875);
   });
 
   it('두 배로 확대하면, 거리가 절반이 되어야 한다', () => {
-    expect(resolveOverviewDistance(1, 2)).toBeCloseTo(resolveOverviewDistance(1, 1) / 2);
+    expect(resolveOverviewDistance(COMMERCIAL_ROOM_SPEC, 1, 2)).toBeCloseTo(
+      resolveOverviewDistance(COMMERCIAL_ROOM_SPEC, 1, 1) / 2,
+    );
   });
 
   it('범위를 벗어나 옮기거나 확대하면, 한계에서 멈춰야 한다', () => {
-    expect(clampPan(9, -9)).toEqual({ x: 2.3, z: -1.3 });
-    expect(clampZoom(100)).toBe(2.6);
-    expect(clampZoom(0)).toBe(0.72);
+    expect(clampPan(COMMERCIAL_PAN_LIMIT, 9, -9)).toEqual({ x: 2.3, z: -1.3 });
+    expect(clampZoom(COMMERCIAL_CAMERA, 100)).toBe(2.6);
+    expect(clampZoom(COMMERCIAL_CAMERA, 0)).toBe(0.72);
   });
 });
 
 describe('둘러보기', () => {
+  const { maxYaw } = COMMERCIAL_CAMERA;
+
   it('한계 안에서 돌리면, 손가락이 움직인 만큼 그대로 따라가야 한다', () => {
-    expect(resistYaw(0.3)).toBeCloseTo(0.3);
-    expect(resistYaw(-0.3)).toBeCloseTo(-0.3);
+    expect(resistYaw(0.3, maxYaw)).toBeCloseTo(0.3);
+    expect(resistYaw(-0.3, maxYaw)).toBeCloseTo(-0.3);
   });
 
   it('한계를 넘겨 돌리면, 조금만 더 따라가고 손을 떼면 한계로 돌아와야 한다', () => {
-    const { maxYaw } = COMMERCIAL_CAMERA;
-
-    expect(resistYaw(3)).toBeGreaterThan(maxYaw);
-    expect(resistYaw(3)).toBeLessThan(maxYaw + 0.09);
-    expect(clampYaw(3)).toBe(maxYaw);
-    expect(clampYaw(-3)).toBe(-maxYaw);
+    expect(resistYaw(3, maxYaw)).toBeGreaterThan(maxYaw);
+    expect(resistYaw(3, maxYaw)).toBeLessThan(maxYaw + 0.09);
+    expect(clampYaw(3, maxYaw)).toBe(maxYaw);
+    expect(clampYaw(-3, maxYaw)).toBe(-maxYaw);
   });
 
-  it('한계를 따로 주면, 방의 한계 대신 그 한계까지 돌아야 한다', () => {
+  it('피규어처럼 한계가 다른 것을 돌리면, 방의 한계 대신 그 한계까지 돌아야 한다', () => {
     expect(clampYaw(3, 1.2)).toBe(1.2);
     expect(resistYaw(1, 1.2)).toBeCloseTo(1);
   });
 
   it('돌린 채로 앞으로 가면, 방의 앞뒤가 아니라 보고 있는 쪽으로 가야 한다', () => {
-    const { x, z } = moveOnFloor({ x: 0, z: 0 }, 0, -1, Math.PI / 6);
+    const { x, z } = moveOnFloor(COMMERCIAL_PAN_LIMIT, { x: 0, z: 0 }, 0, -1, Math.PI / 6);
 
     expect(x).toBeCloseTo(-0.5);
     expect(z).toBeCloseTo(-Math.cos(Math.PI / 6));

@@ -4,12 +4,12 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { CanvasTexture, SRGBColorSpace } from 'three';
 
+import type { BakedRoom } from '@/widgets/gallery-room/model/create-baked-room';
 import {
-  type CommercialFrame,
-  type CommercialWork,
   resolveFrame,
-} from '@/widgets/gallery-room/model/commercial-room-layout';
-import type { CommercialRoom } from '@/widgets/gallery-room/model/create-commercial-room';
+  type RoomFrame,
+  type RoomWork,
+} from '@/widgets/gallery-room/model/room-layout';
 
 /** 멀리서 볼 때의 긴 변입니다. 모두 걸어도 휴대폰이 감당할 수 있는 크기입니다. */
 const WALL_EDGE = 512;
@@ -33,11 +33,7 @@ const fetchImage = async (src: string, signal: AbortSignal) => {
 /**
  * 액자 안의 종이에 작품을 자르지 않고 올린 텍스처를 만듭니다.
  */
-const createArtworkTexture = async (
-  blob: Blob,
-  { art, opening }: CommercialFrame,
-  edge: number,
-) => {
+const createArtworkTexture = async (blob: Blob, { art, opening }: RoomFrame, edge: number) => {
   const image = await createImageBitmap(blob);
   const pixelsPerMeter = edge / Math.max(opening.height, opening.width);
   const canvas = document.createElement('canvas');
@@ -69,24 +65,19 @@ const createArtworkTexture = async (
   return texture;
 };
 
-type UseCommercialArtworksParams = {
+type UseRoomArtworksParams = {
   focusedIndex: number;
   /** 걸 그림을 모두 걸었을 때 부릅니다. */
   onHung: () => void;
-  room: CommercialRoom;
-  works: CommercialWork[];
+  room: BakedRoom;
+  works: RoomWork[];
 };
 
 /**
  * 작은 이미지를 앞자리부터 걸고, 가까이 보는 작품만 선명한 것을 받아 바꿉니다.
  * 선명한 파일은 압축된 채로 들고 있어, 다시 볼 때 서버에 또 요청하지 않습니다.
  */
-export const useCommercialArtworks = ({
-  focusedIndex,
-  onHung,
-  room,
-  works,
-}: UseCommercialArtworksParams) => {
+export const useRoomArtworks = ({ focusedIndex, onHung, room, works }: UseRoomArtworksParams) => {
   const gl = useThree(state => state.gl);
   const invalidate = useThree(state => state.invalidate);
   const onHungRef = useRef(onHung);

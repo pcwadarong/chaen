@@ -80,93 +80,6 @@ export const createPlasterDraw =
     context.globalAlpha = 1;
   };
 
-/**
- * 세로 널판을 이어 붙인 벽 아랫부분입니다.
- */
-export const createWainscotDraw =
-  (base: string, line: string): DrawTexture =>
-  (context, width, height) => {
-    context.fillStyle = base;
-    context.fillRect(0, 0, width, height);
-    context.fillStyle = line;
-    context.globalAlpha = 0.5;
-    context.fillRect(0, 0, 3, height);
-    context.globalAlpha = 0.18;
-    context.fillRect(3, 0, 6, height);
-    context.globalAlpha = 1;
-  };
-
-/** 창밖의 낮 풍경입니다. 구름, 겹친 언덕, 작은 집이 있습니다. */
-export const drawDayView: DrawTexture = (context, width, height) => {
-  const sky = context.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, '#86c5ea');
-  sky.addColorStop(0.7, '#d8eff5');
-  context.fillStyle = sky;
-  context.fillRect(0, 0, width, height);
-
-  context.fillStyle = '#ffffff';
-  for (const [x, y, size] of [
-    [0.2, 0.2, 1],
-    [0.72, 0.13, 0.75],
-    [0.55, 0.36, 0.55],
-  ]) {
-    for (const [dx, dy, radius] of [
-      [-34, 6, 24],
-      [0, -6, 34],
-      [38, 6, 26],
-      [10, 12, 28],
-    ]) {
-      context.beginPath();
-      context.arc(x * width + dx * size, y * height + dy * size, radius * size, 0, Math.PI * 2);
-      context.fill();
-    }
-  }
-
-  for (const [color, top, wave] of [
-    ['#9dcf9a', 0.6, 26],
-    ['#74b27c', 0.7, 34],
-    ['#4f9468', 0.82, 22],
-  ] as const) {
-    context.fillStyle = color;
-    context.beginPath();
-    context.moveTo(0, height);
-    for (let x = 0; x <= width; x += 8) {
-      context.lineTo(x, top * height + Math.sin(x / 70 + top * 20) * wave);
-    }
-    context.lineTo(width, height);
-    context.fill();
-  }
-
-  context.fillStyle = '#fff4dc';
-  context.fillRect(width * 0.62, height * 0.66, 46, 36);
-  context.fillStyle = '#d9573f';
-  context.beginPath();
-  context.moveTo(width * 0.62 - 8, height * 0.66);
-  context.lineTo(width * 0.62 + 23, height * 0.66 - 30);
-  context.lineTo(width * 0.62 + 54, height * 0.66);
-  context.fill();
-};
-
-/** 펼친 그림책의 두 쪽입니다. */
-export const drawOpenBook: DrawTexture = (context, width, height) => {
-  context.fillStyle = '#fffaf0';
-  context.fillRect(0, 0, width, height);
-  context.fillStyle = '#a8d8e8';
-  context.fillRect(16, 16, width / 2 - 26, height - 32);
-  context.fillStyle = '#f2c14e';
-  context.beginPath();
-  context.arc(width * 0.17, height * 0.36, 24, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = '#5c9f6b';
-  context.beginPath();
-  context.ellipse(width * 0.27, height * 0.96, width * 0.22, height * 0.34, 0, Math.PI, 0);
-  context.fill();
-  context.fillStyle = '#8d8a80';
-  for (let line = 0; line < 7; line += 1) {
-    context.fillRect(width * 0.57, 34 + line * 22, width * (line === 6 ? 0.18 : 0.35), 4);
-  }
-};
-
 /** 작업 화면입니다. 파란 밑그림과 도구 막대가 있습니다. */
 export const drawTabletScreen: DrawTexture = (context, width, height) => {
   context.fillStyle = '#30323f';
@@ -200,24 +113,6 @@ export const drawFrameShadow: DrawTexture = (context, width, height) => {
   context.filter = `blur(${width * 0.05}px)`;
   context.fillStyle = '#ffffff';
   context.fillRect(width * 0.17, height * 0.17, width * 0.66, height * 0.66);
-};
-
-/** 창살 모양으로 바닥에 떨어진 햇빛입니다. */
-export const drawSunPatch: DrawTexture = (context, width, height) => {
-  context.fillStyle = '#000000';
-  context.fillRect(0, 0, width, height);
-  context.filter = `blur(${width * 0.014}px)`;
-  context.fillStyle = '#ffffff';
-  for (let column = 0; column < 2; column += 1) {
-    for (let row = 0; row < 3; row += 1) {
-      context.fillRect(
-        width * (0.1 + column * 0.42),
-        height * (0.08 + row * 0.29),
-        width * 0.37,
-        height * 0.25,
-      );
-    }
-  }
 };
 
 /** 아래로 갈수록 짙어지는 음영입니다. */

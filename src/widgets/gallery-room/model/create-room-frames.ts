@@ -1,17 +1,12 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, Vector3 } from 'three';
 
-import {
-  COMMERCIAL_SLOTS,
-  type CommercialFrame,
-  type CommercialSlot,
-} from '@/widgets/gallery-room/model/commercial-room-layout';
+import type { RoomFrame } from '@/widgets/gallery-room/model/room-layout';
+import type { RoomSlot } from '@/widgets/gallery-room/model/room-spec';
 
 type Corner = readonly [x: number, y: number, z: number];
 type Side = 'bottom' | 'left' | 'right' | 'top';
 type Quad = readonly [Corner, Corner, Corner, Corner];
 
-/** 자리마다 받을 빛을 구워 바둑판처럼 모아 두었습니다. 굽는 스크립트와 같은 값이어야 합니다. */
-const LIGHT_CELLS = Math.ceil(Math.sqrt(COMMERCIAL_SLOTS.length));
 const LIGHT_PADDING = 0.04;
 const BEVEL = 0.004;
 const PAPER_DEPTH = 0.018;
@@ -39,19 +34,33 @@ const CORNERS: readonly (readonly [number, number])[] = [
 /**
  * 자리를 방 안에 놓는 변환입니다. 자리의 z는 벽에서 튀어나오는 쪽입니다.
  */
-export const createSlotMatrix = ({ position, rotationY }: CommercialSlot) =>
+export const createSlotMatrix = ({
+  position,
+  rotationY,
+}: Pick<RoomSlot, 'position' | 'rotationY'>) =>
   new Matrix4().makeRotationY(rotationY).setPosition(...position);
 
 /**
- * 자리의 한 점이 구운 빛의 어디에 해당하는지 구합니다.
+ * 자리마다 받을 빛을 구워 바둑판처럼 모아 둔 칸 수입니다. 굽는 스크립트와 같은 값이어야 합니다.
  */
-const resolveLightUv = (slotIndex: number, { size }: CommercialSlot, x: number, y: number) => {
+const resolveLightCells = (slots: readonly RoomSlot[]) => Math.ceil(Math.sqrt(slots.length));
+
+/**
+ * 자리의 한 점이 구운 빛의 어디에 해당하는지 구합니다. `cells`는 바둑판 한 줄의 칸 수입니다.
+ */
+const resolveLightUv = (
+  cells: number,
+  slotIndex: number,
+  { size }: RoomSlot,
+  x: number,
+  y: number,
+) => {
   const inner = 1 - 2 * LIGHT_PADDING;
   const toCell = (ratio: number) => LIGHT_PADDING + inner * Math.min(1, Math.max(0, ratio));
 
   return [
-    ((slotIndex % LIGHT_CELLS) + toCell(x / size + 0.5)) / LIGHT_CELLS,
-    (Math.floor(slotIndex / LIGHT_CELLS) + toCell(0.5 - y / size)) / LIGHT_CELLS,
+    ((slotIndex % cells) + toCell(x / size + 0.5)) / cells,
+    (Math.floor(slotIndex / cells) + toCell(0.5 - y / size)) / cells,
   ];
 };
 
@@ -84,9 +93,10 @@ const createRing = (
 };
 
 /**
- * 걸린 액자의 틀을 모두 한 덩어리로 만듭니다.
+ * 걸린 액자의 틀을 모두 한 덩어리로 만듭니다. `frames`는 `slots`와 같은 순서입니다.
  */
-export const createFramesGeometry = (frames: readonly CommercialFrame[]) => {
+export const createFramesGeometry = (slots: readonly RoomSlot[], frames: readonly RoomFrame[]) => {
+  const cells = resolveLightCells(slots);
   const positions: number[] = [];
   const lightUvs: number[] = [];
   const colors: number[] = [];
@@ -94,7 +104,7 @@ export const createFramesGeometry = (frames: readonly CommercialFrame[]) => {
   const color = new Color();
 
   frames.forEach(({ height, offsetY, opening, width }, index) => {
-    const slot = COMMERCIAL_SLOTS[index];
+    const slot = slots[index];
     const matrix = createSlotMatrix(slot);
     const { depth } = slot.style;
     const edge = depth - BEVEL;
@@ -102,7 +112,7 @@ export const createFramesGeometry = (frames: readonly CommercialFrame[]) => {
       toTriangles(quad).forEach(([x, y, z]) => {
         point.set(x, y + offsetY, z).applyMatrix4(matrix);
         positions.push(...point.toArray());
-        lightUvs.push(...resolveLightUv(index, slot, x, y + offsetY));
+        lightUvs.push(...resolveLightUv(cells, index, slot, x, y + offsetY));
         colors.push(...color.setScalar(shade).toArray());
       });
     const addRing = (outer: Corner, inner: Corner, shade: typeof SHADE) => {
@@ -138,13 +148,15 @@ export const createFramesGeometry = (frames: readonly CommercialFrame[]) => {
 };
 
 /**
- * 액자 하나에 들어갈 종이입니다. 여백과 그림을 한 장에 그립니다.
+ * 액자 하나에 들어갈 종이입니다. 여백과 그림을 한 장에 그립니다. `slotIndex`는 `slots`에서의 번호입니다.
  */
 export const createArtGeometry = (
-  { offsetY, opening }: CommercialFrame,
+  slots: readonly RoomSlot[],
+  { offsetY, opening }: RoomFrame,
   slotIndex: number,
 ): BufferGeometry => {
-  const slot = COMMERCIAL_SLOTS[slotIndex];
+  const cells = resolveLightCells(slots);
+  const slot = slots[slotIndex];
   const matrix = createSlotMatrix(slot);
   const positions: number[] = [];
   const uvs: number[] = [];
@@ -154,7 +166,7 @@ export const createArtGeometry = (
     const y = (sideY * opening.height) / 2 + offsetY;
     positions.push(...new Vector3(x, y, PAPER_DEPTH).applyMatrix4(matrix).toArray());
     uvs.push((sideX + 1) / 2, (1 - sideY) / 2);
-    lightUvs.push(...resolveLightUv(slotIndex, slot, x, y));
+    lightUvs.push(...resolveLightUv(cells, slotIndex, slot, x, y));
   });
 
   return new BufferGeometry()
@@ -167,11 +179,14 @@ export const createArtGeometry = (
  * 액자 뒤 벽에 지는 부드러운 그림자입니다. 액자의 크기가 작품마다 달라 굽지 않고 그립니다.
  * `shadow`는 그림자 가운데에서 잰 거리와 액자의 반 폭입니다.
  */
-export const createFrameShadowGeometry = (frames: readonly CommercialFrame[]) => {
+export const createFrameShadowGeometry = (
+  slots: readonly RoomSlot[],
+  frames: readonly RoomFrame[],
+) => {
   const positions: number[] = [];
   const shadows: number[] = [];
   frames.forEach(({ height, offsetY, width }, index) => {
-    const matrix = createSlotMatrix(COMMERCIAL_SLOTS[index]);
+    const matrix = createSlotMatrix(slots[index]);
 
     toTriangles(CORNERS).forEach(([sideX, sideY]) => {
       const x = sideX * (width / 2 + FRAME_SHADOW_SPREAD);

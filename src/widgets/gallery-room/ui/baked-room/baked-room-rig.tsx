@@ -4,14 +4,13 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { type RefObject, useEffect, useMemo, useRef } from 'react';
 import { type Camera, Raycaster, Vector2, Vector3 } from 'three';
 
+import type { BakedRoom } from '@/widgets/gallery-room/model/create-baked-room';
+import type { MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
+import { isTypingTarget } from '@/widgets/gallery-room/model/is-typing-target';
+import { createSwipeTracker } from '@/widgets/gallery-room/model/resolve-swipe-step';
 import {
   clampYaw,
   clampZoom,
-  COMMERCIAL_CAMERA,
-  COMMERCIAL_FIGURE,
-  type CommercialSlot,
-  type CommercialWork,
-  FIGURE_MAX_YAW,
   moveOnFloor,
   resistYaw,
   resolveCutDistance,
@@ -19,35 +18,37 @@ import {
   resolveFocusDistance,
   resolveFrame,
   resolveOverviewDistance,
-} from '@/widgets/gallery-room/model/commercial-room-layout';
+  type RoomWork,
+} from '@/widgets/gallery-room/model/room-layout';
 import type {
-  CommercialLamp,
-  CommercialRoom,
-} from '@/widgets/gallery-room/model/create-commercial-room';
-import type { MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
-import { isTypingTarget } from '@/widgets/gallery-room/model/is-typing-target';
-import { createSwipeTracker } from '@/widgets/gallery-room/model/resolve-swipe-step';
+  RoomCamera,
+  RoomLamp,
+  RoomSlot,
+  RoomSpec,
+} from '@/widgets/gallery-room/model/room-spec';
 import { stepSpring } from '@/widgets/gallery-room/model/spring';
 
-export type CommercialLamps = Record<CommercialLamp, boolean>;
+export type RoomLamps = Record<RoomLamp, boolean>;
 
-export type CommercialRoomRigProps = {
+export type BakedRoomRigProps = {
   activeIndex: number;
   isFigureFocused: boolean;
   /** 감상 화면이 열려 있으면 방향키로 시선을 옮기지 않습니다. */
   isPaused: boolean;
-  lamps: CommercialLamps;
+  lamps: RoomLamps;
   measureFrameRef: RefObject<MeasureFrame | null>;
   onLeave: () => void;
   onMove: (step: -1 | 1) => void;
   onSelect: (index: number) => void;
   onSelectFigure: () => void;
-  onToggleLamp: (lamp: CommercialLamp) => void;
+  onToggleLamp: (lamp: RoomLamp) => void;
   reducedMotion: boolean;
-  room: CommercialRoom;
+  room: BakedRoom;
   /** 걸린 작품의 자리가 앞에 오고, 빈 자리가 뒤따릅니다. */
-  slots: readonly CommercialSlot[];
-  works: CommercialWork[];
+  slots: readonly RoomSlot[];
+  /** 방의 카메라와 움직일 수 있는 범위입니다. 방이 바뀌지 않는 동안 같은 객체여야 합니다. */
+  spec: RoomSpec;
+  works: RoomWork[];
 };
 
 /** 손을 따라 움직일 때는 바짝 붙고, 작품을 오갈 때는 천천히 출발해 천천히 멈춥니다. */
@@ -90,12 +91,12 @@ const AXES = ['x', 'y', 'z'] as const;
 type View = { distance: number; pitch: number; target: Vector3; yaw: number };
 
 /**
- * 시점의 초깃값을 만듭니다.
+ * 시점의 초깃값을 만듭니다. 방 전체를 내려다보는 자리입니다.
  */
-const createView = (): View => ({
+const createView = ({ home, pitch }: Pick<RoomCamera, 'home' | 'pitch'>): View => ({
   distance: 0,
-  pitch: COMMERCIAL_CAMERA.pitch,
-  target: new Vector3(...COMMERCIAL_CAMERA.home),
+  pitch,
+  target: new Vector3(...home),
   yaw: 0,
 });
 
@@ -151,7 +152,7 @@ const placeCamera = (camera: Camera, { distance, pitch, target, yaw }: View) => 
 /**
  * 방의 카메라와 손 조작입니다. 움직이는 것이 없으면 다음 프레임을 요청하지 않습니다.
  */
-export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
+export const BakedRoomRig = (props: BakedRoomRigProps) => {
   const {
     activeIndex,
     isFigureFocused,
@@ -160,6 +161,7 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
     reducedMotion,
     room,
     slots,
+    spec,
     works,
   } = props;
   const camera = useThree(state => state.camera);
@@ -168,8 +170,8 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
   const size = useThree(state => state.size);
   const aspect = size.width / Math.max(size.height, 1);
   const propsRef = useRef(props);
-  const goal = useMemo(createView, []);
-  const now = useMemo(createView, []);
+  const goal = useMemo(() => createView(spec.camera), [spec.camera]);
+  const now = useMemo(() => createView(spec.camera), [spec.camera]);
   const velocity = useMemo<View>(
     () => ({ distance: 0, pitch: 0, target: new Vector3(), yaw: 0 }),
     [],
@@ -188,7 +190,7 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
     figureYaw: 0,
     zoom: 1,
   });
-  const focusedSlot = slots[activeIndex] as CommercialSlot | undefined;
+  const focusedSlot = slots[activeIndex] as RoomSlot | undefined;
   const focusedAspect = works[activeIndex]?.item.aspect;
 
   useEffect(() => {
@@ -206,25 +208,26 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
       goal.target.set(...frame.position);
       goal.yaw = focusedSlot.rotationY;
       goal.pitch = 0;
-      goal.distance = resolveFocusDistance(frame, aspect);
-    } else if (isFigureFocused) {
-      const [x, y, z] = COMMERCIAL_FIGURE.position;
+      goal.distance = resolveFocusDistance(spec.camera, frame, aspect);
+    } else if (isFigureFocused && spec.figure) {
+      const { figure } = spec;
+      const [x, y, z] = figure.position;
       state.savedTarget ??= goal.target.clone();
       state.heldKeys.clear();
       state.figureYaw = 0;
-      goal.target.set(x, y + COMMERCIAL_FIGURE.height * FIGURE_LOOK_HEIGHT, z);
-      goal.yaw = COMMERCIAL_FIGURE.rotationY;
-      goal.pitch = COMMERCIAL_FIGURE.pitch;
-      goal.distance = resolveFigureDistance(aspect);
+      goal.target.set(x, y + figure.height * FIGURE_LOOK_HEIGHT, z);
+      goal.yaw = figure.rotationY;
+      goal.pitch = figure.pitch;
+      goal.distance = resolveFigureDistance(spec.camera, figure, aspect);
     } else {
       if (state.savedTarget) goal.target.copy(state.savedTarget);
       state.savedTarget = null;
-      goal.yaw = clampYaw(state.yaw);
-      goal.pitch = COMMERCIAL_CAMERA.pitch;
-      goal.distance = resolveOverviewDistance(aspect, state.zoom);
+      goal.yaw = clampYaw(state.yaw, spec.camera.maxYaw);
+      goal.pitch = spec.camera.pitch;
+      goal.distance = resolveOverviewDistance(spec, aspect, state.zoom);
     }
     invalidate();
-  }, [aspect, focusedAspect, focusedSlot, goal, invalidate, isFigureFocused]);
+  }, [aspect, focusedAspect, focusedSlot, goal, invalidate, isFigureFocused, spec]);
 
   useEffect(() => {
     invalidate();
@@ -281,19 +284,26 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
         return;
       }
 
+      const { spec: currentSpec } = propsRef.current;
       state.isTraveling = false;
-      state.zoom = clampZoom(state.zoom * factor);
+      state.zoom = clampZoom(currentSpec.camera, state.zoom * factor);
       const { clientHeight, clientWidth } = domElement;
-      goal.distance = resolveOverviewDistance(clientWidth / Math.max(clientHeight, 1), state.zoom);
+      goal.distance = resolveOverviewDistance(
+        currentSpec,
+        clientWidth / Math.max(clientHeight, 1),
+        state.zoom,
+      );
       invalidate();
     };
 
     /** 화면의 거리를 바닥의 거리로 바꿔, 손가락이 움직인 만큼 바닥을 끌어옵니다. */
     const pan = (deltaX: number, deltaY: number) => {
+      const { camera: roomCamera, panLimit } = propsRef.current.spec;
       const metersPerPixel =
-        (2 * now.distance * Math.tan((COMMERCIAL_CAMERA.fov * Math.PI) / 360)) /
+        (2 * now.distance * Math.tan((roomCamera.fov * Math.PI) / 360)) /
         Math.max(domElement.clientHeight, 1);
       const { x, z } = moveOnFloor(
+        panLimit,
         goal.target,
         -deltaX * metersPerPixel,
         (-deltaY * metersPerPixel) / Math.max(0.35, Math.sin(now.pitch)),
@@ -308,32 +318,39 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
     const look = (deltaX: number, deltaY: number) => {
       state.isTraveling = false;
       state.yaw -= deltaX * YAW_PER_PIXEL;
-      goal.yaw = resistYaw(state.yaw);
+      goal.yaw = resistYaw(state.yaw, propsRef.current.spec.camera.maxYaw);
       pan(0, deltaY);
     };
 
     /** 피규어 앞에서 좌우로 끌면 둘레를 돕니다. */
     const lookAround = (deltaX: number) => {
+      const { figure } = propsRef.current.spec;
+      if (!figure) return;
+
       state.isTraveling = false;
       state.figureYaw -= deltaX * FIGURE_YAW_PER_PIXEL;
-      goal.yaw = COMMERCIAL_FIGURE.rotationY + resistYaw(state.figureYaw, FIGURE_MAX_YAW);
+      goal.yaw = figure.rotationY + resistYaw(state.figureYaw, figure.maxYaw);
       invalidate();
     };
 
     /** 피규어 앞에서 좌우 키를 누르면 한 걸음씩 둘레를 돕니다. */
     const stepAround = (step: number) => {
+      const { figure } = propsRef.current.spec;
+      if (!figure) return;
+
       state.isTraveling = false;
-      state.figureYaw = clampYaw(state.figureYaw + step * FIGURE_YAW_STEP, FIGURE_MAX_YAW);
-      goal.yaw = COMMERCIAL_FIGURE.rotationY + state.figureYaw;
+      state.figureYaw = clampYaw(state.figureYaw + step * FIGURE_YAW_STEP, figure.maxYaw);
+      goal.yaw = figure.rotationY + state.figureYaw;
       invalidate();
     };
 
     /** 손을 떼면 넘어간 만큼 되돌아옵니다. */
     const settleYaw = () => {
-      state.yaw = clampYaw(state.yaw);
-      if (propsRef.current.isFigureFocused) {
-        state.figureYaw = clampYaw(state.figureYaw, FIGURE_MAX_YAW);
-        goal.yaw = COMMERCIAL_FIGURE.rotationY + state.figureYaw;
+      const { camera: roomCamera, figure } = propsRef.current.spec;
+      state.yaw = clampYaw(state.yaw, roomCamera.maxYaw);
+      if (propsRef.current.isFigureFocused && figure) {
+        state.figureYaw = clampYaw(state.figureYaw, figure.maxYaw);
+        goal.yaw = figure.rotationY + state.figureYaw;
         invalidate();
       }
       if (isFocused()) return;
@@ -367,7 +384,7 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
       const solid = hits.find(({ userData }) => !userData.lamp);
       const isFigure = solid !== undefined && solid === currentRoom.state.figure;
       const target = isFigure ? solid : hits[0];
-      const lamp = target?.userData.lamp as CommercialLamp | undefined;
+      const lamp = target?.userData.lamp as RoomLamp | undefined;
 
       return { index: target ? arts.findIndex(art => art === target) : -1, isFigure, lamp };
     };
@@ -532,6 +549,7 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
       });
       const length = Math.hypot(x, z) || 1;
       const next = moveOnFloor(
+        spec.panLimit,
         goal.target,
         (x / length) * PAN_SPEED * delta,
         (z / length) * PAN_SPEED * delta,
@@ -562,8 +580,9 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
     const { appear, artLight, lamps: lampUniform } = room.uniforms;
     const appearGoal = room.state.hasDecor ? 1 : 0;
     appear.value += (appearGoal - appear.value) * effectStep;
-    const standGoal = lamps.stand ? 1 : 0;
-    const shelfGoal = lamps.shelf ? 1 : 0;
+    // 켜 둔 조명은 그 때의 세기까지 밝아집니다. 밤에는 낮보다 밝습니다.
+    const standGoal = lamps.stand ? room.lampLevel : 0;
+    const shelfGoal = lamps.shelf ? room.lampLevel : 0;
     artLight.value += (artLightGoal - artLight.value) * effectStep;
     lampUniform.value.x += (standGoal - lampUniform.value.x) * lampStep;
     lampUniform.value.y += (shelfGoal - lampUniform.value.y) * lampStep;
@@ -571,7 +590,7 @@ export const CommercialRoomRig = (props: CommercialRoomRigProps) => {
       material.color.lerpColors(
         off,
         on,
-        lamp === 'stand' ? lampUniform.value.x : lampUniform.value.y,
+        (lamp === 'stand' ? lampUniform.value.x : lampUniform.value.y) / room.lampLevel,
       ),
     );
 

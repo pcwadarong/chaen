@@ -4,14 +4,9 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   AdditiveBlending,
   BoxGeometry,
-  Color,
   type DirectionalLight,
   DoubleSide,
-  type InstancedMesh,
-  Object3D,
   PlaneGeometry,
-  Shape,
-  ShapeGeometry,
   type Texture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -185,117 +180,6 @@ export const LightPatch = ({
     />
   </mesh>
 );
-
-type BoxInstance = { color: string; position: Vector3Tuple; size: Vector3Tuple; tilt?: number };
-
-/**
- * 책처럼 수가 많은 상자를 한 번에 그립니다.
- */
-export const InstancedBoxes = ({ items }: { items: readonly BoxInstance[] }) => {
-  const meshRef = useRef<InstancedMesh>(null);
-
-  useLayoutEffect(() => {
-    const mesh = meshRef.current;
-    if (!mesh) return;
-
-    const dummy = new Object3D();
-    const color = new Color();
-
-    items.forEach((item, index) => {
-      dummy.position.set(...item.position);
-      dummy.rotation.set(0, 0, item.tilt ?? 0);
-      dummy.scale.set(...item.size);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(index, dummy.matrix);
-      mesh.setColorAt(index, color.set(item.color));
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
-  }, [items]);
-
-  return (
-    <instancedMesh
-      args={[undefined, undefined, items.length]}
-      castShadow
-      key={items.length}
-      receiveShadow
-      ref={meshRef}
-    >
-      <boxGeometry />
-      <meshLambertMaterial />
-    </instancedMesh>
-  );
-};
-
-/**
- * 한 칸에 꽂힌 책들을 배치합니다. 높이와 두께가 조금씩 다르고 가끔 기울어 있습니다.
- */
-export const createBookRow = ({
-  colors,
-  depth,
-  shelfY,
-  seed,
-  width,
-}: {
-  colors: readonly string[];
-  depth: number;
-  seed: number;
-  shelfY: number;
-  width: number;
-}): BoxInstance[] => {
-  const books: BoxInstance[] = [];
-  let state = seed * 9301 + 49297;
-  const random = () => {
-    state = (state * 9301 + 49297) % 233280;
-    return state / 233280;
-  };
-  let x = -width / 2;
-
-  while (x < width / 2 - 0.1) {
-    const thickness = 0.045 + random() * 0.06;
-    const height = 0.3 + random() * 0.16;
-    const isLeaning = random() > 0.9;
-
-    books.push({
-      color: colors[Math.floor(random() * colors.length)],
-      position: [x + thickness / 2, shelfY + height / 2, 0],
-      size: [thickness * 0.92, height, depth * (0.72 + random() * 0.2)],
-      tilt: isLeaning ? -0.12 : 0,
-    });
-    x += thickness + (isLeaning ? 0.06 : 0) + (random() > 0.93 ? 0.16 : 0);
-  }
-
-  return books;
-};
-
-/**
- * 위가 둥근 창의 윤곽입니다.
- */
-export const useArchGeometry = (width: number, height: number) => {
-  const geometry = useMemo(() => {
-    const radius = width / 2;
-    const shape = new Shape();
-    shape.moveTo(-radius, 0);
-    shape.lineTo(radius, 0);
-    shape.lineTo(radius, height - radius);
-    shape.absarc(0, height - radius, radius, 0, Math.PI, false);
-    shape.lineTo(-radius, 0);
-
-    const arch = new ShapeGeometry(shape, 24);
-    const positions = arch.attributes.position;
-    const uvs = arch.attributes.uv;
-    for (let index = 0; index < positions.count; index += 1) {
-      uvs.setXY(index, positions.getX(index) / width + 0.5, positions.getY(index) / height);
-    }
-
-    return arch;
-  }, [height, width]);
-
-  useEffect(() => () => geometry.dispose(), [geometry]);
-
-  return geometry;
-};
 
 /**
  * 방이 길어져도 무늬가 늘어나지 않도록 실제 크기에 맞춰 반복하는 면입니다.
