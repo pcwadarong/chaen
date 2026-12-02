@@ -26,57 +26,33 @@ import {
 } from 'three';
 
 import {
-  COMMERCIAL_BOUNDS,
-  COMMERCIAL_FIGURE,
-  COMMERCIAL_SLOTS,
-  resolveFrame,
-} from '@/widgets/gallery-room/model/commercial-room-layout';
-import {
   createArtGeometry,
   createFramesGeometry,
   createFrameShadowGeometry,
   createSlotMatrix,
   FRAME_SHADOW_SPREAD,
-} from '@/widgets/gallery-room/model/create-commercial-frames';
+} from '@/widgets/gallery-room/model/create-room-frames';
+import type { NamedTextures } from '@/widgets/gallery-room/model/named-textures';
+import { resolveFrame } from '@/widgets/gallery-room/model/room-layout';
+import type {
+  RoomDecorPaths,
+  RoomFigure,
+  RoomLamp,
+  RoomSpec,
+  RoomTexturePaths,
+} from '@/widgets/gallery-room/model/room-spec';
 
-export const COMMERCIAL_BACKGROUND = '#14151a';
-export const COMMERCIAL_MODEL_PATH = '/models/commercial_room.v3.glb';
-/** 순서가 `createCommercialRoom`이 받는 순서입니다. */
-export const COMMERCIAL_TEXTURE_PATHS = [
-  '/textures/commercial_light_room.v3.webp',
-  '/textures/commercial_light_props.v3.webp',
-  '/textures/commercial_light_frames.v3.webp',
-  '/textures/commercial_lamp_room.v3.webp',
-  '/textures/commercial_lamp_props.v3.webp',
-  '/textures/commercial_corduroy.v1.webp',
-  '/textures/commercial_tile.v1.webp',
-  '/textures/commercial_rug.v1.webp',
-];
-/** 태블릿, 조형물, 책, 피규어 같은 장식입니다. 방과 작품을 먼저 보여준 뒤에 받습니다. */
-export const COMMERCIAL_DECOR_PATH = '/models/commercial_decor.v2.glb';
-/** 순서가 `addDecor`가 받는 순서입니다. 빛은 장식의 그림자까지 구운 것이라 가구의 빛을 대신합니다. */
-export const COMMERCIAL_DECOR_TEXTURE_PATHS = [
-  '/textures/commercial_figure.v1.webp',
-  '/textures/commercial_light_decor.v2.webp',
-  '/textures/commercial_lamp_decor.v2.webp',
-];
-
-export type CommercialLamp = 'shelf' | 'stand';
-export type CommercialRoom = ReturnType<typeof createCommercialRoom>;
+export type BakedRoom = ReturnType<typeof createBakedRoom>;
+export type RoomTextures = NamedTextures<RoomTexturePaths>;
+export type RoomDecorTextures = NamedTextures<RoomDecorPaths['textures']>;
 
 type Shader = WebGLProgramParametersWithUniforms;
 type ShaderPatch = { key: string; patch: (shader: Shader) => void };
 
-/** 구운 빛은 1.45까지의 밝기를 0~1에 담았습니다. 굽는 스크립트와 같은 값이어야 합니다. */
-const LIGHT_RANGE = 1.45;
-/** 켜고 끄는 빛은 2.2까지의 밝기를 0~1에 담았습니다. */
-const LAMP_RANGE = 2.2;
 /** 스탠드와 선반의 빛을 더하고, 밝은 곳이 하얗게 날아가지 않게 누릅니다. */
 const ADD_LAMPS = `reflectedLight.indirectDiffuse += lampTexel.r * uLamps.x * vec3(1., .76, .47) + lampTexel.g * uLamps.y * vec3(1., .82, .54);
 float peak = max(reflectedLight.indirectDiffuse.r, max(reflectedLight.indirectDiffuse.g, reflectedLight.indirectDiffuse.b));
 reflectedLight.indirectDiffuse *= peak > .95 ? (.95 + (1. - exp(-(peak - .95) / .45)) * .45) / peak : 1.;`;
-/** MeshBasicMaterial은 lightMap을 π로 나눕니다. */
-const LIGHT_MAP_INTENSITY = Math.PI * LIGHT_RANGE;
 const CORDUROY_TILE_METERS = 1.6;
 const CORDUROY_UV_METERS = 3.39;
 /** 걷어낸 가장자리가 흐려지는 폭입니다. */
@@ -88,16 +64,8 @@ const RUG_REPEAT = 2;
 const WALL_DEPTH = 0.45;
 const FLOOR_SHINE = 0.4;
 const REFLECTION_SIZE = 256;
-const REFLECTION_ORIGIN = new Vector3(0, 1.3, 0.4);
-/** 액자 위 조명입니다. 폭은 액자를 따르고 이보다 길어지지 않습니다. */
-const LIGHT_BAR = { gap: 0.14, maxWidth: 0.8, ratio: 0.85 } as const;
-const LIGHT_BAR_COLORS = { body: '#34373f', glow: '#fff1d6', mount: '#34373f' } as const;
 const FRAME_COLOR = '#f2eee6';
 const BLANK_COLOR = '#f1eee9';
-const LAMPS = {
-  C07: { area: [0.5, 0.5, 1.4], lamp: 'shelf', off: '#837c72', on: '#efdcb8' },
-  C12: { area: [0.32, 0.4, 0.32], lamp: 'stand', off: '#cdc5b9', on: '#ffe6bf' },
-} as const;
 
 /**
  * 셰이더의 한 자리에 코드를 끼웁니다. 자리가 사라지면 효과만 조용히 빠지므로 바로 알립니다.
@@ -109,14 +77,9 @@ const replaceChunk = (source: string, chunk: string, code: string) => {
 };
 
 /**
- * 여러 셰이더 변경을 한 재질에 적용합니다. 같은 조합끼리 프로그램을 나눠 씁니다.
+ * 셰이더에 넣을 실수입니다. 정수로 적으면 GLSL이 실수로 바꿔 주지 않아 컴파일이 깨집니다.
  */
-const patchMaterial = (material: MeshBasicMaterial, patches: ShaderPatch[]) => {
-  material.onBeforeCompile = shader => patches.forEach(({ patch }) => patch(shader));
-  material.customProgramCacheKey = () => `commercial:${patches.map(({ key }) => key).join(':')}`;
-
-  return material;
-};
+const toGlslFloat = (value: number) => (Number.isInteger(value) ? value.toFixed(1) : String(value));
 
 /**
  * 구운 빛은 두 번째 UV에 펴 놓았습니다.
@@ -143,15 +106,29 @@ const collectMeshes = (root: Object3D) => {
 
 /**
  * 블렌더에서 구운 빛으로 방을 조립합니다. 실행 중에 계산하는 조명이 없어, 조명을 몇 개 구웠든 비용이 같습니다.
+ *
+ * @param spec 그릴 방의 자리, 카메라, 빛의 값입니다.
+ * @param source 모델 파일에서 읽은 방입니다. 캐시된 원본이라 복제해서 씁니다.
+ * @param textures `spec.assets.textures`의 이름대로 받은 텍스처입니다.
+ * @param aspects 자리마다 걸 작품의 비율입니다. 없는 자리에는 빈 액자를 겁니다.
+ * @returns 장면에 넣을 묶음과, 작품·장식·반사를 다루는 함수입니다.
  */
-export const createCommercialRoom = (
+export const createBakedRoom = (
+  spec: RoomSpec,
   source: Group,
-  textures: Texture[],
-  /** 자리마다 걸 작품의 비율입니다. 없는 자리에는 빈 액자를 겁니다. */
+  textures: RoomTextures,
   aspects: Readonly<Record<string, number>> = {},
 ) => {
-  const [lightRoom, lightProps, lightFrames, lampRoom, lampProps, corduroy, tile, rug] = textures;
-  const frames = COMMERCIAL_SLOTS.map(slot => resolveFrame(slot, aspects[slot.id]));
+  const { bounds, fade: fadeRange, lampRange, lightBar, lightRange, slots } = spec;
+  const {
+    extra: { corduroy, rug, tile },
+    lamp: { props: lampProps, room: lampRoom },
+    light: { frames: lightFrames, props: lightProps, room: lightRoom },
+  } = textures;
+  /** MeshBasicMaterial은 lightMap을 π로 나눕니다. */
+  const lightMapIntensity = Math.PI * lightRange;
+  const reflectionOrigin = new Vector3(...spec.reflectionOrigin);
+  const frames = slots.map(slot => resolveFrame(slot, aspects[slot.id]));
   const lightMaps = { frames: lightFrames, props: lightProps, room: lightRoom };
   const lampMaps = { frames: null, props: { value: lampProps }, room: { value: lampRoom } };
   const group = source.clone(true);
@@ -167,7 +144,7 @@ export const createCommercialRoom = (
     appear: { value: 0 },
     /** 카메라에서 이 거리까지는 방을 뺀 나머지를 그리지 않습니다. */
     cut: { value: 0 },
-    background: { value: new Color(COMMERCIAL_BACKGROUND).convertLinearToSRGB() },
+    background: { value: new Color(spec.background).convertLinearToSRGB() },
     fade: { value: 1 },
     /** x는 스탠드, y는 선반입니다. */
     lamps: { value: new Vector2(1, 1) },
@@ -185,9 +162,21 @@ export const createCommercialRoom = (
   });
   corduroy.repeat.setScalar(CORDUROY_UV_METERS / CORDUROY_TILE_METERS);
   rug.repeat.setScalar(RUG_REPEAT);
-  textures.forEach(texture => {
-    texture.needsUpdate = true;
-  });
+  [lightRoom, lightProps, lightFrames, lampRoom, lampProps, corduroy, tile, rug].forEach(
+    texture => {
+      texture.needsUpdate = true;
+    },
+  );
+
+  /**
+   * 여러 셰이더 변경을 한 재질에 적용합니다. 같은 조합끼리 프로그램을 나눠 쓰고, 방끼리는 섞지 않습니다.
+   */
+  const patchMaterial = (material: MeshBasicMaterial, patches: ShaderPatch[]) => {
+    material.onBeforeCompile = shader => patches.forEach(({ patch }) => patch(shader));
+    material.customProgramCacheKey = () => `${spec.id}:${patches.map(({ key }) => key).join(':')}`;
+
+    return material;
+  };
 
   /** 방의 위쪽과 앞쪽 끝을 배경색으로 덮습니다. */
   const fade: ShaderPatch = {
@@ -216,7 +205,7 @@ export const createCommercialRoom = (
         ),
         '#include <dithering_fragment>',
         `#include <dithering_fragment>
-        float clearance = (1. - smoothstep(2.5, 3.6, vRoom.y)) * (1. - smoothstep(2.3, 4.9, vRoom.z));
+        float clearance = (1. - smoothstep(${toGlslFloat(fadeRange.y[0])}, ${toGlslFloat(fadeRange.y[1])}, vRoom.y)) * (1. - smoothstep(${toGlslFloat(fadeRange.z[0])}, ${toGlslFloat(fadeRange.z[1])}, vRoom.z));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, uBackground, (1. - clearance) * uFade);`,
       );
     },
@@ -269,7 +258,7 @@ export const createCommercialRoom = (
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
         bool isRight = cameraPosition.x > 0.;
-        float wallX = isRight ? ${COMMERCIAL_BOUNDS.right.toFixed(2)} : ${COMMERCIAL_BOUNDS.left.toFixed(2)};
+        float wallX = isRight ? ${bounds.right.toFixed(2)} : ${bounds.left.toFixed(2)};
         float outside = smoothstep(abs(wallX) - .5, abs(wallX), abs(cameraPosition.x));
         bool isOnPassedWall = abs(vRoom.x - wallX) < ${WALL_DEPTH.toFixed(2)};
         if (isOnPassedWall && outside > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;`,
@@ -293,7 +282,7 @@ export const createCommercialRoom = (
         '#include <aomap_fragment>',
         `#include <aomap_fragment>
         vec2 lampTexel = texture2D(uLamp, vLightMapUv).rg;
-        lampTexel *= lampTexel * ${LAMP_RANGE};
+        lampTexel *= lampTexel * ${lampRange};
         ${ADD_LAMPS}`,
       );
     },
@@ -324,8 +313,8 @@ export const createCommercialRoom = (
         ),
         '#include <aomap_fragment>',
         `#include <aomap_fragment>
-        vec2 lampTexel = vFigureLamp * ${LAMP_RANGE};
-        reflectedLight.indirectDiffuse = vFigureLight * ${LIGHT_RANGE};
+        vec2 lampTexel = vFigureLamp * ${lampRange};
+        reflectedLight.indirectDiffuse = vFigureLight * ${lightRange};
         ${ADD_LAMPS}`,
       );
     },
@@ -367,8 +356,9 @@ export const createCommercialRoom = (
         float polish = smoothstep(.79, .83, detail) * (.9 + (detail - .833) * 1.2);
         float lit = clamp(dot(reflectedLight.indirectDiffuse, vec3(1.1)) + .12, 0., 1.);
         vec3 bounce = reflect(eye, vec3(0., 1., 0.));
-        vec3 far = max((vec3(${COMMERCIAL_BOUNDS.right.toFixed(2)}, ${COMMERCIAL_BOUNDS.height.toFixed(2)}, 6.) - vRoom) / bounce, (vec3(${COMMERCIAL_BOUNDS.left.toFixed(2)}, 0., ${COMMERCIAL_BOUNDS.back.toFixed(2)}) - vRoom) / bounce);
-        vec3 hit = vRoom + bounce * min(far.x, min(far.y, far.z)) - vec3(${REFLECTION_ORIGIN.toArray()
+        vec3 far = max((vec3(${bounds.right.toFixed(2)}, ${bounds.height.toFixed(2)}, 6.) - vRoom) / bounce, (vec3(${bounds.left.toFixed(2)}, 0., ${bounds.back.toFixed(2)}) - vRoom) / bounce);
+        vec3 hit = vRoom + bounce * min(far.x, min(far.y, far.z)) - vec3(${reflectionOrigin
+          .toArray()
           .map(value => value.toFixed(2))
           .join(', ')});
         outgoingLight += textureLod(uCube, hit, 2.4).rgb * fresnel * polish * lit * uShine * 1.9;`,
@@ -388,7 +378,7 @@ export const createCommercialRoom = (
           '#include <common>\nuniform float uArt;',
         ),
         '#include <opaque_fragment>',
-        `vec3 artLit = mix(vec3(1.), texture2D(lightMap, vLightMapUv).rgb * ${LIGHT_RANGE.toFixed(2)}, ${isBlank ? '.9' : 'uArt'});
+        `vec3 artLit = mix(vec3(1.), texture2D(lightMap, vLightMapUv).rgb * ${lightRange.toFixed(2)}, ${isBlank ? '.9' : 'uArt'});
         // 조명 바로 아래에서 밝은 색이 하얗게 날아가지 않게 합니다.
         outgoingLight = diffuseColor.rgb * artLit * min(1., 1.04 / max(artLit.r, max(artLit.g, artLit.b)));
         #include <opaque_fragment>`,
@@ -438,7 +428,7 @@ export const createCommercialRoom = (
       new MeshBasicMaterial({
         color,
         lightMap: lightMaps[layer],
-        lightMapIntensity: LIGHT_MAP_INTENSITY,
+        lightMapIntensity,
         map,
       }),
       [fade, ...patches, ...(lampMap ? [createLampPatch(lampMap)] : [])],
@@ -484,7 +474,7 @@ export const createCommercialRoom = (
   const occluders: Object3D[] = [];
   const switches: {
     area: Mesh;
-    lamp: CommercialLamp;
+    lamp: RoomLamp;
     material: MeshBasicMaterial;
     off: Color;
     on: Color;
@@ -493,8 +483,9 @@ export const createCommercialRoom = (
   group.updateMatrixWorld(true);
   collectMeshes(group).forEach(mesh => {
     const { color, name: materialName } = mesh.material;
-    const id = mesh.name.slice(0, 3);
-    const lampConfig = LAMPS[id as keyof typeof LAMPS];
+    const lampConfig = Object.entries(spec.lamps).find(([prefix]) =>
+      mesh.name.startsWith(prefix),
+    )?.[1];
 
     if (mesh.name.startsWith('light__')) {
       lightBarParts.set(mesh.name.slice('light__'.length), mesh);
@@ -555,31 +546,31 @@ export const createCommercialRoom = (
     );
     materials.push(shadowMaterial);
 
-    const frameMesh = new Mesh(createFramesGeometry(frames), frameMaterial);
-    const shadowMesh = new Mesh(createFrameShadowGeometry(frames), shadowMaterial);
+    const frameMesh = new Mesh(createFramesGeometry(slots, frames), frameMaterial);
+    const shadowMesh = new Mesh(createFrameShadowGeometry(slots, frames), shadowMaterial);
     frameMesh.name = 'frames';
     shadowMesh.name = 'frame_shadows';
     group.add(frameMesh, shadowMesh);
     geometries.push(frameMesh.geometry, shadowMesh.geometry);
 
-    COMMERCIAL_SLOTS.forEach(({ id }, index) => {
-      const art = new Mesh(createArtGeometry(frames[index], index), blankMaterial);
+    slots.forEach(({ id }, index) => {
+      const art = new Mesh(createArtGeometry(slots, frames[index], index), blankMaterial);
       art.name = `art_${id}`;
       arts.set(id, art);
       group.add(art);
       geometries.push(art.geometry);
     });
 
-    const lit = COMMERCIAL_SLOTS.flatMap((slot, index) =>
+    const lit = slots.flatMap((slot, index) =>
       slot.style.hasLight ? [{ frame: frames[index], slot }] : [],
     );
-    (Object.keys(LIGHT_BAR_COLORS) as (keyof typeof LIGHT_BAR_COLORS)[]).forEach(part => {
+    (Object.keys(lightBar.colors) as (keyof RoomSpec['lightBar']['colors'])[]).forEach(part => {
       const source = lightBarParts.get(part);
       if (!source) throw new Error(`모델에 조명 light__${part}이(가) 없습니다.`);
 
       const material = patchMaterial(
         new MeshBasicMaterial({
-          color: LIGHT_BAR_COLORS[part],
+          color: lightBar.colors[part],
           // 금속에 비치는 것은 바닥에 비치는 것과 같은, 한 번 찍어 둔 방입니다.
           ...(part === 'glow'
             ? {}
@@ -589,15 +580,15 @@ export const createCommercialRoom = (
       );
       const bars = new InstancedMesh(source.geometry, material, lit.length);
       lit.forEach(({ frame, slot }, index) => {
-        const width = Math.min(LIGHT_BAR.maxWidth, frame.width * LIGHT_BAR.ratio);
+        const width = Math.min(lightBar.maxWidth, frame.width * lightBar.ratio);
         bars.setMatrixAt(
           index,
           createSlotMatrix(slot)
             .multiply(
-              new Matrix4().makeTranslation(0, frame.offsetY + frame.height / 2 + LIGHT_BAR.gap, 0),
+              new Matrix4().makeTranslation(0, frame.offsetY + frame.height / 2 + lightBar.gap, 0),
             )
             .multiply(
-              new Matrix4().makeScale(part === 'mount' ? 1 : width / LIGHT_BAR.maxWidth, 1, 1),
+              new Matrix4().makeScale(part === 'mount' ? 1 : width / lightBar.maxWidth, 1, 1),
             )
             .multiply(source.matrix),
         );
@@ -618,8 +609,7 @@ export const createCommercialRoom = (
   const state: { figure: Mesh | null; hasDecor: boolean } = { figure: null, hasDecor: false };
 
   /** 피규어를 누를 자리입니다. 실제 모양은 가늘어 손가락으로 누르기 어렵습니다. */
-  const createFigureArea = () => {
-    const { height, position, width } = COMMERCIAL_FIGURE;
+  const createFigureArea = ({ height, position, width }: RoomFigure) => {
     const [x, y, z] = position;
     const material = new MeshBasicMaterial({ visible: false });
     const area = new Mesh(new BoxGeometry(width, height, width), material);
@@ -655,7 +645,7 @@ export const createCommercialRoom = (
      */
     addDecor: (
       decorSource: Group,
-      [figureColor, lightDecor, lampDecor]: Texture[],
+      { figure: figureColor, lamp: lampDecor, light: lightDecor }: RoomDecorTextures,
       screenTexture: Texture,
     ) => {
       const decor = decorSource.clone(true);
@@ -680,8 +670,10 @@ export const createCommercialRoom = (
             cutaway,
           ]);
           materials.push(mesh.material);
-          state.figure = createFigureArea();
-          decor.add(state.figure);
+          if (spec.figure) {
+            state.figure = createFigureArea(spec.figure);
+            decor.add(state.figure);
+          }
         } else mesh.material = createPaintedMaterial('props', [appear, cutaway]);
       });
       group.add(decor);
@@ -706,7 +698,7 @@ export const createCommercialRoom = (
      */
     captureReflection: (renderer: WebGLRenderer, scene: Scene) => {
       const camera = new CubeCamera(0.1, 40, cube);
-      camera.position.copy(REFLECTION_ORIGIN);
+      camera.position.copy(reflectionOrigin);
       unreflected.forEach(object => {
         object.visible = false;
       });

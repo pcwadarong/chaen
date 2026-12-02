@@ -16,11 +16,15 @@ import {
   type WebGLRenderer,
 } from 'three';
 
-import { COMMERCIAL_SLOTS } from '@/widgets/gallery-room/model/commercial-room-layout';
+import { createBakedRoom } from '@/widgets/gallery-room/model/create-baked-room';
 import {
-  COMMERCIAL_TEXTURE_PATHS,
-  createCommercialRoom,
-} from '@/widgets/gallery-room/model/create-commercial-room';
+  listTexturePaths,
+  nameTextures,
+  type TexturePathTree,
+} from '@/widgets/gallery-room/model/named-textures';
+import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
+
+const { slots: COMMERCIAL_SLOTS } = COMMERCIAL_ROOM_SPEC;
 
 /** 모델 파일에 들어 있는 메시의 이름과 재질 이름입니다. */
 const MESHES = [
@@ -66,12 +70,22 @@ const createSource = (meshes: readonly (readonly string[])[] = [...MESHES, ...LI
 };
 
 /**
- * 방을 조립합니다.
+ * 경로마다 빈 텍스처를 하나씩 둔, 같은 이름의 묶음을 만듭니다.
+ */
+const createTextures = <T extends TexturePathTree>(paths: T) =>
+  nameTextures(
+    paths,
+    listTexturePaths(paths).map(() => new Texture()),
+  );
+
+/**
+ * 커머셜 관을 조립합니다.
  */
 const createRoom = (source = createSource(), aspects: Record<string, number> = {}) =>
-  createCommercialRoom(
+  createBakedRoom(
+    COMMERCIAL_ROOM_SPEC,
     source,
-    COMMERCIAL_TEXTURE_PATHS.map(() => new Texture()),
+    createTextures(COMMERCIAL_ROOM_SPEC.assets.textures),
     aspects,
   );
 
@@ -79,7 +93,11 @@ const createRoom = (source = createSource(), aspects: Record<string, number> = {
  * 장식을 놓습니다.
  */
 const addDecor = (room: ReturnType<typeof createRoom>, light = new Texture()) =>
-  room.addDecor(createSource(DECOR), [new Texture(), light, new Texture()], new Texture());
+  room.addDecor(
+    createSource(DECOR),
+    { ...createTextures(COMMERCIAL_ROOM_SPEC.assets.decor.textures), light },
+    new Texture(),
+  );
 
 /**
  * 재질이 실제로 컴파일할 셰이더를 만듭니다.
@@ -101,7 +119,7 @@ const compile = (material: MeshBasicMaterial) => {
 const findMaterial = (room: ReturnType<typeof createRoom>, name: string) =>
   (room.group.getObjectByName(name) as Mesh).material as MeshBasicMaterial;
 
-describe('createCommercialRoom', () => {
+describe('createBakedRoom', () => {
   it('설치된 three의 기본 셰이더로 컴파일하면, 모든 재질의 효과가 빠짐없이 들어가야 한다', () => {
     const room = createRoom();
     room.setArtwork(COMMERCIAL_SLOTS[0].id, new Texture());

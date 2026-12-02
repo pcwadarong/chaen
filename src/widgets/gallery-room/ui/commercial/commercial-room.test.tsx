@@ -6,9 +6,9 @@ import React from 'react';
 
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { koMessages } from '@/i18n/testing/ko-messages';
-import { COMMERCIAL_SLOTS } from '@/widgets/gallery-room/model/commercial-room-layout';
+import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
+import type { BakedRoomRigProps } from '@/widgets/gallery-room/ui/baked-room/baked-room-rig';
 import { CommercialRoom } from '@/widgets/gallery-room/ui/commercial/commercial-room';
-import type { CommercialRoomRigProps } from '@/widgets/gallery-room/ui/commercial/commercial-room-rig';
 
 import '@testing-library/jest-dom/vitest';
 
@@ -44,7 +44,7 @@ vi.mock('@/shared/lib/dom/use-prefers-reduced-motion', () => ({
 /**
  * 캔버스가 마지막으로 받은 값입니다.
  */
-const canvas = () => canvasState.props as CommercialRoomRigProps;
+const canvas = () => canvasState.props as BakedRoomRigProps;
 
 const createItems = (count: number): GalleryRoomItem[] =>
   Array.from({ length: count }, (_, index) => ({
@@ -53,7 +53,7 @@ const createItems = (count: number): GalleryRoomItem[] =>
     fullSrc: `/full/${index}`,
     id: String(index),
     period: '',
-    slotId: COMMERCIAL_SLOTS[index]?.id ?? null,
+    slotId: COMMERCIAL_ROOM_SPEC.slots[index]?.id ?? null,
     title: `작품 제목 ${index + 1}`,
     thumbSrc: `/thumb/${index}`,
     wallSrc: `/wall/${index}`,

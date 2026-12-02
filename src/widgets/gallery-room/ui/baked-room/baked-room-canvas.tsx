@@ -10,36 +10,52 @@ import {
   type CanvasFrameloop,
   useCanvasVisibilityFrameloop,
 } from '@/shared/lib/three/use-render-when-visible';
-import { COMMERCIAL_CAMERA } from '@/widgets/gallery-room/model/commercial-room-layout';
+import { type BakedRoom, createBakedRoom } from '@/widgets/gallery-room/model/create-baked-room';
 import {
-  COMMERCIAL_BACKGROUND,
-  COMMERCIAL_DECOR_PATH,
-  COMMERCIAL_DECOR_TEXTURE_PATHS,
-  COMMERCIAL_MODEL_PATH,
-  COMMERCIAL_TEXTURE_PATHS,
-  type CommercialRoom,
-  createCommercialRoom,
-} from '@/widgets/gallery-room/model/create-commercial-room';
+  listTexturePaths,
+  nameTextures,
+  type TexturePathTree,
+} from '@/widgets/gallery-room/model/named-textures';
+import type { RoomDecorPaths, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 import { drawTabletScreen } from '@/widgets/gallery-room/model/room-textures';
-import { useCommercialArtworks } from '@/widgets/gallery-room/model/use-commercial-artworks';
+import { useRoomArtworks } from '@/widgets/gallery-room/model/use-room-artworks';
 import {
-  CommercialRoomRig,
-  type CommercialRoomRigProps,
-} from '@/widgets/gallery-room/ui/commercial/commercial-room-rig';
+  BakedRoomRig,
+  type BakedRoomRigProps,
+} from '@/widgets/gallery-room/ui/baked-room/baked-room-rig';
 import { RoomErrorBoundary } from '@/widgets/gallery-room/ui/room-error-boundary';
 
-// 모델을 기다리는 동안 텍스처도 받습니다. 컴포넌트 안에서는 모델을 다 받은 뒤에야 받기 시작합니다.
-useLoader.preload(TextureLoader, COMMERCIAL_TEXTURE_PATHS);
-
-type CommercialRoomCanvasProps = Omit<CommercialRoomRigProps, 'room'> & { onReady: () => void };
+type BakedRoomCanvasProps = Omit<BakedRoomRigProps, 'room'> & { onReady: () => void };
 
 /**
- * 태블릿, 조형물, 책, 피규어입니다. 방과 작품이 다 보인 뒤에 받기 시작하고, 받지 못해도 방은 그대로입니다.
+ * 방의 텍스처를 미리 받기 시작합니다. 컴포넌트 안에서는 모델을 다 받은 뒤에야 받기 시작하므로,
+ * 이 모듈을 불러오자마자 불러 모델을 기다리는 동안 텍스처도 받게 합니다.
+ *
+ * @param spec 텍스처를 받을 방입니다.
  */
-const Decor = ({ room }: { room: CommercialRoom }) => {
+export const preloadBakedRoom = ({ assets }: RoomSpec) =>
+  useLoader.preload(TextureLoader, listTexturePaths(assets.textures));
+
+/**
+ * 받은 텍스처를 방의 이름대로 묶습니다. 같은 텍스처면 같은 묶음을 돌려줘 방을 다시 만들지 않습니다.
+ *
+ * @param paths 이름을 붙인 텍스처 경로입니다.
+ * @returns 경로 묶음과 같은 모양으로 받은 텍스처입니다.
+ */
+const useNamedTextures = <T extends TexturePathTree>(paths: T) => {
+  const list = useMemo(() => listTexturePaths(paths), [paths]);
+  const textures = useLoader(TextureLoader, list);
+
+  return useMemo(() => nameTextures(paths, textures), [paths, textures]);
+};
+
+/**
+ * 태블릿, 조형물, 책, 피규어 같은 장식입니다. 방과 작품이 다 보인 뒤에 받기 시작하고, 받지 못해도 방은 그대로입니다.
+ */
+const Decor = ({ decor, room }: { decor: RoomDecorPaths; room: BakedRoom }) => {
   const invalidate = useThree(state => state.invalidate);
-  const { scene: source } = useSceneGltf(COMMERCIAL_DECOR_PATH);
-  const textures = useLoader(TextureLoader, COMMERCIAL_DECOR_TEXTURE_PATHS);
+  const { scene: source } = useSceneGltf(decor.model);
+  const textures = useNamedTextures(decor.textures);
   const screenTexture = useCanvasTexture(drawTabletScreen, 320, 208);
 
   useEffect(() => {
@@ -55,8 +71,8 @@ const Decor = ({ room }: { room: CommercialRoom }) => {
 /**
  * 구운 방과 걸린 작품입니다.
  */
-const Room = ({ onReady, ...props }: CommercialRoomCanvasProps) => {
-  const { activeIndex, works } = props;
+const Room = ({ onReady, ...props }: BakedRoomCanvasProps) => {
+  const { activeIndex, spec, works } = props;
   const aspects = useMemo(
     () => Object.fromEntries(works.map(({ item, slot }) => [slot.id, item.aspect])),
     [works],
@@ -64,14 +80,14 @@ const Room = ({ onReady, ...props }: CommercialRoomCanvasProps) => {
   const gl = useThree(state => state.gl);
   const scene = useThree(state => state.scene);
   const invalidate = useThree(state => state.invalidate);
-  const { scene: source } = useSceneGltf(COMMERCIAL_MODEL_PATH);
-  const textures = useLoader(TextureLoader, COMMERCIAL_TEXTURE_PATHS);
+  const { scene: source } = useSceneGltf(spec.assets.model);
+  const textures = useNamedTextures(spec.assets.textures);
   const room = useMemo(
-    () => createCommercialRoom(source, textures, aspects),
-    [aspects, source, textures],
+    () => createBakedRoom(spec, source, textures, aspects),
+    [aspects, source, spec, textures],
   );
   /** 방을 다시 만들면 새 방에는 아직 작품이 없습니다. */
-  const [hungRoom, setHungRoom] = useState<CommercialRoom | null>(null);
+  const [hungRoom, setHungRoom] = useState<BakedRoom | null>(null);
 
   useEffect(() => {
     room.captureReflection(gl, scene);
@@ -94,7 +110,7 @@ const Room = ({ onReady, ...props }: CommercialRoomCanvasProps) => {
     return () => canvas.removeEventListener('webglcontextrestored', handleRestored);
   }, [gl, invalidate, room, scene]);
 
-  useCommercialArtworks({
+  useRoomArtworks({
     focusedIndex: activeIndex,
     onHung: () => {
       room.captureReflection(gl, scene);
@@ -107,11 +123,11 @@ const Room = ({ onReady, ...props }: CommercialRoomCanvasProps) => {
   return (
     <>
       <primitive dispose={null} object={room.group} />
-      <CommercialRoomRig {...props} room={room} />
-      {hungRoom === room ? (
+      <BakedRoomRig {...props} room={room} />
+      {hungRoom === room && spec.assets.decor ? (
         <RoomErrorBoundary fallback={null}>
           <Suspense fallback={null}>
-            <Decor room={room} />
+            <Decor decor={spec.assets.decor} room={room} />
           </Suspense>
         </RoomErrorBoundary>
       ) : null}
@@ -133,27 +149,24 @@ const RedrawOnReturn = ({ frameloop }: { frameloop: CanvasFrameloop }) => {
 };
 
 /**
- * 커머셜 관의 3D 장면입니다. 같은 동작을 하는 버튼이 바깥에 있어 보조 기술에는 노출하지 않습니다.
+ * 빛을 구운 방의 3D 장면입니다. 같은 동작을 하는 버튼이 바깥에 있어 보조 기술에는 노출하지 않습니다.
  */
-export const CommercialRoomCanvas = (props: CommercialRoomCanvasProps) => {
+export const BakedRoomCanvas = (props: BakedRoomCanvasProps) => {
+  const { camera } = props.spec;
   const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
   const frameloop = useCanvasVisibilityFrameloop(canvasElement);
 
   return (
     <Canvas
       aria-hidden="true"
-      camera={{
-        far: COMMERCIAL_CAMERA.far,
-        fov: COMMERCIAL_CAMERA.fov,
-        near: COMMERCIAL_CAMERA.near,
-      }}
+      camera={{ far: camera.far, fov: camera.fov, near: camera.near }}
       dpr={[1, 1.75]}
       flat
       frameloop={frameloop === 'never' ? 'never' : 'demand'}
       onCreated={({ gl }) => setCanvasElement(gl.domElement)}
       style={{ touchAction: 'none' }}
     >
-      <color args={[COMMERCIAL_BACKGROUND]} attach="background" />
+      <color args={[props.spec.background]} attach="background" />
       <RedrawOnReturn frameloop={frameloop} />
       <Suspense fallback={null}>
         <Room {...props} />

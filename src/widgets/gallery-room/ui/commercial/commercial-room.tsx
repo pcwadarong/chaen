@@ -10,21 +10,25 @@ import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
-import { hangWorks, resolveNextIndex } from '@/widgets/gallery-room/model/commercial-room-layout';
-import type { CommercialLamp } from '@/widgets/gallery-room/model/create-commercial-room';
 import type { FrameRect, MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { isTypingTarget } from '@/widgets/gallery-room/model/is-typing-target';
+import { hangWorks, resolveNextIndex } from '@/widgets/gallery-room/model/room-layout';
+import type { RoomLamp } from '@/widgets/gallery-room/model/room-spec';
+import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
 import { ArtworkProgress } from '@/widgets/gallery-room/ui/artwork-progress';
 import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
 import { GalleryReadingList } from '@/widgets/gallery-room/ui/gallery-reading-list';
 import { GalleryRoomBar } from '@/widgets/gallery-room/ui/gallery-room-bar';
 import { RoomErrorBoundary } from '@/widgets/gallery-room/ui/room-error-boundary';
 
-const CommercialRoomCanvas = dynamic(
+const BakedRoomCanvas = dynamic(
   () =>
-    import('@/widgets/gallery-room/ui/commercial/commercial-room-canvas').then(
-      module => module.CommercialRoomCanvas,
-    ),
+    import('@/widgets/gallery-room/ui/baked-room/baked-room-canvas').then(module => {
+      // 모델을 기다리는 동안 텍스처도 받습니다.
+      module.preloadBakedRoom(COMMERCIAL_ROOM_SPEC);
+
+      return module.BakedRoomCanvas;
+    }),
   { ssr: false },
 );
 
@@ -43,7 +47,10 @@ export const CommercialRoom = ({
   const t = useTranslations('Gallery');
   const isWebglAvailable = useSceneWebglAvailability();
   const reducedMotion = usePrefersReducedMotion();
-  const { items, slots, works } = useMemo(() => hangWorks(visibleItems), [visibleItems]);
+  const { items, slots, works } = useMemo(
+    () => hangWorks(COMMERCIAL_ROOM_SPEC.slots, visibleItems),
+    [visibleItems],
+  );
   const [activeIndex, setActiveIndex] = useState(OVERVIEW_INDEX);
   const [isArtworkOpen, setIsArtworkOpen] = useState(false);
   const [isFigureFocused, setIsFigureFocused] = useState(false);
@@ -133,7 +140,7 @@ export const CommercialRoom = ({
    * 조명 하나를 켜거나 끕니다.
    */
   const handleToggleLamp = useCallback(
-    (lamp: CommercialLamp) => setLamps(current => ({ ...current, [lamp]: !current[lamp] })),
+    (lamp: RoomLamp) => setLamps(current => ({ ...current, [lamp]: !current[lamp] })),
     [],
   );
 
@@ -202,7 +209,7 @@ export const CommercialRoom = ({
 
   const readingList = (
     <div className={fallbackClass}>
-      <GalleryRoomBar canToggle={false} hallId="commission" isReading />
+      <GalleryRoomBar canToggle={false} hallId={COMMERCIAL_ROOM_SPEC.hall} isReading />
       <GalleryReadingList items={items} />
     </div>
   );
@@ -213,7 +220,7 @@ export const CommercialRoom = ({
     <RoomErrorBoundary fallback={readingList}>
       <section aria-label={name} className={roomClass} data-app-backdrop="dark">
         {isWebglAvailable ? (
-          <CommercialRoomCanvas
+          <BakedRoomCanvas
             activeIndex={activeIndex}
             isFigureFocused={isFigureFocused}
             isPaused={isArtworkOpen}
@@ -227,12 +234,13 @@ export const CommercialRoom = ({
             onToggleLamp={handleToggleLamp}
             reducedMotion={reducedMotion}
             slots={slots}
+            spec={COMMERCIAL_ROOM_SPEC}
             works={works}
           />
         ) : null}
         {isReady ? null : <SceneLoadingShell className={loadingClass} />}
         <GalleryRoomBar
-          hallId="commission"
+          hallId={COMMERCIAL_ROOM_SPEC.hall}
           onBack={activeIndex === OVERVIEW_INDEX && !isFigureFocused ? undefined : handleLeave}
         />
         <div className={captionClass} data-visible={isReady && Boolean(activeSlot || hint)}>
@@ -270,6 +278,7 @@ const roomClass = css({
   position: 'absolute',
   inset: '0',
   overflow: 'hidden',
+  // Panda는 정적인 값만 읽어 `COMMERCIAL_ROOM_SPEC.background`를 그대로 적었습니다.
   background: '[#14151a]',
 });
 
