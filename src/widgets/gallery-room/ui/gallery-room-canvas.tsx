@@ -22,7 +22,6 @@ import { createSwipeTracker } from '@/widgets/gallery-room/model/resolve-swipe-s
 import { drawFrameShadow, drawPictureLight } from '@/widgets/gallery-room/model/room-textures';
 import { GalleryRoomFrame } from '@/widgets/gallery-room/ui/gallery-room-frame';
 import { PortfolioInterior } from '@/widgets/gallery-room/ui/interior/portfolio-interior';
-import { WhimsicalInterior } from '@/widgets/gallery-room/ui/interior/whimsical-interior';
 
 const CAMERA_DAMPING = 4.2;
 const DRAG_RADIANS_PER_PIXEL = 0.0032;
@@ -213,7 +212,6 @@ const CameraRig = ({
 };
 
 const INTERIORS: Record<WalkInHallId, React.ComponentType<GalleryInteriorProps>> = {
-  illustration: WhimsicalInterior,
   photo: PortfolioInterior,
   portfolio: PortfolioInterior,
 };
