@@ -21,6 +21,14 @@ describe('nameTextures', () => {
     expect(named.lamp.room.name).toBe('/lamp_room');
   });
 
+  it('비워 둔 경로가 있으면, 받지 않고 그 자리를 비워 두어야 한다', () => {
+    const paths = { light: '/light', backdrop: undefined };
+    const named = nameTextures(paths, [new Texture()]);
+
+    expect(listTexturePaths(paths)).toEqual(['/light']);
+    expect(named.backdrop).toBeUndefined();
+  });
+
   it('텍스처 수가 경로 수와 다르면, 다른 자리의 빛을 입히지 않게 오류를 내야 한다', () => {
     expect(() => nameTextures(PATHS, [new Texture()])).toThrow('3장');
   });

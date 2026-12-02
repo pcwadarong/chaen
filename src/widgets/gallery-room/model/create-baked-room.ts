@@ -14,6 +14,7 @@ import {
   MeshBasicMaterial,
   NoColorSpace,
   type Object3D,
+  PlaneGeometry,
   RepeatWrapping,
   type Scene,
   SRGBColorSpace,
@@ -35,16 +36,20 @@ import {
 import type { NamedTextures } from '@/widgets/gallery-room/model/named-textures';
 import { resolveFrame } from '@/widgets/gallery-room/model/room-layout';
 import type {
-  RoomDecorPaths,
+  RoomDecorTexturePaths,
+  RoomTexturePaths,
+} from '@/widgets/gallery-room/model/room-lighting';
+import type {
   RoomFigure,
   RoomLamp,
+  RoomLightBar,
+  RoomMap,
   RoomSpec,
-  RoomTexturePaths,
 } from '@/widgets/gallery-room/model/room-spec';
 
 export type BakedRoom = ReturnType<typeof createBakedRoom>;
 export type RoomTextures = NamedTextures<RoomTexturePaths>;
-export type RoomDecorTextures = NamedTextures<RoomDecorPaths['textures']>;
+export type RoomDecorTextures = NamedTextures<RoomDecorTexturePaths>;
 
 type Shader = WebGLProgramParametersWithUniforms;
 type ShaderPatch = { key: string; patch: (shader: Shader) => void };
@@ -53,18 +58,12 @@ type ShaderPatch = { key: string; patch: (shader: Shader) => void };
 const ADD_LAMPS = `reflectedLight.indirectDiffuse += lampTexel.r * uLamps.x * vec3(1., .76, .47) + lampTexel.g * uLamps.y * vec3(1., .82, .54);
 float peak = max(reflectedLight.indirectDiffuse.r, max(reflectedLight.indirectDiffuse.g, reflectedLight.indirectDiffuse.b));
 reflectedLight.indirectDiffuse *= peak > .95 ? (.95 + (1. - exp(-(peak - .95) / .45)) * .45) / peak : 1.;`;
-const CORDUROY_TILE_METERS = 1.6;
-const CORDUROY_UV_METERS = 3.39;
 /** 걷어낸 가장자리가 흐려지는 폭입니다. */
 const CUT_SOFTNESS = 0.15;
-const FLOOR_TILE_METERS = 2.18;
-/** 러그의 폭에 무늬를 두 번 놓습니다. */
-const RUG_REPEAT = 2;
 /** 벽에 걸린 액자와 조명이 튀어나온 깊이입니다. */
 const WALL_DEPTH = 0.45;
 const FLOOR_SHINE = 0.4;
 const REFLECTION_SIZE = 256;
-const FRAME_COLOR = '#f2eee6';
 const BLANK_COLOR = '#f1eee9';
 
 /**
@@ -93,6 +92,26 @@ const prepareLightMap = (texture: Texture, colorSpace: ColorSpace) => {
 };
 
 /**
+ * 무늬나 색 그림을 읽는 방법을 정합니다. 모델의 UV는 위가 0이라 뒤집지 않습니다.
+ */
+const prepareMap = (texture: Texture, { color, repeat }: RoomMap) => {
+  texture.anisotropy = 8;
+  texture.colorSpace = color ? SRGBColorSpace : NoColorSpace;
+  texture.flipY = false;
+  if (repeat !== undefined) {
+    texture.wrapS = RepeatWrapping;
+    texture.wrapT = RepeatWrapping;
+    texture.repeat.setScalar(repeat);
+  }
+};
+
+/**
+ * 메시 이름이 `<그림>__tex`처럼 끝나면 그 그림의 이름을 꺼냅니다.
+ */
+const resolveMapKey = (meshName: string, suffix: string) =>
+  meshName.endsWith(suffix) ? meshName.slice(0, -suffix.length) : null;
+
+/**
  * 안에 든 메시를 모두 모읍니다. 순회하는 동안 재질을 바꾸거나 물체를 더해도 되게 먼저 모읍니다.
  */
 const collectMeshes = (root: Object3D) => {
@@ -111,6 +130,7 @@ const collectMeshes = (root: Object3D) => {
  * @param source 모델 파일에서 읽은 방입니다. 캐시된 원본이라 복제해서 씁니다.
  * @param textures `spec.assets.textures`의 이름대로 받은 텍스처입니다.
  * @param aspects 자리마다 걸 작품의 비율입니다. 없는 자리에는 빈 액자를 겁니다.
+ * @param lampLevel 그릴 때의 켜고 끄는 조명 세기입니다. 켜 둔 조명이 처음부터 이 밝기입니다.
  * @returns 장면에 넣을 묶음과, 작품·장식·반사를 다루는 함수입니다.
  */
 export const createBakedRoom = (
@@ -118,12 +138,14 @@ export const createBakedRoom = (
   source: Group,
   textures: RoomTextures,
   aspects: Readonly<Record<string, number>> = {},
+  lampLevel = 1,
 ) => {
   const { bounds, fade: fadeRange, lampRange, lightBar, lightRange, slots } = spec;
   const {
-    extra: { corduroy, rug, tile },
+    backdrop: backdropMap,
     lamp: { props: lampProps, room: lampRoom },
     light: { frames: lightFrames, props: lightProps, room: lightRoom },
+    maps,
   } = textures;
   /** MeshBasicMaterial은 lightMap을 π로 나눕니다. */
   const lightMapIntensity = Math.PI * lightRange;
@@ -147,26 +169,25 @@ export const createBakedRoom = (
     background: { value: new Color(spec.background).convertLinearToSRGB() },
     fade: { value: 1 },
     /** x는 스탠드, y는 선반입니다. */
-    lamps: { value: new Vector2(1, 1) },
+    lamps: { value: new Vector2(lampLevel, lampLevel) },
     shine: { value: FLOOR_SHINE },
   };
 
   [lightRoom, lightProps, lightFrames].forEach(map => prepareLightMap(map, SRGBColorSpace));
   [lampRoom, lampProps].forEach(map => prepareLightMap(map, NoColorSpace));
-  [corduroy, tile, rug].forEach(texture => {
-    texture.anisotropy = 8;
-    texture.colorSpace = NoColorSpace;
-    texture.flipY = false;
-    texture.wrapS = RepeatWrapping;
-    texture.wrapT = RepeatWrapping;
+  Object.entries(spec.assets.maps).forEach(([key, map]) => prepareMap(maps[key], map));
+  if (backdropMap) backdropMap.colorSpace = SRGBColorSpace;
+  [
+    lightRoom,
+    lightProps,
+    lightFrames,
+    lampRoom,
+    lampProps,
+    ...Object.values(maps),
+    ...(backdropMap ? [backdropMap] : []),
+  ].forEach(texture => {
+    texture.needsUpdate = true;
   });
-  corduroy.repeat.setScalar(CORDUROY_UV_METERS / CORDUROY_TILE_METERS);
-  rug.repeat.setScalar(RUG_REPEAT);
-  [lightRoom, lightProps, lightFrames, lampRoom, lampProps, corduroy, tile, rug].forEach(
-    texture => {
-      texture.needsUpdate = true;
-    },
-  );
 
   /**
    * 여러 셰이더 변경을 한 재질에 적용합니다. 같은 조합끼리 프로그램을 나눠 쓰고, 방끼리는 섞지 않습니다.
@@ -336,7 +357,7 @@ export const createBakedRoom = (
    * 바닥은 2미터에 무늬 한 장을 놓고, 한 번 찍어 둔 방을 벽까지의 거리에 맞춰 되비춥니다.
    * 매 프레임 방을 뒤집어 다시 그리는 방식보다 휴대폰에서 빠릅니다.
    */
-  const floor: ShaderPatch = {
+  const createReflectiveFloorPatch = (tileMeters: number): ShaderPatch => ({
     key: 'floor',
     patch: shader => {
       Object.assign(shader.uniforms, { uCube: { value: cube.texture }, uShine: uniforms.shine });
@@ -348,7 +369,7 @@ export const createBakedRoom = (
             '#include <common>\nuniform samplerCube uCube; uniform float uShine;',
           ),
           '#include <map_fragment>',
-          `float detail = texture2D(map, vRoom.xz / ${FLOOR_TILE_METERS.toFixed(2)}).r; diffuseColor.rgb *= detail * 1.2;`,
+          `float detail = texture2D(map, vRoom.xz / ${tileMeters.toFixed(2)}).r; diffuseColor.rgb *= detail * 1.2;`,
         ),
         '#include <envmap_fragment>',
         `vec3 eye = normalize(vRoom - cameraPosition);
@@ -364,7 +385,19 @@ export const createBakedRoom = (
         outgoingLight += textureLod(uCube, hit, 2.4).rgb * fresnel * polish * lit * uShine * 1.9;`,
       );
     },
-  };
+  });
+
+  /** 색 무늬를 방의 좌표에 맞춰 깝니다. 메시마다 UV를 펴지 않아도 이음매 없이 이어집니다. */
+  const createTintedFloorPatch = (tileMeters: number): ShaderPatch => ({
+    key: 'tintedFloor',
+    patch: shader => {
+      shader.fragmentShader = replaceChunk(
+        shader.fragmentShader,
+        '#include <map_fragment>',
+        `diffuseColor *= texture2D(map, vRoom.xz / ${tileMeters.toFixed(2)});`,
+      );
+    },
+  });
 
   /** 작품의 색은 방의 빛에 물들지 않게 따로 다룹니다. 빈 액자는 벽처럼 빛을 받습니다. */
   const createArtPatch = (isBlank: boolean): ShaderPatch => ({
@@ -480,12 +513,39 @@ export const createBakedRoom = (
     on: Color;
   }[] = [];
 
+  /** 모델의 바닥색을 바탕으로 바닥 재질을 만듭니다. */
+  const createFloorMaterial = (color: Color) => {
+    const { floor } = spec;
+    if (floor.kind === 'reflective')
+      return createLitMaterial(color, 'room', maps[floor.map], [
+        createReflectiveFloorPatch(floor.tileMeters),
+      ]);
+
+    return createLitMaterial(color.clone().multiplyScalar(floor.tint), 'room', maps[floor.map], [
+      createTintedFloorPatch(floor.tileMeters),
+    ]);
+  };
+
+  /**
+   * 그림의 색에 점의 색을 곱하고 구운 빛을 입힌 재질을 만듭니다. 같은 그림을 여러 색으로 물들입니다.
+   */
+  const createTexturedMaterial = (map: Texture, patches: ShaderPatch[]) => {
+    const material = createLitMaterial('#ffffff', 'props', map, patches);
+    material.vertexColors = true;
+
+    return material;
+  };
+
+  /** 이름이 열쇠로 시작하는 값을 찾습니다. */
+  const findByPrefix = <T>(record: Readonly<Record<string, T>> | undefined, name: string) =>
+    Object.entries(record ?? {}).find(([prefix]) => name.startsWith(prefix))?.[1];
+
   group.updateMatrixWorld(true);
   collectMeshes(group).forEach(mesh => {
     const { color, name: materialName } = mesh.material;
-    const lampConfig = Object.entries(spec.lamps).find(([prefix]) =>
-      mesh.name.startsWith(prefix),
-    )?.[1];
+    const lampConfig = findByPrefix(spec.lamps, mesh.name);
+    const glowColor = findByPrefix(spec.glows, mesh.name);
+    const mapKey = resolveMapKey(mesh.name, '__tex');
 
     if (mesh.name.startsWith('light__')) {
       lightBarParts.set(mesh.name.slice('light__'.length), mesh);
@@ -512,22 +572,26 @@ export const createBakedRoom = (
         off: new Color(lampConfig.off),
         on: new Color(lampConfig.on),
       });
-    } else if (mesh.name.startsWith('room__floor'))
-      mesh.material = createLitMaterial(color, 'room', tile, [floor]);
+    } else if (glowColor) {
+      mesh.material = createGlowMaterial();
+      mesh.material.color.set(glowColor);
+    } else if (mesh.name.startsWith('room__floor')) mesh.material = createFloorMaterial(color);
     else if (mesh.name.endsWith('__cloth'))
       mesh.material = createLitMaterial(
         color,
         'props',
-        mesh.name.startsWith('rug') ? rug : corduroy,
+        mesh.name.startsWith('rug') ? maps.rug : maps.corduroy,
         [cloth, cutaway],
       );
+    else if (mapKey && maps[mapKey])
+      mesh.material = createTexturedMaterial(maps[mapKey], [cutaway]);
     else {
       const isRoom = mesh.name.startsWith('room');
       const isPartition = mesh.name.startsWith('part');
       mesh.material = createPaintedMaterial(
         isRoom || isPartition ? 'room' : 'props',
         // 방은 넓게 그려지고 앞을 가리지 않아, 픽셀마다 버릴지 묻지 않습니다.
-        isRoom ? [] : [cutaway],
+        isRoom && !spec.cutsRoom ? [] : [cutaway],
       );
       if (isPartition) occluders.push(mesh);
     }
@@ -539,7 +603,7 @@ export const createBakedRoom = (
   /** 작품의 비율에 맞춘 액자를 걸고, 위에 조명을 답니다. */
   const addFrames = () => {
     const frameMaterial = createPaintedMaterial('frames', [wallside, cutaway]);
-    frameMaterial.color.set(FRAME_COLOR);
+    frameMaterial.color.set(spec.frameColor);
     const shadowMaterial = patchMaterial(
       new MeshBasicMaterial({ color: '#000000', depthWrite: false, transparent: true }),
       [fade, shadow, wallside, cutaway],
@@ -561,16 +625,22 @@ export const createBakedRoom = (
       geometries.push(art.geometry);
     });
 
+    if (lightBar) addLightBars(lightBar);
+    group.updateMatrixWorld(true);
+  };
+
+  /** 조명을 다는 액자마다 위에 조명을 답니다. 모양은 모델의 `light__*`를 씁니다. */
+  const addLightBars = (bar: RoomLightBar) => {
     const lit = slots.flatMap((slot, index) =>
       slot.style.hasLight ? [{ frame: frames[index], slot }] : [],
     );
-    (Object.keys(lightBar.colors) as (keyof RoomSpec['lightBar']['colors'])[]).forEach(part => {
+    (Object.keys(bar.colors) as (keyof RoomLightBar['colors'])[]).forEach(part => {
       const source = lightBarParts.get(part);
       if (!source) throw new Error(`모델에 조명 light__${part}이(가) 없습니다.`);
 
       const material = patchMaterial(
         new MeshBasicMaterial({
-          color: lightBar.colors[part],
+          color: bar.colors[part],
           // 금속에 비치는 것은 바닥에 비치는 것과 같은, 한 번 찍어 둔 방입니다.
           ...(part === 'glow'
             ? {}
@@ -580,16 +650,14 @@ export const createBakedRoom = (
       );
       const bars = new InstancedMesh(source.geometry, material, lit.length);
       lit.forEach(({ frame, slot }, index) => {
-        const width = Math.min(lightBar.maxWidth, frame.width * lightBar.ratio);
+        const width = Math.min(bar.maxWidth, frame.width * bar.ratio);
         bars.setMatrixAt(
           index,
           createSlotMatrix(slot)
             .multiply(
-              new Matrix4().makeTranslation(0, frame.offsetY + frame.height / 2 + lightBar.gap, 0),
+              new Matrix4().makeTranslation(0, frame.offsetY + frame.height / 2 + bar.gap, 0),
             )
-            .multiply(
-              new Matrix4().makeScale(part === 'mount' ? 1 : width / lightBar.maxWidth, 1, 1),
-            )
+            .multiply(new Matrix4().makeScale(part === 'mount' ? 1 : width / bar.maxWidth, 1, 1))
             .multiply(source.matrix),
         );
       });
@@ -600,9 +668,28 @@ export const createBakedRoom = (
       // 찍고 있는 텍스처를 읽는 재질이라 함께 그릴 수 없습니다.
       unreflected.push(bars);
     });
-    group.updateMatrixWorld(true);
   };
   addFrames();
+
+  /**
+   * 창밖 그림을 벽 너머에 세웁니다. 빛을 받지 않고, 방의 끝을 덮는 어둠에도 물들지 않습니다.
+   */
+  const addBackdrop = (map: Texture) => {
+    if (!spec.backdrop) return;
+
+    const { height, position, rotationY, width } = spec.backdrop;
+    const material = new MeshBasicMaterial({ map });
+    const plane = new Mesh(new PlaneGeometry(width, height), material);
+    plane.name = 'backdrop';
+    plane.position.set(...position);
+    plane.rotation.y = rotationY;
+    group.add(plane);
+    plane.updateMatrixWorld();
+    materials.push(material);
+    geometries.push(plane.geometry);
+    unreflected.push(plane);
+  };
+  if (backdropMap) addBackdrop(backdropMap);
 
   const artMaterials = new Map<string, MeshBasicMaterial>();
 
@@ -645,36 +732,39 @@ export const createBakedRoom = (
      */
     addDecor: (
       decorSource: Group,
-      { figure: figureColor, lamp: lampDecor, light: lightDecor }: RoomDecorTextures,
+      { lamp: lampDecor, light: lightDecor, maps: decorMaps }: RoomDecorTextures,
       screenTexture: Texture,
     ) => {
       const decor = decorSource.clone(true);
+      const decorSpec = spec.assets.decor;
 
-      [figureColor, screenTexture].forEach(texture => {
-        texture.anisotropy = 8;
-        texture.colorSpace = SRGBColorSpace;
-        texture.flipY = false;
-        texture.needsUpdate = true;
+      Object.entries(decorSpec?.maps ?? {}).forEach(([key, map]) => {
+        prepareMap(decorMaps[key], map);
+        decorMaps[key].needsUpdate = true;
       });
+      screenTexture.anisotropy = 8;
+      screenTexture.colorSpace = SRGBColorSpace;
+      screenTexture.flipY = false;
+      screenTexture.needsUpdate = true;
       prepareLightMap(lightDecor, SRGBColorSpace);
       prepareLightMap(lampDecor, NoColorSpace);
       setPropsLight(lightDecor, lampDecor);
       collectMeshes(decor).forEach(mesh => {
-        if (mesh.name.startsWith('C05_screen'))
+        const mapKey = resolveMapKey(mesh.name, '__dtex');
+
+        if (decorSpec?.screen && mesh.name.startsWith(decorSpec.screen))
           mesh.material = createGlowMaterial(screenTexture, [appear, cutaway]);
-        else if (mesh.name === 'C13_figure') {
-          mesh.material = patchMaterial(new MeshBasicMaterial({ map: figureColor }), [
-            fade,
-            figure,
-            appear,
-            cutaway,
-          ]);
+        else if (spec.figure && mesh.name === spec.figure.mesh) {
+          mesh.material = patchMaterial(
+            new MeshBasicMaterial({ map: decorMaps[spec.figure.map] }),
+            [fade, figure, appear, cutaway],
+          );
           materials.push(mesh.material);
-          if (spec.figure) {
-            state.figure = createFigureArea(spec.figure);
-            decor.add(state.figure);
-          }
-        } else mesh.material = createPaintedMaterial('props', [appear, cutaway]);
+          state.figure = createFigureArea(spec.figure);
+          decor.add(state.figure);
+        } else if (mapKey && decorMaps[mapKey])
+          mesh.material = createTexturedMaterial(decorMaps[mapKey], [appear, cutaway]);
+        else mesh.material = createPaintedMaterial('props', [appear, cutaway]);
       });
       group.add(decor);
       decor.updateMatrixWorld(true);
@@ -724,6 +814,9 @@ export const createBakedRoom = (
     },
 
     frames,
+
+    /** 켜 둔 조명의 밝기입니다. 켜고 끌 때 이 밝기와 꺼진 사이를 오갑니다. */
+    lampLevel,
 
     getArt: (slotId: string) => arts.get(slotId),
 

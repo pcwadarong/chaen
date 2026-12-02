@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
+import { isPlacedHall } from '@/entities/gallery/lib/placement';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
@@ -12,9 +13,12 @@ import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-avai
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import type { FrameRect, MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { isTypingTarget } from '@/widgets/gallery-room/model/is-typing-target';
-import { hangWorks, resolveNextIndex } from '@/widgets/gallery-room/model/room-layout';
-import type { RoomLamp } from '@/widgets/gallery-room/model/room-spec';
-import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
+import {
+  assignSlotsInOrder,
+  hangWorks,
+  resolveNextIndex,
+} from '@/widgets/gallery-room/model/room-layout';
+import type { RoomLamp, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 import { ArtworkProgress } from '@/widgets/gallery-room/ui/artwork-progress';
 import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
 import { GalleryReadingList } from '@/widgets/gallery-room/ui/gallery-reading-list';
@@ -23,33 +27,39 @@ import { RoomErrorBoundary } from '@/widgets/gallery-room/ui/room-error-boundary
 
 const BakedRoomCanvas = dynamic(
   () =>
-    import('@/widgets/gallery-room/ui/baked-room/baked-room-canvas').then(module => {
-      // 모델을 기다리는 동안 텍스처도 받습니다.
-      module.preloadBakedRoom(COMMERCIAL_ROOM_SPEC);
-
-      return module.BakedRoomCanvas;
-    }),
+    import('@/widgets/gallery-room/ui/baked-room/baked-room-canvas').then(
+      module => module.BakedRoomCanvas,
+    ),
   { ssr: false },
 );
 
 const OVERVIEW_INDEX = -1;
 /**
- * 한 화면에서 방 전체를 내려다보는 커머셜 관입니다.
+ * 빛을 구운 방 전체를 한 화면에서 내려다보는 관입니다.
  * 액자를 누르면 그 앞으로 가고, 앞에서 한 번 더 누르면 큰 그림과 설명이 열립니다.
  */
-export const CommercialRoom = ({
+export const BakedGalleryRoom = ({
   items: visibleItems,
   name,
+  spec,
 }: {
   items: GalleryRoomItem[];
   name: string;
+  /** 그릴 방입니다. 방이 바뀌지 않는 동안 같은 객체여야 합니다. */
+  spec: RoomSpec;
 }) => {
   const t = useTranslations('Gallery');
   const isWebglAvailable = useSceneWebglAvailability();
   const reducedMotion = usePrefersReducedMotion();
+  const hasFigure = spec.figure !== undefined;
   const { items, slots, works } = useMemo(
-    () => hangWorks(COMMERCIAL_ROOM_SPEC.slots, visibleItems),
-    [visibleItems],
+    () =>
+      hangWorks(
+        spec.slots,
+        // 자리를 정하지 않는 관은 받은 순서대로 겁니다.
+        isPlacedHall(spec.hall) ? visibleItems : assignSlotsInOrder(spec.slots, visibleItems),
+      ),
+    [spec.hall, spec.slots, visibleItems],
   );
   const [activeIndex, setActiveIndex] = useState(OVERVIEW_INDEX);
   const [isArtworkOpen, setIsArtworkOpen] = useState(false);
@@ -173,7 +183,7 @@ export const CommercialRoom = ({
         else if (items.length > 0) openUnhung();
       }
       // 피규어와 조명은 눌러 보다 발견하는 것이라 버튼이 없습니다. 키보드로도 쓸 수 있게 합니다.
-      if (event.code === 'KeyF' && !event.repeat && !isArtworkOpen) {
+      if (event.code === 'KeyF' && hasFigure && !event.repeat && !isArtworkOpen) {
         if (isFigureFocused) handleLeave();
         else handleSelectFigure();
       }
@@ -191,6 +201,7 @@ export const CommercialRoom = ({
     handleMove,
     handleSelect,
     handleSelectFigure,
+    hasFigure,
     isArtworkOpen,
     isFigureFocused,
     items.length,
@@ -209,7 +220,7 @@ export const CommercialRoom = ({
 
   const readingList = (
     <div className={fallbackClass}>
-      <GalleryRoomBar canToggle={false} hallId={COMMERCIAL_ROOM_SPEC.hall} isReading />
+      <GalleryRoomBar canToggle={false} hallId={spec.hall} isReading />
       <GalleryReadingList items={items} />
     </div>
   );
@@ -234,13 +245,13 @@ export const CommercialRoom = ({
             onToggleLamp={handleToggleLamp}
             reducedMotion={reducedMotion}
             slots={slots}
-            spec={COMMERCIAL_ROOM_SPEC}
+            spec={spec}
             works={works}
           />
         ) : null}
         {isReady ? null : <SceneLoadingShell className={loadingClass} />}
         <GalleryRoomBar
-          hallId={COMMERCIAL_ROOM_SPEC.hall}
+          hallId={spec.hall}
           onBack={activeIndex === OVERVIEW_INDEX && !isFigureFocused ? undefined : handleLeave}
         />
         <div className={captionClass} data-visible={isReady && Boolean(activeSlot || hint)}>
@@ -278,7 +289,7 @@ const roomClass = css({
   position: 'absolute',
   inset: '0',
   overflow: 'hidden',
-  // Panda는 정적인 값만 읽어 `COMMERCIAL_ROOM_SPEC.background`를 그대로 적었습니다.
+  // Panda는 정적인 값만 읽어 방의 `spec.background`를 그대로 적었습니다. 지금은 모든 방이 같은 색입니다.
   background: '[#14151a]',
 });
 

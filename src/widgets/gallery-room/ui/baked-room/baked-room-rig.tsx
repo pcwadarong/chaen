@@ -580,8 +580,9 @@ export const BakedRoomRig = (props: BakedRoomRigProps) => {
     const { appear, artLight, lamps: lampUniform } = room.uniforms;
     const appearGoal = room.state.hasDecor ? 1 : 0;
     appear.value += (appearGoal - appear.value) * effectStep;
-    const standGoal = lamps.stand ? 1 : 0;
-    const shelfGoal = lamps.shelf ? 1 : 0;
+    // 켜 둔 조명은 그 때의 세기까지 밝아집니다. 밤에는 낮보다 밝습니다.
+    const standGoal = lamps.stand ? room.lampLevel : 0;
+    const shelfGoal = lamps.shelf ? room.lampLevel : 0;
     artLight.value += (artLightGoal - artLight.value) * effectStep;
     lampUniform.value.x += (standGoal - lampUniform.value.x) * lampStep;
     lampUniform.value.y += (shelfGoal - lampUniform.value.y) * lampStep;
@@ -589,7 +590,7 @@ export const BakedRoomRig = (props: BakedRoomRigProps) => {
       material.color.lerpColors(
         off,
         on,
-        lamp === 'stand' ? lampUniform.value.x : lampUniform.value.y,
+        (lamp === 'stand' ? lampUniform.value.x : lampUniform.value.y) / room.lampLevel,
       ),
     );
 

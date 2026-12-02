@@ -48,8 +48,12 @@ export type RoomPanLimit = { maxX: number; maxZ: number; minX: number; minZ: num
 /** 눌러서 다가가 볼 수 있는 작은 물건입니다. 서 있는 바닥의 가운데, 바라보는 방향, 키입니다. */
 export type RoomFigure = {
   height: number;
+  /** 장식의 그림 중 피규어에 입힐 것입니다. */
+  map: string;
   /** 둘러볼 때 돌 수 있는 각도입니다. */
   maxYaw: number;
+  /** 장식 모델에서 피규어 메시의 이름입니다. */
+  mesh: string;
   pitch: number;
   position: Vector3Tuple;
   rotationY: number;
@@ -78,36 +82,90 @@ export type RoomLightBar = {
   ratio: number;
 };
 
-/** 방을 처음 그릴 때 받는 텍스처입니다. 빛은 두 번째 UV에 구웠습니다. */
-export type RoomTexturePaths = {
-  /** 켜고 끌 수 없는 빛입니다. */
-  light: { frames: string; props: string; room: string };
-  /** 켜고 끄는 조명의 빛입니다. 액자는 조명과 무관해 없습니다. */
-  lamp: { props: string; room: string };
-  /** 무늬 텍스처입니다. */
-  extra: { corduroy: string; rug: string; tile: string };
+/** 하루 중 빛을 따로 구운 때입니다. */
+export const ROOM_TIMES = ['dawn', 'morning', 'sunset', 'evening'] as const;
+export type RoomTime = (typeof ROOM_TIMES)[number];
+
+/** 켜고 끌 수 없는 빛입니다. 두 번째 UV에 구웠습니다. */
+export type RoomLightPaths = {
+  /** 장식까지 놓고 구운 가구의 빛입니다. 장식이 놓이면 `props`를 대신합니다. */
+  decor?: string;
+  frames: string;
+  props: string;
+  room: string;
 };
 
-/**
- * 방과 작품을 보여준 뒤에 받는 장식입니다.
- * 빛은 장식의 그림자까지 구운 것이라, 장식이 놓이면 가구의 빛을 대신합니다.
- */
-export type RoomDecorPaths = {
+/** 한 때의 빛입니다. */
+export type RoomLighting = {
+  /** 켜고 끄는 조명의 세기입니다. 1이면 구운 그대로입니다. */
+  lamp: number;
+  light: RoomLightPaths;
+  /** 창밖에 세우는 그림입니다. */
+  window?: string;
+};
+
+/** 무늬나 색을 입히는 그림입니다. */
+export type RoomMap = {
+  /** 색으로 쓰면 sRGB로 읽고, 명암만 쓰면 값 그대로 읽습니다. */
+  color: boolean;
+  path: string;
+  /** 있으면 이만큼 되풀이해 깝니다. 없으면 가장자리에서 멈춥니다. */
+  repeat?: number;
+};
+
+/** 바닥입니다. */
+export type RoomFloor =
+  /** 명암 무늬를 깔고, 한 번 찍어 둔 방을 되비춥니다. */
+  | { kind: 'reflective'; map: string; tileMeters: number }
+  /** 색 무늬를 깔고 모델의 바닥색에 `tint`를 곱해 물들입니다. */
+  | { kind: 'tinted'; map: string; tileMeters: number; tint: number };
+
+/** 창밖 그림을 세울 판입니다. 방 안쪽을 봅니다. */
+export type RoomBackdrop = {
+  height: number;
+  /** 판의 한가운데입니다. */
+  position: Vector3Tuple;
+  rotationY: number;
+  width: number;
+};
+
+/** 방과 작품을 보여준 뒤에 받는 장식입니다. */
+export type RoomDecor = {
+  /** 장식까지 구운 켜고 끄는 빛입니다. */
+  lamp: string;
+  maps: Readonly<Record<string, RoomMap>>;
   model: string;
-  textures: { figure: string; lamp: string; light: string };
+  /** 이 이름으로 시작하는 메시에 그려 둔 화면을 띄웁니다. */
+  screen?: string;
 };
 
 /**
  * 블렌더에서 빛을 구운 방 하나를 그리는 데 필요한 값입니다. 방마다 이 값만 다르고 그리는 방법은 같습니다.
+ *
+ * 메시 이름이 재질을 정합니다. `room*`은 방, `part*`는 가리는 칸막이, `*__cloth`는 명암 무늬,
+ * `<그림>__tex`는 `assets.maps`, `<그림>__dtex`는 `assets.decor.maps`의 색 그림을 입힙니다.
  */
 export type RoomSpec = {
-  assets: { decor?: RoomDecorPaths; model: string; textures: RoomTexturePaths };
+  assets: {
+    decor?: RoomDecor;
+    /** 방 전체의 켜고 끄는 빛입니다. 때마다 다르지 않고 세기만 바꿉니다. */
+    lamp: { props: string; room: string };
+    maps: Readonly<Record<string, RoomMap>>;
+    model: string;
+  };
+  backdrop?: RoomBackdrop;
   background: string;
   bounds: RoomBounds;
   camera: RoomCamera;
+  /** 방의 메시도 다가갈 때 걷어냅니다. 벽 너머의 방을 볼 때 씁니다. */
+  cutsRoom?: boolean;
   /** 방의 위쪽과 앞쪽 끝을 배경색으로 덮는 구간입니다. 높이와 앞뒤 거리입니다. */
   fade: { y: readonly [from: number, to: number]; z: readonly [from: number, to: number] };
   figure?: RoomFigure;
+  floor: RoomFloor;
+  frameColor: string;
+  /** 늘 켜져 있는, 빛을 받지 않는 메시입니다. 이름의 앞부분이 열쇠입니다. */
+  glows?: Readonly<Record<string, string>>;
   hall: GalleryHallId;
   /** 방 전체를 한 화면에 담을 때 맞추는 반폭과 반높이입니다. */
   halfExtents: { height: number; width: number };
@@ -117,7 +175,9 @@ export type RoomSpec = {
   lampRange: number;
   /** 메시 이름의 앞부분이 열쇠입니다. */
   lamps: Readonly<Record<string, RoomLampSwitch>>;
-  lightBar: RoomLightBar;
+  lightBar?: RoomLightBar;
+  /** 때를 나눠 구운 방은 때마다 하나씩 둡니다. */
+  lighting: RoomLighting | Readonly<Record<RoomTime, RoomLighting>>;
   /** 구운 빛은 이 밝기까지를 0~1에 담았습니다. 굽는 스크립트와 같은 값이어야 합니다. */
   lightRange: number;
   panLimit: RoomPanLimit;

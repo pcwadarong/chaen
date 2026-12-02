@@ -7,8 +7,9 @@ import React from 'react';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { koMessages } from '@/i18n/testing/ko-messages';
 import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
+import { WHIMSICAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/whimsical-room-spec';
+import { BakedGalleryRoom } from '@/widgets/gallery-room/ui/baked-room/baked-gallery-room';
 import type { BakedRoomRigProps } from '@/widgets/gallery-room/ui/baked-room/baked-room-rig';
-import { CommercialRoom } from '@/widgets/gallery-room/ui/commercial/commercial-room';
 
 import '@testing-library/jest-dom/vitest';
 
@@ -22,7 +23,7 @@ vi.mock('next/dynamic', () => ({
     if (canvasState.shouldFail) throw new Error('파일을 받지 못했습니다.');
     canvasState.props = props;
 
-    return <div data-testid="commercial-canvas" />;
+    return <div data-testid="baked-canvas" />;
   },
 }));
 vi.mock('@/i18n/navigation', () => ({
@@ -62,14 +63,14 @@ const createItems = (count: number): GalleryRoomItem[] =>
 const renderRoom = (count = 3) =>
   render(
     <NextIntlClientProvider locale="ko" messages={koMessages}>
-      <CommercialRoom items={createItems(count)} name="Commercial" />
+      <BakedGalleryRoom spec={COMMERCIAL_ROOM_SPEC} items={createItems(count)} name="Commercial" />
     </NextIntlClientProvider>,
   );
 
 const press = (key: string) => fireEvent.keyDown(window, { code: key, key });
 const select = (index: number) => React.act(() => canvas().onSelect(index));
 
-describe('CommercialRoom', () => {
+describe('BakedGalleryRoom', () => {
   beforeEach(() => {
     canvasState.shouldFail = false;
   });
@@ -232,7 +233,7 @@ describe('CommercialRoom', () => {
     }));
     render(
       <NextIntlClientProvider locale="ko" messages={koMessages}>
-        <CommercialRoom items={items} name="Commercial" />
+        <BakedGalleryRoom spec={COMMERCIAL_ROOM_SPEC} items={items} name="Commercial" />
       </NextIntlClientProvider>,
     );
     select(1);
@@ -245,7 +246,7 @@ describe('CommercialRoom', () => {
     const items = createItems(2).map(item => ({ ...item, slotId: null }));
     render(
       <NextIntlClientProvider locale="ko" messages={koMessages}>
-        <CommercialRoom items={items} name="Commercial" />
+        <BakedGalleryRoom spec={COMMERCIAL_ROOM_SPEC} items={items} name="Commercial" />
       </NextIntlClientProvider>,
     );
     press('Enter');
@@ -266,5 +267,27 @@ describe('CommercialRoom', () => {
 
     expect(screen.getAllByRole('article')).toHaveLength(3);
     expect(screen.getByRole('link', { name: '로비로' })).toBeInTheDocument();
+  });
+
+  it('피규어가 없는 방에서 F를 누르면, 아무 데도 가지 않아야 한다', () => {
+    render(
+      <NextIntlClientProvider locale="ko" messages={koMessages}>
+        <BakedGalleryRoom items={createItems(3)} name="Whimsical" spec={WHIMSICAL_ROOM_SPEC} />
+      </NextIntlClientProvider>,
+    );
+    press('KeyF');
+
+    expect(canvas().isFigureFocused).toBe(false);
+  });
+
+  it('관리자가 자리를 정하지 않는 관이면, 받은 순서대로 앞자리부터 걸어야 한다', () => {
+    const items = createItems(3).map(item => ({ ...item, slotId: null }));
+    render(
+      <NextIntlClientProvider locale="ko" messages={koMessages}>
+        <BakedGalleryRoom items={items} name="Whimsical" spec={WHIMSICAL_ROOM_SPEC} />
+      </NextIntlClientProvider>,
+    );
+
+    expect(canvas().works.map(({ slot }) => slot.id)).toEqual(['back1', 'back2', 'back3']);
   });
 });

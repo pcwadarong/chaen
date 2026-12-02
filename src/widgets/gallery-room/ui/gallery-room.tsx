@@ -14,7 +14,9 @@ import { Button } from '@/shared/ui/button/button';
 import type { FrameRect, MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { createGalleryRoomLayout } from '@/widgets/gallery-room/model/gallery-room-layout';
 import type { WalkInHallId } from '@/widgets/gallery-room/model/gallery-room-theme';
-import { CommercialRoom } from '@/widgets/gallery-room/ui/commercial/commercial-room';
+import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
+import { WHIMSICAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/whimsical-room-spec';
+import { BakedGalleryRoom } from '@/widgets/gallery-room/ui/baked-room/baked-gallery-room';
 import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
 import { GalleryReadingList } from '@/widgets/gallery-room/ui/gallery-reading-list';
 import { GalleryRoomBar } from '@/widgets/gallery-room/ui/gallery-room-bar';
@@ -28,6 +30,18 @@ const GalleryRoomCanvas = dynamic(
 );
 
 const OVERVIEW_INDEX = -1;
+
+/** 빛을 구운 모델로 그리는 관입니다. 나머지 관은 걸어 다니며 봅니다. */
+const BAKED_ROOM_SPECS = {
+  commission: COMMERCIAL_ROOM_SPEC,
+  illustration: WHIMSICAL_ROOM_SPEC,
+} as const;
+
+/**
+ * 빛을 구운 모델로 그리는 관인지 확인합니다.
+ */
+const isBakedHall = (hallId: GalleryHallId): hallId is keyof typeof BAKED_ROOM_SPECS =>
+  hallId in BAKED_ROOM_SPECS;
 
 type GalleryRoomProps = { items: GalleryRoomItem[]; name: string };
 
@@ -187,8 +201,8 @@ const WalkInRoom = ({ hallId, items, name }: GalleryRoomProps & { hallId: WalkIn
  * 관에 맞는 전시실을 고릅니다.
  */
 export const GalleryRoom = ({ hallId, ...props }: GalleryRoomProps & { hallId: GalleryHallId }) =>
-  hallId === 'commission' ? (
-    <CommercialRoom {...props} />
+  isBakedHall(hallId) ? (
+    <BakedGalleryRoom spec={BAKED_ROOM_SPECS[hallId]} {...props} />
   ) : (
     <WalkInRoom hallId={hallId} {...props} />
   );

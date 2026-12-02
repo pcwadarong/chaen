@@ -22,7 +22,14 @@ import {
   nameTextures,
   type TexturePathTree,
 } from '@/widgets/gallery-room/model/named-textures';
+import {
+  resolveDecorTexturePaths,
+  resolveRoomLighting,
+  resolveRoomTexturePaths,
+} from '@/widgets/gallery-room/model/room-lighting';
+import type { RoomSpec, RoomTime } from '@/widgets/gallery-room/model/room-spec';
 import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
+import { WHIMSICAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/whimsical-room-spec';
 
 const { slots: COMMERCIAL_SLOTS } = COMMERCIAL_ROOM_SPEC;
 
@@ -79,15 +86,41 @@ const createTextures = <T extends TexturePathTree>(paths: T) =>
   );
 
 /**
+ * 방의 한 때를 조립합니다.
+ */
+const createSpecRoom = (
+  spec: RoomSpec,
+  source: Group,
+  { aspects = {}, time = 'morning' }: { aspects?: Record<string, number>; time?: RoomTime } = {},
+) => {
+  const lighting = resolveRoomLighting(spec.lighting, time);
+
+  return createBakedRoom(
+    spec,
+    source,
+    createTextures(resolveRoomTexturePaths(spec.assets, lighting)),
+    aspects,
+    lighting.lamp,
+  );
+};
+
+/**
  * 커머셜 관을 조립합니다.
  */
 const createRoom = (source = createSource(), aspects: Record<string, number> = {}) =>
-  createBakedRoom(
-    COMMERCIAL_ROOM_SPEC,
-    source,
-    createTextures(COMMERCIAL_ROOM_SPEC.assets.textures),
-    aspects,
-  );
+  createSpecRoom(COMMERCIAL_ROOM_SPEC, source, { aspects });
+
+/**
+ * 장식에 쓸 텍스처를 만듭니다.
+ */
+const createDecorTextures = (spec: RoomSpec) => {
+  const paths =
+    spec.assets.decor &&
+    resolveDecorTexturePaths(spec.assets.decor, resolveRoomLighting(spec.lighting, 'morning'));
+  if (!paths) throw new Error('장식이 없는 방입니다.');
+
+  return createTextures(paths);
+};
 
 /**
  * 장식을 놓습니다.
@@ -95,7 +128,7 @@ const createRoom = (source = createSource(), aspects: Record<string, number> = {
 const addDecor = (room: ReturnType<typeof createRoom>, light = new Texture()) =>
   room.addDecor(
     createSource(DECOR),
-    { ...createTextures(COMMERCIAL_ROOM_SPEC.assets.decor.textures), light },
+    { ...createDecorTextures(COMMERCIAL_ROOM_SPEC), light },
     new Texture(),
   );
 
@@ -267,5 +300,114 @@ describe('createBakedRoom', () => {
     createRoom(source);
 
     expect((source.getObjectByName('room__wall') as Mesh).material).toHaveProperty('name', 'paint');
+  });
+});
+
+/** Whimsical 관 모델의 메시 이름과 재질 이름입니다. */
+const WHIMSICAL_MESHES = [
+  ['room__floor', 'floor'],
+  ['room__wall', 'X_paint'],
+  ['rug__tex', 'X_tex_rug'],
+  ['wood__tex', 'X_tex_wood'],
+  ['props__paint', 'X_paint'],
+  ['lampM_cap', 'X_glow'],
+  ['wl_bulb', 'X_glow'],
+  ['wl_bulb.001', 'X_glow'],
+  ...LIGHT_PARTS,
+] as const;
+
+const WHIMSICAL_DECOR = [
+  ['decor__paint', 'X_paint'],
+  ['check__dtex', 'X_tex_check'],
+  ['leafA__dtex', 'X_tex_leafA'],
+] as const;
+
+/**
+ * Whimsical 관을 조립합니다.
+ */
+const createWhimsical = (time: RoomTime = 'morning') =>
+  createSpecRoom(WHIMSICAL_ROOM_SPEC, createSource(WHIMSICAL_MESHES), { time });
+
+describe('createBakedRoom: Whimsical 관', () => {
+  it('설치된 three의 기본 셰이더로 컴파일하면, 그림 재질과 나무 바닥과 창밖 그림이 모두 컴파일되어야 한다', () => {
+    const room = createWhimsical();
+    room.addDecor(
+      createSource(WHIMSICAL_DECOR),
+      createDecorTextures(WHIMSICAL_ROOM_SPEC),
+      new Texture(),
+    );
+
+    [...WHIMSICAL_MESHES.slice(0, 7).map(([name]) => name), 'backdrop', 'check__dtex'].forEach(
+      name => {
+        expect(() => compile(findMaterial(room, name))).not.toThrow();
+      },
+    );
+    expect(compile(findMaterial(room, 'room__floor')).fragmentShader).toContain(
+      'texture2D(map, vRoom.xz / 3.40)',
+    );
+    expect(compile(findMaterial(room, 'room__floor')).fragmentShader).not.toContain('uCube');
+  });
+
+  it('`<그림>__tex` 메시면, 그 그림을 점의 색으로 물들이고 가구의 빛을 입혀야 한다', () => {
+    const room = createWhimsical();
+    const rug = findMaterial(room, 'rug__tex');
+    const wood = findMaterial(room, 'wood__tex');
+
+    expect(rug.map).not.toBe(wood.map);
+    expect(rug.vertexColors).toBe(true);
+    expect(rug.lightMap).toBe(findMaterial(room, 'props__paint').lightMap);
+  });
+
+  it('장식의 `<그림>__dtex` 메시면, 장식 그림을 입히고 점점이 나타나야 한다', () => {
+    const room = createWhimsical();
+    const textures = createDecorTextures(WHIMSICAL_ROOM_SPEC);
+    room.addDecor(createSource(WHIMSICAL_DECOR), textures, new Texture());
+
+    expect(findMaterial(room, 'check__dtex').map).toBe(textures.maps.check);
+    expect(compile(findMaterial(room, 'leafA__dtex')).fragmentShader).toContain('uAppear');
+  });
+
+  it('바닥은 모델의 바닥색에 1.25를 곱한 색이어야 한다', () => {
+    const source = createSource(WHIMSICAL_MESHES);
+    const original = (source.getObjectByName('room__floor') as Mesh<BoxGeometry, MeshBasicMaterial>)
+      .material.color;
+    original.setRGB(0.4, 0.2, 0.1);
+    const room = createSpecRoom(WHIMSICAL_ROOM_SPEC, source);
+
+    expect(findMaterial(room, 'room__floor').color.toArray()).toEqual([0.5, 0.25, 0.125]);
+  });
+
+  it('벽등 전구는 늘 켜진 색이고, 버섯 램프만 눌러서 켜고 끌 자리를 두어야 한다', () => {
+    const room = createWhimsical();
+
+    expect(findMaterial(room, 'wl_bulb.001').color.getHexString()).toBe('ffe9c4');
+    expect(room.switches.map(({ lamp }) => lamp)).toEqual(['stand']);
+  });
+
+  it('액자 위 조명이 없는 방이면, 모델에 조명 틀이 있어도 달지 않아야 한다', () => {
+    const room = createWhimsical();
+
+    expect(room.group.getObjectByName('light_bars_body')).toBeUndefined();
+    expect(room.group.getObjectByName('light__body')).toBeUndefined();
+  });
+
+  it('창밖 그림은 왼쪽 벽 너머에서 방 안을 보고, 방의 끝을 덮는 어둠을 입지 않아야 한다', () => {
+    const backdrop = createWhimsical().group.getObjectByName('backdrop') as Mesh;
+    const facing = new Vector3(0, 0, 1).applyQuaternion(backdrop.quaternion);
+
+    expect(backdrop.position.x).toBeLessThan(WHIMSICAL_ROOM_SPEC.bounds.left);
+    expect(facing.x).toBeCloseTo(1);
+    expect(compile(backdrop.material as MeshBasicMaterial).fragmentShader).not.toContain('uFade');
+  });
+
+  it('아치 너머 그림에 다가갈 때 뒷벽이 가리므로, 방의 벽도 걷어낼 수 있어야 한다', () => {
+    expect(compile(findMaterial(createWhimsical(), 'room__wall')).fragmentShader).toContain('uCut');
+    expect(compile(findMaterial(createRoom(), 'room__wall')).fragmentShader).not.toContain('uCut');
+  });
+
+  it('밤에 조립하면, 켜 둔 램프가 처음부터 밤의 세기여야 한다', () => {
+    expect(createWhimsical('evening').uniforms.lamps.value.x).toBe(1);
+    expect(createWhimsical('morning').uniforms.lamps.value.x).toBe(0.8);
+    expect(createRoom().uniforms.lamps.value.x).toBe(1);
   });
 });

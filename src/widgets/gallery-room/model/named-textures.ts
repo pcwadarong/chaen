@@ -1,16 +1,17 @@
 import type { Texture } from 'three';
 
-/** 이름을 붙여 묶은 텍스처 경로입니다. 묶음 안에 묶음을 둘 수 있습니다. */
-export type TexturePathTree = { readonly [key: string]: string | TexturePathTree };
+/** 이름을 붙여 묶은 텍스처 경로입니다. 묶음 안에 묶음을 둘 수 있고, 비워 둔 자리는 받지 않습니다. */
+export type TexturePathTree = { readonly [key: string]: string | TexturePathTree | undefined };
+
+/** 경로 하나, 또는 묶음 하나를 받은 결과입니다. */
+type NamedTexture<V> = V extends string
+  ? Texture
+  : V extends TexturePathTree
+    ? NamedTextures<V>
+    : undefined;
 
 /** 경로 묶음과 같은 모양으로, 경로 자리에 받은 텍스처가 든 묶음입니다. */
-export type NamedTextures<T extends TexturePathTree> = {
-  [K in keyof T]: T[K] extends string
-    ? Texture
-    : T[K] extends TexturePathTree
-      ? NamedTextures<T[K]>
-      : never;
-};
+export type NamedTextures<T extends TexturePathTree> = { [K in keyof T]: NamedTexture<T[K]> };
 
 /**
  * 묶음의 경로를 적힌 순서대로 펼칩니다. 텍스처를 한 번에 받는 로더에 넘길 목록입니다.
@@ -19,9 +20,11 @@ export type NamedTextures<T extends TexturePathTree> = {
  * @returns 적힌 순서대로 펼친 경로 목록입니다. 같은 묶음이면 늘 같은 순서입니다.
  */
 export const listTexturePaths = (tree: TexturePathTree): string[] =>
-  Object.values(tree).flatMap(value =>
-    typeof value === 'string' ? [value] : listTexturePaths(value),
-  );
+  Object.values(tree).flatMap(value => {
+    if (value === undefined) return [];
+
+    return typeof value === 'string' ? [value] : listTexturePaths(value);
+  });
 
 /**
  * 펼친 목록으로 받은 텍스처를 묶음의 이름으로 되돌립니다. 순서로 꺼내 쓰다 자리를 헷갈리지 않게 합니다.
@@ -44,6 +47,7 @@ export const nameTextures = <T extends TexturePathTree>(
   const fill = (node: TexturePathTree): Record<string, unknown> =>
     Object.fromEntries(
       Object.entries(node).map(([key, value]) => {
+        if (value === undefined) return [key, undefined];
         if (typeof value !== 'string') return [key, fill(value)];
 
         const texture = textures[index];

@@ -23,30 +23,22 @@ export const COMMERCIAL_ROOM_SPEC = {
   assets: {
     /** 태블릿, 조형물, 책, 피규어 같은 장식입니다. */
     decor: {
+      lamp: '/textures/commercial_lamp_decor.v2.webp',
+      maps: { figure: { color: true, path: '/textures/commercial_figure.v1.webp' } },
       model: '/models/commercial_decor.v2.glb',
-      textures: {
-        figure: '/textures/commercial_figure.v1.webp',
-        light: '/textures/commercial_light_decor.v2.webp',
-        lamp: '/textures/commercial_lamp_decor.v2.webp',
-      },
+      screen: 'C05_screen',
+    },
+    lamp: {
+      room: '/textures/commercial_lamp_room.v3.webp',
+      props: '/textures/commercial_lamp_props.v3.webp',
+    },
+    /** 명암 무늬입니다. 코듀로이는 UV 3.39m에 1.6m 무늬를, 러그는 폭에 두 번 놓습니다. */
+    maps: {
+      corduroy: { color: false, path: '/textures/commercial_corduroy.v1.webp', repeat: 3.39 / 1.6 },
+      tile: { color: false, path: '/textures/commercial_tile.v1.webp', repeat: 1 },
+      rug: { color: false, path: '/textures/commercial_rug.v1.webp', repeat: 2 },
     },
     model: '/models/commercial_room.v3.glb',
-    textures: {
-      light: {
-        room: '/textures/commercial_light_room.v3.webp',
-        props: '/textures/commercial_light_props.v3.webp',
-        frames: '/textures/commercial_light_frames.v3.webp',
-      },
-      lamp: {
-        room: '/textures/commercial_lamp_room.v3.webp',
-        props: '/textures/commercial_lamp_props.v3.webp',
-      },
-      extra: {
-        corduroy: '/textures/commercial_corduroy.v1.webp',
-        tile: '/textures/commercial_tile.v1.webp',
-        rug: '/textures/commercial_rug.v1.webp',
-      },
-    },
   },
   background: '#14151a',
   bounds: { back: -2.35, height: 4.2, left: -3.84, right: 3.69 },
@@ -65,13 +57,17 @@ export const COMMERCIAL_ROOM_SPEC = {
   /** 작은 탁자 위 피규어입니다. */
   figure: {
     height: 0.4,
+    map: 'figure',
     /** 피규어의 옆얼굴까지만 돕니다. 더 돌면 조명이 앞을 가립니다. */
     maxYaw: (70 * Math.PI) / 180,
+    mesh: 'C13_figure',
     pitch: (9 * Math.PI) / 180,
     position: [-1.562, 0.5285, 0.382],
     rotationY: (14 * Math.PI) / 180,
     width: 0.2,
   },
+  floor: { kind: 'reflective', map: 'tile', tileMeters: 2.18 },
+  frameColor: '#f2eee6',
   hall: 'commission',
   halfExtents: { height: 2.95, width: 3.875 },
   id: 'commercial',
@@ -85,6 +81,15 @@ export const COMMERCIAL_ROOM_SPEC = {
     gap: 0.14,
     maxWidth: 0.8,
     ratio: 0.85,
+  },
+  lighting: {
+    lamp: 1,
+    light: {
+      room: '/textures/commercial_light_room.v3.webp',
+      props: '/textures/commercial_light_props.v3.webp',
+      frames: '/textures/commercial_light_frames.v3.webp',
+      decor: '/textures/commercial_light_decor.v2.webp',
+    },
   },
   lightRange: 1.45,
   panLimit: { maxX: 2.3, maxZ: 2.6, minX: -2.45, minZ: -1.3 },

@@ -16,7 +16,15 @@ import {
   nameTextures,
   type TexturePathTree,
 } from '@/widgets/gallery-room/model/named-textures';
-import type { RoomDecorPaths, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
+import {
+  resolveDecorTexturePaths,
+  resolveRoomLighting,
+  resolveRoomTexturePaths,
+  resolveRoomTime,
+  type RoomDecorTexturePaths,
+  type RoomTexturePaths,
+} from '@/widgets/gallery-room/model/room-lighting';
+import type { RoomDecor } from '@/widgets/gallery-room/model/room-spec';
 import { drawTabletScreen } from '@/widgets/gallery-room/model/room-textures';
 import { useRoomArtworks } from '@/widgets/gallery-room/model/use-room-artworks';
 import {
@@ -27,14 +35,12 @@ import { RoomErrorBoundary } from '@/widgets/gallery-room/ui/room-error-boundary
 
 type BakedRoomCanvasProps = Omit<BakedRoomRigProps, 'room'> & { onReady: () => void };
 
-/**
- * 방의 텍스처를 미리 받기 시작합니다. 컴포넌트 안에서는 모델을 다 받은 뒤에야 받기 시작하므로,
- * 이 모듈을 불러오자마자 불러 모델을 기다리는 동안 텍스처도 받게 합니다.
- *
- * @param spec 텍스처를 받을 방입니다.
- */
-export const preloadBakedRoom = ({ assets }: RoomSpec) =>
-  useLoader.preload(TextureLoader, listTexturePaths(assets.textures));
+/** 고른 때의 텍스처와 조명 세기입니다. */
+type RoomLook = {
+  decorPaths: RoomDecorTexturePaths | null;
+  lampLevel: number;
+  paths: RoomTexturePaths;
+};
 
 /**
  * 받은 텍스처를 방의 이름대로 묶습니다. 같은 텍스처면 같은 묶음을 돌려줘 방을 다시 만들지 않습니다.
@@ -52,10 +58,18 @@ const useNamedTextures = <T extends TexturePathTree>(paths: T) => {
 /**
  * 태블릿, 조형물, 책, 피규어 같은 장식입니다. 방과 작품이 다 보인 뒤에 받기 시작하고, 받지 못해도 방은 그대로입니다.
  */
-const Decor = ({ decor, room }: { decor: RoomDecorPaths; room: BakedRoom }) => {
+const Decor = ({
+  decor,
+  paths,
+  room,
+}: {
+  decor: RoomDecor;
+  paths: RoomDecorTexturePaths;
+  room: BakedRoom;
+}) => {
   const invalidate = useThree(state => state.invalidate);
   const { scene: source } = useSceneGltf(decor.model);
-  const textures = useNamedTextures(decor.textures);
+  const textures = useNamedTextures(paths);
   const screenTexture = useCanvasTexture(drawTabletScreen, 320, 208);
 
   useEffect(() => {
@@ -71,7 +85,7 @@ const Decor = ({ decor, room }: { decor: RoomDecorPaths; room: BakedRoom }) => {
 /**
  * 구운 방과 걸린 작품입니다.
  */
-const Room = ({ onReady, ...props }: BakedRoomCanvasProps) => {
+const Room = ({ look, onReady, ...props }: BakedRoomCanvasProps & { look: RoomLook }) => {
   const { activeIndex, spec, works } = props;
   const aspects = useMemo(
     () => Object.fromEntries(works.map(({ item, slot }) => [slot.id, item.aspect])),
@@ -81,10 +95,10 @@ const Room = ({ onReady, ...props }: BakedRoomCanvasProps) => {
   const scene = useThree(state => state.scene);
   const invalidate = useThree(state => state.invalidate);
   const { scene: source } = useSceneGltf(spec.assets.model);
-  const textures = useNamedTextures(spec.assets.textures);
+  const textures = useNamedTextures(look.paths);
   const room = useMemo(
-    () => createBakedRoom(spec, source, textures, aspects),
-    [aspects, source, spec, textures],
+    () => createBakedRoom(spec, source, textures, aspects, look.lampLevel),
+    [aspects, look.lampLevel, source, spec, textures],
   );
   /** 방을 다시 만들면 새 방에는 아직 작품이 없습니다. */
   const [hungRoom, setHungRoom] = useState<BakedRoom | null>(null);
@@ -124,10 +138,10 @@ const Room = ({ onReady, ...props }: BakedRoomCanvasProps) => {
     <>
       <primitive dispose={null} object={room.group} />
       <BakedRoomRig {...props} room={room} />
-      {hungRoom === room && spec.assets.decor ? (
+      {hungRoom === room && spec.assets.decor && look.decorPaths ? (
         <RoomErrorBoundary fallback={null}>
           <Suspense fallback={null}>
-            <Decor decor={spec.assets.decor} room={room} />
+            <Decor decor={spec.assets.decor} paths={look.decorPaths} room={room} />
           </Suspense>
         </RoomErrorBoundary>
       ) : null}
@@ -152,7 +166,26 @@ const RedrawOnReturn = ({ frameloop }: { frameloop: CanvasFrameloop }) => {
  * 빛을 구운 방의 3D 장면입니다. 같은 동작을 하는 버튼이 바깥에 있어 보조 기술에는 노출하지 않습니다.
  */
 export const BakedRoomCanvas = (props: BakedRoomCanvasProps) => {
-  const { camera } = props.spec;
+  const { spec } = props;
+  const { camera } = spec;
+  // 들어올 때 한 번만 고릅니다. 머무는 동안 빛이 바뀌면 방을 다시 만들어야 합니다.
+  const [time] = useState(() =>
+    resolveRoomTime(new Date().getHours(), new URLSearchParams(window.location.search).get('time')),
+  );
+  const look = useMemo<RoomLook>(() => {
+    const lighting = resolveRoomLighting(spec.lighting, time);
+
+    return {
+      decorPaths: spec.assets.decor ? resolveDecorTexturePaths(spec.assets.decor, lighting) : null,
+      lampLevel: lighting.lamp,
+      paths: resolveRoomTexturePaths(spec.assets, lighting),
+    };
+  }, [spec, time]);
+
+  // 모델을 기다리는 동안 텍스처도 받습니다. 방 안에서는 모델을 다 받은 뒤에야 받기 시작합니다.
+  // 이미 받는 중이거나 받은 것은 다시 받지 않습니다.
+  useLoader.preload(TextureLoader, listTexturePaths(look.paths));
+
   const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
   const frameloop = useCanvasVisibilityFrameloop(canvasElement);
 
@@ -169,7 +202,7 @@ export const BakedRoomCanvas = (props: BakedRoomCanvasProps) => {
       <color args={[props.spec.background]} attach="background" />
       <RedrawOnReturn frameloop={frameloop} />
       <Suspense fallback={null}>
-        <Room {...props} />
+        <Room {...props} look={look} />
       </Suspense>
     </Canvas>
   );
