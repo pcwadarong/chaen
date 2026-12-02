@@ -31,7 +31,7 @@ const fetchImage = async (src: string, signal: AbortSignal) => {
 };
 
 /**
- * 액자 안의 종이에 작품을 자르지 않고 올린 텍스처를 만듭니다.
+ * 액자 안의 종이에 작품을 올린 텍스처를 만듭니다. 작품의 비율대로 만든 액자라면 자르지 않습니다.
  */
 const createArtworkTexture = async (blob: Blob, { art, opening }: RoomFrame, edge: number) => {
   const image = await createImageBitmap(blob);
@@ -53,7 +53,21 @@ const createArtworkTexture = async (blob: Blob, { art, opening }: RoomFrame, edg
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.fillStyle = MAT_EDGE_COLOR;
     context.fillRect(left - border, top - border, width + border * 2, height + border * 2);
-    context.drawImage(image, left, top, width, height);
+    // 칸의 비율이 정해진 자리는 작품의 가운데를 칸의 비율로 잘라 채웁니다. 보통 자리는 비율이 같아 자르지 않습니다.
+    const scale = Math.min(image.width / width, image.height / height);
+    const cropWidth = width * scale;
+    const cropHeight = height * scale;
+    context.drawImage(
+      image,
+      (image.width - cropWidth) / 2,
+      (image.height - cropHeight) / 2,
+      cropWidth,
+      cropHeight,
+      left,
+      top,
+      width,
+      height,
+    );
   }
   image.close();
 

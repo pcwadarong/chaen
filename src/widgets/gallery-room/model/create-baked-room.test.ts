@@ -32,6 +32,7 @@ import {
 } from '@/widgets/gallery-room/model/room-lighting';
 import type { RoomSpec, RoomTime } from '@/widgets/gallery-room/model/room-spec';
 import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
+import { PHOTO_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/photo-room-spec';
 import { WHIMSICAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/whimsical-room-spec';
 
 const { slots: COMMERCIAL_SLOTS } = COMMERCIAL_ROOM_SPEC;
@@ -493,5 +494,71 @@ describe('createBakedRoom: Whimsical 관', () => {
       createSpecRoom(COMMERCIAL_ROOM_SPEC, createSource(), { time: 'sunset' }).uniforms.lamps.value
         .x,
     ).toBe(0.9);
+  });
+});
+
+/** 사진관 모델의 메시 이름과 재질 이름입니다. */
+const PHOTO_MESHES = [
+  ['room__floor', 'floor'],
+  ['room__wall', 'X_paint'],
+  ['props__paint', 'X_paint'],
+  ['wood__tex', 'X_tex_wood'],
+  ['C02__cloth', 'X_C02'],
+  ['lampP_cap', 'X_glow'],
+  ['fb_back', 'X_glow'],
+  ['wl_bulb', 'X_glow'],
+  ...LIGHT_PARTS,
+] as const;
+
+describe('createBakedRoom: 사진관', () => {
+  const createPhoto = () => createSpecRoom(PHOTO_ROOM_SPEC, createSource(PHOTO_MESHES));
+
+  it('사진 벽의 칸이면, 3x3으로 구운 빛의 다섯 번째(가운데) 칸 안에서 제 자리의 빛을 읽어야 한다', () => {
+    const room = createPhoto();
+    const lightUvs = ['wall1', 'wall44'].map(id => {
+      const uv = (room.getArt(id) as Mesh).geometry.getAttribute('uv1');
+
+      return Array.from({ length: uv.count }, (_, index) => [uv.getX(index), uv.getY(index)]);
+    });
+
+    lightUvs.flat().forEach(([u, v]) => {
+      expect(u).toBeGreaterThan(1 / 3);
+      expect(u).toBeLessThan(2 / 3);
+      expect(v).toBeGreaterThan(1 / 3);
+      expect(v).toBeLessThan(2 / 3);
+    });
+    // 맨 왼쪽 칸과 맨 오른쪽 칸은 판의 서로 다른 곳을 읽습니다.
+    expect(Math.max(...lightUvs[0].map(([u]) => u))).toBeLessThan(
+      Math.min(...lightUvs[1].map(([u]) => u)),
+    );
+  });
+
+  it('필름이면, 구운 빛 대신 제 빛을 내고 빛 상자의 조명을 따라야 한다', () => {
+    const room = createPhoto();
+    const blank = findMaterial(room, 'art_film1');
+    room.setArtwork('film1', new Texture());
+    const film = findMaterial(room, 'art_film1');
+
+    expect(blank.lightMap).toBeNull();
+    expect(film.lightMap).toBeNull();
+    expect(film.color.getHexString()).toBe('ffe2bd');
+    expect(compile(film).fragmentShader).toContain('uLamps.y');
+    expect(findMaterial(room, 'art_wall1').lightMap).not.toBeNull();
+  });
+
+  it('필름은 틀 없이 상자에 끼우므로, 틀과 그림자를 그리지 않아야 한다', () => {
+    const room = createPhoto();
+    const shadows = (room.group.getObjectByName('frame_shadows') as Mesh).geometry;
+
+    // 그림자는 자리마다 삼각형 둘(점 여섯 개)입니다.
+    expect(shadows.getAttribute('position').count).toBe((PHOTO_ROOM_SPEC.slots.length - 3) * 6);
+  });
+
+  it('빛 상자와 스탠드를 각각 눌러서 켜고 끌 수 있어야 한다', () => {
+    expect(
+      createPhoto()
+        .switches.map(({ lamp }) => lamp)
+        .sort(),
+    ).toEqual(['shelf', 'stand']);
   });
 });

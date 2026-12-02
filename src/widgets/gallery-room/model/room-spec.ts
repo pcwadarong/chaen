@@ -6,6 +6,11 @@ type Vector3Tuple = readonly [x: number, y: number, z: number];
 export type FrameStyle = {
   /** 큰 그림은 위쪽 선을 맞춰 걸고, 판대의 작은 그림은 가운데를 맞춥니다. */
   align: 'center' | 'top';
+  /**
+   * 뒤에서 빛을 받는 필름처럼, 구운 빛 대신 이 색으로 제 빛을 냅니다. 그림자를 드리우지 않고,
+   * `lamp`가 있으면 그 조명을 끌 때 함께 어두워집니다.
+   */
+  backlit?: { color: string; lamp?: RoomLamp };
   depth: number;
   hasLight: boolean;
   mat: number;
@@ -13,10 +18,23 @@ export type FrameStyle = {
   width: number;
 };
 
+/**
+ * 자리가 빛을 읽는 구운 칸입니다. 여러 자리가 큰 판 하나에 구운 빛을 나눠 읽을 때 씁니다.
+ * `panel`은 그 판의 크기와, 판의 가운데에서 이 자리의 가운데까지의 거리(오른쪽, 위)입니다.
+ */
+export type RoomSlotLight = {
+  cell: number;
+  panel?: { height: number; offset: readonly [x: number, y: number]; width: number };
+};
+
 export type RoomSlot = {
+  /** 작품의 비율과 상관없이 이 비율(가로/세로)의 칸을 채웁니다. 작품은 잘라서 칸에 맞춥니다. */
+  aspect?: number;
   /** 그림 앞에 비어 있는 거리입니다. 카메라가 이보다 물러나면 그 사이에 있는 것을 걷어냅니다. */
   clearance: number;
   id: string;
+  /** 빛을 읽는 구운 칸입니다. 없으면 자리의 순서대로 하나씩 구운 칸을 읽습니다. */
+  light?: RoomSlotLight;
   /** 자리의 한가운데입니다. 벽에 닿는 면에 있습니다. */
   position: Vector3Tuple;
   rotationY: number;
@@ -220,6 +238,8 @@ export type RoomSpec = {
   lighting: RoomLighting | Readonly<Record<RoomTime, RoomLighting>>;
   /** 구운 빛은 이 밝기까지를 0~1에 담았습니다. 굽는 스크립트와 같은 값이어야 합니다. */
   lightRange: number;
+  /** 액자의 빛을 바둑판처럼 모아 구운 한 줄의 칸 수입니다. 없으면 자리 수로 정합니다. */
+  lightCells?: number;
   panLimit: RoomPanLimit;
   /** 바닥에 비칠 방을 찍는 자리입니다. */
   reflectionOrigin: Vector3Tuple;
