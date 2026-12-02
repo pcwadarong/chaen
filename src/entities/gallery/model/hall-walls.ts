@@ -131,9 +131,9 @@ export const HALL_WALLS: Record<PlacedHallId, readonly HallWall[]> = {
       ],
     },
     {
-      id: 'sub', label: '안쪽 방 뒷벽', color: '#f6e3d0', width: 3.6,
+      id: 'sub', label: '안쪽 방 뒷벽', color: '#f6e3d0', width: 3.3,
       boards: [
-        { color: '#728c69', x: 1.8, y: 2.19, width: 3.6, height: 0.82 },
+        { color: '#728c69', x: 1.65, y: 2.19, width: 3.3, height: 0.82 },
       ],
       slots: [
         { id: 'sub1', align: 'center', x: 1.72, y: 1.32, width: 0.62, height: 0.62 },
