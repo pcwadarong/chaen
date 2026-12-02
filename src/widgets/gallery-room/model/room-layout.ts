@@ -58,18 +58,6 @@ export const hangWorks = (
 };
 
 /**
- * 관리자가 자리를 정하지 않는 관의 작품을 앞자리부터 차례로 겁니다. 자리보다 많은 작품은 벽 밖에 둡니다.
- *
- * @param slots 방의 자리입니다. 순서가 거는 순서입니다.
- * @param items 보여줄 작품입니다.
- * @returns 같은 순서의 작품에 자리를 붙인 목록입니다.
- */
-export const assignSlotsInOrder = (
-  slots: readonly RoomSlot[],
-  items: readonly GalleryRoomItem[],
-): GalleryRoomItem[] => items.map((item, index) => ({ ...item, slotId: slots[index]?.id ?? null }));
-
-/**
  * 방 전체를 보는 거리입니다. 가로 화면은 방의 폭에, 세로 화면은 높이에 맞춥니다.
  */
 export const resolveOverviewDistance = (

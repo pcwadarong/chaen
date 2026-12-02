@@ -78,7 +78,7 @@ const lockPhotoSchema = z.object({
 });
 const unlockPhotoSchema = z.object({ id: z.uuid(), placement: galleryPlacementSchema });
 const placementSchema = z.object({
-  hallId: z.enum(['commission', 'photo']),
+  hallId: z.enum(['commission', 'illustration', 'photo']),
   placement: galleryPlacementSchema,
 });
 

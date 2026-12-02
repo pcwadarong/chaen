@@ -3,6 +3,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
+import { HALL_SLOT_IDS, HALL_WALLS } from '@/entities/gallery/model/hall-walls';
 import { listTexturePaths } from '@/widgets/gallery-room/model/named-textures';
 import {
   resolveDecorTexturePaths,
@@ -19,6 +20,18 @@ describe('WHIMSICAL_ROOM_SPEC', () => {
     const ids = slots.map(({ id }) => id);
 
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('관리자 전개도와 같은 자리를 같은 순서로 써야 한다', () => {
+    expect(HALL_SLOT_IDS.illustration).toEqual(slots.map(({ id }) => id));
+  });
+
+  it('전개도의 자리가 방의 자리와 크기가 같아야 한다', () => {
+    const sizeById = new Map<string, number>(slots.map(({ id, size }) => [id, size]));
+
+    HALL_WALLS.illustration
+      .flatMap(wall => wall.slots)
+      .forEach(({ id, width }) => expect(width).toBe(sizeById.get(id)));
   });
 
   it('구운 빛은 자리의 순서대로 놓였으므로, 아치 너머 방의 두 자리가 맨 뒤에 있어야 한다', () => {

@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
-import { isPlacedHall } from '@/entities/gallery/lib/placement';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
@@ -13,11 +12,7 @@ import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-avai
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import type { FrameRect, MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { isTypingTarget } from '@/widgets/gallery-room/model/is-typing-target';
-import {
-  assignSlotsInOrder,
-  hangWorks,
-  resolveNextIndex,
-} from '@/widgets/gallery-room/model/room-layout';
+import { hangWorks, resolveNextIndex } from '@/widgets/gallery-room/model/room-layout';
 import type { RoomLamp, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 import { ArtworkProgress } from '@/widgets/gallery-room/ui/artwork-progress';
 import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
@@ -53,13 +48,8 @@ export const BakedGalleryRoom = ({
   const reducedMotion = usePrefersReducedMotion();
   const hasFigure = spec.figure !== undefined;
   const { items, slots, works } = useMemo(
-    () =>
-      hangWorks(
-        spec.slots,
-        // 자리를 정하지 않는 관은 받은 순서대로 겁니다.
-        isPlacedHall(spec.hall) ? visibleItems : assignSlotsInOrder(spec.slots, visibleItems),
-      ),
-    [spec.hall, spec.slots, visibleItems],
+    () => hangWorks(spec.slots, visibleItems),
+    [spec.slots, visibleItems],
   );
   const [activeIndex, setActiveIndex] = useState(OVERVIEW_INDEX);
   const [isArtworkOpen, setIsArtworkOpen] = useState(false);

@@ -1,4 +1,4 @@
-import type { GalleryHallId } from '@/entities/gallery/model/halls';
+import type { PlacedHallId } from '@/entities/gallery/model/hall-walls';
 
 type Vector3Tuple = readonly [x: number, y: number, z: number];
 
@@ -166,7 +166,8 @@ export type RoomSpec = {
   frameColor: string;
   /** 늘 켜져 있는, 빛을 받지 않는 메시입니다. 이름의 앞부분이 열쇠입니다. */
   glows?: Readonly<Record<string, string>>;
-  hall: GalleryHallId;
+  /** 구운 방은 모두 관리자가 전개도에서 자리를 정하는 관입니다. 자리마다 빛을 구웠기 때문입니다. */
+  hall: PlacedHallId;
   /** 방 전체를 한 화면에 담을 때 맞추는 반폭과 반높이입니다. */
   halfExtents: { height: number; width: number };
   /** 셰이더 프로그램을 방끼리 섞어 쓰지 않게 붙이는 이름입니다. */

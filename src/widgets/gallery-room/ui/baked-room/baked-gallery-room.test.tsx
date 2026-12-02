@@ -279,15 +279,4 @@ describe('BakedGalleryRoom', () => {
 
     expect(canvas().isFigureFocused).toBe(false);
   });
-
-  it('관리자가 자리를 정하지 않는 관이면, 받은 순서대로 앞자리부터 걸어야 한다', () => {
-    const items = createItems(3).map(item => ({ ...item, slotId: null }));
-    render(
-      <NextIntlClientProvider locale="ko" messages={koMessages}>
-        <BakedGalleryRoom items={items} name="Whimsical" spec={WHIMSICAL_ROOM_SPEC} />
-      </NextIntlClientProvider>,
-    );
-
-    expect(canvas().works.map(({ slot }) => slot.id)).toEqual(['back1', 'back2', 'back3']);
-  });
 });

@@ -2,7 +2,6 @@
 
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import {
-  assignSlotsInOrder,
   clampPan,
   clampYaw,
   clampZoom,
@@ -45,15 +44,6 @@ const TAN = Math.tan((COMMERCIAL_CAMERA.fov * Math.PI) / 360);
  * 커머셜 관의 자리에 작품을 겁니다.
  */
 const hang = (items: GalleryRoomItem[]) => hangWorks(COMMERCIAL_SLOTS, items);
-
-describe('assignSlotsInOrder', () => {
-  it('자리를 정하지 않는 관이면, 앞자리부터 차례로 걸고 남는 작품은 벽 밖에 두어야 한다', () => {
-    const items = createItems(3).map(item => ({ ...item, slotId: null }));
-    const assigned = assignSlotsInOrder(COMMERCIAL_SLOTS.slice(0, 2), items);
-
-    expect(assigned.map(({ slotId }) => slotId)).toEqual(['back1', 'back2', null]);
-  });
-});
 
 describe('hangWorks', () => {
   it('가운데 자리가 비어 있으면, 당겨 채우지 않고 정한 자리에 걸어야 한다', () => {
