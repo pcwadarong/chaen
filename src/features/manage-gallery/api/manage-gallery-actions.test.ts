@@ -162,6 +162,24 @@ describe('manage-gallery-actions', () => {
       expect(state.tickets[0].grants[0].artworkIds).toEqual([ID]);
     });
 
+    it('다른 탭에서 자리를 바꿨다면, 화면의 오래된 자리가 아니라 저장된 자리를 고쳐야 한다', async () => {
+      state = { ...state, placements: { photo: { ...PLACEMENT, right1: 'last.jpg' } } };
+      await lockPhoto({ filePath: 'a.jpg', id: ID, placement: PLACEMENT });
+
+      expect(state.placements.photo).toEqual({ ...PLACEMENT, left2: ID, right1: 'last.jpg' });
+    });
+
+    it('설정 저장도 되돌리기도 실패하면, 마지막 사본인 비공개 파일을 지우지 않고 이름을 알려야 한다', async () => {
+      vi.mocked(updateGalleryState).mockRejectedValueOnce(new Error('storage'));
+      vi.mocked(uploadPhotoFile).mockRejectedValueOnce(new Error('storage'));
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.mocked(removeGalleryArtworkFiles).mockClear();
+      const result = await lockPhoto({ filePath: 'a.jpg', id: ID, placement: PLACEMENT });
+
+      expect(result).toMatchObject({ errorMessage: expect.stringContaining(ID), ok: false });
+      expect(removeGalleryArtworkFiles).not.toHaveBeenCalled();
+    });
+
     it('공개 파일을 지우지 못하면, 잠갔다고 저장하지 않고 실패해야 한다', async () => {
       vi.mocked(deletePhotoFiles).mockRejectedValueOnce(new Error('storage'));
 
@@ -199,6 +217,24 @@ describe('manage-gallery-actions', () => {
       expect(uploadPhotoFile).not.toHaveBeenCalled();
       expect(state.artworks).toHaveLength(1);
     });
+  });
+
+  it('공개한 뒤 저장도 실패하고 파일도 끝내 못 거두면, 남은 공개 파일을 알려야 한다', async () => {
+    vi.mocked(deletePhotoFiles).mockReset().mockRejectedValue(new Error('storage'));
+    vi.mocked(downloadGalleryArtworkFile)
+      .mockReset()
+      .mockResolvedValue(new Blob(['photo']));
+    vi.mocked(readGalleryStateForAdmin).mockImplementation(async () => state);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await addArtworks({ hallId: 'photo', items: [{ height: 1, id: ID, width: 1 }] });
+    vi.mocked(updateGalleryState).mockRejectedValueOnce(new Error('storage'));
+    const result = await unlockPhoto({ id: ID, placement: {} });
+
+    expect(result).toMatchObject({
+      errorMessage: expect.stringContaining(`${ID}-photo.jpg`),
+      ok: false,
+    });
+    expect(deletePhotoFiles).toHaveBeenCalledTimes(3);
   });
 
   it('공개한 뒤 설정을 저장하지 못하면, 공개한 파일을 거두어야 한다', async () => {

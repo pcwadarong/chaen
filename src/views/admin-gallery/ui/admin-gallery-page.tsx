@@ -297,6 +297,7 @@ export const AdminGalleryPage = ({
 
     let placement = toPlacement(works, 'photo');
     let doneCount = 0;
+    let isListStale = false;
     for (const work of moved) {
       const nextId = isLocked ? crypto.randomUUID() : buildUnlockedPhotoPath(work.id);
       const isDone = await run('photo-lock', () =>
@@ -310,10 +311,15 @@ export const AdminGalleryPage = ({
       placement = Object.fromEntries(
         Object.entries(placement).map(([slotId, id]) => [slotId, id === work.id ? nextId : id]),
       );
-      await gallery.refreshPhotos();
+      // 옮긴 사진은 새 이름으로만 목록에 있어, 목록을 못 받으면 화면에서 사라져 보입니다.
+      if (!(await gallery.refreshPhotos())) {
+        setNotice('옮겼지만 사진 목록을 불러오지 못했어요. 새로고침해주세요', 'error');
+        isListStale = true;
+        break;
+      }
       if (openedWork?.id === work.id) go({ workId: nextId }, 'replace');
     }
-    if (doneCount === moved.length) {
+    if (!isListStale && doneCount === moved.length) {
       setNotice(isLocked ? '코드로만 볼 수 있어요' : '누구나 볼 수 있어요');
     }
     endSelection(selection);
@@ -826,6 +832,8 @@ export const AdminGalleryPage = ({
                   <WallBoard
                     getMenuActions={getMenuActions}
                     hallId={hallId}
+                    // 관을 바꾸면 고르던 작품과 끌던 상태를 버립니다. 남으면 다른 관의 작품을 걸게 됩니다.
+                    key={hallId}
                     onChooseFiles={slotId => chooseFiles(getBoardPlace(hallId, slotId))}
                     onFiles={(files, slotId) => upload.add(files, getBoardPlace(hallId, slotId))}
                     onOpen={open}

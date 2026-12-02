@@ -84,6 +84,9 @@ const placementSchema = z.object({
 
 type GalleryActionResult = Promise<ActionResult<GalleryState>>;
 
+/** 관리자가 직접 손봐야 하는 실패입니다. 뭉뚱그린 문구 대신 이 문구를 그대로 보여줍니다. */
+class GalleryRecoveryError extends Error {}
+
 /**
  * 관리자 확인, 입력 검증, 실패 메시지를 공통으로 처리합니다.
  */
@@ -102,6 +105,10 @@ const runAdminAction = async <TInput, TResult>(
   } catch (error) {
     if (error instanceof AdminAuthorizationError) {
       return createActionFailure('관리자만 변경할 수 있습니다.');
+    }
+    if (error instanceof GalleryRecoveryError) {
+      console.error('[gallery] 관리자 확인이 필요한 실패', error);
+      return createActionFailure(error.message);
     }
 
     console.error('[gallery] 관리자 변경 실패', error);
@@ -373,6 +380,7 @@ export const savePlacement = async (input: unknown): GalleryActionResult =>
 
 /**
  * 자리와 코드에 적힌 사진의 이름을 바꿉니다.
+ * 저장된 자리가 있으면 그것을 고칩니다. 화면의 자리는 다른 탭에서 바꾼 것보다 오래됐을 수 있습니다.
  * 자리를 정한 적이 없으면 설정에 없으므로, 관리자가 보고 있던 자리를 받아 적습니다.
  */
 const renamePhoto = (
@@ -385,7 +393,10 @@ const renamePhoto = (
   placements: {
     ...state.placements,
     photo: Object.fromEntries(
-      Object.entries(placement).map(([slotId, id]) => [slotId, id === from ? to : id]),
+      Object.entries(state.placements.photo ?? placement).map(([slotId, id]) => [
+        slotId,
+        id === from ? to : id,
+      ]),
     ),
   },
   tickets: state.tickets.map(ticket => ({
@@ -437,7 +448,15 @@ export const lockPhoto = async (input: unknown): GalleryActionResult =>
       });
     } catch (error) {
       // 저장하지 못하면 사진이 어느 목록에도 없게 되므로, 공개 저장소로 되돌립니다.
-      await uploadPhotoFile(filePath, file);
+      // 되돌리지도 못하면 비공개 복사본이 마지막 사본이라 지우지 않고, 찾을 수 있게 이름을 알립니다.
+      try {
+        await uploadPhotoFile(filePath, file);
+      } catch (restoreError) {
+        console.error('[gallery] 사진을 되돌리지 못했습니다.', { filePath, id }, restoreError);
+        throw new GalleryRecoveryError(
+          `사진을 되돌리지 못했습니다. 비공개 저장소에 ${id} 이름으로 남아 있습니다.`,
+        );
+      }
       await removeGalleryArtworkFiles([id]).catch(() => undefined);
       throw error;
     }
@@ -495,12 +514,35 @@ const openPhotoFile = async (
   file: Blob,
   save: () => Promise<GalleryState>,
 ): Promise<GalleryState> => {
-  await uploadPhotoFile(filePath, new Blob([file], { type: 'image/jpeg' }));
+  // 지난 시도에서 거두지 못한 파일이 같은 이름으로 남아 있을 수 있어 덮어씁니다.
+  await uploadPhotoFile(filePath, new Blob([file], { type: 'image/jpeg' }), { upsert: true });
 
   try {
     return await save();
   } catch (error) {
-    await deletePhotoFiles([filePath]).catch(() => undefined);
+    // 공개 저장소의 파일은 목록에 없어도 메인과 사진관에 보이므로, 거두지 못한 채 넘어가지 않습니다.
+    if (!(await retry(() => deletePhotoFiles([filePath])))) {
+      throw new GalleryRecoveryError(
+        `공개 저장소에 ${filePath} 사진이 남았습니다. 사진 목록에서 지워주세요.`,
+      );
+    }
     throw error;
   }
+};
+
+/**
+ * 실패하면 몇 번 더 해 봅니다. 끝내 실패하면 `false`입니다.
+ */
+const retry = async (task: () => Promise<unknown>, times = 3): Promise<boolean> => {
+  for (let attempt = 0; attempt < times; attempt += 1) {
+    try {
+      await task();
+
+      return true;
+    } catch (error) {
+      console.error('[gallery] 다시 시도합니다.', error);
+    }
+  }
+
+  return false;
 };

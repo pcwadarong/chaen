@@ -223,7 +223,11 @@ export const WorkDetail = ({
         )}
         <div className={fieldClass}>
           <span className={fieldLabelClass}>제목과 설명</span>
-          <WorkTextFields onChange={edit} text={text} />
+          <WorkTextFields
+            disabled={pendingKeys.includes('photo-lock')}
+            onChange={edit}
+            text={text}
+          />
         </div>
         <label className={fieldClass}>
           <span className={fieldLabelClass}>기간</span>
