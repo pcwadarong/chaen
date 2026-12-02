@@ -6,8 +6,10 @@ import {
   CubeCamera,
   Group,
   type InstancedMesh,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
+  Quaternion,
   Scene,
   ShaderLib,
   Texture,
@@ -22,6 +24,7 @@ import {
   nameTextures,
   type TexturePathTree,
 } from '@/widgets/gallery-room/model/named-textures';
+import { resolveFrame } from '@/widgets/gallery-room/model/room-layout';
 import {
   resolveDecorTexturePaths,
   resolveRoomLighting,
@@ -43,6 +46,10 @@ const MESHES = [
   ['C07_back', 'glow'],
   ['C12_cap', 'glow'],
   ['props__paint', 'paint'],
+  ['props__satin', 'X_paint'],
+  ['props__ceramic', 'X_paint'],
+  ['props__metal', 'X_paint'],
+  ['props__woven', 'X_paint'],
 ] as const;
 
 /** 자리마다 놓을 조명의 틀입니다. 조립하면 방에서 빠집니다. */
@@ -100,7 +107,7 @@ const createSpecRoom = (
     source,
     createTextures(resolveRoomTexturePaths(spec.assets, lighting)),
     aspects,
-    lighting.lamp,
+    lighting,
   );
 };
 
@@ -278,10 +285,59 @@ describe('createBakedRoom', () => {
     expect(toSize(room, second)).toEqual(toSize(blank, second));
   });
 
-  it('조명을 달면, 큰 액자마다 하나씩이고 판대의 작은 액자에는 없어야 한다', () => {
+  it('조명을 달면, 큰 액자마다 하나씩이고 판대의 작은 액자 8장 위에는 하나만 있어야 한다', () => {
     const bars = createRoom().group.getObjectByName('light_bars_body') as InstancedMesh;
 
-    expect(bars.count).toBe(COMMERCIAL_SLOTS.filter(({ style }) => style.hasLight).length);
+    expect(bars.count).toBe(COMMERCIAL_SLOTS.filter(({ style }) => style.hasLight).length + 1);
+  });
+
+  it('판대 위 조명은, 맨 윗줄의 위쪽 선 위 묶음 가운데에 묶음 폭의 0.7배로 달아야 한다', () => {
+    const bars = createRoom().group.getObjectByName('light_bars_glow') as InstancedMesh;
+    const matrix = new Matrix4();
+    bars.getMatrixAt(bars.count - 1, matrix);
+    const position = new Vector3();
+    const scale = new Vector3();
+    matrix.decompose(position, new Quaternion(), scale);
+    const plain = new Matrix4();
+    bars.getMatrixAt(0, plain);
+    const plainScale = new Vector3();
+    plain.decompose(new Vector3(), new Quaternion(), plainScale);
+    const { gap, maxWidth } = COMMERCIAL_ROOM_SPEC.lightBar;
+
+    // 판대는 x 2.17~3.25(폭 0.28)에 걸려 1.36m를 차지하고, 윗줄의 위쪽 선은 1.72 + 0.14입니다.
+    expect(position.x).toBeCloseTo(2.71);
+    expect(position.z).toBeCloseTo(-2.33);
+    // 맨 앞 조명은 빈 액자(비율 0.8) 위의 것입니다.
+    const plainWidth = Math.min(maxWidth, resolveFrame(COMMERCIAL_SLOTS[0]).width * 0.85);
+    expect(scale.x / plainScale.x).toBeCloseTo((1.36 * 0.7) / plainWidth);
+    expect(position.y).toBeGreaterThan(1.86 + gap - 0.2);
+  });
+
+  it('때마다, 아침의 빛을 담은 피규어에 그 때의 색을 곱해야 한다', () => {
+    const evening = createSpecRoom(COMMERCIAL_ROOM_SPEC, createSource(), { time: 'evening' });
+    evening.addDecor(createSource(DECOR), createDecorTextures(COMMERCIAL_ROOM_SPEC), new Texture());
+
+    expect(evening.uniforms.figureTint.value.toArray()).toEqual([0.351, 0.356, 0.389]);
+    expect(compile(findMaterial(evening, 'C13_figure')).fragmentShader).toContain(
+      'vFigureLight * uFigureTint',
+    );
+    expect(createRoom().uniforms.figureTint.value.toArray()).toEqual([1, 1, 1]);
+  });
+
+  it('`props__<칠>` 메시면, 칠마다 정한 결과 윤기를 더해야 한다', () => {
+    const room = createRoom();
+    const { finishes } = COMMERCIAL_ROOM_SPEC;
+    const satin = findMaterial(room, 'props__satin');
+    const woven = findMaterial(room, 'props__woven');
+
+    expect(satin.envMap).not.toBeNull();
+    expect(satin.reflectivity).toBe(finishes.satin.sheen);
+    expect(findMaterial(room, 'props__metal').reflectivity).toBe(finishes.metal.sheen);
+    expect(compile(satin).fragmentShader).toContain('textureLod( envMap');
+    expect(compile(findMaterial(room, 'props__ceramic')).fragmentShader).toContain('uDetail');
+    expect(woven.envMap).toBeNull();
+    expect(compile(woven).fragmentShader).toContain('* 6.00).r * 1.09');
+    expect(findMaterial(room, 'props__paint').envMap).toBeNull();
   });
 
   it('피규어가 놓이면, 누를 자리가 생기고 치우면 사라져야 한다', () => {
@@ -433,6 +489,9 @@ describe('createBakedRoom: Whimsical 관', () => {
   it('밤에 조립하면, 켜 둔 램프가 처음부터 밤의 세기여야 한다', () => {
     expect(createWhimsical('evening').uniforms.lamps.value.x).toBe(1);
     expect(createWhimsical('morning').uniforms.lamps.value.x).toBe(0.8);
-    expect(createRoom().uniforms.lamps.value.x).toBe(1);
+    expect(
+      createSpecRoom(COMMERCIAL_ROOM_SPEC, createSource(), { time: 'sunset' }).uniforms.lamps.value
+        .x,
+    ).toBe(0.9);
   });
 });

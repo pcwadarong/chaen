@@ -24,7 +24,7 @@ import {
   type RoomDecorTexturePaths,
   type RoomTexturePaths,
 } from '@/widgets/gallery-room/model/room-lighting';
-import type { RoomDecor } from '@/widgets/gallery-room/model/room-spec';
+import type { RoomDecor, RoomLighting } from '@/widgets/gallery-room/model/room-spec';
 import { drawTabletScreen } from '@/widgets/gallery-room/model/room-textures';
 import { useRoomArtworks } from '@/widgets/gallery-room/model/use-room-artworks';
 import {
@@ -38,7 +38,7 @@ type BakedRoomCanvasProps = Omit<BakedRoomRigProps, 'room'> & { onReady: () => v
 /** 고른 때의 텍스처와 조명 세기입니다. */
 type RoomLook = {
   decorPaths: RoomDecorTexturePaths | null;
-  lampLevel: number;
+  lighting: RoomLighting;
   paths: RoomTexturePaths;
 };
 
@@ -97,8 +97,8 @@ const Room = ({ look, onReady, ...props }: BakedRoomCanvasProps & { look: RoomLo
   const { scene: source } = useSceneGltf(spec.assets.model);
   const textures = useNamedTextures(look.paths);
   const room = useMemo(
-    () => createBakedRoom(spec, source, textures, aspects, look.lampLevel),
-    [aspects, look.lampLevel, source, spec, textures],
+    () => createBakedRoom(spec, source, textures, aspects, look.lighting),
+    [aspects, look.lighting, source, spec, textures],
   );
   /** 방을 다시 만들면 새 방에는 아직 작품이 없습니다. */
   const [hungRoom, setHungRoom] = useState<BakedRoom | null>(null);
@@ -178,7 +178,7 @@ export const BakedRoomCanvas = (props: BakedRoomCanvasProps) => {
 
     return {
       decorPaths: spec.assets.decor ? resolveDecorTexturePaths(spec.assets.decor, lighting) : null,
-      lampLevel: lighting.lamp,
+      lighting,
       paths: resolveRoomTexturePaths(spec.assets, lighting),
     };
   }, [spec, time]);

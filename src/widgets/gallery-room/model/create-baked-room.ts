@@ -17,6 +17,7 @@ import {
   PlaneGeometry,
   RepeatWrapping,
   type Scene,
+  ShaderChunk,
   SRGBColorSpace,
   type Texture,
   Vector2,
@@ -41,9 +42,13 @@ import type {
 } from '@/widgets/gallery-room/model/room-lighting';
 import type {
   RoomFigure,
+  RoomFinish,
   RoomLamp,
   RoomLightBar,
+  RoomLightGroup,
+  RoomLighting,
   RoomMap,
+  RoomSlot,
   RoomSpec,
 } from '@/widgets/gallery-room/model/room-spec';
 
@@ -130,7 +135,7 @@ const collectMeshes = (root: Object3D) => {
  * @param source 모델 파일에서 읽은 방입니다. 캐시된 원본이라 복제해서 씁니다.
  * @param textures `spec.assets.textures`의 이름대로 받은 텍스처입니다.
  * @param aspects 자리마다 걸 작품의 비율입니다. 없는 자리에는 빈 액자를 겁니다.
- * @param lampLevel 그릴 때의 켜고 끄는 조명 세기입니다. 켜 둔 조명이 처음부터 이 밝기입니다.
+ * @param lighting 그릴 때의 빛입니다. 켜 둔 조명이 처음부터 `lamp`의 밝기이고, 피규어는 `figureTint`로 물듭니다.
  * @returns 장면에 넣을 묶음과, 작품·장식·반사를 다루는 함수입니다.
  */
 export const createBakedRoom = (
@@ -138,8 +143,9 @@ export const createBakedRoom = (
   source: Group,
   textures: RoomTextures,
   aspects: Readonly<Record<string, number>> = {},
-  lampLevel = 1,
+  lighting: Pick<RoomLighting, 'figureTint' | 'lamp'> = { lamp: 1 },
 ) => {
+  const lampLevel = lighting.lamp;
   const { bounds, fade: fadeRange, lampRange, lightBar, lightRange, slots } = spec;
   const {
     backdrop: backdropMap,
@@ -170,6 +176,8 @@ export const createBakedRoom = (
     fade: { value: 1 },
     /** x는 스탠드, y는 선반입니다. */
     lamps: { value: new Vector2(lampLevel, lampLevel) },
+    /** 피규어의 빛에 곱하는 그 때의 색입니다. */
+    figureTint: { value: new Vector3(...(lighting.figureTint ?? [1, 1, 1])) },
     shine: {
       value: spec.floor.kind === 'tinted' ? FLOOR_SHINE * (spec.floor.sheen ?? 0) : FLOOR_SHINE,
     },
@@ -318,7 +326,7 @@ export const createBakedRoom = (
   const figure: ShaderPatch = {
     key: 'figure',
     patch: shader => {
-      shader.uniforms.uLamps = uniforms.lamps;
+      Object.assign(shader.uniforms, { uFigureTint: uniforms.figureTint, uLamps: uniforms.lamps });
       shader.vertexShader = replaceChunk(
         replaceChunk(
           shader.vertexShader,
@@ -332,28 +340,66 @@ export const createBakedRoom = (
         replaceChunk(
           shader.fragmentShader,
           '#include <common>',
-          '#include <common>\nvarying vec3 vFigureLight; varying vec2 vFigureLamp; uniform vec2 uLamps;',
+          '#include <common>\nvarying vec3 vFigureLight; varying vec2 vFigureLamp; uniform vec2 uLamps; uniform vec3 uFigureTint;',
         ),
         '#include <aomap_fragment>',
         `#include <aomap_fragment>
         vec2 lampTexel = vFigureLamp * ${lampRange};
-        reflectedLight.indirectDiffuse = vFigureLight * ${lightRange};
+        reflectedLight.indirectDiffuse = vFigureLight * uFigureTint * ${lightRange};
         ${ADD_LAMPS}`,
       );
     },
   };
 
-  /** 무늬의 명암만 색에 곱합니다. 색은 재질의 색을 씁니다. */
-  const cloth: ShaderPatch = {
-    key: 'cloth',
+  /** 무늬의 명암만 색에 곱합니다. 색은 재질의 색을 씁니다. `gain`은 무늬의 평균을 1로 맞추는 값입니다. */
+  const createClothPatch = (gain: number): ShaderPatch => ({
+    key: `cloth${gain.toFixed(2)}`,
     patch: shader => {
       shader.fragmentShader = replaceChunk(
         shader.fragmentShader,
         '#include <map_fragment>',
-        'diffuseColor.rgb *= texture2D(map, vMapUv).r * 1.6;',
+        `diffuseColor.rgb *= texture2D(map, vMapUv).r * ${gain.toFixed(2)};`,
       );
     },
-  };
+  });
+
+  /**
+   * 칠의 결과 윤기를 더합니다. 결은 방의 좌표에 맞춰, 면이 가장 많이 향한 축의 평면에 깝니다.
+   * 윤기는 바닥과 같은 찍어 둔 방을 흐려서 더합니다.
+   */
+  const createFinishPatch = (name: string, finish: RoomFinish): ShaderPatch => ({
+    key: `finish:${name}`,
+    patch: shader => {
+      const { blur = 0, detail } = finish;
+      if (detail) {
+        const map = maps[detail.map];
+        if (!map) throw new Error(`칠 ${name}의 무늬 ${detail.map}이(가) 없습니다.`);
+
+        shader.uniforms.uDetail = { value: map };
+        shader.fragmentShader = replaceChunk(
+          replaceChunk(
+            shader.fragmentShader,
+            '#include <common>',
+            '#include <common>\nuniform sampler2D uDetail;',
+          ),
+          '#include <map_fragment>',
+          `vec3 detailFacing = abs(normalize(cross(dFdx(vRoom), dFdy(vRoom))));
+          vec2 detailUv = detailFacing.y > max(detailFacing.x, detailFacing.z) ? vRoom.xz : detailFacing.x > detailFacing.z ? vRoom.zy : vRoom.xy;
+          diffuseColor.rgb *= texture2D(uDetail, detailUv * ${detail.perMeter.toFixed(2)}).r * ${(spec.assets.maps[detail.map].gain ?? 1).toFixed(2)};`,
+        );
+      }
+      if (finish.sheen)
+        shader.fragmentShader = replaceChunk(
+          shader.fragmentShader,
+          '#include <envmap_fragment>',
+          replaceChunk(
+            ShaderChunk.envmap_fragment,
+            'textureCube( envMap, envMapRotation * vec3( flipEnvMap * reflectVec.x, reflectVec.yz ) )',
+            `textureLod( envMap, envMapRotation * vec3( flipEnvMap * reflectVec.x, reflectVec.yz ), ${blur.toFixed(2)} )`,
+          ),
+        );
+    },
+  });
 
   /**
    * 한 번 찍어 둔 방을 벽까지의 거리에 맞춰 바닥에 되비춥니다.
@@ -518,6 +564,20 @@ export const createBakedRoom = (
   };
 
   /**
+   * 점의 색에 구운 빛을 입히고 칠의 결과 윤기를 더한 재질을 만듭니다.
+   */
+  const createFinishedMaterial = (name: string, finish: RoomFinish) => {
+    const material = createPaintedMaterial('props', [createFinishPatch(name, finish), cutaway]);
+    if (finish.sheen) {
+      material.envMap = cube.texture;
+      material.combine = AddOperation;
+      material.reflectivity = finish.sheen;
+    }
+
+    return material;
+  };
+
+  /**
    * 빛을 받지 않고 제 색을 내는 재질을 만듭니다.
    */
   const createGlowMaterial = (map: Texture | null = null, patches: ShaderPatch[] = []) => {
@@ -590,6 +650,8 @@ export const createBakedRoom = (
     const lampConfig = findByPrefix(spec.lamps, mesh.name);
     const glowColor = findByPrefix(spec.glows, mesh.name);
     const mapKey = resolveMapKey(mesh.name, '__tex');
+    const finishName = mesh.name.split('__')[1];
+    const finish = finishName ? spec.finishes?.[finishName] : undefined;
 
     if (mesh.name.startsWith('light__')) {
       lightBarParts.set(mesh.name.slice('light__'.length), mesh);
@@ -620,13 +682,13 @@ export const createBakedRoom = (
       mesh.material = createGlowMaterial();
       mesh.material.color.set(glowColor);
     } else if (mesh.name.startsWith('room__floor')) mesh.material = createFloorMaterial(color);
-    else if (mesh.name.endsWith('__cloth'))
-      mesh.material = createLitMaterial(
-        color,
-        'props',
-        mesh.name.startsWith('rug') ? maps.rug : maps.corduroy,
-        [cloth, cutaway],
-      );
+    else if (mesh.name.endsWith('__cloth')) {
+      const clothMap = mesh.name.startsWith('rug') ? 'rug' : 'corduroy';
+      mesh.material = createLitMaterial(color, 'props', maps[clothMap], [
+        createClothPatch(spec.assets.maps[clothMap].gain ?? 1),
+        cutaway,
+      ]);
+    } else if (finish && finishName) mesh.material = createFinishedMaterial(finishName, finish);
     else if (mapKey && maps[mapKey])
       mesh.material = createTexturedMaterial(maps[mapKey], spec.assets.maps[mapKey].soften, [
         cutaway,
@@ -675,11 +737,61 @@ export const createBakedRoom = (
     group.updateMatrixWorld(true);
   };
 
-  /** 조명을 다는 액자마다 위에 조명을 답니다. 모양은 모델의 `light__*`를 씁니다. */
+  /**
+   * 묶어서 하나만 다는 조명의 자리입니다. 맨 윗줄 액자의 위쪽 선 위, 묶음의 가운데입니다.
+   * 블렌더처럼 액자의 모양 대신 자리의 정사각형으로 재서, 작품의 비율이 바뀌어도 구운 빛과 어긋나지 않습니다.
+   */
+  const resolveGroupLight = (
+    bar: RoomLightBar,
+    { maxWidth, ratio, slots: ids }: RoomLightGroup,
+  ) => {
+    const members = ids.map(id => {
+      const slot = slots.find(candidate => candidate.id === id);
+      if (!slot) throw new Error(`조명을 다는 묶음의 자리 ${id}이(가) 없습니다.`);
+      return slot;
+    });
+    const [first] = members;
+    /** 벽을 따라 오른쪽으로 잰 거리입니다. */
+    const along = ({ position: [x, , z] }: RoomSlot) =>
+      x * Math.cos(first.rotationY) - z * Math.sin(first.rotationY);
+    const lefts = members.map(slot => along(slot) - slot.size / 2);
+    const rights = members.map(slot => along(slot) + slot.size / 2);
+    const left = Math.min(...lefts);
+    const right = Math.max(...rights);
+    const top = Math.max(...members.map(({ position, size }) => position[1] + size / 2));
+    const shift = (left + right) / 2 - along(first);
+    const [x, , z] = first.position;
+
+    return {
+      matrix: new Matrix4()
+        .makeRotationY(first.rotationY)
+        .setPosition(
+          x + shift * Math.cos(first.rotationY),
+          top + bar.gap,
+          z - shift * Math.sin(first.rotationY),
+        ),
+      width: Math.min(maxWidth, (right - left) * ratio),
+    };
+  };
+
+  /** 조명을 다는 액자마다, 그리고 묶음마다 하나씩 위에 조명을 답니다. 모양은 모델의 `light__*`를 씁니다. */
   const addLightBars = (bar: RoomLightBar) => {
-    const lit = slots.flatMap((slot, index) =>
-      slot.style.hasLight ? [{ frame: frames[index], slot }] : [],
-    );
+    const lit = [
+      ...slots.flatMap((slot, index) => {
+        if (!slot.style.hasLight) return [];
+        const frame = frames[index];
+
+        return [
+          {
+            matrix: createSlotMatrix(slot).multiply(
+              new Matrix4().makeTranslation(0, frame.offsetY + frame.height / 2 + bar.gap, 0),
+            ),
+            width: Math.min(bar.maxWidth, frame.width * bar.ratio),
+          },
+        ];
+      }),
+      ...(bar.groups ?? []).map(group => resolveGroupLight(bar, group)),
+    ];
     (Object.keys(bar.colors) as (keyof RoomLightBar['colors'])[]).forEach(part => {
       const source = lightBarParts.get(part);
       if (!source) throw new Error(`모델에 조명 light__${part}이(가) 없습니다.`);
@@ -695,14 +807,11 @@ export const createBakedRoom = (
         [fade, wallside, cutaway],
       );
       const bars = new InstancedMesh(source.geometry, material, lit.length);
-      lit.forEach(({ frame, slot }, index) => {
-        const width = Math.min(bar.maxWidth, frame.width * bar.ratio);
+      lit.forEach(({ matrix, width }, index) => {
         bars.setMatrixAt(
           index,
-          createSlotMatrix(slot)
-            .multiply(
-              new Matrix4().makeTranslation(0, frame.offsetY + frame.height / 2 + bar.gap, 0),
-            )
+          matrix
+            .clone()
             .multiply(new Matrix4().makeScale(part === 'mount' ? 1 : width / bar.maxWidth, 1, 1))
             .multiply(source.matrix),
         );

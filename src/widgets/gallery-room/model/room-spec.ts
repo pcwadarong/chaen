@@ -74,10 +74,18 @@ export type RoomLampSwitch = {
   on: string;
 };
 
+/**
+ * 여러 액자 위에 하나만 다는 조명입니다. 맨 윗줄 액자들의 가운데 위에 답니다.
+ * 폭은 액자들이 차지한 폭에 `ratio`를 곱하고 `maxWidth`보다 길어지지 않습니다.
+ */
+export type RoomLightGroup = { maxWidth: number; ratio: number; slots: readonly string[] };
+
 /** 액자 위 조명입니다. 폭은 액자를 따르고 `maxWidth`보다 길어지지 않습니다. */
 export type RoomLightBar = {
   colors: { body: string; glow: string; mount: string };
   gap: number;
+  /** 액자마다 달지 않고 묶어서 하나만 다는 조명입니다. 블렌더에서도 묶음 위에 하나로 구웠습니다. */
+  groups?: readonly RoomLightGroup[];
   maxWidth: number;
   ratio: number;
 };
@@ -97,6 +105,8 @@ export type RoomLightPaths = {
 
 /** 한 때의 빛입니다. */
 export type RoomLighting = {
+  /** 피규어의 점에 담은 빛(아침에 구운 것)에 곱하는 색입니다. 없으면 그대로입니다. */
+  figureTint?: readonly [r: number, g: number, b: number];
   /** 켜고 끄는 조명의 세기입니다. 1이면 구운 그대로입니다. */
   lamp: number;
   light: RoomLightPaths;
@@ -108,6 +118,8 @@ export type RoomLighting = {
 export type RoomMap = {
   /** 색으로 쓰면 sRGB로 읽고, 명암만 쓰면 값 그대로 읽습니다. */
   color: boolean;
+  /** 명암 무늬로 곱할 때 함께 곱하는 값입니다. 무늬의 평균이 1이 되게 맞춰, 무늬가 바탕을 어둡게 하지 않습니다. */
+  gain?: number;
   path: string;
   /** 있으면 이만큼 되풀이해 깝니다. 없으면 가장자리에서 멈춥니다. */
   repeat?: number;
@@ -140,6 +152,19 @@ export type RoomBackdrop = {
   width: number;
 };
 
+/**
+ * 칠의 느낌입니다. 바탕은 그대로 점의 색 x 구운 빛이고, 그 위에 결과 윤기를 조금 더합니다.
+ * 윤기는 바닥에 되비치려고 한 번 찍어 둔 방을 되비춥니다. 따로 찍지 않아 비용이 거의 없습니다.
+ */
+export type RoomFinish = {
+  /** 되비친 방을 흐리는 정도입니다. 찍어 둔 방의 작은 그림 단계로, 클수록 무딘 윤기입니다. */
+  blur?: number;
+  /** 방의 좌표에 맞춰 1m에 `perMeter`번 되풀이해 곱하는 명암 무늬입니다. */
+  detail?: { map: string; perMeter: number };
+  /** 되비친 방을 더하는 세기입니다. */
+  sheen?: number;
+};
+
 /** 방과 작품을 보여준 뒤에 받는 장식입니다. */
 export type RoomDecor = {
   /** 장식까지 구운 켜고 끄는 빛입니다. */
@@ -155,6 +180,7 @@ export type RoomDecor = {
  *
  * 메시 이름이 재질을 정합니다. `room*`은 방, `part*`는 가리는 칸막이, `*__cloth`는 명암 무늬,
  * `<그림>__tex`는 `assets.maps`, `<그림>__dtex`는 `assets.decor.maps`의 색 그림을 입힙니다.
+ * `props__<칠>`은 `finishes`의 그 칠을 더합니다.
  */
 export type RoomSpec = {
   assets: {
@@ -173,6 +199,8 @@ export type RoomSpec = {
   /** 방의 위쪽과 앞쪽 끝을 배경색으로 덮는 구간입니다. 높이와 앞뒤 거리입니다. */
   fade: { y: readonly [from: number, to: number]; z: readonly [from: number, to: number] };
   figure?: RoomFigure;
+  /** 메시 이름의 `__` 뒤가 열쇠입니다. */
+  finishes?: Readonly<Record<string, RoomFinish>>;
   floor: RoomFloor;
   frameColor: string;
   /** 늘 켜져 있는, 빛을 받지 않는 메시입니다. 이름의 앞부분이 열쇠입니다. */

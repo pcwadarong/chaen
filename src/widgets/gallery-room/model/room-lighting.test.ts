@@ -38,9 +38,10 @@ describe('resolveRoomTime', () => {
 
 describe('resolveRoomLighting', () => {
   it('때를 나누지 않은 방이면, 어느 때든 같은 빛이어야 한다', () => {
-    expect(resolveRoomLighting(COMMERCIAL_ROOM_SPEC.lighting, 'evening')).toBe(
-      resolveRoomLighting(COMMERCIAL_ROOM_SPEC.lighting, 'morning'),
-    );
+    const lighting = { lamp: 1, light: { frames: '/f', props: '/p', room: '/r' } };
+
+    expect(resolveRoomLighting(lighting, 'evening')).toBe(lighting);
+    expect(resolveRoomLighting(lighting, 'morning')).toBe(lighting);
   });
 
   it('때를 나눈 방이면, 그 때의 빛과 램프 세기여야 한다', () => {
