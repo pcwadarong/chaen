@@ -4,6 +4,7 @@ import {
   buildGalleryHallPath,
   findGalleryHallBySlug,
   GALLERY_SHOWN_HALL_IDS,
+  isShownHall,
 } from '@/entities/gallery/model/halls';
 
 describe('gallery halls', () => {
@@ -15,6 +16,11 @@ describe('gallery halls', () => {
       expect(findGalleryHallBySlug(slug)).toBe(hallId);
     },
   );
+
+  it('사무실 관은 여는 관이 아니고, 나머지 셋은 여는 관이어야 한다', () => {
+    expect(isShownHall('portfolio')).toBe(false);
+    expect(GALLERY_SHOWN_HALL_IDS.every(isShownHall)).toBe(true);
+  });
 
   it('갤러리에서 뺀 사무실 관의 주소로는, 관을 찾지 않아야 한다', () => {
     expect(findGalleryHallBySlug('portfolio')).toBeNull();

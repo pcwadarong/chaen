@@ -14,6 +14,12 @@ export const GALLERY_SHOWN_HALL_IDS = [
 ] as const satisfies readonly GalleryHallId[];
 
 /**
+ * 지금 갤러리에 여는 관인지 확인합니다. 뺀 관의 허용이 남은 코드를 걸러낼 때 씁니다.
+ */
+export const isShownHall = (hallId: GalleryHallId): boolean =>
+  (GALLERY_SHOWN_HALL_IDS as readonly GalleryHallId[]).includes(hallId);
+
+/**
  * 주소에 쓰는 이름입니다. 저장된 코드와 작품은 식별자로 연결되어, 주소만 따로 바꿀 수 있습니다.
  */
 const GALLERY_HALL_SLUGS: Record<GalleryHallId, string> = {
