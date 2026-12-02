@@ -26,12 +26,12 @@ const WINDOW_HEIGHT = WINDOW_WIDTH * WINDOW_ASPECT;
 const createLighting = (time: string, lamp: number): RoomLighting => ({
   lamp,
   light: {
-    room: `/textures/whimsical_light_room.${time}.v1.webp`,
-    props: `/textures/whimsical_light_props.${time}.v1.webp`,
-    frames: `/textures/whimsical_light_frames.${time}.v1.webp`,
-    decor: `/textures/whimsical_light_decor.${time}.v1.webp`,
+    room: `/textures/whimsical_light_room.${time}.v2.webp`,
+    props: `/textures/whimsical_light_props.${time}.v2.webp`,
+    frames: `/textures/whimsical_light_frames.${time}.v2.webp`,
+    decor: `/textures/whimsical_light_decor.${time}.v2.webp`,
   },
-  window: `/textures/whimsical_window_${time}.v1.webp`,
+  window: `/textures/whimsical_window_${time}.v2.webp`,
 });
 
 /**
@@ -41,24 +41,26 @@ const createLighting = (time: string, lamp: number): RoomLighting => ({
 export const WHIMSICAL_ROOM_SPEC = {
   assets: {
     decor: {
-      lamp: '/textures/whimsical_lamp_decor.v1.webp',
+      lamp: '/textures/whimsical_lamp_decor.v2.webp',
       maps: {
-        check: { color: true, path: '/textures/whimsical_check.v1.webp', repeat: 1 },
-        leafA: { color: true, path: '/textures/whimsical_leafA.v1.webp', repeat: 1 },
+        check: { color: true, path: '/textures/whimsical_check.v2.webp', repeat: 1 },
+        leafA: { color: true, path: '/textures/whimsical_leafA.v2.webp', repeat: 1 },
       },
-      model: '/models/whimsical_decor.v1.glb',
+      model: '/models/whimsical_decor.v2.glb',
     },
     lamp: {
-      room: '/textures/whimsical_lamp_room.v1.webp',
-      props: '/textures/whimsical_lamp_props.v1.webp',
+      room: '/textures/whimsical_lamp_room.v2.webp',
+      props: '/textures/whimsical_lamp_props.v2.webp',
     },
     maps: {
-      floor: { color: true, path: '/textures/whimsical_floor.v1.webp', repeat: 1 },
+      floor: { color: true, path: '/textures/whimsical_floor.v2.webp', repeat: 1 },
       /** 그림 그대로는 블렌더 미리보기보다 짙어, 회색 쪽으로 조금 뺍니다. */
-      rug: { color: true, path: '/textures/whimsical_rug.v1.webp', repeat: 1, soften: 0.3 },
-      wood: { color: true, path: '/textures/whimsical_wood.v1.webp', repeat: 1 },
+      rug: { color: true, path: '/textures/whimsical_rug.v2.webp', repeat: 1, soften: 0.3 },
+      /** 방석 천의 직조 무늬입니다. 평균 밝기를 1로 맞추는 값은 커머셜과 같습니다. */
+      weave: { color: false, gain: 1.09, path: '/textures/whimsical_weave.v2.webp', repeat: 1 },
+      wood: { color: true, path: '/textures/whimsical_wood.v2.webp', repeat: 1 },
     },
-    model: '/models/whimsical_room.v1.glb',
+    model: '/models/whimsical_room.v2.glb',
   },
   /** 왼쪽 벽 창 너머의 풍경입니다. 그림의 지평선이 창턱 바로 위에 오게 세웁니다. */
   backdrop: {
@@ -82,6 +84,14 @@ export const WHIMSICAL_ROOM_SPEC = {
   /** 아치 너머 그림 앞에 서면 뒷벽이 가리므로, 방의 벽도 걷어냅니다. */
   cutsRoom: true,
   fade: { y: [2.7, 3.8], z: [2.3, 4.9] },
+  /**
+   * 버섯 램프의 목과 받침은 금속, 올리브색 방석과 쿠션은 직조 천입니다. 값은 커머셜과 같습니다.
+   * 천 무늬는 둥근 방석의 빛 그림 이음매도 덜 보이게 합니다.
+   */
+  finishes: {
+    metal: { blur: 1.5, sheen: 0.75 },
+    woven: { detail: { map: 'weave', perMeter: 6 } },
+  },
   /**
    * 블렌더의 나무 바닥과 같은 식입니다. 무늬를 회갈색과 반씩 섞고 바닥색 x1.45를 곱합니다.
    * 되비침은 커머셜의 0.4배입니다. 0.2에서는 거의 보이지 않았습니다.
