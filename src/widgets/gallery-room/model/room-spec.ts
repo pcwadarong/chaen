@@ -111,14 +111,25 @@ export type RoomMap = {
   path: string;
   /** 있으면 이만큼 되풀이해 깝니다. 없으면 가장자리에서 멈춥니다. */
   repeat?: number;
+  /** 색을 제 밝기의 회색 쪽으로 이만큼(0~1) 빼, 너무 짙은 그림을 누그러뜨립니다. 가장 센 채널은 그대로 둡니다. */
+  soften?: number;
 };
 
 /** 바닥입니다. */
 export type RoomFloor =
   /** 명암 무늬를 깔고, 한 번 찍어 둔 방을 되비춥니다. */
   | { kind: 'reflective'; map: string; tileMeters: number }
-  /** 색 무늬를 깔고 모델의 바닥색에 `tint`를 곱해 물들입니다. */
-  | { kind: 'tinted'; map: string; tileMeters: number; tint: number };
+  /** 색 무늬를 깔고, 모델의 바닥색에 `tint`를 곱한 색(채널마다 1까지)으로 물들입니다. */
+  | {
+      kind: 'tinted';
+      map: string;
+      /** 반사 바닥의 되비침에 견준 세기입니다. 1이면 같고, 없으면 되비추지 않습니다. */
+      sheen?: number;
+      tileMeters: number;
+      tint: number;
+      /** 무늬를 이 색(선형)과 `amount`만큼 섞어 결의 대비를 누그러뜨립니다. */
+      wash?: { amount: number; color: readonly [r: number, g: number, b: number] };
+    };
 
 /** 창밖 그림을 세울 판입니다. 방 안쪽을 봅니다. */
 export type RoomBackdrop = {

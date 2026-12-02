@@ -54,7 +54,8 @@ export const WHIMSICAL_ROOM_SPEC = {
     },
     maps: {
       floor: { color: true, path: '/textures/whimsical_floor.v1.webp', repeat: 1 },
-      rug: { color: true, path: '/textures/whimsical_rug.v1.webp', repeat: 1 },
+      /** 그림 그대로는 블렌더 미리보기보다 짙어, 회색 쪽으로 조금 뺍니다. */
+      rug: { color: true, path: '/textures/whimsical_rug.v1.webp', repeat: 1, soften: 0.3 },
       wood: { color: true, path: '/textures/whimsical_wood.v1.webp', repeat: 1 },
     },
     model: '/models/whimsical_room.v1.glb',
@@ -81,7 +82,18 @@ export const WHIMSICAL_ROOM_SPEC = {
   /** 아치 너머 그림 앞에 서면 뒷벽이 가리므로, 방의 벽도 걷어냅니다. */
   cutsRoom: true,
   fade: { y: [2.7, 3.8], z: [2.3, 4.9] },
-  floor: { kind: 'tinted', map: 'floor', tileMeters: 3.4, tint: 1.25 },
+  /**
+   * 블렌더의 나무 바닥과 같은 식입니다. 무늬를 회갈색과 반씩 섞고 바닥색 x1.45를 곱합니다.
+   * 되비침은 커머셜의 0.4배입니다. 0.2에서는 거의 보이지 않았습니다.
+   */
+  floor: {
+    kind: 'tinted',
+    map: 'floor',
+    sheen: 0.4,
+    tileMeters: 3.4,
+    tint: 1.45,
+    wash: { amount: 0.5, color: [0.62, 0.56, 0.5] },
+  },
   frameColor: '#a8683a',
   /** 벽등의 전구입니다. 빛은 방에 구워 두었고, 전구는 늘 켜져 있습니다. */
   glows: { wl_bulb: '#ffe9c4' },

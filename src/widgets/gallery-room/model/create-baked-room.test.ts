@@ -345,7 +345,27 @@ describe('createBakedRoom: Whimsical 관', () => {
     expect(compile(findMaterial(room, 'room__floor')).fragmentShader).toContain(
       'texture2D(map, vRoom.xz / 3.40)',
     );
-    expect(compile(findMaterial(room, 'room__floor')).fragmentShader).not.toContain('uCube');
+  });
+
+  it('나무 바닥이면, 블렌더처럼 무늬를 회갈색과 반씩 섞고 반사 바닥보다 약하게 되비춰야 한다', () => {
+    const room = createWhimsical();
+    const floor = compile(findMaterial(room, 'room__floor')).fragmentShader;
+
+    expect(floor).toContain('vec3(0.62, 0.56, 0.50), 0.50)');
+    expect(floor).toContain('textureLod(uCube');
+    expect(room.uniforms.shine.value).toBeCloseTo(
+      createRoom().uniforms.shine.value * WHIMSICAL_ROOM_SPEC.floor.sheen,
+    );
+  });
+
+  it('그림에 누그러뜨리기를 두면, 그 그림을 입힌 메시만 색을 회색 쪽으로 빼야 한다', () => {
+    const room = createWhimsical();
+
+    expect(compile(findMaterial(room, 'rug__tex')).fragmentShader).toContain('mapLuma');
+    expect(compile(findMaterial(room, 'wood__tex')).fragmentShader).not.toContain('mapLuma');
+    expect(compile(findMaterial(createRoom(), 'rug__cloth')).fragmentShader).not.toContain(
+      'mapLuma',
+    );
   });
 
   it('`<그림>__tex` 메시면, 그 그림을 점의 색으로 물들이고 가구의 빛을 입혀야 한다', () => {
@@ -367,14 +387,19 @@ describe('createBakedRoom: Whimsical 관', () => {
     expect(compile(findMaterial(room, 'leafA__dtex')).fragmentShader).toContain('uAppear');
   });
 
-  it('바닥은 모델의 바닥색에 1.25를 곱한 색이어야 한다', () => {
+  it('바닥은 모델의 바닥색에 1.45를 곱하되, 채널마다 1을 넘지 않는 색이어야 한다', () => {
     const source = createSource(WHIMSICAL_MESHES);
     const original = (source.getObjectByName('room__floor') as Mesh<BoxGeometry, MeshBasicMaterial>)
       .material.color;
-    original.setRGB(0.4, 0.2, 0.1);
-    const room = createSpecRoom(WHIMSICAL_ROOM_SPEC, source);
+    original.setRGB(0.8, 0.2, 0.1);
+    const [red, green, blue] = findMaterial(
+      createSpecRoom(WHIMSICAL_ROOM_SPEC, source),
+      'room__floor',
+    ).color.toArray();
 
-    expect(findMaterial(room, 'room__floor').color.toArray()).toEqual([0.5, 0.25, 0.125]);
+    expect(red).toBe(1);
+    expect(green).toBeCloseTo(0.29);
+    expect(blue).toBeCloseTo(0.145);
   });
 
   it('벽등 전구는 늘 켜진 색이고, 버섯 램프만 눌러서 켜고 끌 자리를 두어야 한다', () => {

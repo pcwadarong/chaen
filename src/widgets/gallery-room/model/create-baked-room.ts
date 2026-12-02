@@ -170,7 +170,9 @@ export const createBakedRoom = (
     fade: { value: 1 },
     /** x는 스탠드, y는 선반입니다. */
     lamps: { value: new Vector2(lampLevel, lampLevel) },
-    shine: { value: FLOOR_SHINE },
+    shine: {
+      value: spec.floor.kind === 'tinted' ? FLOOR_SHINE * (spec.floor.sheen ?? 0) : FLOOR_SHINE,
+    },
   };
 
   [lightRoom, lightProps, lightFrames].forEach(map => prepareLightMap(map, SRGBColorSpace));
@@ -354,27 +356,21 @@ export const createBakedRoom = (
   };
 
   /**
-   * 바닥은 2미터에 무늬 한 장을 놓고, 한 번 찍어 둔 방을 벽까지의 거리에 맞춰 되비춥니다.
-   * 매 프레임 방을 뒤집어 다시 그리는 방식보다 휴대폰에서 빠릅니다.
+   * 한 번 찍어 둔 방을 벽까지의 거리에 맞춰 바닥에 되비춥니다.
+   * 매 프레임 방을 뒤집어 다시 그리는 방식보다 휴대폰에서 빠릅니다. `polish`는 되비칠 곳을 고르는 식입니다.
    */
-  const createReflectiveFloorPatch = (tileMeters: number): ShaderPatch => ({
-    key: 'floor',
-    patch: shader => {
-      Object.assign(shader.uniforms, { uCube: { value: cube.texture }, uShine: uniforms.shine });
-      shader.fragmentShader = replaceChunk(
-        replaceChunk(
-          replaceChunk(
-            shader.fragmentShader,
-            '#include <common>',
-            '#include <common>\nuniform samplerCube uCube; uniform float uShine;',
-          ),
-          '#include <map_fragment>',
-          `float detail = texture2D(map, vRoom.xz / ${tileMeters.toFixed(2)}).r; diffuseColor.rgb *= detail * 1.2;`,
-        ),
-        '#include <envmap_fragment>',
-        `vec3 eye = normalize(vRoom - cameraPosition);
+  const reflectFloor = (shader: Shader, polish: string) => {
+    Object.assign(shader.uniforms, { uCube: { value: cube.texture }, uShine: uniforms.shine });
+    shader.fragmentShader = replaceChunk(
+      replaceChunk(
+        shader.fragmentShader,
+        '#include <common>',
+        '#include <common>\nuniform samplerCube uCube; uniform float uShine;',
+      ),
+      '#include <envmap_fragment>',
+      `vec3 eye = normalize(vRoom - cameraPosition);
         float fresnel = .05 + .75 * pow(1. - max(-eye.y, 0.), 3.);
-        float polish = smoothstep(.79, .83, detail) * (.9 + (detail - .833) * 1.2);
+        float polish = ${polish};
         float lit = clamp(dot(reflectedLight.indirectDiffuse, vec3(1.1)) + .12, 0., 1.);
         vec3 bounce = reflect(eye, vec3(0., 1., 0.));
         vec3 far = max((vec3(${bounds.right.toFixed(2)}, ${bounds.height.toFixed(2)}, 6.) - vRoom) / bounce, (vec3(${bounds.left.toFixed(2)}, 0., ${bounds.back.toFixed(2)}) - vRoom) / bounce);
@@ -383,18 +379,58 @@ export const createBakedRoom = (
           .map(value => value.toFixed(2))
           .join(', ')});
         outgoingLight += textureLod(uCube, hit, 2.4).rgb * fresnel * polish * lit * uShine * 1.9;`,
-      );
-    },
-  });
+    );
+  };
 
-  /** 색 무늬를 방의 좌표에 맞춰 깝니다. 메시마다 UV를 펴지 않아도 이음매 없이 이어집니다. */
-  const createTintedFloorPatch = (tileMeters: number): ShaderPatch => ({
-    key: 'tintedFloor',
+  /**
+   * 바닥은 2미터에 명암 무늬 한 장을 놓고, 줄눈을 뺀 밝은 칸만 되비춥니다.
+   */
+  const createReflectiveFloorPatch = (tileMeters: number): ShaderPatch => ({
+    key: 'floor',
     patch: shader => {
       shader.fragmentShader = replaceChunk(
         shader.fragmentShader,
         '#include <map_fragment>',
-        `diffuseColor *= texture2D(map, vRoom.xz / ${tileMeters.toFixed(2)});`,
+        `float detail = texture2D(map, vRoom.xz / ${tileMeters.toFixed(2)}).r; diffuseColor.rgb *= detail * 1.2;`,
+      );
+      reflectFloor(shader, 'smoothstep(.79, .83, detail) * (.9 + (detail - .833) * 1.2)');
+    },
+  });
+
+  /**
+   * 색 무늬를 방의 좌표에 맞춰 깝니다. 메시마다 UV를 펴지 않아도 이음매 없이 이어집니다.
+   * 왁스 칠한 나무처럼 고르게, 약하게 되비춥니다.
+   */
+  const createTintedFloorPatch = (
+    floor: Extract<RoomSpec['floor'], { kind: 'tinted' }>,
+  ): ShaderPatch => ({
+    key: floor.sheen ? 'tintedFloor:sheen' : 'tintedFloor',
+    patch: shader => {
+      const texel = `texture2D(map, vRoom.xz / ${floor.tileMeters.toFixed(2)})`;
+      const wash = floor.wash
+        ? `diffuseColor.rgb *= mix(${texel}.rgb, vec3(${floor.wash.color.map(value => value.toFixed(2)).join(', ')}), ${floor.wash.amount.toFixed(2)});`
+        : `diffuseColor *= ${texel};`;
+      shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <map_fragment>', wash);
+      if (floor.sheen) reflectFloor(shader, '1.');
+    },
+  });
+
+  /**
+   * 그림의 색을 제 밝기의 회색 쪽으로 뺍니다. 그냥 섞으면 빨강처럼 한 채널이 센 색은 어두워져,
+   * 가장 센 채널은 원래 값으로 되돌려 맑기만 줄입니다.
+   */
+  const createSoftenPatch = (amount: number): ShaderPatch => ({
+    key: `soften${amount.toFixed(2)}`,
+    patch: shader => {
+      shader.fragmentShader = replaceChunk(
+        shader.fragmentShader,
+        '#include <map_fragment>',
+        `vec4 sampledDiffuseColor = texture2D(map, vMapUv);
+        float mapLuma = dot(sampledDiffuseColor.rgb, vec3(.2126, .7152, .0722));
+        vec3 softened = mix(sampledDiffuseColor.rgb, vec3(mapLuma), ${amount.toFixed(2)});
+        float mapPeak = max(sampledDiffuseColor.r, max(sampledDiffuseColor.g, sampledDiffuseColor.b));
+        softened *= mapPeak / max(max(softened.r, max(softened.g, softened.b)), .0001);
+        diffuseColor *= vec4(softened, sampledDiffuseColor.a);`,
       );
     },
   });
@@ -521,16 +557,24 @@ export const createBakedRoom = (
         createReflectiveFloorPatch(floor.tileMeters),
       ]);
 
-    return createLitMaterial(color.clone().multiplyScalar(floor.tint), 'room', maps[floor.map], [
-      createTintedFloorPatch(floor.tileMeters),
-    ]);
+    const tinted = new Color(...color.toArray().map(channel => Math.min(1, channel * floor.tint)));
+
+    return createLitMaterial(tinted, 'room', maps[floor.map], [createTintedFloorPatch(floor)]);
   };
 
   /**
    * 그림의 색에 점의 색을 곱하고 구운 빛을 입힌 재질을 만듭니다. 같은 그림을 여러 색으로 물들입니다.
+   * `soften`이 있으면 그림의 색을 그만큼 회색 쪽으로 뺍니다.
    */
-  const createTexturedMaterial = (map: Texture, patches: ShaderPatch[]) => {
-    const material = createLitMaterial('#ffffff', 'props', map, patches);
+  const createTexturedMaterial = (
+    map: Texture,
+    soften: number | undefined,
+    patches: ShaderPatch[],
+  ) => {
+    const material = createLitMaterial('#ffffff', 'props', map, [
+      ...(soften ? [createSoftenPatch(soften)] : []),
+      ...patches,
+    ]);
     material.vertexColors = true;
 
     return material;
@@ -584,7 +628,9 @@ export const createBakedRoom = (
         [cloth, cutaway],
       );
     else if (mapKey && maps[mapKey])
-      mesh.material = createTexturedMaterial(maps[mapKey], [cutaway]);
+      mesh.material = createTexturedMaterial(maps[mapKey], spec.assets.maps[mapKey].soften, [
+        cutaway,
+      ]);
     else {
       const isRoom = mesh.name.startsWith('room');
       const isPartition = mesh.name.startsWith('part');
@@ -763,7 +809,11 @@ export const createBakedRoom = (
           state.figure = createFigureArea(spec.figure);
           decor.add(state.figure);
         } else if (mapKey && decorMaps[mapKey])
-          mesh.material = createTexturedMaterial(decorMaps[mapKey], [appear, cutaway]);
+          mesh.material = createTexturedMaterial(
+            decorMaps[mapKey],
+            decorSpec?.maps[mapKey]?.soften,
+            [appear, cutaway],
+          );
         else mesh.material = createPaintedMaterial('props', [appear, cutaway]);
       });
       group.add(decor);
