@@ -259,7 +259,8 @@ type GalleryRoomCanvasProps = {
 };
 
 /**
- * 전시실 3D 장면입니다. 같은 동작을 하는 버튼이 바깥에 있어 보조 기술에는 노출하지 않습니다.
+ * 전시실 3D 장면입니다. 보조 기술에는 노출하지 않습니다.
+ * 같은 작품을 Lo-fi 목록에서 보고 열 수 있고, 방에서는 방향키와 Enter로도 고를 수 있습니다.
  */
 export const GalleryRoomCanvas = ({
   activeIndex,
