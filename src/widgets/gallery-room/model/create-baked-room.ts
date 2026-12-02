@@ -440,7 +440,8 @@ export const createBakedRoom = (
         '#include <map_fragment>',
         `float detail = texture2D(map, vRoom.xz / ${tileMeters.toFixed(2)}).r; diffuseColor.rgb *= detail * 1.2;`,
       );
-      reflectFloor(shader, 'smoothstep(.79, .83, detail) * (.9 + (detail - .833) * 1.2)');
+      // 줄눈만 반사에서 뺍니다. 타일 면도 0.82 언저리로 얼룩져 있어, 기준을 0.83까지 올리면 면의 3분의 1이 반쯤만 비쳐 얼룩이 됩니다.
+      reflectFloor(shader, 'smoothstep(.76, .8, detail) * (.9 + (detail - .833) * 1.2)');
     },
   });
 
