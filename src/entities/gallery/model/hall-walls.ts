@@ -54,15 +54,18 @@ export const HALL_WALLS: Record<PlacedHallId, readonly HallWall[]> = {
   commission: [
     {
       id: 'left', label: '왼쪽 벽', color: '#879aba', width: 4.35,
-      boards: [],
+      boards: [{ color: '#56709c', x: 2.175, y: 2.56, width: 4.35, height: 0.08 }],
       slots: [
         { id: 'left1', align: 'top', x: 1.85, y: 1.1, width: 0.96, height: 0.96 },
         { id: 'left2', align: 'top', x: 3.2, y: 1.1, width: 0.96, height: 0.96 },
       ],
     },
     {
-      id: 'back', label: '뒷벽', color: '#ece9e5', width: 7.53,
-      boards: [{ color: '#647694', x: 6.55, y: 1.09, width: 1.58, height: 1.2 }],
+      id: 'back', label: '뒷벽', color: '#e9e4ea', width: 7.53,
+      boards: [
+        { color: '#d9d4dd', x: 3.765, y: 2.56, width: 7.53, height: 0.08 },
+        { color: '#647694', x: 6.55, y: 1.09, width: 1.58, height: 2.62 },
+      ],
       slots: [
         { id: 'back1', align: 'top', x: 0.875, y: 1.1, width: 0.96, height: 0.96 },
         { id: 'back2', align: 'top', x: 2.145, y: 1.1, width: 0.96, height: 0.96 },
@@ -79,8 +82,8 @@ export const HALL_WALLS: Record<PlacedHallId, readonly HallWall[]> = {
       ],
     },
     {
-      id: 'right', label: '오른쪽 벽', color: '#ece9e5', width: 4.35,
-      boards: [],
+      id: 'right', label: '오른쪽 벽', color: '#e9e4ea', width: 4.35,
+      boards: [{ color: '#d9d4dd', x: 2.175, y: 2.56, width: 4.35, height: 0.08 }],
       slots: [
         { id: 'right3', align: 'top', x: 3.35, y: 1.1, width: 0.96, height: 0.96 },
         { id: 'right2', align: 'top', x: 2.1, y: 1.1, width: 0.96, height: 0.96 },
