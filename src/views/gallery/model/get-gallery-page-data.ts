@@ -12,7 +12,7 @@ import {
   resolvePlacement,
 } from '@/entities/gallery/lib/placement';
 import { resolveArtworkText } from '@/entities/gallery/lib/resolve-artwork-text';
-import type { GalleryHallId } from '@/entities/gallery/model/halls';
+import { GALLERY_SHOWN_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
 import {
   buildGalleryImageUrl,
   type GalleryRoomItem,
@@ -25,14 +25,20 @@ import { buildPhotoImageUrl } from '@/entities/hero-photo/lib/build-photo-image-
 import 'server-only';
 
 /**
- * 방문자의 코드로 열리는 관 목록을 읽습니다.
+ * 로비에 문이 있는 관과, 방문자의 코드로 열리는지를 읽습니다.
+ * 코드가 없는 사람에게 관 이름이 내려가지 않도록, 들어갈 수 없는 관은 이름을 비웁니다.
  */
-export const getGalleryLobbyPageData = async (locale: string) => ({
-  halls: getOpenHallIds(await getGalleryVisitor()).map(hallId => ({
-    hallId,
-    name: getGalleryHallName(hallId, locale),
-  })),
-});
+export const getGalleryLobbyPageData = async (locale: string) => {
+  const openHallIds = new Set(getOpenHallIds(await getGalleryVisitor()));
+
+  return {
+    halls: GALLERY_SHOWN_HALL_IDS.map(hallId => {
+      const isOpen = openHallIds.has(hallId);
+
+      return { hallId, isOpen, name: isOpen ? getGalleryHallName(hallId, locale) : null };
+    }),
+  };
+};
 
 /** 자리를 정하기 전의 작품입니다. */
 type GalleryWorkItem = Omit<GalleryRoomItem, 'slotId'>;

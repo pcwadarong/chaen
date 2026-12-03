@@ -351,6 +351,13 @@
     "openHalls": "入場できる展示館",
     "addTicket": "他のコードをお持ちですか？",
     "artworkLabel": "作品 {index}",
-    "boothSign": "券売所"
+    "boothSign": "券売所",
+    "lobbySign": "ギャラリー 01–03 ↑",
+    "lobbyHint": "ドアを選ぶと入れます。矢印キーでも選べます",
+    "lobbyEnter": "{name} · Enterで入ります",
+    "lobbyLocked": "{number} · 入るにはコードが必要です。Enterでコードを入力します",
+    "lobbyBooth": "{name} · Enterで入場コードを入力します",
+    "lobbyEntering": "展示室に入っています",
+    "closeTicket": "閉じる"
   }
 }
