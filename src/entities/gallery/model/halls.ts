@@ -24,7 +24,7 @@ export const isShownHall = (hallId: GalleryHallId): boolean =>
  */
 const GALLERY_HALL_SLUGS: Record<GalleryHallId, string> = {
   commission: 'commercial',
-  illustration: 'whimsical',
+  illustration: 'illustration',
   photo: 'photography',
   portfolio: 'portfolio',
 };

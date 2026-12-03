@@ -186,7 +186,7 @@ type ShopProps = { index: number; isInstant: boolean; name: string };
 /**
  * 그림책방의 바깥 모습입니다.
  */
-const WhimsicalShop = ({ index, isInstant, name }: ShopProps) => (
+const IllustrationShop = ({ index, isInstant, name }: ShopProps) => (
   <>
     <Box args={[4.4, 3.3, 3]} color="#d3eee7" position={[0, 1.65, -1.5]} />
     <Box args={[4.46, 0.6, 3.06]} color="#f3eee0" position={[0, 0.3, -1.5]} />
@@ -330,7 +330,7 @@ const PhotoShop = ({ index, isInstant, name }: ShopProps) => (
 
 const SHOPS: Record<GalleryHallId, React.ComponentType<ShopProps>> = {
   commission: CommercialShop,
-  illustration: WhimsicalShop,
+  illustration: IllustrationShop,
   photo: PhotoShop,
   portfolio: OfficeShop,
 };

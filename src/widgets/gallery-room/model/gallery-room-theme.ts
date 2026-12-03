@@ -1,6 +1,6 @@
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
 
-/** 걸어 다니며 보는 관입니다. 커머셜, Whimsical, 사진관은 빛을 구운 모델을 따로 씁니다. */
+/** 걸어 다니며 보는 관입니다. 커머셜, Illustration, 사진관은 빛을 구운 모델을 따로 씁니다. */
 export type WalkInHallId = Exclude<GalleryHallId, 'commission' | 'illustration' | 'photo'>;
 
 export type GalleryRoomTheme = {

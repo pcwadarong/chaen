@@ -9,7 +9,7 @@ import 'server-only';
  */
 const GALLERY_HALL_NAMES: Record<GalleryHallId, Record<AppLocale, string>> = {
   commission: { en: 'Commercial', fr: 'Commercial', ja: 'Commercial', ko: 'Commercial' },
-  illustration: { en: 'Whimsical', fr: 'Whimsical', ja: 'Whimsical', ko: 'Whimsical' },
+  illustration: { en: 'Illustration', fr: 'Illustration', ja: 'Illustration', ko: 'Illustration' },
   photo: { en: 'Photography', fr: 'Photography', ja: 'Photography', ko: 'Photography' },
   portfolio: { en: 'Office', fr: 'Bureau', ja: 'オフィス', ko: '사무실' },
 };
