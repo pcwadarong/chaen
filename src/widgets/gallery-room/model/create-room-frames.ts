@@ -121,7 +121,9 @@ export const createFramesGeometry = (
 
     const matrix = createSlotMatrix(slot);
     const { depth } = slot.style;
-    const edge = depth - BEVEL;
+    // 틀보다 넓게 깎으면 안쪽 경계가 바깥보다 커져 고리가 뒤집힙니다. 2mm 인화지 틀이 그렇습니다.
+    const bevel = Math.min(BEVEL, slot.style.width / 2);
+    const edge = depth - bevel;
     const addQuad = (quad: Quad, shade: number) =>
       toTriangles(quad).forEach(([x, y, z]) => {
         point.set(x, y + offsetY, z).applyMatrix4(matrix);
@@ -137,14 +139,14 @@ export const createFramesGeometry = (
       addQuad(ring.right, shade.right);
     };
     addRing([width, height, 0], [width, height, edge], SHADE);
-    addRing([width, height, edge], [width - 2 * BEVEL, height - 2 * BEVEL, depth], SHADE);
+    addRing([width, height, edge], [width - 2 * bevel, height - 2 * bevel, depth], SHADE);
     addRing(
-      [width - 2 * BEVEL, height - 2 * BEVEL, depth],
-      [opening.width + 2 * BEVEL, opening.height + 2 * BEVEL, depth],
+      [width - 2 * bevel, height - 2 * bevel, depth],
+      [opening.width + 2 * bevel, opening.height + 2 * bevel, depth],
       FLAT,
     );
     addRing(
-      [opening.width + 2 * BEVEL, opening.height + 2 * BEVEL, depth],
+      [opening.width + 2 * bevel, opening.height + 2 * bevel, depth],
       [opening.width, opening.height, edge],
       INWARD,
     );
