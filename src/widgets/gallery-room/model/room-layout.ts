@@ -74,11 +74,14 @@ export const resolveOverviewDistance = (
 
 /**
  * 작품의 비율에 맞춘 액자입니다. 여백의 폭은 어느 쪽이나 같고, 작품을 자르지 않습니다.
+ * 칸의 비율이 정해진 자리(`slot.aspect`)는 그 칸을 채웁니다.
  */
 export const resolveFrame = (
-  { position: [x, y, z], size, style }: RoomSlot,
-  aspect: number = EMPTY_ASPECT,
+  { aspect: slotAspect, position: [x, y, z], size, style }: RoomSlot,
+  artAspect: number = EMPTY_ASPECT,
 ) => {
+  // 칸의 비율이 정해진 자리는 작품의 비율과 상관없이 칸을 채웁니다.
+  const aspect = slotAspect ?? artAspect;
   const border = 2 * (style.width + style.mat);
   const width = Math.min(size, (size - border) * aspect + border);
   const height = (width - border) / aspect + border;

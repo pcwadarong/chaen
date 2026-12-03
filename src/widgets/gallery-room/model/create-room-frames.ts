@@ -41,26 +41,34 @@ export const createSlotMatrix = ({
   new Matrix4().makeRotationY(rotationY).setPosition(...position);
 
 /**
- * 자리마다 받을 빛을 구워 바둑판처럼 모아 둔 칸 수입니다. 굽는 스크립트와 같은 값이어야 합니다.
+ * 자리마다 받을 빛을 구워 바둑판처럼 모아 둔 한 줄의 칸 수입니다. 굽는 스크립트와 같은 값이어야 합니다.
+ *
+ * @param slots 방의 자리입니다.
+ * @param cells 방에서 정한 칸 수입니다. 없으면 자리마다 한 칸씩 구운 것으로 봅니다.
+ * @returns 한 줄의 칸 수입니다.
  */
-const resolveLightCells = (slots: readonly RoomSlot[]) => Math.ceil(Math.sqrt(slots.length));
+export const resolveLightCells = (slots: readonly RoomSlot[], cells?: number) =>
+  cells ?? Math.ceil(Math.sqrt(slots.length));
 
 /**
  * 자리의 한 점이 구운 빛의 어디에 해당하는지 구합니다. `cells`는 바둑판 한 줄의 칸 수입니다.
+ * 큰 판 하나에 구운 빛을 나눠 읽는 자리는, 판 안에서 그 점이 있는 곳을 읽습니다.
  */
 const resolveLightUv = (
   cells: number,
   slotIndex: number,
-  { size }: RoomSlot,
+  { light, size }: RoomSlot,
   x: number,
   y: number,
 ) => {
   const inner = 1 - 2 * LIGHT_PADDING;
   const toCell = (ratio: number) => LIGHT_PADDING + inner * Math.min(1, Math.max(0, ratio));
+  const cell = light?.cell ?? slotIndex;
+  const { height = size, offset: [offsetX, offsetY] = [0, 0], width = size } = light?.panel ?? {};
 
   return [
-    ((slotIndex % cells) + toCell(x / size + 0.5)) / cells,
-    (Math.floor(slotIndex / cells) + toCell(0.5 - y / size)) / cells,
+    ((cell % cells) + toCell((offsetX + x) / width + 0.5)) / cells,
+    (Math.floor(cell / cells) + toCell(0.5 - (offsetY + y) / height)) / cells,
   ];
 };
 
@@ -93,10 +101,13 @@ const createRing = (
 };
 
 /**
- * 걸린 액자의 틀을 모두 한 덩어리로 만듭니다. `frames`는 `slots`와 같은 순서입니다.
+ * 걸린 액자의 틀을 모두 한 덩어리로 만듭니다. `frames`는 `slots`와 같은 순서이고, `cells`는 구운 빛의 한 줄 칸 수입니다.
  */
-export const createFramesGeometry = (slots: readonly RoomSlot[], frames: readonly RoomFrame[]) => {
-  const cells = resolveLightCells(slots);
+export const createFramesGeometry = (
+  slots: readonly RoomSlot[],
+  frames: readonly RoomFrame[],
+  cells = resolveLightCells(slots),
+) => {
   const positions: number[] = [];
   const lightUvs: number[] = [];
   const colors: number[] = [];
@@ -105,9 +116,14 @@ export const createFramesGeometry = (slots: readonly RoomSlot[], frames: readonl
 
   frames.forEach(({ height, offsetY, opening, width }, index) => {
     const slot = slots[index];
+    // 뒤에서 빛을 받는 필름은 틀 없이 상자에 끼웁니다.
+    if (slot.style.backlit) return;
+
     const matrix = createSlotMatrix(slot);
     const { depth } = slot.style;
-    const edge = depth - BEVEL;
+    // 틀보다 넓게 깎으면 안쪽 경계가 바깥보다 커져 고리가 뒤집힙니다. 2mm 인화지 틀이 그렇습니다.
+    const bevel = Math.min(BEVEL, slot.style.width / 2);
+    const edge = depth - bevel;
     const addQuad = (quad: Quad, shade: number) =>
       toTriangles(quad).forEach(([x, y, z]) => {
         point.set(x, y + offsetY, z).applyMatrix4(matrix);
@@ -123,14 +139,14 @@ export const createFramesGeometry = (slots: readonly RoomSlot[], frames: readonl
       addQuad(ring.right, shade.right);
     };
     addRing([width, height, 0], [width, height, edge], SHADE);
-    addRing([width, height, edge], [width - 2 * BEVEL, height - 2 * BEVEL, depth], SHADE);
+    addRing([width, height, edge], [width - 2 * bevel, height - 2 * bevel, depth], SHADE);
     addRing(
-      [width - 2 * BEVEL, height - 2 * BEVEL, depth],
-      [opening.width + 2 * BEVEL, opening.height + 2 * BEVEL, depth],
+      [width - 2 * bevel, height - 2 * bevel, depth],
+      [opening.width + 2 * bevel, opening.height + 2 * bevel, depth],
       FLAT,
     );
     addRing(
-      [opening.width + 2 * BEVEL, opening.height + 2 * BEVEL, depth],
+      [opening.width + 2 * bevel, opening.height + 2 * bevel, depth],
       [opening.width, opening.height, edge],
       INWARD,
     );
@@ -154,8 +170,8 @@ export const createArtGeometry = (
   slots: readonly RoomSlot[],
   { offsetY, opening }: RoomFrame,
   slotIndex: number,
+  cells = resolveLightCells(slots),
 ): BufferGeometry => {
-  const cells = resolveLightCells(slots);
   const slot = slots[slotIndex];
   const matrix = createSlotMatrix(slot);
   const positions: number[] = [];
@@ -186,6 +202,9 @@ export const createFrameShadowGeometry = (
   const positions: number[] = [];
   const shadows: number[] = [];
   frames.forEach(({ height, offsetY, width }, index) => {
+    // 뒤에서 빛을 받는 자리는 벽에 그림자를 드리우지 않습니다.
+    if (slots[index].style.backlit) return;
+
     const matrix = createSlotMatrix(slots[index]);
 
     toTriangles(CORNERS).forEach(([sideX, sideY]) => {

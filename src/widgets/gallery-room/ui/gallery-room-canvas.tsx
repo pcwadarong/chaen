@@ -212,7 +212,6 @@ const CameraRig = ({
 };
 
 const INTERIORS: Record<WalkInHallId, React.ComponentType<GalleryInteriorProps>> = {
-  photo: PortfolioInterior,
   portfolio: PortfolioInterior,
 };
 

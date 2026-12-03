@@ -33,6 +33,7 @@ import {
   createFrameShadowGeometry,
   createSlotMatrix,
   FRAME_SHADOW_SPREAD,
+  resolveLightCells,
 } from '@/widgets/gallery-room/model/create-room-frames';
 import type { NamedTextures } from '@/widgets/gallery-room/model/named-textures';
 import { resolveFrame } from '@/widgets/gallery-room/model/room-layout';
@@ -439,7 +440,8 @@ export const createBakedRoom = (
         '#include <map_fragment>',
         `float detail = texture2D(map, vRoom.xz / ${tileMeters.toFixed(2)}).r; diffuseColor.rgb *= detail * 1.2;`,
       );
-      reflectFloor(shader, 'smoothstep(.79, .83, detail) * (.9 + (detail - .833) * 1.2)');
+      // 줄눈만 반사에서 뺍니다. 타일 면도 0.82 언저리로 얼룩져 있어, 기준을 0.83까지 올리면 면의 3분의 1이 반쯤만 비쳐 얼룩이 됩니다.
+      reflectFloor(shader, 'smoothstep(.76, .8, detail) * (.9 + (detail - .833) * 1.2)');
     },
   });
 
@@ -496,6 +498,26 @@ export const createBakedRoom = (
         `vec3 artLit = mix(vec3(1.), texture2D(lightMap, vLightMapUv).rgb * ${lightRange.toFixed(2)}, ${isBlank ? '.9' : 'uArt'});
         // 조명 바로 아래에서 밝은 색이 하얗게 날아가지 않게 합니다.
         outgoingLight = diffuseColor.rgb * artLit * min(1., 1.04 / max(artLit.r, max(artLit.g, artLit.b)));
+        #include <opaque_fragment>`,
+      );
+    },
+  });
+
+  /**
+   * 뒤에서 빛을 받는 필름입니다. 구운 빛 없이 제 빛을 내고, 상자의 조명을 끄면 함께 어두워집니다.
+   */
+  const createBacklitPatch = (lamp: RoomLamp): ShaderPatch => ({
+    key: `backlit:${lamp}`,
+    patch: shader => {
+      shader.uniforms.uLamps = uniforms.lamps;
+      shader.fragmentShader = replaceChunk(
+        replaceChunk(
+          shader.fragmentShader,
+          '#include <common>',
+          '#include <common>\nuniform vec2 uLamps;',
+        ),
+        '#include <opaque_fragment>',
+        `outgoingLight *= mix(.3, 1., clamp(uLamps.${lamp === 'stand' ? 'x' : 'y'}, 0., 1.));
         #include <opaque_fragment>`,
       );
     },
@@ -592,6 +614,33 @@ export const createBakedRoom = (
     [fade, wallside, cutaway, createArtPatch(true)],
   );
   materials.push(blankMaterial);
+
+  /**
+   * 뒤에서 빛을 받는 자리의 재질입니다. 작품이 없으면 빈 빛 상자처럼 그 색으로 빛납니다.
+   */
+  const createBacklitMaterial = (
+    { color, lamp }: NonNullable<RoomSlot['style']['backlit']>,
+    map: Texture | null,
+  ) => {
+    const material = patchMaterial(new MeshBasicMaterial({ color, map }), [
+      fade,
+      wallside,
+      cutaway,
+      ...(lamp ? [createBacklitPatch(lamp)] : []),
+    ]);
+    materials.push(material);
+
+    return material;
+  };
+  const slotById = new Map(slots.map(slot => [slot.id, slot]));
+  /** 자리마다 작품이 없을 때의 재질입니다. */
+  const blanks = new Map(
+    slots.map(({ id, style }) => [
+      id,
+      style.backlit ? createBacklitMaterial(style.backlit, null) : blankMaterial,
+    ]),
+  );
+  const lightCells = resolveLightCells(slots, spec.lightCells);
 
   const arts = new Map<string, Mesh>();
   /** 자리마다 놓을 조명의 틀입니다. */
@@ -718,7 +767,7 @@ export const createBakedRoom = (
     );
     materials.push(shadowMaterial);
 
-    const frameMesh = new Mesh(createFramesGeometry(slots, frames), frameMaterial);
+    const frameMesh = new Mesh(createFramesGeometry(slots, frames, lightCells), frameMaterial);
     const shadowMesh = new Mesh(createFrameShadowGeometry(slots, frames), shadowMaterial);
     frameMesh.name = 'frames';
     shadowMesh.name = 'frame_shadows';
@@ -726,7 +775,10 @@ export const createBakedRoom = (
     geometries.push(frameMesh.geometry, shadowMesh.geometry);
 
     slots.forEach(({ id }, index) => {
-      const art = new Mesh(createArtGeometry(slots, frames[index], index), blankMaterial);
+      const art = new Mesh(
+        createArtGeometry(slots, frames[index], index, lightCells),
+        blanks.get(id) ?? blankMaterial,
+      );
       art.name = `art_${id}`;
       arts.set(id, art);
       group.add(art);
@@ -985,18 +1037,21 @@ export const createBakedRoom = (
       if (!mesh) return;
 
       if (!texture) {
-        mesh.material = blankMaterial;
+        mesh.material = blanks.get(slotId) ?? blankMaterial;
         return;
       }
 
+      const backlit = slotById.get(slotId)?.style.backlit;
       const material =
         artMaterials.get(slotId) ??
-        patchMaterial(new MeshBasicMaterial({ lightMap: lightFrames, map: texture }), [
-          fade,
-          wallside,
-          cutaway,
-          createArtPatch(false),
-        ]);
+        (backlit
+          ? createBacklitMaterial(backlit, texture)
+          : patchMaterial(new MeshBasicMaterial({ lightMap: lightFrames, map: texture }), [
+              fade,
+              wallside,
+              cutaway,
+              createArtPatch(false),
+            ]));
       material.map = texture;
       artMaterials.set(slotId, material);
       mesh.material = material;

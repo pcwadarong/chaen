@@ -15,6 +15,7 @@ import type { FrameRect, MeasureFrame } from '@/widgets/gallery-room/model/frame
 import { createGalleryRoomLayout } from '@/widgets/gallery-room/model/gallery-room-layout';
 import type { WalkInHallId } from '@/widgets/gallery-room/model/gallery-room-theme';
 import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
+import { PHOTO_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/photo-room-spec';
 import { WHIMSICAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/whimsical-room-spec';
 import { BakedGalleryRoom } from '@/widgets/gallery-room/ui/baked-room/baked-gallery-room';
 import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
@@ -35,6 +36,7 @@ const OVERVIEW_INDEX = -1;
 const BAKED_ROOM_SPECS = {
   commission: COMMERCIAL_ROOM_SPEC,
   illustration: WHIMSICAL_ROOM_SPEC,
+  photo: PHOTO_ROOM_SPEC,
 } as const;
 
 /**
