@@ -352,7 +352,6 @@
     "addTicket": "他のコードをお持ちですか？",
     "artworkLabel": "作品 {index}",
     "boothSign": "券売所",
-    "lobbySign": "ギャラリー 01–03 ↑",
     "lobbyHint": "ドアを選ぶと入れます。矢印キーでも選べます",
     "lobbyEnter": "{name} · Enterで入ります",
     "lobbyLocked": "{name} · 入るにはコードが必要です。Enterでコードを入力します",

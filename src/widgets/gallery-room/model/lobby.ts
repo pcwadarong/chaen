@@ -61,8 +61,16 @@ export type LobbySpec = {
   background: string;
   /** 관리자가 닫은 관의 문을 막는 판의 색입니다. 줄도 치지 않고 누를 수도 없습니다. */
   closedDoor: { color: string };
-  /** 매표소입니다. 누를 자리와 그 위 간판입니다. */
-  booth: { center: Vector3Tuple; sign: LobbyText; size: Vector3Tuple };
+  /**
+   * 매표소입니다. 누를 자리(가운데, 크기, 돈 각도)와 그 위 간판입니다.
+   * 간판 글자는 어느 언어에서나 같은 영어입니다.
+   */
+  booth: {
+    center: Vector3Tuple;
+    rotationY: number;
+    sign: LobbyText & { text: string };
+    size: Vector3Tuple;
+  };
   camera: {
     far: number;
     fov: number;
@@ -84,8 +92,8 @@ export type LobbySpec = {
   /** 구운 장면입니다. 아직 없으면 `shell`로 자리만 잡아 그립니다. */
   scene?: BakedSceneSpec;
   shell: LobbyShell;
-  /** 계단 옆 아래층 벽의 안내판입니다. */
-  sign: LobbyText;
+  /** 계단 옆 아래층 벽의 안내판입니다. 글자는 어느 언어에서나 같은 영어입니다. */
+  sign: LobbyText & { text: string };
 };
 
 /**

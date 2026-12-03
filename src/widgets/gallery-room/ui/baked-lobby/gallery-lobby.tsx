@@ -171,14 +171,12 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
         <RoomErrorBoundary fallback={fallback}>
           {isWebglAvailable ? (
             <LobbyCanvas
-              boothText={t('boothSign')}
               closedHallIds={closedHallIds}
               focusedIndex={focusedIndex}
               labels={labels}
               onActivate={activate}
               onReady={handleReady}
               reducedMotion={reducedMotion}
-              signText={t('lobbySign')}
               spec={LOBBY_SPEC}
               targets={targets}
             />

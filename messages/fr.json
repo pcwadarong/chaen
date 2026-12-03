@@ -352,7 +352,6 @@
     "addTicket": "Vous avez un autre code ?",
     "artworkLabel": "Œuvre {index}",
     "boothSign": "Billets",
-    "lobbySign": "Galeries 01–03 ↑",
     "lobbyHint": "Choisissez une porte pour entrer. Les flèches fonctionnent aussi",
     "lobbyEnter": "{name} · Appuyez sur Entrée pour entrer",
     "lobbyLocked": "{name} · Un code est nécessaire. Appuyez sur Entrée pour en saisir un",

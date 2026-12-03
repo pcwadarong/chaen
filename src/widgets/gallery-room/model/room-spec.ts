@@ -172,6 +172,11 @@ export type RoomFloor =
 /** 창밖 그림을 세울 판입니다. 방 안쪽을 봅니다. */
 export type RoomBackdrop = {
   height: number;
+  /**
+   * 그림 전체를 세웠을 때의 높이입니다. 판(`height`)이 이보다 낮으면 그림을 늘이지 않고 위를 잘라냅니다.
+   * 벽 위로 판이 솟아 지붕 틈으로 보이지 않게 할 때 씁니다.
+   */
+  imageHeight?: number;
   /** 판의 한가운데입니다. */
   position: Vector3Tuple;
   rotationY: number;

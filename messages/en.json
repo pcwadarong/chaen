@@ -352,7 +352,6 @@
     "addTicket": "Have another code?",
     "artworkLabel": "Work {index}",
     "boothSign": "Tickets",
-    "lobbySign": "Galleries 01–03 ↑",
     "lobbyHint": "Select a door to enter. Arrow keys work too",
     "lobbyEnter": "{name} · Press Enter to go in",
     "lobbyLocked": "{name} · You need a code to enter. Press Enter to add one",

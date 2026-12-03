@@ -43,7 +43,6 @@ const FOCUS_COLOR = '#ffd9a0';
 const NO_AREAS: Readonly<Record<string, number>> = {};
 
 export type LobbyCanvasProps = {
-  boothText: string;
   /** 관리자가 닫은 관입니다. 그 문은 막힌 판으로 그리고 누를 수 없습니다. */
   closedHallIds: readonly LobbyDoor['hallId'][];
   /** 키보드로 고른 것의 번호입니다. 고르지 않았으면 -1입니다. */
@@ -53,7 +52,6 @@ export type LobbyCanvasProps = {
   onActivate: (index: number) => void;
   onReady: () => void;
   reducedMotion: boolean;
-  signText: string;
   spec: LobbySpec;
   targets: readonly LobbyTarget[];
 };
@@ -120,12 +118,14 @@ const TextPlane = ({ text }: { text: LobbyText & { value: string } }) => {
  * 고른 것을 둘러싸는 선입니다. 키보드로 고를 때 어디를 골랐는지 보입니다.
  */
 const FocusOutline = ({
-  center: [x, y, z],
+  center,
   height,
+  rotationY = 0,
   width,
 }: {
   center: readonly [number, number, number];
   height: number;
+  rotationY?: number;
   width: number;
 }) => {
   const geometry = useMemo(() => {
@@ -139,16 +139,16 @@ const FocusOutline = ({
           [halfWidth, -halfHeight],
           [halfWidth, halfHeight],
           [-halfWidth, halfHeight],
-        ].flatMap(([cornerX, cornerY]) => [x + cornerX, y + cornerY, z]),
+        ].flatMap(([cornerX, cornerY]) => [cornerX, cornerY, 0]),
         3,
       ),
     );
-  }, [height, width, x, y, z]);
+  }, [height, width]);
 
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   return (
-    <lineLoop geometry={geometry}>
+    <lineLoop geometry={geometry} position={center} rotation-y={rotationY}>
       <lineBasicMaterial color={FOCUS_COLOR} toneMapped={false} />
     </lineLoop>
   );
@@ -196,10 +196,12 @@ const Rope = ({ door, rope }: { door: LobbyDoor; rope: LobbySpec['rope'] }) => {
 const HitArea = ({
   center,
   onActivate,
+  rotationY = 0,
   size,
 }: {
   center: readonly [number, number, number];
   onActivate: () => void;
+  rotationY?: number;
   size: readonly [number, number, number];
 }) => {
   const domElement = useThree(state => state.gl.domElement);
@@ -219,6 +221,7 @@ const HitArea = ({
         domElement.style.cursor = 'pointer';
       }}
       position={center}
+      rotation-y={rotationY}
     >
       <boxGeometry args={size} />
       <meshBasicMaterial visible={false} />
@@ -267,7 +270,7 @@ const LobbyShellScene = ({ onReady, spec }: { onReady: () => void; spec: LobbySp
           <meshBasicMaterial color="#0d0d10" side={DoubleSide} />
         </mesh>
       ))}
-      <mesh position={[boothX, boothY, boothZ]}>
+      <mesh position={[boothX, boothY, boothZ]} rotation-y={spec.booth.rotationY}>
         <boxGeometry args={[boothWidth, boothHeight, boothDepth]} />
         <meshBasicMaterial color="#6f5a74" />
       </mesh>
@@ -415,14 +418,12 @@ const LobbyRig = ({ reducedMotion, spec }: { reducedMotion: boolean; spec: Lobby
  * 갤러리 로비의 3D 장면입니다. 보조 기술에는 노출하지 않고, 같은 것을 바깥의 버튼과 키보드로 고릅니다.
  */
 export const LobbyCanvas = ({
-  boothText,
   closedHallIds,
   focusedIndex,
   labels,
   onActivate,
   onReady,
   reducedMotion,
-  signText,
   spec,
   targets,
 }: LobbyCanvasProps) => {
@@ -461,6 +462,7 @@ export const LobbyCanvas = ({
               center={booth.center}
               key="booth"
               onActivate={() => onActivate(index)}
+              rotationY={booth.rotationY}
               size={booth.size}
             />
           );
@@ -493,8 +495,8 @@ export const LobbyCanvas = ({
             <TextPlane text={{ ...door.label, value: labels[door.hallId] ?? door.number }} />
           </group>
         ))}
-      <TextPlane text={{ ...booth.sign, value: boothText }} />
-      <TextPlane text={{ ...spec.sign, value: signText }} />
+      <TextPlane text={{ ...booth.sign, value: booth.sign.text }} />
+      <TextPlane text={{ ...spec.sign, value: spec.sign.text }} />
       {focused?.kind === 'door' ? (
         <FocusOutline
           center={[
@@ -508,8 +510,13 @@ export const LobbyCanvas = ({
       ) : null}
       {focused?.kind === 'booth' ? (
         <FocusOutline
-          center={[booth.center[0], booth.center[1], booth.center[2] + booth.size[2] / 2 + 0.02]}
+          center={[
+            booth.center[0] + Math.sin(booth.rotationY) * (booth.size[2] / 2 + 0.02),
+            booth.center[1],
+            booth.center[2] + Math.cos(booth.rotationY) * (booth.size[2] / 2 + 0.02),
+          ]}
           height={booth.size[1] + 0.1}
+          rotationY={booth.rotationY}
           width={booth.size[0] + 0.1}
         />
       ) : null}

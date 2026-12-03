@@ -923,10 +923,15 @@ export const createBakedRoom = (
    * 창밖 그림을 벽 너머에 세웁니다. 빛을 받지 않고, 방의 끝을 덮는 어둠에도 물들지 않습니다.
    */
   const addBackdrop = (
-    { height, position, rotationY, width }: RoomBackdrop,
+    { height, imageHeight = height, position, rotationY, width }: RoomBackdrop,
     material: MeshBasicMaterial,
   ) => {
-    const plane = new Mesh(new PlaneGeometry(width, height), material);
+    const geometry = new PlaneGeometry(width, height);
+    // 그림의 아래부터 판의 높이만큼만 씁니다. 판의 UV는 아래가 0, 위가 1입니다.
+    const uv = geometry.getAttribute('uv');
+    for (let index = 0; index < uv.count; index += 1)
+      uv.setY(index, uv.getY(index) * (height / imageHeight));
+    const plane = new Mesh(geometry, material);
     plane.name = 'backdrop';
     plane.position.set(...position);
     plane.rotation.y = rotationY;

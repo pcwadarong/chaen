@@ -67,6 +67,20 @@ describe('LOBBY_SPEC', () => {
     });
   });
 
+  it('창밖 판은 지붕 틈으로 보이지 않게, 옆벽 높이보다 솟지 않아야 한다', () => {
+    const { backdrop, bounds } = LOBBY_SPEC.scene;
+
+    backdrop.forEach(({ height, imageHeight, position }) => {
+      expect(position[1] + height / 2).toBeLessThanOrEqual(bounds.height + 1e-9);
+      expect(height).toBeLessThan(imageHeight ?? height);
+    });
+  });
+
+  it('간판과 안내판의 글자는, 어느 언어에서나 같은 영어여야 한다', () => {
+    expect(LOBBY_SPEC.booth.sign.text).toBe('TICKET');
+    expect(LOBBY_SPEC.sign.text).toBe('Galleries 01–03 ↑');
+  });
+
   it('높은 창은 양쪽 옆벽 너머에 하나씩, 방 안을 보고 서야 한다', () => {
     const { backdrop, bounds } = LOBBY_SPEC.scene;
     const [left, right] = backdrop;

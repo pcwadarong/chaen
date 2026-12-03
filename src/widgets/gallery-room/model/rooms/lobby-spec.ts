@@ -7,16 +7,33 @@ const MEZZANINE = 2.55;
 const BACK = 3;
 /** 홀의 옆벽입니다(블렌더 x). */
 const SIDE = 5.3;
-/** 아치 문 구멍의 폭과 높이입니다. 문틀은 바깥으로 0.12m쯤 더 나옵니다. */
-const DOOR_WIDTH = 1.9;
-const DOOR_HEIGHT = 3;
-/** 문 위 이름판의 높이(블렌더 z)와 글자판의 높이입니다. */
-const LABEL_Z = 5.85;
+/** 아치 문 구멍의 폭과 높이입니다. 키 1.4m 캐릭터가 지나는 크기이고, 문틀은 바깥으로 0.12m쯤 더 나옵니다. */
+const DOOR_WIDTH = 1.4;
+const DOOR_HEIGHT = 2.4;
+/**
+ * 문 위 이름판의 높이(블렌더 z)와 글자판의 높이입니다. 문 꼭대기는 z 4.95이고,
+ * 그 위 z 5.95에 매달린 벽등이 이름판 자리를 비춥니다.
+ */
+const LABEL_Z = 5.3;
 const LABEL_HEIGHT = 0.42;
 /** 간판의 판과 글자 색입니다. */
-const PLATE = { color: '#f3ebdd', plate: '#23242c' } as const;
+const PLATE_TEXT = '#f3ebdd';
 const FACING_RIGHT = Math.PI / 2;
 const FACING_LEFT = -Math.PI / 2;
+/** 옆벽의 높이입니다. 창밖 판이 이보다 솟으면 지붕 틈으로 보입니다. */
+const WALL_TOP = 7;
+/** 매표소는 블렌더에서 z축으로 55도 돌아, 앞(-y)이 카메라 쪽 오른편을 봅니다. 앱에서도 같은 각도로 y축을 돕니다. */
+const BOOTH = { rotation: (55 * Math.PI) / 180, x: -4.3, y: -3.6 } as const;
+
+/**
+ * 매표소 안의 한 점을 블렌더 좌표로 옮깁니다. 매표소 기준 (x, y, z)이고, 앞이 -y입니다.
+ */
+const fromBooth = ([x, y, z]: readonly [number, number, number]) =>
+  fromBlender([
+    BOOTH.x + x * Math.cos(BOOTH.rotation) - y * Math.sin(BOOTH.rotation),
+    BOOTH.y + x * Math.sin(BOOTH.rotation) + y * Math.cos(BOOTH.rotation),
+    z,
+  ]);
 
 /**
  * 높은 창 너머의 풍경입니다. Illustration의 창을 1.3배로 키운 창이라, 판도 그만큼 키우고 같은 자리 관계를 둡니다.
@@ -31,11 +48,13 @@ const WINDOW_BOTTOM = 3.9 + 0.33 * WINDOW_SCALE - WINDOW_HEIGHT * 0.28;
  * 한쪽 옆벽 너머의 창밖 판입니다. 판은 방 안을 봅니다.
  */
 const windowBackdrop = (side: -1 | 1): RoomBackdrop => ({
-  height: WINDOW_HEIGHT,
+  // 벽 위로 솟지 않게 벽 높이에서 자르고, 그림은 늘이지 않습니다.
+  height: WALL_TOP - WINDOW_BOTTOM,
+  imageHeight: WINDOW_HEIGHT,
   position: fromBlender([
     side * (SIDE + 0.8 * WINDOW_SCALE),
     -3 + 1.6 * WINDOW_SCALE,
-    WINDOW_BOTTOM + WINDOW_HEIGHT / 2,
+    (WINDOW_BOTTOM + WALL_TOP) / 2,
   ]),
   rotationY: side < 0 ? FACING_RIGHT : FACING_LEFT,
   width: WINDOW_WIDTH,
@@ -77,17 +96,18 @@ const door = (hallId: LobbySpec['doors'][number]['hallId'], number: string, x: n
 export const LOBBY_SPEC = {
   background: '#14151a',
   booth: {
-    // 매표소는 왼쪽 벽에 붙어 방 안(+x)을 봅니다. 아치 틀 1.9 x 2.75, 계산대 깊이 0.55입니다.
-    center: fromBlender([-SIDE + 0.32, -2.2, 1.375]),
+    // 아치 틀 1.9 x 2.75, 계산대 깊이 0.55입니다. 누를 자리는 계산대 앞까지 덮습니다.
+    center: fromBooth([0, -0.3, 1.375]),
+    rotationY: BOOTH.rotation,
     sign: {
-      // 구운 흰 간판 위에 진한 글자로 씁니다.
+      // 구운 흰 간판(1.1 x 0.3) 위에 진한 글자로 씁니다. 매표소 기준 (0, -0.02, 2.28)에서 판 두께만큼 띄웁니다.
       color: '#2b2620',
-      height: 0.26,
-      // 매표소 기준 (0, -0.02, 2.28)의 간판입니다. 매표소가 90도 돌아 있어 앞(-y)이 +x이고, 판 두께만큼 띄웁니다.
-      position: fromBlender([-5.24 + 0.07, -2.2, 2.28]),
-      rotationY: FACING_RIGHT,
+      height: 0.24,
+      position: fromBooth([0, -0.06, 2.28]),
+      rotationY: BOOTH.rotation,
+      text: 'TICKET',
     },
-    size: [0.62, 2.75, 1.9],
+    size: [1.9, 2.75, 0.62],
   },
   camera: {
     far: 80,
@@ -136,7 +156,7 @@ export const LOBBY_SPEC = {
     floor: { kind: 'reflective', map: 'tile', tileMeters: 2.18 },
     frameColor: '#c08a55',
     /** 늘 켜진 빛입니다. 빛은 방에 구워 두었습니다. */
-    glows: { sc_shade: '#ffe4c0', tr_bulb: '#fff0d6' },
+    glows: { sc_shade: '#ffe4c0', wl_bulb: '#ffe9c4' },
     id: 'lobby',
     lampRange: 2.2,
     /** 매표소의 버섯 램프와 계단 기둥의 둥근 등입니다. 둘 다 빛 텍스처의 R에 구웠습니다. */
@@ -164,9 +184,10 @@ export const LOBBY_SPEC = {
   /** 2층 앞 끝 아래의 안내판입니다. 판(1.0 x 0.66)의 가운데에 씁니다. */
   sign: {
     // 구운 짙은 판 위에 밝은 글자로 씁니다.
-    color: PLATE.color,
+    color: PLATE_TEXT,
     height: 0.22,
     position: fromBlender([3.05, 0.98 - 0.03, 1.25 + 0.33]),
     rotationY: 0,
+    text: 'Galleries 01–03 ↑',
   },
 } as const satisfies LobbySpec;
