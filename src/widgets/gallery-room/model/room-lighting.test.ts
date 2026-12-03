@@ -64,7 +64,7 @@ describe('resolveRoomTexturePaths', () => {
 
     expect(timed.length).toBeGreaterThan(0);
     expect(timed.every(path => path.includes('sunset'))).toBe(true);
-    expect(paths).toContain('/textures/whimsical_window_sunset.v1.webp');
+    expect(paths).toContain('/textures/whimsical_window_sunset.v2.webp');
   });
 
   it('장식까지 구운 빛은, 장식을 받을 때까지 받지 않아야 한다', () => {
