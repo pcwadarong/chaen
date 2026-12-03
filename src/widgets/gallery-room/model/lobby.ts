@@ -59,6 +59,8 @@ export type LobbyShell = {
  */
 export type LobbySpec = {
   background: string;
+  /** 관리자가 닫은 관의 문을 막는 판의 색입니다. 줄도 치지 않고 누를 수도 없습니다. */
+  closedDoor: { color: string };
   /** 매표소입니다. 누를 자리와 그 위 간판입니다. */
   booth: { center: Vector3Tuple; sign: LobbyText; size: Vector3Tuple };
   camera: {
@@ -66,9 +68,11 @@ export type LobbySpec = {
     fov: number;
     /** 홀 전체를 한 화면에 담을 때 맞추는 반폭과 반높이입니다. */
     halfExtents: { height: number; width: number };
-    /** 좌우로 둘러볼 수 있는 각도입니다. */
+    /** 좌우로 고개를 돌릴 수 있는 각도입니다. */
     maxYaw: number;
     near: number;
+    /** 세로 화면에서 고개를 돌릴 수 있는 각도입니다. 세로 화면은 가까이 잘라 보는 대신 더 돌아봅니다. */
+    portraitMaxYaw: number;
     /** 거의 수평으로, 조금 내려다봅니다. */
     pitch: number;
     /** 바라보는 한 점입니다. */
@@ -84,7 +88,13 @@ export type LobbySpec = {
   sign: LobbyText;
 };
 
-/** 로비에서 고를 수 있는 것입니다. 문은 왼쪽부터, 매표소가 맨 뒤입니다. */
+/**
+ * 방문자에게 문이 어떤지입니다. 코드가 있어 들어갈 수 있으면 `open`, 코드가 없으면 `locked`(줄과 입장 코드 창),
+ * 관리자가 닫아 어떤 코드로도 못 들어가면 `closed`(막힌 문)입니다.
+ */
+export type LobbyDoorAccess = 'closed' | 'locked' | 'open';
+
+/** 로비에서 고를 수 있는 것입니다. 문은 왼쪽부터, 매표소가 맨 뒤입니다. 닫힌 문은 고를 수 없습니다. */
 export type LobbyTarget = { door: LobbyDoor; isOpen: boolean; kind: 'door' } | { kind: 'booth' };
 
 /**
@@ -96,21 +106,37 @@ export type LobbyTarget = { door: LobbyDoor; isOpen: boolean; kind: 'door' } | {
 export const fromBlender = ([x, y, z]: Vector3Tuple): Vector3Tuple => [x, z, -y];
 
 /**
- * 고를 수 있는 것을 키보드로 넘기는 순서대로 늘어놓습니다. 화면 왼쪽부터입니다.
+ * 고를 수 있는 것을 키보드로 넘기는 순서대로 늘어놓습니다. 화면 왼쪽부터이고, 관리자가 닫은 문은 뺍니다.
  *
  * @param spec 로비입니다.
- * @param openHallIds 방문자가 들어갈 수 있는 관입니다.
+ * @param accessOf 관마다 방문자에게 문이 어떤지입니다. 모르는 관은 닫힌 것으로 봅니다.
  * @returns 문들과 매표소입니다.
  */
 export const listLobbyTargets = (
   { doors }: Pick<LobbySpec, 'doors'>,
-  openHallIds: ReadonlySet<GalleryHallId>,
+  accessOf: (hallId: GalleryHallId) => LobbyDoorAccess | undefined,
 ): LobbyTarget[] => [
   ...[...doors]
     .sort((left, right) => left.bottom[0] - right.bottom[0])
-    .map(door => ({ door, isOpen: openHallIds.has(door.hallId), kind: 'door' as const })),
+    .flatMap(door => {
+      const access = accessOf(door.hallId) ?? 'closed';
+
+      return access === 'closed'
+        ? []
+        : [{ door, isOpen: access === 'open', kind: 'door' as const }];
+    }),
   { kind: 'booth' },
 ];
+
+/**
+ * 고개를 돌릴 수 있는 각도입니다. 세로 화면은 홀을 가까이 잘라 보는 대신 더 돌아봅니다.
+ *
+ * @param camera 로비의 카메라입니다.
+ * @param aspect 화면의 가로/세로입니다.
+ * @returns 한쪽으로 돌릴 수 있는 각도입니다.
+ */
+export const resolveLobbyMaxYaw = (camera: LobbySpec['camera'], aspect: number) =>
+  aspect < 1 ? camera.portraitMaxYaw : camera.maxYaw;
 
 /**
  * 키보드로 이웃한 것을 고릅니다. 끝에서는 반대쪽 끝으로 넘어갑니다. 아무것도 고르지 않았으면 처음이나 끝에서 시작합니다.
@@ -128,11 +154,12 @@ export const resolveNextLobbyIndex = (index: number, step: -1 | 1, count: number
 };
 
 /**
- * 좌우로 돌린 각도에서 카메라의 자리를 구합니다. 화면 비율이 달라도 홀의 폭과 높이가 모두 들어오는 거리입니다.
+ * 카메라의 자리와 바라보는 점을 구합니다. 카메라는 홀 앞에 서 있고, 좌우로는 제자리에서 고개만 돌립니다.
+ * 가로 화면은 홀의 폭과 높이가 모두 들어오게 물러나고, 세로 화면은 높이만 맞춰 가까이 잘라 봅니다.
  *
  * @param camera 로비의 카메라입니다.
  * @param aspect 화면의 가로/세로입니다.
- * @param yaw 좌우로 돌린 각도입니다. `maxYaw` 안으로 맞춥니다.
+ * @param yaw 고개를 돌린 각도입니다. 화면에 맞는 한계 안으로 맞춥니다.
  * @returns 카메라의 자리와 바라보는 점입니다.
  */
 export const resolveLobbyCamera = (
@@ -140,22 +167,26 @@ export const resolveLobbyCamera = (
   aspect: number,
   yaw: number,
 ): { position: Vector3Tuple; target: Vector3Tuple } => {
-  // 방은 한쪽만 맞춰 화면을 채우지만, 로비는 문과 매표소가 모두 보여야 해서 폭과 높이가 다 들어오게 물러납니다.
   const tanHalfFov = Math.tan((camera.fov * Math.PI) / 360);
-  const distance = Math.max(
-    camera.halfExtents.width / (tanHalfFov * aspect),
-    camera.halfExtents.height / tanHalfFov,
-  );
-  const turn = Math.min(camera.maxYaw, Math.max(-camera.maxYaw, yaw));
+  const heightDistance = camera.halfExtents.height / tanHalfFov;
+  const distance =
+    aspect < 1
+      ? heightDistance
+      : Math.max(camera.halfExtents.width / (tanHalfFov * aspect), heightDistance);
+  const maxYaw = resolveLobbyMaxYaw(camera, aspect);
+  const turn = Math.min(maxYaw, Math.max(-maxYaw, yaw));
   const [x, y, z] = camera.target;
+  const position: Vector3Tuple = [
+    x,
+    y + Math.sin(camera.pitch) * distance,
+    z + Math.cos(camera.pitch) * distance,
+  ];
+  // 카메라에서 바라보는 점까지를 제자리에서 돌립니다. 양수면 왼쪽(-x)을 봅니다.
+  const ahead = Math.cos(camera.pitch) * distance;
 
   return {
-    position: [
-      x + Math.sin(turn) * Math.cos(camera.pitch) * distance,
-      y + Math.sin(camera.pitch) * distance,
-      z + Math.cos(turn) * Math.cos(camera.pitch) * distance,
-    ],
-    target: camera.target,
+    position,
+    target: [x - Math.sin(turn) * ahead, y, position[2] - Math.cos(turn) * ahead],
   };
 };
 

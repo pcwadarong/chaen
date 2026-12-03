@@ -46,9 +46,9 @@ vi.mock('@/shared/lib/dom/use-prefers-reduced-motion', () => ({
 const canvas = () => state.canvas as LobbyCanvasProps;
 
 const HALLS: GalleryLobbyHall[] = [
-  { hallId: 'photo', isOpen: false, name: null },
-  { hallId: 'illustration', isOpen: true, name: 'Whimsical' },
-  { hallId: 'commission', isOpen: false, name: null },
+  { access: 'locked', hallId: 'photo', name: 'Photography' },
+  { access: 'open', hallId: 'illustration', name: 'Illustration' },
+  { access: 'locked', hallId: 'commission', name: 'Commercial' },
 ];
 
 const renderLobby = (halls = HALLS) =>
@@ -65,14 +65,25 @@ describe('GalleryLobby', () => {
     state.push.mockClear();
   });
 
-  it('열린 관의 문은 번호와 이름을, 닫힌 관의 문은 번호만 이름판에 써야 한다', () => {
+  it('들어갈 수 없는 관의 문도, 번호와 이름을 이름판에 써야 한다', () => {
     renderLobby();
 
     expect(canvas().labels).toEqual({
-      commission: '02',
-      illustration: '01 Whimsical',
-      photo: '03',
+      commission: '02 Commercial',
+      illustration: '01 Illustration',
+      photo: '03 Photography',
     });
+  });
+
+  it('관리자가 닫은 관의 문은, 고를 수 없고 막힌 판으로 그려야 한다', () => {
+    renderLobby(
+      HALLS.map(hall => (hall.hallId === 'photo' ? { ...hall, access: 'closed' } : hall)),
+    );
+
+    expect(canvas().closedHallIds).toEqual(['photo']);
+    expect(
+      canvas().targets.map(target => (target.kind === 'door' ? target.door.hallId : 'booth')),
+    ).toEqual(['illustration', 'commission', 'booth']);
   });
 
   it('열린 문을 누르면, 그 관으로 가면서 불러오는 화면을 바로 보여줘야 한다', () => {
@@ -82,7 +93,7 @@ describe('GalleryLobby', () => {
 
     React.act(() => canvas().onActivate(0));
 
-    expect(state.push).toHaveBeenCalledWith('/gallery/whimsical');
+    expect(state.push).toHaveBeenCalledWith('/gallery/illustration');
     expect(screen.getByText('전시관으로 들어가는 중')).toBeInTheDocument();
   });
 
@@ -115,7 +126,7 @@ describe('GalleryLobby', () => {
     renderLobby();
     press('ArrowRight');
     expect(canvas().focusedIndex).toBe(0);
-    expect(screen.getByText(/01 Whimsical · Enter/)).toBeInTheDocument();
+    expect(screen.getByText(/01 Illustration · Enter/)).toBeInTheDocument();
 
     press('ArrowLeft');
     expect(canvas().focusedIndex).toBe(3);
@@ -126,7 +137,7 @@ describe('GalleryLobby', () => {
   });
 
   it('관리자처럼 모든 관이 열려 있으면, 줄을 치는 문이 없어야 한다', () => {
-    renderLobby(HALLS.map(hall => ({ ...hall, isOpen: true, name: hall.hallId })));
+    renderLobby(HALLS.map(hall => ({ ...hall, access: 'open' })));
 
     expect(canvas().targets.every(target => target.kind === 'booth' || target.isOpen)).toBe(true);
   });

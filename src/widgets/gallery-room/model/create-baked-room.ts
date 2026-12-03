@@ -43,6 +43,7 @@ import type {
 } from '@/widgets/gallery-room/model/room-lighting';
 import type {
   BakedSceneSpec,
+  RoomBackdrop,
   RoomFigure,
   RoomFinish,
   RoomLamp,
@@ -184,14 +185,16 @@ export const createBakedRoom = (
     },
   };
 
-  [lightRoom, lightProps, lightFrames].forEach(map => prepareLightMap(map, SRGBColorSpace));
+  [lightRoom, lightProps, ...(lightFrames ? [lightFrames] : [])].forEach(map =>
+    prepareLightMap(map, SRGBColorSpace),
+  );
   [lampRoom, lampProps].forEach(map => prepareLightMap(map, NoColorSpace));
   Object.entries(spec.assets.maps).forEach(([key, map]) => prepareMap(maps[key], map));
   if (backdropMap) backdropMap.colorSpace = SRGBColorSpace;
   [
     lightRoom,
     lightProps,
-    lightFrames,
+    ...(lightFrames ? [lightFrames] : []),
     lampRoom,
     lampProps,
     ...Object.values(maps),
@@ -919,22 +922,25 @@ export const createBakedRoom = (
   /**
    * 창밖 그림을 벽 너머에 세웁니다. 빛을 받지 않고, 방의 끝을 덮는 어둠에도 물들지 않습니다.
    */
-  const addBackdrop = (map: Texture) => {
-    if (!spec.backdrop) return;
-
-    const { height, position, rotationY, width } = spec.backdrop;
-    const material = new MeshBasicMaterial({ map });
+  const addBackdrop = (
+    { height, position, rotationY, width }: RoomBackdrop,
+    material: MeshBasicMaterial,
+  ) => {
     const plane = new Mesh(new PlaneGeometry(width, height), material);
     plane.name = 'backdrop';
     plane.position.set(...position);
     plane.rotation.y = rotationY;
     group.add(plane);
     plane.updateMatrixWorld();
-    materials.push(material);
     geometries.push(plane.geometry);
     unreflected.push(plane);
   };
-  if (backdropMap) addBackdrop(backdropMap);
+  if (backdropMap && spec.backdrop) {
+    // 창이 여럿이어도 같은 그림을 같은 재질로 나눠 씁니다.
+    const backdropMaterial = new MeshBasicMaterial({ map: backdropMap });
+    materials.push(backdropMaterial);
+    [spec.backdrop].flat().forEach(backdrop => addBackdrop(backdrop, backdropMaterial));
+  }
 
   const artMaterials = new Map<string, MeshBasicMaterial>();
 

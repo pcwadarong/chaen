@@ -12,7 +12,7 @@ export type RoomTexturePaths = {
   /** 창밖 그림입니다. 없는 방도 있습니다. */
   backdrop?: string;
   lamp: { props: string; room: string };
-  light: { frames: string; props: string; room: string };
+  light: { frames?: string; props: string; room: string };
   maps: Readonly<Record<string, string>>;
 };
 
@@ -90,7 +90,11 @@ export const resolveRoomTexturePaths = (
   { light, window }: RoomLighting,
 ): RoomTexturePaths => ({
   ...(window ? { backdrop: window } : {}),
-  light: { room: light.room, props: light.props, frames: light.frames },
+  light: {
+    room: light.room,
+    props: light.props,
+    ...(light.frames ? { frames: light.frames } : {}),
+  },
   lamp,
   maps: toMapPaths(maps),
 });

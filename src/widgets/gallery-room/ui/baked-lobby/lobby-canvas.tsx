@@ -20,6 +20,7 @@ import {
   type LobbyTarget,
   type LobbyText,
   resolveLobbyCamera,
+  resolveLobbyMaxYaw,
 } from '@/widgets/gallery-room/model/lobby';
 import type { BakedSceneSpec } from '@/widgets/gallery-room/model/room-spec';
 import {
@@ -34,6 +35,7 @@ const YAW_PER_PIXEL = 0.0016;
 /** 이보다 멀리 끌면 누른 것으로 보지 않습니다. */
 const TAP_DISTANCE = 6;
 const CAMERA_DAMPING = 6;
+const LAMP_DAMPING = 9;
 /** 글자를 그리는 캔버스의 높이입니다. 글자판의 높이가 이만큼의 픽셀이 됩니다. */
 const TEXT_PIXELS = 160;
 const TEXT_FONT = '600 92px system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif';
@@ -42,6 +44,8 @@ const NO_AREAS: Readonly<Record<string, number>> = {};
 
 export type LobbyCanvasProps = {
   boothText: string;
+  /** 관리자가 닫은 관입니다. 그 문은 막힌 판으로 그리고 누를 수 없습니다. */
+  closedHallIds: readonly LobbyDoor['hallId'][];
   /** 키보드로 고른 것의 번호입니다. 고르지 않았으면 -1입니다. */
   focusedIndex: number;
   /** 문마다 이름판에 쓸 글자입니다. */
@@ -272,13 +276,50 @@ const LobbyShellScene = ({ onReady, spec }: { onReady: () => void; spec: LobbySp
 };
 
 /**
- * 구운 로비입니다. 작품을 걸지 않아 장면만 그립니다.
+ * 구운 로비입니다. 작품을 걸지 않아 장면만 그리고, 매표소 램프와 계단 기둥 등을 눌러 켜고 끕니다.
+ * 켜 둔 등은 그 때의 세기까지 밝아집니다.
  */
-const BakedLobbyScene = ({ onReady, scene }: { onReady: () => void; scene: BakedSceneSpec }) => {
+const BakedLobbyScene = ({
+  onReady,
+  reducedMotion,
+  scene,
+}: {
+  onReady: () => void;
+  reducedMotion: boolean;
+  scene: BakedSceneSpec;
+}) => {
+  const invalidate = useThree(state => state.invalidate);
   const look = useRoomLook(scene);
   const room = useBakedScene({ aspects: NO_AREAS, look, onReady, spec: scene });
+  const [isLampOn, setIsLampOn] = useState(true);
 
-  return <primitive dispose={null} object={room.group} />;
+  useEffect(() => {
+    invalidate();
+  }, [invalidate, isLampOn]);
+
+  useFrame((_, delta) => {
+    const goal = isLampOn ? room.lampLevel : 0;
+    const lamps = room.uniforms.lamps.value;
+    const step = reducedMotion ? 1 : 1 - Math.exp(-LAMP_DAMPING * Math.min(delta, 0.1));
+    lamps.x += (goal - lamps.x) * step;
+    lamps.y = lamps.x;
+    room.switches.forEach(({ material, off, on }) =>
+      material.color.lerpColors(off, on, lamps.x / room.lampLevel),
+    );
+    if (Math.abs(goal - lamps.x) > 0.002) invalidate();
+  });
+
+  return (
+    <primitive
+      dispose={null}
+      object={room.group}
+      onClick={(event: ThreeEvent<MouseEvent>) => {
+        if (event.delta > TAP_DISTANCE || !event.object.userData.lamp) return;
+        event.stopPropagation();
+        setIsLampOn(on => !on);
+      }}
+    />
+  );
 };
 
 /**
@@ -305,9 +346,11 @@ const LobbyRig = ({ reducedMotion, spec }: { reducedMotion: boolean; spec: Lobby
   const yawRef = useRef({ goal: 0, now: 0, isPlaced: false });
   const aspect = size.width / Math.max(size.height, 1);
 
+  const maxYaw = resolveLobbyMaxYaw(spec.camera, aspect);
+
   useEffect(() => {
     let drag: { pointerId: number; x: number } | null = null;
-    const { maxYaw } = spec.camera;
+    yawRef.current.goal = Math.min(maxYaw, Math.max(-maxYaw, yawRef.current.goal));
 
     /** 누르기 시작한 손가락을 기억합니다. */
     const handleDown = (event: PointerEvent) => {
@@ -319,9 +362,10 @@ const LobbyRig = ({ reducedMotion, spec }: { reducedMotion: boolean; spec: Lobby
     const handleMove = (event: PointerEvent) => {
       if (drag?.pointerId !== event.pointerId) return;
       const yaw = yawRef.current;
+      // 장면을 손으로 잡아 끄는 느낌입니다. 오른쪽으로 끌면 장면이 따라와 왼쪽이 보입니다.
       yaw.goal = Math.min(
         maxYaw,
-        Math.max(-maxYaw, yaw.goal - (event.clientX - drag.x) * YAW_PER_PIXEL),
+        Math.max(-maxYaw, yaw.goal + (event.clientX - drag.x) * YAW_PER_PIXEL),
       );
       drag.x = event.clientX;
       invalidate();
@@ -345,7 +389,7 @@ const LobbyRig = ({ reducedMotion, spec }: { reducedMotion: boolean; spec: Lobby
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
     };
-  }, [domElement, invalidate, spec.camera]);
+  }, [domElement, invalidate, maxYaw]);
 
   useEffect(() => {
     invalidate();
@@ -372,6 +416,7 @@ const LobbyRig = ({ reducedMotion, spec }: { reducedMotion: boolean; spec: Lobby
  */
 export const LobbyCanvas = ({
   boothText,
+  closedHallIds,
   focusedIndex,
   labels,
   onActivate,
@@ -403,7 +448,7 @@ export const LobbyCanvas = ({
       {spec.scene ? (
         <RoomErrorBoundary fallback={<LobbyShellScene onReady={onReady} spec={spec} />}>
           <Suspense fallback={null}>
-            <BakedLobbyScene onReady={onReady} scene={spec.scene} />
+            <BakedLobbyScene onReady={onReady} reducedMotion={reducedMotion} scene={spec.scene} />
           </Suspense>
         </RoomErrorBoundary>
       ) : (
@@ -435,6 +480,19 @@ export const LobbyCanvas = ({
           </group>
         );
       })}
+      {spec.doors
+        .filter(({ hallId }) => closedHallIds.includes(hallId))
+        .map(door => (
+          <group key={door.hallId}>
+            <mesh
+              position={[door.bottom[0], door.bottom[1] + door.height / 2, door.bottom[2] + 0.02]}
+            >
+              <planeGeometry args={[door.width, door.height]} />
+              <meshBasicMaterial color={spec.closedDoor.color} />
+            </mesh>
+            <TextPlane text={{ ...door.label, value: labels[door.hallId] ?? door.number }} />
+          </group>
+        ))}
       <TextPlane text={{ ...booth.sign, value: boothText }} />
       <TextPlane text={{ ...spec.sign, value: signText }} />
       {focused?.kind === 'door' ? (

@@ -123,7 +123,8 @@ export type RoomTime = (typeof ROOM_TIMES)[number];
 export type RoomLightPaths = {
   /** 장식까지 놓고 구운 가구의 빛입니다. 장식이 놓이면 `props`를 대신합니다. */
   decor?: string;
-  frames: string;
+  /** 액자 자리의 빛입니다. 작품을 걸지 않는 공간에는 없습니다. */
+  frames?: string;
   props: string;
   room: string;
 };
@@ -215,7 +216,8 @@ export type BakedSceneSpec = {
     maps: Readonly<Record<string, RoomMap>>;
     model: string;
   };
-  backdrop?: RoomBackdrop;
+  /** 창마다 하나씩 세웁니다. 그림은 같은 때의 `window` 하나를 나눠 씁니다. */
+  backdrop?: RoomBackdrop | readonly RoomBackdrop[];
   background: string;
   bounds: RoomBounds;
   /** 방의 메시도 다가갈 때 걷어냅니다. 벽 너머의 방을 볼 때 씁니다. */

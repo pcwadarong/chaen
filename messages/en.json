@@ -355,7 +355,7 @@
     "lobbySign": "Galleries 01–03 ↑",
     "lobbyHint": "Select a door to enter. Arrow keys work too",
     "lobbyEnter": "{name} · Press Enter to go in",
-    "lobbyLocked": "{number} · You need a code to enter. Press Enter to add one",
+    "lobbyLocked": "{name} · You need a code to enter. Press Enter to add one",
     "lobbyBooth": "{name} · Press Enter to add an entry code",
     "lobbyEntering": "Entering the hall",
     "closeTicket": "Close"

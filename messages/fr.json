@@ -355,7 +355,7 @@
     "lobbySign": "Galeries 01–03 ↑",
     "lobbyHint": "Choisissez une porte pour entrer. Les flèches fonctionnent aussi",
     "lobbyEnter": "{name} · Appuyez sur Entrée pour entrer",
-    "lobbyLocked": "{number} · Un code est nécessaire. Appuyez sur Entrée pour en saisir un",
+    "lobbyLocked": "{name} · Un code est nécessaire. Appuyez sur Entrée pour en saisir un",
     "lobbyBooth": "{name} · Appuyez sur Entrée pour saisir un code",
     "lobbyEntering": "Entrée dans la salle",
     "closeTicket": "Fermer"

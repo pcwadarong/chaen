@@ -19,7 +19,7 @@ type GalleryLobbyPageProps = {
  */
 export const GalleryLobbyPage = ({ halls, isReading }: GalleryLobbyPageProps) => {
   const t = useTranslations('Gallery');
-  const openHalls = halls.filter(({ isOpen }) => isOpen);
+  const openHalls = halls.filter(({ access }) => access === 'open');
 
   if (!isReading) {
     return (

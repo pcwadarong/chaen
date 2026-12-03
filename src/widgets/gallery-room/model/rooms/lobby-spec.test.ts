@@ -1,6 +1,15 @@
 /* @vitest-environment node */
 
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
 import { GALLERY_SHOWN_HALL_IDS } from '@/entities/gallery/model/halls';
+import { listTexturePaths } from '@/widgets/gallery-room/model/named-textures';
+import {
+  resolveRoomLighting,
+  resolveRoomTexturePaths,
+} from '@/widgets/gallery-room/model/room-lighting';
+import { ROOM_TIMES } from '@/widgets/gallery-room/model/room-spec';
 import { LOBBY_SPEC } from '@/widgets/gallery-room/model/rooms/lobby-spec';
 
 const { doors, shell } = LOBBY_SPEC;
@@ -42,5 +51,29 @@ describe('LOBBY_SPEC', () => {
     [LOBBY_SPEC.booth.center, LOBBY_SPEC.sign.position].forEach(([x]) => {
       expect(Math.abs(x)).toBeLessThan(shell.width / 2);
     });
+  });
+
+  it.each(ROOM_TIMES)('%s에 받는 파일이, 모두 public에 있어야 한다', time => {
+    const { scene } = LOBBY_SPEC;
+    const lighting = resolveRoomLighting(scene.lighting, time);
+    const files = [
+      scene.assets.model,
+      ...listTexturePaths(resolveRoomTexturePaths(scene.assets, lighting)),
+    ];
+
+    expect(lighting.window).toBeDefined();
+    files.forEach(file => {
+      expect(existsSync(path.join(process.cwd(), 'public', file))).toBe(true);
+    });
+  });
+
+  it('높은 창은 양쪽 옆벽 너머에 하나씩, 방 안을 보고 서야 한다', () => {
+    const { backdrop, bounds } = LOBBY_SPEC.scene;
+    const [left, right] = backdrop;
+
+    expect(left.position[0]).toBeLessThan(bounds.left);
+    expect(right.position[0]).toBeGreaterThan(bounds.right);
+    expect(Math.sin(left.rotationY)).toBeCloseTo(1);
+    expect(Math.sin(right.rotationY)).toBeCloseTo(-1);
   });
 });

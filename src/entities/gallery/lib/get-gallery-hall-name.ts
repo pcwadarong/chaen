@@ -4,8 +4,8 @@ import { type AppLocale, defaultLocale, isValidLocale } from '@/i18n/routing';
 import 'server-only';
 
 /**
- * 번역 메시지는 모든 페이지의 소스에 실립니다.
- * 코드가 없는 사람에게 관 이름이 내려가지 않도록 서버에만 둡니다.
+ * 번역 메시지는 모든 페이지의 소스에 실립니다. 관 이름은 페이지가 필요한 만큼만 서버에서 넣습니다.
+ * 로비는 모든 관의 문 위에 이름을 쓰고, 관 페이지의 제목은 코드가 없는 사람도 보는 공통 제목을 씁니다.
  */
 const GALLERY_HALL_NAMES: Record<GalleryHallId, Record<AppLocale, string>> = {
   commission: { en: 'Commercial', fr: 'Commercial', ja: 'Commercial', ko: 'Commercial' },

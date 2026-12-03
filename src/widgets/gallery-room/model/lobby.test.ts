@@ -6,6 +6,7 @@ import {
   fromBlender,
   listLobbyTargets,
   resolveLobbyCamera,
+  resolveLobbyMaxYaw,
   resolveNextLobbyIndex,
 } from '@/widgets/gallery-room/model/lobby';
 import { LOBBY_SPEC } from '@/widgets/gallery-room/model/rooms/lobby-spec';
@@ -20,7 +21,9 @@ describe('fromBlender', () => {
 
 describe('listLobbyTargets', () => {
   it('키보드로 넘기는 순서는, 왼쪽 문부터이고 매표소가 맨 뒤여야 한다', () => {
-    const targets = listLobbyTargets(LOBBY_SPEC, new Set(['commission']));
+    const targets = listLobbyTargets(LOBBY_SPEC, hallId =>
+      hallId === 'commission' ? 'open' : 'locked',
+    );
 
     expect(targets.map(target => (target.kind === 'door' ? target.door.hallId : 'booth'))).toEqual([
       'illustration',
@@ -31,13 +34,29 @@ describe('listLobbyTargets', () => {
   });
 
   it('코드로 열린 관의 문만, 들어갈 수 있는 문이어야 한다', () => {
-    const targets = listLobbyTargets(LOBBY_SPEC, new Set(['commission']));
+    const targets = listLobbyTargets(LOBBY_SPEC, hallId =>
+      hallId === 'commission' ? 'open' : 'locked',
+    );
 
     expect(
       targets.flatMap(target =>
         target.kind === 'door' && target.isOpen ? [target.door.hallId] : [],
       ),
     ).toEqual(['commission']);
+  });
+});
+
+describe('listLobbyTargets: 닫힌 관', () => {
+  it('관리자가 닫은 관의 문은, 고를 수 없게 빼야 한다', () => {
+    const targets = listLobbyTargets(LOBBY_SPEC, hallId =>
+      hallId === 'photo' ? 'closed' : 'open',
+    );
+
+    expect(targets.map(target => (target.kind === 'door' ? target.door.hallId : 'booth'))).toEqual([
+      'illustration',
+      'commission',
+      'booth',
+    ]);
   });
 });
 
@@ -62,27 +81,43 @@ describe('resolveLobbyCamera', () => {
     expect(position[2]).toBeGreaterThan(target[2]);
   });
 
-  it.each([0.5, 1, 1.8])(
-    '화면 비율이 %s이면, 홀의 폭과 높이가 모두 화면에 들어와야 한다',
-    aspect => {
-      const { camera } = LOBBY_SPEC;
+  it.each([1, 1.8])('가로 화면(%s)이면, 홀의 폭과 높이가 모두 화면에 들어와야 한다', aspect => {
+    const { camera } = LOBBY_SPEC;
+    const { position, target } = resolveLobbyCamera(camera, aspect, 0);
+    const distance = Math.hypot(...position.map((value, index) => value - target[index]));
+    const tanHalfFov = Math.tan((camera.fov * Math.PI) / 360);
+
+    expect(distance * tanHalfFov).toBeGreaterThanOrEqual(camera.halfExtents.height - 1e-9);
+    expect(distance * tanHalfFov * aspect).toBeGreaterThanOrEqual(camera.halfExtents.width - 1e-9);
+  });
+
+  it('세로 화면이면, 홀의 높이만 맞춰 가로 화면보다 가까이 서야 한다', () => {
+    const { camera } = LOBBY_SPEC;
+    const distanceOf = (aspect: number) => {
       const { position, target } = resolveLobbyCamera(camera, aspect, 0);
-      const distance = Math.hypot(...position.map((value, index) => value - target[index]));
-      const tanHalfFov = Math.tan((camera.fov * Math.PI) / 360);
 
-      expect(distance * tanHalfFov).toBeGreaterThanOrEqual(camera.halfExtents.height - 1e-9);
-      expect(distance * tanHalfFov * aspect).toBeGreaterThanOrEqual(
-        camera.halfExtents.width - 1e-9,
-      );
-    },
-  );
+      return Math.hypot(...position.map((value, index) => value - target[index]));
+    };
+    const tanHalfFov = Math.tan((camera.fov * Math.PI) / 360);
 
-  it('한계보다 더 돌리면, 한계까지만 돌아야 한다', () => {
-    const { maxYaw } = LOBBY_SPEC.camera;
+    expect(distanceOf(0.46) * tanHalfFov).toBeCloseTo(camera.halfExtents.height);
+    expect(distanceOf(0.46)).toBeLessThanOrEqual(distanceOf(1.6));
+  });
 
-    expect(resolveLobbyCamera(LOBBY_SPEC.camera, 1.6, 5).position).toEqual(
-      resolveLobbyCamera(LOBBY_SPEC.camera, 1.6, maxYaw).position,
-    );
+  it('고개를 돌려도 카메라는 제자리이고, 한계보다 더 돌리면 한계까지만 돌아야 한다', () => {
+    const { camera } = LOBBY_SPEC;
+    const turned = resolveLobbyCamera(camera, 1.6, 5);
+    const limited = resolveLobbyCamera(camera, 1.6, camera.maxYaw);
+
+    expect(turned.position).toEqual(resolveLobbyCamera(camera, 1.6, 0).position);
+    expect(turned.target).toEqual(limited.target);
+    expect(turned.target[0]).toBeLessThan(camera.target[0]);
+  });
+
+  it('세로 화면이면, 가로 화면보다 더 돌아볼 수 있어야 한다', () => {
+    const { camera } = LOBBY_SPEC;
+
+    expect(resolveLobbyMaxYaw(camera, 0.46)).toBeGreaterThan(resolveLobbyMaxYaw(camera, 1.6));
   });
 });
 
@@ -100,8 +135,8 @@ describe('createRopePoints', () => {
 });
 
 describe('formatDoorLabel', () => {
-  it('들어갈 수 있는 관은 번호와 이름을, 들어갈 수 없는 관은 번호만 써야 한다', () => {
-    expect(formatDoorLabel(illustration, 'Whimsical')).toBe('01 Whimsical');
+  it('이름이 있으면 번호와 이름을, 이름을 모르면 번호만 써야 한다', () => {
+    expect(formatDoorLabel(illustration, 'Illustration')).toBe('01 Illustration');
     expect(formatDoorLabel(illustration, null)).toBe('01');
   });
 });

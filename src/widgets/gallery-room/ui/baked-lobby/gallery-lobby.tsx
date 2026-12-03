@@ -16,6 +16,7 @@ import { isTypingTarget } from '@/widgets/gallery-room/model/is-typing-target';
 import {
   formatDoorLabel,
   listLobbyTargets,
+  type LobbyDoorAccess,
   type LobbyTarget,
   resolveNextLobbyIndex,
 } from '@/widgets/gallery-room/model/lobby';
@@ -28,8 +29,8 @@ const LobbyCanvas = dynamic(
   { ssr: false },
 );
 
-/** 로비에 문이 있는 관입니다. 들어갈 수 없는 관은 이름을 받지 않습니다. */
-export type GalleryLobbyHall = { hallId: GalleryHallId; isOpen: boolean; name: string | null };
+/** 로비에 문이 있는 관과, 방문자에게 그 문이 어떤지입니다. */
+export type GalleryLobbyHall = { access: LobbyDoorAccess; hallId: GalleryHallId; name: string };
 
 /**
  * 실내 로비입니다. 2층 뒷벽의 아치 문을 누르면 그 관으로 가고, 들어갈 수 없는 문과 매표소는 입장 코드 창을 엽니다.
@@ -46,12 +47,16 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
   const [enteringHallId, setEnteringHallId] = useState<GalleryHallId | null>(null);
   const hallById = useMemo(() => new Map(halls.map(hall => [hall.hallId, hall])), [halls]);
   const targets = useMemo(
+    () => listLobbyTargets(LOBBY_SPEC, hallId => hallById.get(hallId)?.access),
+    [hallById],
+  );
+  /** 관리자가 닫은 문입니다. 막힌 판만 그리고 누를 수 없습니다. */
+  const closedHallIds = useMemo(
     () =>
-      listLobbyTargets(
-        LOBBY_SPEC,
-        new Set(halls.filter(({ isOpen }) => isOpen).map(({ hallId }) => hallId)),
-      ),
-    [halls],
+      LOBBY_SPEC.doors
+        .map(({ hallId }) => hallId)
+        .filter(hallId => (hallById.get(hallId)?.access ?? 'closed') === 'closed'),
+    [hallById],
   );
   const labels = useMemo(
     () =>
@@ -63,7 +68,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
       ),
     [hallById],
   );
-  const openHalls = halls.filter(({ isOpen }) => isOpen);
+  const openHalls = halls.filter(({ access }) => access === 'open');
 
   /**
    * 관으로 갑니다. 다음 화면이 오기 전까지 불러오는 화면을 바로 보여줍니다.
@@ -125,7 +130,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
       ? t('lobbyBooth', { name: t('boothSign') })
       : focused.isOpen
         ? t('lobbyEnter', { name: labels[focused.door.hallId] })
-        : t('lobbyLocked', { number: focused.door.number });
+        : t('lobbyLocked', { name: labels[focused.door.hallId] });
 
   const ticket = (
     <Modal
@@ -167,6 +172,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
           {isWebglAvailable ? (
             <LobbyCanvas
               boothText={t('boothSign')}
+              closedHallIds={closedHallIds}
               focusedIndex={focusedIndex}
               labels={labels}
               onActivate={activate}
