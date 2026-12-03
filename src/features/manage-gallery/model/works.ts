@@ -24,7 +24,7 @@ export const WORK_HALL_IDS: readonly WorkHallId[] = GALLERY_SHOWN_HALL_IDS;
 export const WORK_HALL_LABELS: Record<WorkHallId, string> = {
   commission: 'Commercial',
   illustration: 'Illustration',
-  photo: 'Photo',
+  photo: 'Photography',
   portfolio: 'Office',
 };
 
