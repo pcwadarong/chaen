@@ -116,10 +116,10 @@ const film = (id: string, y: number): RoomSlot => ({
 const createLighting = (time: string, lamp: number): RoomLighting => ({
   lamp,
   light: {
-    room: `/textures/photo_light_room.${time}.v2.webp`,
-    props: `/textures/photo_light_props.${time}.v2.webp`,
-    frames: `/textures/photo_light_frames.${time}.v2.webp`,
-    decor: `/textures/photo_light_decor.${time}.v2.webp`,
+    room: `/textures/photo_light_room.${time}.v3.webp`,
+    props: `/textures/photo_light_props.${time}.v3.webp`,
+    frames: `/textures/photo_light_frames.${time}.v3.webp`,
+    decor: `/textures/photo_light_decor.${time}.v3.webp`,
   },
 });
 
@@ -130,26 +130,26 @@ const createLighting = (time: string, lamp: number): RoomLighting => ({
 export const PHOTO_ROOM_SPEC = {
   assets: {
     decor: {
-      lamp: '/textures/photo_lamp_decor.v2.webp',
-      maps: { wood: { color: true, path: '/textures/photo_wood.v2.webp', repeat: 1 } },
-      model: '/models/photo_decor.v2.glb',
+      lamp: '/textures/photo_lamp_decor.v3.webp',
+      maps: { wood: { color: true, path: '/textures/photo_wood.v3.webp', repeat: 1 } },
+      model: '/models/photo_decor.v3.glb',
     },
     lamp: {
-      room: '/textures/photo_lamp_room.v2.webp',
-      props: '/textures/photo_lamp_props.v2.webp',
+      room: '/textures/photo_lamp_room.v3.webp',
+      props: '/textures/photo_lamp_props.v3.webp',
     },
     /** `gain`은 코듀로이의 평균 밝기(0.85)를 1로 맞춥니다. */
     maps: {
       corduroy: {
         color: false,
         gain: 1.17,
-        path: '/textures/photo_corduroy.v2.webp',
+        path: '/textures/photo_corduroy.v3.webp',
         repeat: 3.39 / 1.6,
       },
-      tile: { color: false, path: '/textures/photo_tile.v2.webp', repeat: 1 },
-      wood: { color: true, path: '/textures/photo_wood.v2.webp', repeat: 1 },
+      tile: { color: false, path: '/textures/photo_tile.v3.webp', repeat: 1 },
+      wood: { color: true, path: '/textures/photo_wood.v3.webp', repeat: 1 },
     },
-    model: '/models/photo_room.v2.glb',
+    model: '/models/photo_room.v3.glb',
   },
   background: '#14151a',
   bounds: { back: BACK_WALL, height: 4.2, left: -3.8, right: 3.8 },
