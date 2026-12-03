@@ -42,6 +42,7 @@ import type {
   RoomTexturePaths,
 } from '@/widgets/gallery-room/model/room-lighting';
 import type {
+  BakedSceneSpec,
   RoomFigure,
   RoomFinish,
   RoomLamp,
@@ -50,7 +51,6 @@ import type {
   RoomLighting,
   RoomMap,
   RoomSlot,
-  RoomSpec,
 } from '@/widgets/gallery-room/model/room-spec';
 
 export type BakedRoom = ReturnType<typeof createBakedRoom>;
@@ -140,7 +140,7 @@ const collectMeshes = (root: Object3D) => {
  * @returns 장면에 넣을 묶음과, 작품·장식·반사를 다루는 함수입니다.
  */
 export const createBakedRoom = (
-  spec: RoomSpec,
+  spec: BakedSceneSpec,
   source: Group,
   textures: RoomTextures,
   aspects: Readonly<Record<string, number>> = {},
@@ -450,7 +450,7 @@ export const createBakedRoom = (
    * 왁스 칠한 나무처럼 고르게, 약하게 되비춥니다.
    */
   const createTintedFloorPatch = (
-    floor: Extract<RoomSpec['floor'], { kind: 'tinted' }>,
+    floor: Extract<BakedSceneSpec['floor'], { kind: 'tinted' }>,
   ): ShaderPatch => ({
     key: floor.sheen ? 'tintedFloor:sheen' : 'tintedFloor',
     patch: shader => {

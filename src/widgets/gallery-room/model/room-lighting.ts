@@ -1,9 +1,9 @@
 import {
+  type BakedSceneSpec,
   ROOM_TIMES,
   type RoomDecor,
   type RoomLighting,
   type RoomMap,
-  type RoomSpec,
   type RoomTime,
 } from '@/widgets/gallery-room/model/room-spec';
 
@@ -65,7 +65,7 @@ export const resolveRoomTime = (hour: number, override?: string | null): RoomTim
  * @returns 그 때의 빛입니다.
  */
 export const resolveRoomLighting = (
-  lighting: RoomSpec['lighting'],
+  lighting: BakedSceneSpec['lighting'],
   time: RoomTime,
 ): RoomLighting => ('light' in lighting ? lighting : lighting[time]);
 
@@ -86,7 +86,7 @@ const toMapPaths = (maps: Readonly<Record<string, RoomMap>>) =>
  * @returns 이름을 붙인 경로 묶음입니다.
  */
 export const resolveRoomTexturePaths = (
-  { lamp, maps }: Pick<RoomSpec['assets'], 'lamp' | 'maps'>,
+  { lamp, maps }: Pick<BakedSceneSpec['assets'], 'lamp' | 'maps'>,
   { light, window }: RoomLighting,
 ): RoomTexturePaths => ({
   ...(window ? { backdrop: window } : {}),

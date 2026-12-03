@@ -61,7 +61,10 @@ export const hangWorks = (
  * 방 전체를 보는 거리입니다. 가로 화면은 방의 폭에, 세로 화면은 높이에 맞춥니다.
  */
 export const resolveOverviewDistance = (
-  { camera, halfExtents }: Pick<RoomSpec, 'camera' | 'halfExtents'>,
+  {
+    camera,
+    halfExtents,
+  }: { camera: Pick<RoomCamera, 'fov'>; halfExtents: RoomSpec['halfExtents'] },
   aspect: number,
   zoom: number,
 ) => {

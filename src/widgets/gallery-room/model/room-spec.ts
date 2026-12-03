@@ -201,13 +201,13 @@ export type RoomDecor = {
 };
 
 /**
- * 블렌더에서 빛을 구운 방 하나를 그리는 데 필요한 값입니다. 방마다 이 값만 다르고 그리는 방법은 같습니다.
+ * 블렌더에서 빛을 구운 공간 하나를 그리는 데 필요한 값입니다. 방과 로비가 이 값만 다르고 그리는 방법은 같습니다.
  *
  * 메시 이름이 재질을 정합니다. `room*`은 방, `part*`는 가리는 칸막이, `*__cloth`는 명암 무늬,
  * `<그림>__tex`는 `assets.maps`, `<그림>__dtex`는 `assets.decor.maps`의 색 그림을 입힙니다.
  * `props__<칠>`은 `finishes`의 그 칠을 더합니다.
  */
-export type RoomSpec = {
+export type BakedSceneSpec = {
   assets: {
     decor?: RoomDecor;
     /** 방 전체의 켜고 끄는 빛입니다. 때마다 다르지 않고 세기만 바꿉니다. */
@@ -218,7 +218,6 @@ export type RoomSpec = {
   backdrop?: RoomBackdrop;
   background: string;
   bounds: RoomBounds;
-  camera: RoomCamera;
   /** 방의 메시도 다가갈 때 걷어냅니다. 벽 너머의 방을 볼 때 씁니다. */
   cutsRoom?: boolean;
   /** 방의 위쪽과 앞쪽 끝을 배경색으로 덮는 구간입니다. 높이와 앞뒤 거리입니다. */
@@ -230,10 +229,6 @@ export type RoomSpec = {
   frameColor: string;
   /** 늘 켜져 있는, 빛을 받지 않는 메시입니다. 이름의 앞부분이 열쇠입니다. */
   glows?: Readonly<Record<string, string>>;
-  /** 구운 방은 모두 관리자가 전개도에서 자리를 정하는 관입니다. 자리마다 빛을 구웠기 때문입니다. */
-  hall: PlacedHallId;
-  /** 방 전체를 한 화면에 담을 때 맞추는 반폭과 반높이입니다. */
-  halfExtents: { height: number; width: number };
   /** 셰이더 프로그램을 방끼리 섞어 쓰지 않게 붙이는 이름입니다. */
   id: string;
   /** 켜고 끄는 빛은 이 밝기까지를 0~1에 담았습니다. 굽는 스크립트와 같은 값이어야 합니다. */
@@ -247,12 +242,23 @@ export type RoomSpec = {
   lightRange: number;
   /** 액자의 빛을 바둑판처럼 모아 구운 한 줄의 칸 수입니다. 없으면 자리 수로 정합니다. */
   lightCells?: number;
-  panLimit: RoomPanLimit;
   /** 바닥에 비칠 방을 찍는 자리입니다. */
   reflectionOrigin: Vector3Tuple;
   /**
    * 액자 자리입니다. 빛을 이 자리에 맞춰 구웠으므로 모델 파일과 함께 바꿔야 합니다.
-   * 순서가 작품을 넘겨 보는 순서이고, 구운 빛이 놓인 차례입니다.
+   * 순서가 작품을 넘겨 보는 순서이고, 구운 빛이 놓인 차례입니다. 작품을 걸지 않는 공간은 비워 둡니다.
    */
   slots: readonly RoomSlot[];
+};
+
+/**
+ * 작품을 거는 구운 방입니다. 구운 장면에 관, 카메라, 움직일 수 있는 범위를 더합니다.
+ */
+export type RoomSpec = BakedSceneSpec & {
+  camera: RoomCamera;
+  /** 구운 방은 모두 관리자가 전개도에서 자리를 정하는 관입니다. 자리마다 빛을 구웠기 때문입니다. */
+  hall: PlacedHallId;
+  /** 방 전체를 한 화면에 담을 때 맞추는 반폭과 반높이입니다. */
+  halfExtents: { height: number; width: number };
+  panLimit: RoomPanLimit;
 };
