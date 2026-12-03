@@ -1,5 +1,5 @@
 ---
-name: gltf-pipeline
+name: 3d-gltf-pipeline
 description: chaen의 3D 씬(react-three-fiber)에서 GLB 모델·텍스처를 수정·최적화할 때 지켜야 할 이름 조회 제약, gltf-transform 금지 목록, KTX2/Basis 텍스처 압축 절차를 다루는 스킬. "GLB 최적화", "모델 압축", "텍스처 최적화", "3D 에셋 수정", "gltf-transform", "KTX2", "basis", "VRAM 줄이기" 요청 시 트리거한다. 씬 컴포넌트 구현 자체(카메라·조명·애니메이션 배선)는 다루지 않는다.
 ---
 
