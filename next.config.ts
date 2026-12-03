@@ -45,8 +45,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
-        source: '/:locale(ko|en|ja|fr)/gallery/illustration',
-        destination: '/:locale/gallery/whimsical',
+        source: '/:locale(ko|en|ja|fr)/gallery/whimsical',
+        destination: '/:locale/gallery/illustration',
         permanent: false,
       },
       {
