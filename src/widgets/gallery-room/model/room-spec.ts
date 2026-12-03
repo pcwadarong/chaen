@@ -35,12 +35,19 @@ export type RoomSlot = {
   id: string;
   /** 빛을 읽는 구운 칸입니다. 없으면 자리의 순서대로 하나씩 구운 칸을 읽습니다. */
   light?: RoomSlotLight;
+  /** 다가갈 때 내려다보는 각도입니다. 탁자에 눕혀 둔 사진처럼 위를 보는 자리에 씁니다. 없으면 정면에서 봅니다. */
+  pitch?: number;
   /** 자리의 한가운데입니다. 벽에 닿는 면에 있습니다. */
   position: Vector3Tuple;
   rotationY: number;
   /** 액자의 긴 변입니다. 짧은 변은 작품의 비율을 따릅니다. */
   size: number;
   style: FrameStyle;
+  /**
+   * 액자를 새로 걸지 않고, 장식 모델의 이 이름의 메시에 작품을 입힙니다. 메시의 첫 UV가 사진의 자리이고
+   * 두 번째 UV가 그 메시의 구운 빛입니다. 작품이 없으면 모델에 칠해 둔 그대로 둡니다.
+   */
+  surface?: string;
 };
 
 /** 벽의 안쪽 면입니다. 앞쪽은 어둠 속으로 이어집니다. */

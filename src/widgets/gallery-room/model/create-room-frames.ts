@@ -116,8 +116,8 @@ export const createFramesGeometry = (
 
   frames.forEach(({ height, offsetY, opening, width }, index) => {
     const slot = slots[index];
-    // 뒤에서 빛을 받는 필름은 틀 없이 상자에 끼웁니다.
-    if (slot.style.backlit) return;
+    // 뒤에서 빛을 받는 필름은 틀 없이 상자에 끼우고, 장식에 입히는 자리는 모델에 이미 틀이 있습니다.
+    if (slot.style.backlit || slot.surface) return;
 
     const matrix = createSlotMatrix(slot);
     const { depth } = slot.style;
@@ -202,8 +202,8 @@ export const createFrameShadowGeometry = (
   const positions: number[] = [];
   const shadows: number[] = [];
   frames.forEach(({ height, offsetY, width }, index) => {
-    // 뒤에서 빛을 받는 자리는 벽에 그림자를 드리우지 않습니다.
-    if (slots[index].style.backlit) return;
+    // 뒤에서 빛을 받는 자리와 장식에 입히는 자리는 그림자를 새로 드리우지 않습니다.
+    if (slots[index].style.backlit || slots[index].surface) return;
 
     const matrix = createSlotMatrix(slots[index]);
 

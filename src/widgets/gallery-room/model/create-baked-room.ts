@@ -641,6 +641,41 @@ export const createBakedRoom = (
     ]),
   );
   const lightCells = resolveLightCells(slots, spec.lightCells);
+  /** 장식 메시에 작품을 입히는 자리입니다. 메시 이름으로 찾습니다. */
+  const surfaceSlots = new Map(
+    slots.flatMap(slot => (slot.surface ? [[slot.surface, slot] as const] : [])),
+  );
+  const surfaceIds = new Set([...surfaceSlots.values()].map(({ id }) => id));
+  /** 놓인 장식의 메시와, 작품이 없을 때의 칠입니다. */
+  const surfaces = new Map<
+    string,
+    { mesh: Mesh<BufferGeometry, MeshBasicMaterial>; placeholder: MeshBasicMaterial }
+  >();
+  /** 자리마다 받은 작품입니다. 장식보다 먼저 오면 여기 두었다가 입힙니다. */
+  const surfaceArt = new Map<string, Texture | null>();
+  const surfaceMaterials = new Map<string, MeshBasicMaterial>();
+
+  /**
+   * 장식 메시에 받아 둔 작품을 입힙니다. 다른 장식처럼 장식까지 구운 빛을 받아, 때마다 방과 같은 빛이 됩니다.
+   * 모델 파일의 UV는 위가 0이라(블렌더에서 뒤집어 내보냄), 위가 0인 작품 텍스처를 그대로 읽습니다.
+   */
+  const paintSurface = (slotId: string) => {
+    const surface = surfaces.get(slotId);
+    if (!surface) return;
+
+    const texture = surfaceArt.get(slotId);
+    if (!texture) {
+      surface.mesh.material = surface.placeholder;
+      return;
+    }
+
+    const material =
+      surfaceMaterials.get(slotId) ??
+      createLitMaterial('#ffffff', 'props', texture, [appear, cutaway]);
+    material.map = texture;
+    surfaceMaterials.set(slotId, material);
+    surface.mesh.material = material;
+  };
 
   const arts = new Map<string, Mesh>();
   /** 자리마다 놓을 조명의 틀입니다. */
@@ -774,7 +809,10 @@ export const createBakedRoom = (
     group.add(frameMesh, shadowMesh);
     geometries.push(frameMesh.geometry, shadowMesh.geometry);
 
-    slots.forEach(({ id }, index) => {
+    slots.forEach(({ id, surface }, index) => {
+      // 장식에 입히는 자리는 장식이 놓일 때 그 메시를 씁니다.
+      if (surface) return;
+
       const art = new Mesh(
         createArtGeometry(slots, frames[index], index, lightCells),
         blanks.get(id) ?? blankMaterial,
@@ -958,8 +996,14 @@ export const createBakedRoom = (
       setPropsLight(lightDecor, lampDecor);
       collectMeshes(decor).forEach(mesh => {
         const mapKey = resolveMapKey(mesh.name, '__dtex');
+        const surfaceSlot = surfaceSlots.get(mesh.name);
 
-        if (decorSpec?.screen && mesh.name.startsWith(decorSpec.screen))
+        if (surfaceSlot) {
+          const placeholder = createPaintedMaterial('props', [appear, cutaway]);
+          surfaces.set(surfaceSlot.id, { mesh, placeholder });
+          arts.set(surfaceSlot.id, mesh);
+          paintSurface(surfaceSlot.id);
+        } else if (decorSpec?.screen && mesh.name.startsWith(decorSpec.screen))
           mesh.material = createGlowMaterial(screenTexture, [appear, cutaway]);
         else if (spec.figure && mesh.name === spec.figure.mesh) {
           mesh.material = patchMaterial(
@@ -984,6 +1028,8 @@ export const createBakedRoom = (
 
       return () => {
         group.remove(decor);
+        surfaces.forEach((_, slotId) => arts.delete(slotId));
+        surfaces.clear();
         unreflected.splice(unreflected.indexOf(decor), 1);
         setPropsLight(lightProps, lampProps);
         state.figure?.geometry.dispose();
@@ -1033,6 +1079,13 @@ export const createBakedRoom = (
 
     /** 액자에 그림을 겁니다. 그림이 없으면 흰 액자로 돌아갑니다. */
     setArtwork: (slotId: string, texture: Texture | null) => {
+      if (surfaceIds.has(slotId)) {
+        // 장식이 아직 없으면 받아 두었다가 장식이 놓일 때 입힙니다.
+        surfaceArt.set(slotId, texture);
+        paintSurface(slotId);
+        return;
+      }
+
       const mesh = arts.get(slotId);
       if (!mesh) return;
 

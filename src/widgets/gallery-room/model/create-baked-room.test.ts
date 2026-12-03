@@ -551,7 +551,45 @@ describe('createBakedRoom: 사진관', () => {
     const shadows = (room.group.getObjectByName('frame_shadows') as Mesh).geometry;
 
     // 그림자는 자리마다 삼각형 둘(점 여섯 개)입니다.
-    expect(shadows.getAttribute('position').count).toBe((PHOTO_ROOM_SPEC.slots.length - 3) * 6);
+    const framed = PHOTO_ROOM_SPEC.slots.filter(
+      slot => !('surface' in slot) && !('backlit' in slot.style),
+    );
+    expect(shadows.getAttribute('position').count).toBe(framed.length * 6);
+  });
+
+  it('소품에 입히는 자리면, 장식이 놓일 때 그 메시에 작품을 장식의 빛으로 입히고 내리면 원래 칠로 돌아가야 한다', () => {
+    const room = createPhoto();
+    const texture = new Texture();
+    // 장식보다 작품이 먼저 옵니다.
+    room.setArtwork('ledge1', texture);
+    expect(room.getArt('ledge1')).toBeUndefined();
+
+    const decorLight = new Texture();
+    room.addDecor(
+      createSource([
+        ['snap__book00', 'X_paint'],
+        ['decor__paint', 'X_paint'],
+      ]),
+      { ...createDecorTextures(PHOTO_ROOM_SPEC), light: decorLight },
+      new Texture(),
+    );
+    const snap = findMaterial(room, 'snap__book00');
+
+    expect(room.getArt('ledge1')).toBe(room.group.getObjectByName('snap__book00'));
+    expect(snap.map).toBe(texture);
+    expect(snap.lightMap).toBe(decorLight);
+    // 모델 파일의 UV는 작품 텍스처와 같이 위가 0이라, 텍스처를 뒤집지 않습니다.
+    expect(texture.repeat.y).toBe(1);
+
+    room.setArtwork('ledge1', null);
+    expect(findMaterial(room, 'snap__book00').map).toBeNull();
+    expect(findMaterial(room, 'snap__book00').vertexColors).toBe(true);
+  });
+
+  it('소품에 입히는 자리는, 액자와 그림자를 새로 만들지 않아야 한다', () => {
+    const room = createPhoto();
+
+    expect(room.group.getObjectByName('art_ledge1')).toBeUndefined();
   });
 
   it('빛 상자와 스탠드를 각각 눌러서 켜고 끌 수 있어야 한다', () => {
