@@ -161,7 +161,7 @@ export const WallBoard = ({
         aria-pressed={isMoving ? work !== undefined && work.id === pickedId : undefined}
         className={slotClass({
           isEmpty: !work,
-          isFilm: slot.align === 'film',
+          isCropped: slot.align === 'film' || slot.align === 'cover',
           isPicked: work !== undefined && (work.id === pickedId || work.id === draggedId),
           isTarget: targetId === slot.id,
         })}
@@ -399,7 +399,7 @@ const slotClass = cva({
         '@media (hover: hover)': { _hover: { color: 'text', borderColor: 'text' } },
       },
     },
-    isFilm: { false: {}, true: { overflow: 'hidden' } },
+    isCropped: { false: {}, true: { overflow: 'hidden' } },
     isPicked: { false: {}, true: { opacity: '0.4' } },
     isTarget: {
       false: {},
@@ -419,6 +419,7 @@ const imageClass = cva({
   variants: {
     align: {
       center: { objectFit: 'contain' },
+      cover: { objectFit: 'cover' },
       film: { objectFit: 'cover', filter: '[sepia(0.55) saturate(1.5)]' },
       top: { objectFit: 'contain', objectPosition: 'top' },
     },

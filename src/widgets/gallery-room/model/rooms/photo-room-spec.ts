@@ -48,6 +48,34 @@ const BACK_WALL = -2.45;
 const FILM_DEPTH = -2.4;
 /** 빛 상자 칸의 비율입니다. 필름은 칸을 꽉 채웁니다. */
 const FILM_ASPECT = 0.41 / 0.335;
+/** 장식에 입히는 사진입니다. 모델의 사진 자리를 꽉 채우고, 틀과 그림자는 모델의 것을 씁니다. */
+const SNAP: FrameStyle = { align: 'center', depth: 0, hasLight: false, mat: 0, width: 0 };
+/** 작은 사진이라 가까이 다가가며, 바로 앞의 소품만 걷어냅니다. */
+const SNAP_CLEARANCE = 0.25;
+/** 오른쪽 벽 선반의 포토북은 뒤로 12도 기대 있어, 조금 위에서 봅니다. */
+const LEDGE_PITCH = Math.asin(0.2079);
+
+/**
+ * 장식 모델의 사진 한 장입니다. 자리는 내보낸 사진의 가운데, 방향은 사진이 보는 쪽입니다.
+ */
+const snap = (
+  id: string,
+  surface: string,
+  [width, height]: readonly [number, number],
+  position: readonly [number, number, number],
+  [rotationY, pitch]: readonly [number, number],
+  clearance = SNAP_CLEARANCE,
+): RoomSlot => ({
+  aspect: width / height,
+  clearance,
+  id,
+  pitch,
+  position,
+  rotationY,
+  size: Math.max(width, height),
+  style: SNAP,
+  surface,
+});
 
 /**
  * 사진 벽의 칸 하나입니다. 블렌더의 가로 위치와 높이를 받아, 사진 벽 판 안에서 빛을 읽을 자리를 정합니다.
@@ -88,10 +116,10 @@ const film = (id: string, y: number): RoomSlot => ({
 const createLighting = (time: string, lamp: number): RoomLighting => ({
   lamp,
   light: {
-    room: `/textures/photo_light_room.${time}.v1.webp`,
-    props: `/textures/photo_light_props.${time}.v1.webp`,
-    frames: `/textures/photo_light_frames.${time}.v1.webp`,
-    decor: `/textures/photo_light_decor.${time}.v1.webp`,
+    room: `/textures/photo_light_room.${time}.v2.webp`,
+    props: `/textures/photo_light_props.${time}.v2.webp`,
+    frames: `/textures/photo_light_frames.${time}.v2.webp`,
+    decor: `/textures/photo_light_decor.${time}.v2.webp`,
   },
 });
 
@@ -102,26 +130,26 @@ const createLighting = (time: string, lamp: number): RoomLighting => ({
 export const PHOTO_ROOM_SPEC = {
   assets: {
     decor: {
-      lamp: '/textures/photo_lamp_decor.v1.webp',
-      maps: { wood: { color: true, path: '/textures/photo_wood.v1.webp', repeat: 1 } },
-      model: '/models/photo_decor.v1.glb',
+      lamp: '/textures/photo_lamp_decor.v2.webp',
+      maps: { wood: { color: true, path: '/textures/photo_wood.v2.webp', repeat: 1 } },
+      model: '/models/photo_decor.v2.glb',
     },
     lamp: {
-      room: '/textures/photo_lamp_room.v1.webp',
-      props: '/textures/photo_lamp_props.v1.webp',
+      room: '/textures/photo_lamp_room.v2.webp',
+      props: '/textures/photo_lamp_props.v2.webp',
     },
     /** `gain`은 코듀로이의 평균 밝기(0.85)를 1로 맞춥니다. */
     maps: {
       corduroy: {
         color: false,
         gain: 1.17,
-        path: '/textures/photo_corduroy.v1.webp',
+        path: '/textures/photo_corduroy.v2.webp',
         repeat: 3.39 / 1.6,
       },
-      tile: { color: false, path: '/textures/photo_tile.v1.webp', repeat: 1 },
-      wood: { color: true, path: '/textures/photo_wood.v1.webp', repeat: 1 },
+      tile: { color: false, path: '/textures/photo_tile.v2.webp', repeat: 1 },
+      wood: { color: true, path: '/textures/photo_wood.v2.webp', repeat: 1 },
     },
-    model: '/models/photo_room.v1.glb',
+    model: '/models/photo_room.v2.glb',
   },
   background: '#14151a',
   bounds: { back: BACK_WALL, height: 4.2, left: -3.8, right: 3.8 },
@@ -160,7 +188,10 @@ export const PHOTO_ROOM_SPEC = {
   lightRange: 1.45,
   panLimit: { maxX: 2.4, maxZ: 2.6, minX: -2.4, minZ: -1.4 },
   reflectionOrigin: [0, 1.3, 0.4],
-  /** 순서가 관리자 전개도의 자리 순서(HALL_SLOT_IDS.photo)와 같습니다. 액자 넷은 구운 칸 0~3을 차례로 읽습니다. */
+  /**
+   * 순서가 관리자 전개도의 자리 순서(HALL_SLOT_IDS.photo)와 같습니다. 액자 넷은 구운 칸 0~3을 차례로 읽습니다.
+   * 맨 뒤의 일곱 자리는 장식 모델의 작은 사진(수납장 위 액자, 오른쪽 벽 선반의 포토북)입니다.
+   */
   // prettier-ignore
   slots: [
     { id: 'left1', style: FRAME, size: 1.3, position: [-3.8, 1.6, 0.05], rotationY: FACING_RIGHT, clearance: LEFT_CLEARANCE },
@@ -214,5 +245,12 @@ export const PHOTO_ROOM_SPEC = {
     print('wall42', 0.37, 0.405, 0.922),
     print('wall43', 0.37, 0.833, 0.952),
     print('wall44', 0.28, 1.259, 0.902),
+    snap('desk1', 'snap__tableframe', [0.24, 0.17], [-3.4406, 0.7321, -0.7097], [Math.atan2(0.8603, 0.4574), Math.asin(0.225)]),
+    snap('ledge1', 'snap__book00', [0.1584, 0.153], [3.7158, 1.6518, 0.6572], [FACING_LEFT, LEDGE_PITCH]),
+    snap('ledge2', 'snap__book01', [0.1584, 0.153], [3.7158, 1.6518, 0.9572], [FACING_LEFT, LEDGE_PITCH]),
+    snap('ledge3', 'snap__book02', [0.1584, 0.153], [3.7158, 1.6518, 1.2572], [FACING_LEFT, LEDGE_PITCH]),
+    snap('ledge4', 'snap__book10', [0.1584, 0.153], [3.7158, 1.1918, 0.6572], [FACING_LEFT, LEDGE_PITCH]),
+    snap('ledge5', 'snap__book11', [0.1584, 0.153], [3.7158, 1.1918, 0.9572], [FACING_LEFT, LEDGE_PITCH]),
+    snap('ledge6', 'snap__book12', [0.1584, 0.153], [3.7158, 1.1918, 1.2572], [FACING_LEFT, LEDGE_PITCH]),
   ],
 } as const satisfies RoomSpec;

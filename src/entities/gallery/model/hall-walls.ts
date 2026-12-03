@@ -2,8 +2,11 @@ import type { GalleryHallId } from '@/entities/gallery/model/halls';
 
 /** 자리입니다. `x`, `y`는 벽의 왼쪽 위에서 잰 가운데이고, 단위는 모두 m입니다. */
 export type HallSlot = {
-  /** 큰 액자는 위쪽 선을 맞춰 걸고, 작은 것은 가운데를 맞춥니다. 필름은 칸을 꽉 채웁니다. */
-  align: 'center' | 'film' | 'top';
+  /**
+   * 큰 액자는 위쪽 선을 맞춰 걸고, 작은 것은 가운데를 맞춥니다. 필름은 칸을 꽉 채웁니다.
+   * `cover`는 방의 소품에 입히는 사진이라 필름처럼 칸을 채우되 물들이지 않습니다.
+   */
+  align: 'center' | 'cover' | 'film' | 'top';
   height: number;
   id: string;
   width: number;
@@ -45,6 +48,8 @@ export const HALL_SLOT_IDS: Record<PlacedHallId, readonly string[]> = {
     'wall24', 'wall25', 'wall26', 'wall27', 'wall28', 'wall29', 'wall30', 'wall31', 'wall32', 'wall33',
     'wall34', 'wall35', 'wall36', 'wall37', 'wall38', 'wall39', 'wall40', 'wall41', 'wall42', 'wall43',
     'wall44',
+    // 소품에 입히는 사진입니다. 저장된 배치가 그대로 걸리도록 맨 뒤에 덧붙였습니다.
+    'desk1', 'ledge1', 'ledge2', 'ledge3', 'ledge4', 'ledge5', 'ledge6',
   ],
 };
 
@@ -152,6 +157,9 @@ export const HALL_WALLS: Record<PlacedHallId, readonly HallWall[]> = {
         { id: 'left1', align: 'center', x: 1.95, y: 1, width: 1.3, height: 1.3 },
         { id: 'left2', align: 'center', x: 3.2, y: 0.56, width: 0.82, height: 0.82 },
         { id: 'left3', align: 'center', x: 3.2, y: 1.44, width: 0.82, height: 0.82 },
+        // 수납장 위 액자입니다. 벽에서 0.36m 떨어져 있어 벽에 비친 자리(x 2.71)에 두되,
+        // 그대로면 left3의 왼쪽 아래 모서리와 겹쳐 6cm 왼쪽으로 옮겼습니다.
+        { id: 'desk1', align: 'cover', x: 2.65, y: 1.868, width: 0.24, height: 0.17 },
       ],
     },
     {
@@ -219,6 +227,13 @@ export const HALL_WALLS: Record<PlacedHallId, readonly HallWall[]> = {
       ],
       slots: [
         { id: 'right1', align: 'center', x: 1.75, y: 0.98, width: 1.25, height: 1.25 },
+        // 선반의 포토북입니다. walls.mjs는 방 파일의 액자 묶음만 펼쳐, 소품의 사진은 여기 직접 둡니다.
+        { id: 'ledge1', align: 'cover', x: 3.107, y: 0.948, width: 0.158, height: 0.153 },
+        { id: 'ledge2', align: 'cover', x: 3.407, y: 0.948, width: 0.158, height: 0.153 },
+        { id: 'ledge3', align: 'cover', x: 3.707, y: 0.948, width: 0.158, height: 0.153 },
+        { id: 'ledge4', align: 'cover', x: 3.107, y: 1.408, width: 0.158, height: 0.153 },
+        { id: 'ledge5', align: 'cover', x: 3.407, y: 1.408, width: 0.158, height: 0.153 },
+        { id: 'ledge6', align: 'cover', x: 3.707, y: 1.408, width: 0.158, height: 0.153 },
       ],
     },
   ],

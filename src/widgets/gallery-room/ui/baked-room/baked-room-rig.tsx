@@ -207,7 +207,7 @@ export const BakedRoomRig = (props: BakedRoomRigProps) => {
       const frame = resolveFrame(focusedSlot, focusedAspect);
       goal.target.set(...frame.position);
       goal.yaw = focusedSlot.rotationY;
-      goal.pitch = 0;
+      goal.pitch = focusedSlot.pitch ?? 0;
       goal.distance = resolveFocusDistance(spec.camera, frame, aspect);
     } else if (isFigureFocused && spec.figure) {
       const { figure } = spec;

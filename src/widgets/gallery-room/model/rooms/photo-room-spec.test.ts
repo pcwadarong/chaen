@@ -1,6 +1,6 @@
 /* @vitest-environment node */
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { HALL_SLOT_IDS, HALL_WALL_HEIGHT, HALL_WALLS } from '@/entities/gallery/model/hall-walls';
@@ -41,7 +41,10 @@ describe('PHOTO_ROOM_SPEC', () => {
         if (!slot) throw new Error(`${id} 자리가 방에 없습니다.`);
         const frame = resolveFrame(slot, 1);
 
-        expect(ALONG[wall.id](slot)).toBeCloseTo(x, 3);
+        // 수납장 위 액자는 전개도에서 left3와 겹치지 않게 벽을 따라 6cm 옮겨 두었습니다.
+        const along = ALONG[wall.id](slot);
+        if (id === 'desk1') expect(Math.abs(along - x)).toBeLessThanOrEqual(0.07);
+        else expect(along).toBeCloseTo(x, 3);
         expect(HALL_WALL_HEIGHT - slot.position[1]).toBeCloseTo(y, 3);
         expect(Math.max(width, height)).toBeCloseTo(slot.size);
         if (slot.aspect) expect(frame.width / frame.height).toBeCloseTo(width / height);
@@ -68,6 +71,45 @@ describe('PHOTO_ROOM_SPEC', () => {
     slots
       .filter(({ id }) => id.startsWith('film'))
       .forEach(({ style }) => expect(style.backlit?.lamp).toBe('shelf'));
+  });
+
+  it('관리자가 자리를 고를 수 있게, 같은 벽의 전개도 자리끼리 겹치지 않아야 한다', () => {
+    HALL_WALLS.photo.forEach(({ slots: boardSlots }) =>
+      boardSlots.forEach((slot, index) =>
+        boardSlots.slice(index + 1).forEach(other => {
+          const isApart =
+            Math.abs(slot.x - other.x) >= (slot.width + other.width) / 2 ||
+            Math.abs(slot.y - other.y) >= (slot.height + other.height) / 2;
+
+          expect(isApart, `${slot.id}와 ${other.id}`).toBe(true);
+        }),
+      ),
+    );
+  });
+
+  it('소품에 입히는 자리는, 저장된 배치가 밀리지 않게 기존 51자리 뒤에 있어야 한다', () => {
+    const surfaces = slots.filter(({ surface }) => surface);
+
+    expect(surfaces.map(({ id }) => id)).toEqual(HALL_SLOT_IDS.photo.slice(51));
+    expect(surfaces).toHaveLength(7);
+    expect(HALL_SLOT_IDS.photo).toHaveLength(58);
+  });
+
+  it('소품에 입히는 자리마다, 장식 모델에 같은 이름의 메시가 있어야 한다', () => {
+    // GLB의 첫 덩어리는 압축하지 않은 JSON이라, 메시 이름은 바로 읽을 수 있습니다.
+    const glb = readFileSync(
+      path.join(process.cwd(), 'public', PHOTO_ROOM_SPEC.assets.decor.model),
+    );
+    const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8')) as {
+      nodes: { mesh?: number; name?: string }[];
+    };
+    const meshNames = new Set(
+      json.nodes.filter(node => node.mesh !== undefined).map(node => node.name),
+    );
+
+    slots
+      .flatMap(({ surface }) => (surface ? [surface] : []))
+      .forEach(surface => expect(meshNames).toContain(surface));
   });
 
   it.each(ROOM_TIMES)('%s에 받는 파일이, 모두 public에 있어야 한다', time => {
