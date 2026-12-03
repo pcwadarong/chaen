@@ -7,7 +7,7 @@ import React from 'react';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { koMessages } from '@/i18n/testing/ko-messages';
 import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
-import { WHIMSICAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/whimsical-room-spec';
+import { ILLUSTRATION_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/illustration-room-spec';
 import { BakedGalleryRoom } from '@/widgets/gallery-room/ui/baked-room/baked-gallery-room';
 import type { BakedRoomRigProps } from '@/widgets/gallery-room/ui/baked-room/baked-room-rig';
 
@@ -272,7 +272,11 @@ describe('BakedGalleryRoom', () => {
   it('피규어가 없는 방에서 F를 누르면, 아무 데도 가지 않아야 한다', () => {
     render(
       <NextIntlClientProvider locale="ko" messages={koMessages}>
-        <BakedGalleryRoom items={createItems(3)} name="Whimsical" spec={WHIMSICAL_ROOM_SPEC} />
+        <BakedGalleryRoom
+          items={createItems(3)}
+          name="Illustration"
+          spec={ILLUSTRATION_ROOM_SPEC}
+        />
       </NextIntlClientProvider>,
     );
     press('KeyF');

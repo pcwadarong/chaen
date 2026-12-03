@@ -23,7 +23,7 @@ export const WORK_HALL_IDS: readonly WorkHallId[] = GALLERY_SHOWN_HALL_IDS;
 /** 관리자 화면에서 쓰는 관 이름입니다. */
 export const WORK_HALL_LABELS: Record<WorkHallId, string> = {
   commission: 'Commercial',
-  illustration: 'Whimsical',
+  illustration: 'Illustration',
   photo: 'Photo',
   portfolio: 'Office',
 };

@@ -52,7 +52,7 @@ describe('describeGrants', () => {
         { artworkIds: null, hallId: 'commission' },
         { artworkIds: null, hallId: 'illustration' },
       ]),
-    ).toBe('Whimsical, Commercial 전체, Office 2점');
+    ).toBe('Illustration, Commercial 전체, Office 2점');
   });
 
   it('고른 작품이 하나도 남지 않은 관이면, 요약에서 빠져야 한다', () => {

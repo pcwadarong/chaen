@@ -26,8 +26,8 @@ describe('gallery halls', () => {
     expect(findGalleryHallBySlug('portfolio')).toBeNull();
   });
 
-  it.each(['illustration', 'commission', 'unknown', ''])(
-    '주소가 "%s"이면, 저장용 식별자라도 관을 찾지 않아야 한다',
+  it.each(['commission', 'photo', 'whimsical', 'unknown', ''])(
+    '주소가 "%s"이면, 저장용 식별자나 예전 주소라도 관을 찾지 않아야 한다',
     slug => {
       expect(findGalleryHallBySlug(slug)).toBeNull();
     },

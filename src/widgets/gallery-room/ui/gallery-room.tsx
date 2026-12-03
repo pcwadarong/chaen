@@ -15,8 +15,8 @@ import type { FrameRect, MeasureFrame } from '@/widgets/gallery-room/model/frame
 import { createGalleryRoomLayout } from '@/widgets/gallery-room/model/gallery-room-layout';
 import type { WalkInHallId } from '@/widgets/gallery-room/model/gallery-room-theme';
 import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
+import { ILLUSTRATION_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/illustration-room-spec';
 import { PHOTO_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/photo-room-spec';
-import { WHIMSICAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/whimsical-room-spec';
 import { BakedGalleryRoom } from '@/widgets/gallery-room/ui/baked-room/baked-gallery-room';
 import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
 import { GalleryReadingList } from '@/widgets/gallery-room/ui/gallery-reading-list';
@@ -35,7 +35,7 @@ const OVERVIEW_INDEX = -1;
 /** 빛을 구운 모델로 그리는 관입니다. 나머지 관은 걸어 다니며 봅니다. */
 const BAKED_ROOM_SPECS = {
   commission: COMMERCIAL_ROOM_SPEC,
-  illustration: WHIMSICAL_ROOM_SPEC,
+  illustration: ILLUSTRATION_ROOM_SPEC,
   photo: PHOTO_ROOM_SPEC,
 } as const;
 

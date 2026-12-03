@@ -26,41 +26,41 @@ const WINDOW_HEIGHT = WINDOW_WIDTH * WINDOW_ASPECT;
 const createLighting = (time: string, lamp: number): RoomLighting => ({
   lamp,
   light: {
-    room: `/textures/whimsical_light_room.${time}.v2.webp`,
-    props: `/textures/whimsical_light_props.${time}.v2.webp`,
-    frames: `/textures/whimsical_light_frames.${time}.v2.webp`,
-    decor: `/textures/whimsical_light_decor.${time}.v2.webp`,
+    room: `/textures/illustration_light_room.${time}.v2.webp`,
+    props: `/textures/illustration_light_props.${time}.v2.webp`,
+    frames: `/textures/illustration_light_frames.${time}.v2.webp`,
+    decor: `/textures/illustration_light_decor.${time}.v2.webp`,
   },
-  window: `/textures/whimsical_window_${time}.v2.webp`,
+  window: `/textures/illustration_window_${time}.v2.webp`,
 });
 
 /**
- * Whimsical 관입니다. 배치 도구의 방을 블렌더에서 때마다 따로 구웠습니다.
+ * Illustration 관입니다. 배치 도구의 방을 블렌더에서 때마다 따로 구웠습니다.
  * 블렌더의 (x, y, z)는 (x, z, -y)로 옮겼습니다. 뒷벽 너머 아치 안쪽에 작은 방이 하나 더 있습니다.
  */
-export const WHIMSICAL_ROOM_SPEC = {
+export const ILLUSTRATION_ROOM_SPEC = {
   assets: {
     decor: {
-      lamp: '/textures/whimsical_lamp_decor.v2.webp',
+      lamp: '/textures/illustration_lamp_decor.v2.webp',
       maps: {
-        check: { color: true, path: '/textures/whimsical_check.v2.webp', repeat: 1 },
-        leafA: { color: true, path: '/textures/whimsical_leafA.v2.webp', repeat: 1 },
+        check: { color: true, path: '/textures/illustration_check.v2.webp', repeat: 1 },
+        leafA: { color: true, path: '/textures/illustration_leafA.v2.webp', repeat: 1 },
       },
-      model: '/models/whimsical_decor.v2.glb',
+      model: '/models/illustration_decor.v2.glb',
     },
     lamp: {
-      room: '/textures/whimsical_lamp_room.v2.webp',
-      props: '/textures/whimsical_lamp_props.v2.webp',
+      room: '/textures/illustration_lamp_room.v2.webp',
+      props: '/textures/illustration_lamp_props.v2.webp',
     },
     maps: {
-      floor: { color: true, path: '/textures/whimsical_floor.v2.webp', repeat: 1 },
+      floor: { color: true, path: '/textures/illustration_floor.v2.webp', repeat: 1 },
       /** 그림 그대로는 블렌더 미리보기보다 짙어, 회색 쪽으로 조금 뺍니다. */
-      rug: { color: true, path: '/textures/whimsical_rug.v2.webp', repeat: 1, soften: 0.3 },
+      rug: { color: true, path: '/textures/illustration_rug.v2.webp', repeat: 1, soften: 0.3 },
       /** 방석 천의 직조 무늬입니다. 평균 밝기를 1로 맞추는 값은 커머셜과 같습니다. */
-      weave: { color: false, gain: 1.09, path: '/textures/whimsical_weave.v2.webp', repeat: 1 },
-      wood: { color: true, path: '/textures/whimsical_wood.v2.webp', repeat: 1 },
+      weave: { color: false, gain: 1.09, path: '/textures/illustration_weave.v2.webp', repeat: 1 },
+      wood: { color: true, path: '/textures/illustration_wood.v2.webp', repeat: 1 },
     },
-    model: '/models/whimsical_room.v2.glb',
+    model: '/models/illustration_room.v2.glb',
   },
   /** 왼쪽 벽 창 너머의 풍경입니다. 그림의 지평선이 창턱 바로 위에 오게 세웁니다. */
   backdrop: {
@@ -109,7 +109,7 @@ export const WHIMSICAL_ROOM_SPEC = {
   glows: { wl_bulb: '#ffe9c4' },
   hall: 'illustration',
   halfExtents: { height: 2.95, width: 4.15 },
-  id: 'whimsical',
+  id: 'illustration',
   lampRange: 2.2,
   /** 탁자 위 버섯 램프입니다. 빛 텍스처의 R에 구웠습니다. */
   lamps: {

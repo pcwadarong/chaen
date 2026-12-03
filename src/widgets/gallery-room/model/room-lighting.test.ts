@@ -8,7 +8,7 @@ import {
   resolveRoomTime,
 } from '@/widgets/gallery-room/model/room-lighting';
 import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
-import { WHIMSICAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/whimsical-room-spec';
+import { ILLUSTRATION_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/illustration-room-spec';
 
 describe('resolveRoomTime', () => {
   it.each([
@@ -45,7 +45,7 @@ describe('resolveRoomLighting', () => {
   });
 
   it('때를 나눈 방이면, 그 때의 빛과 램프 세기여야 한다', () => {
-    const evening = resolveRoomLighting(WHIMSICAL_ROOM_SPEC.lighting, 'evening');
+    const evening = resolveRoomLighting(ILLUSTRATION_ROOM_SPEC.lighting, 'evening');
 
     expect(evening.light.room).toContain('.evening.');
     expect(evening.lamp).toBe(1);
@@ -56,15 +56,15 @@ describe('resolveRoomTexturePaths', () => {
   it('때를 나눈 방이면, 고른 때의 빛과 창밖 그림만 받아야 한다', () => {
     const paths = listTexturePaths(
       resolveRoomTexturePaths(
-        WHIMSICAL_ROOM_SPEC.assets,
-        resolveRoomLighting(WHIMSICAL_ROOM_SPEC.lighting, 'sunset'),
+        ILLUSTRATION_ROOM_SPEC.assets,
+        resolveRoomLighting(ILLUSTRATION_ROOM_SPEC.lighting, 'sunset'),
       ),
     );
     const timed = paths.filter(path => /dawn|morning|sunset|evening/.test(path));
 
     expect(timed.length).toBeGreaterThan(0);
     expect(timed.every(path => path.includes('sunset'))).toBe(true);
-    expect(paths).toContain('/textures/whimsical_window_sunset.v2.webp');
+    expect(paths).toContain('/textures/illustration_window_sunset.v2.webp');
   });
 
   it('장식까지 구운 빛은, 장식을 받을 때까지 받지 않아야 한다', () => {
