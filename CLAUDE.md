@@ -2,7 +2,7 @@
 
 이 파일은 이 저장소에서 일하는 모든 모델(및 에이전트)의 진입점이다. **단일 출처는 `AGENTS.md`다** — 아키텍처(FSD), 스타일링(Panda CSS), 개발 표준, 테스트 버킷, PR/커밋 규칙, 접근성 기준은 전부 그 문서에 있다. 여기서는 그 규칙을 반복하지 않는다.
 
-먼저 `AGENTS.md`를 전체 읽는다. 그다음 이 문서를 읽고, 작업 유형에 맞는 `.claude/skills/*/SKILL.md`를 트리거 문구로 찾아 함께 따른다(`component`, `data-flow`, `code-quality`, `test-strategy`, `3d-gltf-pipeline`, `pr-workflow`, `article-writing`, `skill-creator`).
+먼저 `AGENTS.md`를 전체 읽는다. 그다음 이 문서를 읽고, 작업 유형에 맞는 `.claude/skills/*/SKILL.md`를 트리거 문구로 찾아 함께 따른다(`component`, `data-flow`, `code-quality`, `test-strategy`, `3d-gltf-pipeline`, `pr-workflow`, `skill-creator`). 블로그 글쓰기 기준은 이 레포가 아니라 전역 `writing` 스킬(개인 설정 레포)에 있다.
 
 ## 1. 컨벤션 — 지키는 것과 새로 더하는 것
 
