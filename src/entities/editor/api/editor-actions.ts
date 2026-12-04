@@ -377,6 +377,7 @@ export const publishEditorContentAction = async ({
       contentId: targetContentId,
       contentType,
       draftId,
+      expectedUpdatedAt,
     });
   } catch {
     throw createEditorError('publishFailed');
@@ -696,10 +697,13 @@ const deleteEditorDrafts = async ({
   contentId,
   contentType,
   draftId,
+  expectedUpdatedAt,
 }: {
   contentId: string;
   contentType: 'article' | 'project';
   draftId?: string | null;
+  /** 발행 검사 뒤 다른 창이 저장했으면 그 초안은 남겨 다시 발행할 수 있게 한다 */
+  expectedUpdatedAt?: string | null;
 }) => {
   const supabase = createOptionalServiceRoleSupabaseClient();
   if (!supabase) throw createEditorError('serviceRoleUnavailable');
@@ -707,6 +711,7 @@ const deleteEditorDrafts = async ({
 
   if (draftId) query = query.eq('id', draftId);
   else query = query.eq('content_id', contentId);
+  if (draftId && expectedUpdatedAt) query = query.eq('updated_at', expectedUpdatedAt);
 
   const { error } = await query;
   if (error) throw new Error(`[editor] draft 정리 실패: ${error.message}`);
