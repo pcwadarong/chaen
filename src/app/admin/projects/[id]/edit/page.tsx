@@ -52,6 +52,7 @@ const AdminProjectEditRoute = async ({
     state: Parameters<NonNullable<React.ComponentProps<typeof EditorPage>['onDraftSave']>>[0],
     settings: Parameters<NonNullable<React.ComponentProps<typeof EditorPage>['onDraftSave']>>[1],
     draftId?: string | null,
+    expectedUpdatedAt?: string | null,
   ) => {
     'use server';
 
@@ -59,6 +60,7 @@ const AdminProjectEditRoute = async ({
       contentId: id,
       contentType: 'project',
       draftId,
+      expectedUpdatedAt,
       settings,
       state,
     });
@@ -72,6 +74,7 @@ const AdminProjectEditRoute = async ({
       NonNullable<React.ComponentProps<typeof EditorPage>['onPublishSubmit']>
     >[1],
     draftId?: string | null,
+    expectedUpdatedAt?: string | null,
   ) => {
     'use server';
 
@@ -79,6 +82,7 @@ const AdminProjectEditRoute = async ({
       contentId: id,
       contentType: 'project',
       draftId,
+      expectedUpdatedAt,
       editorState,
       settings,
     });

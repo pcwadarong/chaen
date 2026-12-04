@@ -165,6 +165,7 @@ describe('EditorClient', () => {
           websiteUrl: '',
         },
         null,
+        null,
       );
     });
   });

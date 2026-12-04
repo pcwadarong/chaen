@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 
 import type { PublishActionResult } from '@/entities/editor/model/editor-types';
 import {
@@ -39,11 +39,13 @@ type EditorClientProps = {
     state: EditorState,
     settings: PublishSettings,
     draftId?: string | null,
+    expectedUpdatedAt?: string | null,
   ) => Promise<DraftSaveResult | void>;
   onPublishSubmit?: (
     settings: PublishSettings,
     editorState: EditorState,
     draftId?: string | null,
+    expectedUpdatedAt?: string | null,
   ) => Promise<PublishActionResult | void>;
 };
 
@@ -74,6 +76,8 @@ export const EditorClient = ({
   const router = useRouter();
   const [isPublishPanelOpen, setIsPublishPanelOpen] = useState(false);
   const [draftId, setDraftId] = useState<string | null>(initialDraftId);
+  // draft 가 없을 때의 initialSavedAt 은 본문 테이블 시각이라 draft 비교에 쓰지 않는다
+  const draftSavedAtRef = useRef<string | null>(initialDraftId ? initialSavedAt : null);
   const [editorState, setEditorState] = useState<EditorState>(() => ({
     dirty: false,
     slug: initialSlug,
@@ -97,10 +101,11 @@ export const EditorClient = ({
         return undefined;
       }
 
-      const result = await onDraftSave(state, publishSettings, draftId);
+      const result = await onDraftSave(state, publishSettings, draftId, draftSavedAtRef.current);
 
       if (result?.draftId) {
         setDraftId(result.draftId);
+        draftSavedAtRef.current = result.savedAt ?? null;
       }
 
       return result;
@@ -138,7 +143,12 @@ export const EditorClient = ({
       setPublishSettings(settings);
 
       if (onPublishSubmit) {
-        const result = await onPublishSubmit(settings, editorState, draftId);
+        const result = await onPublishSubmit(
+          settings,
+          editorState,
+          draftId,
+          draftSavedAtRef.current,
+        );
 
         if (result?.redirectPath) {
           router.push(result.redirectPath);
