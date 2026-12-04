@@ -79,6 +79,8 @@ type SaveEditorDraftActionInput = {
   contentId?: string;
   contentType: 'article' | 'project';
   draftId?: string | null;
+  /** 이 창이 마지막으로 읽거나 저장한 draft 의 updated_at. 다르면 다른 창(또는 외부 도구)이 먼저 고친 것이다 */
+  expectedUpdatedAt?: string | null;
   locale?: string | null;
   settings: PublishSettings;
   state: EditorState;
@@ -88,6 +90,7 @@ type PublishEditorContentActionInput = {
   contentId?: string;
   contentType: 'article' | 'project';
   draftId?: string | null;
+  expectedUpdatedAt?: string | null;
   editorState: EditorState;
   locale?: string | null;
   settings: PublishSettings;
@@ -106,6 +109,7 @@ export const saveEditorDraftAction = async ({
   contentId,
   contentType,
   draftId,
+  expectedUpdatedAt,
   settings,
   state,
 }: SaveEditorDraftActionInput): Promise<DraftSaveResult> => {
@@ -172,15 +176,20 @@ export const saveEditorDraftAction = async ({
       contentType,
     }));
 
+  // 초안 없이 연 창인데 그사이 다른 창이 초안을 만들었다. 확인 없이 쓰면 그 초안을 덮는다
+  if (!draftId && resolvedDraftId) throw createEditorError('draftConflict');
+
   if (resolvedDraftId) {
-    const { data, error } = await supabase
+    // updated_at 을 조건에 걸어 비교와 쓰기를 한 번에 한다. 먼저 읽고 비교하면 그 사이에 다른 창이 끼어든다
+    let query = supabase
       .from('drafts')
-      .update(draftPayload)
-      .eq('id', resolvedDraftId)
-      .select('id,updated_at')
-      .single<EditorDraftRow>();
+      .update({ ...draftPayload, updated_at: new Date().toISOString() })
+      .eq('id', resolvedDraftId);
+    if (draftId && expectedUpdatedAt) query = query.eq('updated_at', expectedUpdatedAt);
+    const { data, error } = await query.select('id,updated_at').maybeSingle<EditorDraftRow>();
 
     if (error) throw createEditorError('draftSaveFailed');
+    if (!data) throw createEditorError('draftConflict');
 
     revalidatePath(buildAdminSubPath('/drafts'));
 
@@ -214,6 +223,7 @@ export const publishEditorContentAction = async ({
   contentId,
   contentType,
   draftId,
+  expectedUpdatedAt,
   editorState,
   locale,
   settings,
@@ -255,6 +265,17 @@ export const publishEditorContentAction = async ({
 
   const supabase = createOptionalServiceRoleSupabaseClient();
   if (!supabase) throw createEditorError('serviceRoleUnavailable');
+  // 오래된 창에서 발행하면 다른 곳에서 고친 최신 draft 를 지우고 옛 본문이 나간다
+  if (draftId && expectedUpdatedAt) {
+    const { data: currentDraft } = await supabase
+      .from('drafts')
+      .select('updated_at')
+      .eq('id', draftId)
+      .maybeSingle<{ updated_at: string }>();
+    // 초안이 없어졌으면 다른 창이 먼저 발행했거나 지운 것이다. 그대로 두면 옛 본문으로 덮어 발행한다
+    if (!currentDraft || Date.parse(currentDraft.updated_at) !== Date.parse(expectedUpdatedAt))
+      throw createEditorError('draftConflict');
+  }
   const targetContentId = contentId ?? crypto.randomUUID();
   const config = getEditorContentTableConfig(contentType);
   const existingContentPublication = contentId
@@ -356,6 +377,7 @@ export const publishEditorContentAction = async ({
       contentId: targetContentId,
       contentType,
       draftId,
+      expectedUpdatedAt,
     });
   } catch {
     throw createEditorError('publishFailed');
@@ -675,10 +697,13 @@ const deleteEditorDrafts = async ({
   contentId,
   contentType,
   draftId,
+  expectedUpdatedAt,
 }: {
   contentId: string;
   contentType: 'article' | 'project';
   draftId?: string | null;
+  /** 발행 검사 뒤 다른 창이 저장했으면 그 초안은 남겨 다시 발행할 수 있게 한다 */
+  expectedUpdatedAt?: string | null;
 }) => {
   const supabase = createOptionalServiceRoleSupabaseClient();
   if (!supabase) throw createEditorError('serviceRoleUnavailable');
@@ -686,6 +711,7 @@ const deleteEditorDrafts = async ({
 
   if (draftId) query = query.eq('id', draftId);
   else query = query.eq('content_id', contentId);
+  if (draftId && expectedUpdatedAt) query = query.eq('updated_at', expectedUpdatedAt);
 
   const { error } = await query;
   if (error) throw new Error(`[editor] draft 정리 실패: ${error.message}`);

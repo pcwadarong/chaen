@@ -165,8 +165,35 @@ describe('EditorClient', () => {
           websiteUrl: '',
         },
         null,
+        null,
       );
     });
+  });
+
+  it('저장이 겹치면 앞 저장이 끝난 뒤 그 결과(draftId·savedAt)로 다음 저장을 보낸다', async () => {
+    let finishFirst: (v: { draftId: string; savedAt: string }) => void = () => {};
+    const onDraftSave = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise(resolve => (finishFirst = resolve)))
+      .mockResolvedValueOnce({ draftId: 'draft-1', savedAt: '2026-03-14T10:00:01.000Z' });
+
+    render(
+      <EditorClient
+        availableTags={[]}
+        contentType="article"
+        initialTranslations={editorClientMockState.editorState.translations}
+        onDraftSave={onDraftSave}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '임시저장' }));
+    fireEvent.click(screen.getByRole('button', { name: '임시저장' }));
+
+    await waitFor(() => expect(onDraftSave).toHaveBeenCalledTimes(1));
+    finishFirst({ draftId: 'draft-1', savedAt: '2026-03-14T10:00:00.000Z' });
+
+    await waitFor(() => expect(onDraftSave).toHaveBeenCalledTimes(2));
+    expect(onDraftSave.mock.calls[1]!.slice(2)).toEqual(['draft-1', '2026-03-14T10:00:00.000Z']);
   });
 
   it('hideAppFrameFooter를 editor core까지 전달한다', () => {
