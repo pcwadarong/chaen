@@ -75,9 +75,20 @@ export const EditorClient = ({
 }: EditorClientProps) => {
   const router = useRouter();
   const [isPublishPanelOpen, setIsPublishPanelOpen] = useState(false);
-  const [draftId, setDraftId] = useState<string | null>(initialDraftId);
+  // 저장이 겹치면 두 번째 저장이 첫 저장의 결과(draftId·savedAt)를 봐야 해서 state 가 아니라 ref 로 든다
+  const draftIdRef = useRef<string | null>(initialDraftId);
   // draft 가 없을 때의 initialSavedAt 은 본문 테이블 시각이라 draft 비교에 쓰지 않는다
   const draftSavedAtRef = useRef<string | null>(initialDraftId ? initialSavedAt : null);
+  // 직접 저장 직후 자동 저장이 돌면 둘 다 같은 옛 savedAt 을 들고 가 뒤엣것이 가짜 충돌로 거절됐다. 한 창 안의 저장·발행은 차례로 돈다
+  const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  /**
+   * 한 창 안의 저장·발행을 앞 작업이 끝난 뒤에 차례로 실행합니다. 앞 작업이 실패해도 다음 작업은 돕니다.
+   */
+  const enqueue = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
+    const run = saveQueueRef.current.then(task, task);
+    saveQueueRef.current = run.catch(() => undefined);
+    return run;
+  }, []);
   const [editorState, setEditorState] = useState<EditorState>(() => ({
     dirty: false,
     slug: initialSlug,
@@ -101,16 +112,23 @@ export const EditorClient = ({
         return undefined;
       }
 
-      const result = await onDraftSave(state, publishSettings, draftId, draftSavedAtRef.current);
+      return enqueue(async () => {
+        const result = await onDraftSave(
+          state,
+          publishSettings,
+          draftIdRef.current,
+          draftSavedAtRef.current,
+        );
 
-      if (result?.draftId) {
-        setDraftId(result.draftId);
-        draftSavedAtRef.current = result.savedAt ?? null;
-      }
+        if (result?.draftId) {
+          draftIdRef.current = result.draftId;
+          draftSavedAtRef.current = result.savedAt ?? null;
+        }
 
-      return result;
+        return result;
+      });
     },
-    [draftId, onDraftSave, publishSettings],
+    [enqueue, onDraftSave, publishSettings],
   );
 
   /**
@@ -143,11 +161,8 @@ export const EditorClient = ({
       setPublishSettings(settings);
 
       if (onPublishSubmit) {
-        const result = await onPublishSubmit(
-          settings,
-          editorState,
-          draftId,
-          draftSavedAtRef.current,
+        const result = await enqueue(() =>
+          onPublishSubmit(settings, editorState, draftIdRef.current, draftSavedAtRef.current),
         );
 
         if (result?.redirectPath) {
@@ -155,7 +170,7 @@ export const EditorClient = ({
         }
       }
     },
-    [draftId, editorState, onPublishSubmit, router],
+    [editorState, enqueue, onPublishSubmit, router],
   );
 
   return (

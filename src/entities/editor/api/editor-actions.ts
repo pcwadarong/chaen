@@ -176,6 +176,9 @@ export const saveEditorDraftAction = async ({
       contentType,
     }));
 
+  // 초안 없이 연 창인데 그사이 다른 창이 초안을 만들었다. 확인 없이 쓰면 그 초안을 덮는다
+  if (!draftId && resolvedDraftId) throw createEditorError('draftConflict');
+
   if (resolvedDraftId) {
     // updated_at 을 조건에 걸어 비교와 쓰기를 한 번에 한다. 먼저 읽고 비교하면 그 사이에 다른 창이 끼어든다
     let query = supabase
@@ -269,7 +272,8 @@ export const publishEditorContentAction = async ({
       .select('updated_at')
       .eq('id', draftId)
       .maybeSingle<{ updated_at: string }>();
-    if (currentDraft && Date.parse(currentDraft.updated_at) !== Date.parse(expectedUpdatedAt))
+    // 초안이 없어졌으면 다른 창이 먼저 발행했거나 지운 것이다. 그대로 두면 옛 본문으로 덮어 발행한다
+    if (!currentDraft || Date.parse(currentDraft.updated_at) !== Date.parse(expectedUpdatedAt))
       throw createEditorError('draftConflict');
   }
   const targetContentId = contentId ?? crypto.randomUUID();

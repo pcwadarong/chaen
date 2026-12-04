@@ -266,6 +266,125 @@ describe('editor-actions', () => {
     expect(draftsUpdateQuery.eq).toHaveBeenCalledWith('updated_at', '2026-03-14T09:00:00.000Z');
   });
 
+  it('초안 없이 연 창이 그사이 다른 창이 만든 초안을 덮지 않는다', async () => {
+    vi.mocked(requireAdmin).mockResolvedValue({
+      isAdmin: true,
+      isAuthenticated: true,
+      userEmail: 'admin@example.com',
+      userId: 'admin-id',
+    });
+
+    const articleReadQuery = {
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({
+        data: { publish_at: '2026-03-10T09:00:00.000Z', visibility: 'public' },
+        error: null,
+      }),
+      select: vi.fn().mockReturnThis(),
+    };
+    const draftsQuery = {
+      eq: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue({ data: [{ id: 'draft-made-elsewhere' }], error: null }),
+      order: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      update: vi.fn().mockReturnThis(),
+    };
+    const tagsQuery = {
+      in: vi.fn().mockResolvedValue({ data: [], error: null }),
+      select: vi.fn().mockReturnThis(),
+    };
+
+    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
+      from: vi.fn((table: string) => {
+        if (table === 'articles') return articleReadQuery;
+        if (table === 'tags') return tagsQuery;
+        if (table === 'drafts') return draftsQuery;
+        throw new Error(`unexpected table: ${table}`);
+      }),
+    } as never);
+
+    await expect(
+      saveEditorDraftAction({
+        contentId: 'article-1',
+        contentType: 'article',
+        draftId: null,
+        locale: 'ko',
+        settings: {
+          allowComments: true,
+          githubUrl: '',
+          publishAt: null,
+          slug: 'draft-slug',
+          thumbnailUrl: '',
+          visibility: 'public',
+          websiteUrl: '',
+        },
+        state: {
+          dirty: true,
+          slug: '',
+          tags: [],
+          translations: {
+            en: { content: '', description: '', title: '' },
+            fr: { content: '', description: '', title: '' },
+            ja: { content: '', description: '', title: '' },
+            ko: { content: '본문', description: '설명', title: '제목' },
+          },
+        },
+      }),
+    ).rejects.toThrow('draftConflict');
+    expect(draftsQuery.update).not.toHaveBeenCalled();
+  });
+
+  it('들고 있던 초안이 사라졌으면(다른 창이 먼저 발행) 발행하지 않는다', async () => {
+    vi.mocked(requireAdmin).mockResolvedValue({
+      isAdmin: true,
+      isAuthenticated: true,
+      userEmail: 'admin@example.com',
+      userId: 'admin-id',
+    });
+
+    const draftsQuery = {
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+      select: vi.fn().mockReturnThis(),
+    };
+    const from = vi.fn((table: string) => {
+      if (table === 'drafts') return draftsQuery;
+      throw new Error(`unexpected table: ${table}`);
+    });
+    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({ from } as never);
+
+    await expect(
+      publishEditorContentAction({
+        contentId: 'article-1',
+        contentType: 'article',
+        draftId: 'draft-1',
+        expectedUpdatedAt: '2026-03-14T09:00:00.000Z',
+        editorState: {
+          dirty: true,
+          slug: '',
+          tags: [],
+          translations: {
+            en: { content: '', description: '', title: '' },
+            fr: { content: '', description: '', title: '' },
+            ja: { content: '', description: '', title: '' },
+            ko: { content: '본문', description: '설명', title: '제목' },
+          },
+        },
+        locale: 'ko',
+        settings: {
+          allowComments: true,
+          githubUrl: '',
+          publishAt: null,
+          slug: 'old-window',
+          thumbnailUrl: '',
+          visibility: 'public',
+          websiteUrl: '',
+        },
+      }),
+    ).rejects.toThrow('draftConflict');
+    expect(from).toHaveBeenCalledTimes(1);
+  });
+
   it('아직 공개 전인 예약 article draft 저장은 변경한 publish_at으로 다시 저장한다', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-03-01T00:00:00.000Z'));
