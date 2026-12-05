@@ -1441,6 +1441,175 @@ describe('editor-actions', () => {
       expect.objectContaining({ tags: ['tag-id-1'] }),
     );
   });
+
+  it('오래된 창에서 발행하면서 태그 id 조회도 실패하면, 재시도가 아니라 새로고침을 안내하는 draftConflict로 끝나야 한다', async () => {
+    vi.mocked(requireAdmin).mockResolvedValue({
+      isAdmin: true,
+      isAuthenticated: true,
+      userEmail: 'admin@example.com',
+      userId: 'admin-id',
+    });
+    vi.mocked(checkSlugDuplicate).mockResolvedValue({
+      data: { duplicate: false, source: null },
+      schemaMissing: false,
+    });
+
+    const draftsQuery = {
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({
+        data: { updated_at: '2026-03-14T10:00:00.000Z' },
+        error: null,
+      }),
+      select: vi.fn().mockReturnThis(),
+    };
+    const articlesQuery = {
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({
+        data: { publish_at: '2026-03-10T09:00:00.000Z', visibility: 'public' },
+        error: null,
+      }),
+      select: vi.fn().mockReturnThis(),
+      update: vi.fn(),
+    };
+    const tagsQuery = {
+      in: vi.fn().mockResolvedValue({ data: null, error: { message: 'timeout' } }),
+      select: vi.fn().mockReturnThis(),
+    };
+    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
+      from: vi.fn((table: string) => {
+        if (table === 'drafts') return draftsQuery;
+        if (table === 'articles') return articlesQuery;
+        if (table === 'tags') return tagsQuery;
+        throw new Error(`unexpected table: ${table}`);
+      }),
+    } as never);
+
+    await expect(
+      publishEditorContentAction({
+        contentId: 'article-1',
+        contentType: 'article',
+        draftId: 'draft-1',
+        editorState: {
+          dirty: true,
+          slug: '',
+          tags: ['react'],
+          translations: {
+            en: { content: '', description: '', title: '' },
+            fr: { content: '', description: '', title: '' },
+            ja: { content: '', description: '', title: '' },
+            ko: { content: '본문', description: '설명', title: '제목' },
+          },
+        },
+        expectedUpdatedAt: '2026-03-14T09:00:00.000Z',
+        locale: 'ko',
+        settings: {
+          allowComments: true,
+          githubUrl: '',
+          publishAt: null,
+          slug: 'stale-window',
+          thumbnailUrl: '',
+          visibility: 'public',
+          websiteUrl: '',
+        },
+      }),
+    ).rejects.toThrow('draftConflict');
+    expect(articlesQuery.update).not.toHaveBeenCalled();
+  });
+
+  it('번역 동기화가 실패하면, 태그 동기화가 끝난 뒤에야 발행 실패를 알리고 초안은 지우지 않아야 한다', async () => {
+    vi.mocked(requireAdmin).mockResolvedValue({
+      isAdmin: true,
+      isAuthenticated: true,
+      userEmail: 'admin@example.com',
+      userId: 'admin-id',
+    });
+    vi.mocked(checkSlugDuplicate).mockResolvedValue({
+      data: { duplicate: false, source: null },
+      schemaMissing: false,
+    });
+
+    const tagInsert = createDeferred<{ error: null }>();
+    const articleReadQuery = {
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({
+        data: { publish_at: '2026-03-10T09:00:00.000Z', visibility: 'public' },
+        error: null,
+      }),
+      select: vi.fn().mockReturnThis(),
+    };
+    const articlesUpdateQuery = {
+      eq: vi.fn().mockResolvedValue({ error: null }),
+      update: vi.fn().mockReturnThis(),
+    };
+    const tagsQuery = {
+      in: vi.fn().mockResolvedValue({ data: [{ id: 'tag-id-1', slug: 'react' }], error: null }),
+      select: vi.fn().mockReturnThis(),
+    };
+    const translationsQuery = {
+      delete: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockResolvedValue({ error: null }),
+      insert: vi.fn().mockResolvedValue({ error: { message: 'insert failed' } }),
+    };
+    const articleTagsQuery = {
+      delete: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockResolvedValue({ error: null }),
+      insert: vi.fn(() => tagInsert.promise),
+    };
+    const draftsQuery = { delete: vi.fn() };
+
+    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
+      from: vi.fn((table: string) => {
+        if (table === 'articles') {
+          return articleReadQuery.select.mock.calls.length === 0
+            ? articleReadQuery
+            : articlesUpdateQuery;
+        }
+        if (table === 'tags') return tagsQuery;
+        if (table === 'article_translations') return translationsQuery;
+        if (table === 'article_tags') return articleTagsQuery;
+        if (table === 'drafts') return draftsQuery;
+        throw new Error(`unexpected table: ${table}`);
+      }),
+    } as never);
+
+    let settled = false;
+    const publishPromise = publishEditorContentAction({
+      contentId: 'article-1',
+      contentType: 'article',
+      editorState: {
+        dirty: true,
+        slug: '',
+        tags: ['react'],
+        translations: {
+          en: { content: '', description: '', title: '' },
+          fr: { content: '', description: '', title: '' },
+          ja: { content: '', description: '', title: '' },
+          ko: { content: '본문', description: '설명', title: '제목' },
+        },
+      },
+      locale: 'ko',
+      settings: {
+        allowComments: true,
+        githubUrl: '',
+        publishAt: null,
+        slug: 'sync-failed',
+        thumbnailUrl: '',
+        visibility: 'public',
+        websiteUrl: '',
+      },
+    }).finally(() => {
+      settled = true;
+    });
+    publishPromise.catch(() => undefined);
+
+    await vi.waitFor(() => expect(articleTagsQuery.insert).toHaveBeenCalled());
+    expect(settled).toBe(false);
+
+    tagInsert.resolve({ error: null });
+
+    await expect(publishPromise).rejects.toThrow('publishFailed');
+    expect(draftsQuery.delete).not.toHaveBeenCalled();
+  });
 });
 
 /**

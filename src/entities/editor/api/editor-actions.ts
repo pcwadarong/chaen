@@ -272,9 +272,10 @@ export const publishEditorContentAction = async ({
   const targetContentId = contentId ?? crypto.randomUUID();
   const config = getEditorContentTableConfig(contentType);
   // 확인 조회는 서로의 결과가 필요 없어 한 번에 보내고, 쓰기는 전부 통과한 뒤에만 시작한다.
-  // 태그 조회를 쓰기 뒤에 두면 조회가 실패했을 때 본문만 바뀐 채 태그가 지워진다
-  const [currentDraft, existingContentPublication, duplicateResult, redirectLocale, relationIds] =
-    await Promise.all([
+  // 태그 조회를 쓰기 뒤에 두면 조회가 실패했을 때 본문만 바뀐 채 태그가 지워진다.
+  // 결과는 모두 받아 둔 뒤 차례로 판정한다. 먼저 실패한 조회가 초안 충돌 판정을 가리면 안 된다
+  const [draftRead, publicationRead, duplicateRead, redirectLocaleRead, relationIdsRead] =
+    await Promise.allSettled([
       draftId && expectedUpdatedAt
         ? supabase
             .from('drafts')
@@ -302,6 +303,7 @@ export const publishEditorContentAction = async ({
         throw createEditorError('publishFailed');
       }),
     ]);
+  const currentDraft = unwrapSettled(draftRead);
   // 오래된 창에서 발행하면 다른 곳에서 고친 최신 draft 를 지우고 옛 본문이 나간다.
   // 초안이 없어졌으면 다른 창이 먼저 발행했거나 지운 것이다. 그대로 두면 옛 본문으로 덮어 발행한다
   if (
@@ -310,6 +312,7 @@ export const publishEditorContentAction = async ({
     (!currentDraft || Date.parse(currentDraft.updated_at) !== Date.parse(expectedUpdatedAt))
   )
     throw createEditorError('draftConflict');
+  const existingContentPublication = unwrapSettled(publicationRead);
   const existingPublicationState = resolveEditorPublicationState(
     existingContentPublication?.publish_at ?? null,
     existingContentPublication?.visibility,
@@ -329,7 +332,10 @@ export const publishEditorContentAction = async ({
     }
   }
 
-  if (duplicateResult.data.duplicate) throw createEditorError('duplicateSlug');
+  if (unwrapSettled(duplicateRead).data.duplicate) throw createEditorError('duplicateSlug');
+
+  const redirectLocale = unwrapSettled(redirectLocaleRead);
+  const relationIds = unwrapSettled(relationIdsRead);
 
   const nowIso = new Date().toISOString();
   const effectivePublishAt =
@@ -380,8 +386,9 @@ export const publishEditorContentAction = async ({
   }
 
   try {
-    // 번역과 태그는 서로 다른 테이블이고 둘 다 위에서 쓴 본문 행만 참조해서 함께 보낸다
-    await Promise.all([
+    // 번역과 태그는 서로 다른 테이블이고 둘 다 위에서 쓴 본문 행만 참조해서 함께 보낸다.
+    // 한쪽이 실패해도 다른 쪽이 끝난 뒤에 실패를 알린다. 먼저 알리면 재시도와 남은 쓰기가 겹쳐 옛 태그가 남는다
+    const syncResults = await Promise.allSettled([
       syncEditorContentTranslations({
         config,
         contentId: targetContentId,
@@ -395,6 +402,8 @@ export const publishEditorContentAction = async ({
         supabase,
       }),
     ]);
+    if (syncResults.some(({ status }) => status === 'rejected'))
+      throw createEditorError('publishFailed');
     await deleteEditorDrafts({
       contentId: targetContentId,
       contentType,
@@ -460,6 +469,18 @@ const getPublishRedirectPath = ({
     locale,
     pathname: contentType === 'article' ? `/articles/${slug}` : `/project/${slug}`,
   });
+};
+
+/**
+ * `Promise.allSettled` 결과에서 값을 꺼내고, 실패였으면 원래 오류를 그대로 던집니다.
+ *
+ * @param result 조회 하나의 settle 결과입니다.
+ * @returns 조회가 이행한 값입니다.
+ */
+const unwrapSettled = <T>(result: PromiseSettledResult<T>): T => {
+  if (result.status === 'rejected') throw result.reason;
+
+  return result.value;
 };
 
 const resolvePublishRedirectLocale = async (inputLocale?: string | null): Promise<AppLocale> => {
