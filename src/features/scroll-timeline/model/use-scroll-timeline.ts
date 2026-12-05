@@ -2,6 +2,7 @@
 
 import { useFrame, useThree } from '@react-three/fiber';
 import { gsap } from 'gsap';
+import type { ScrollTrigger as ScrollTriggerPlugin } from 'gsap/ScrollTrigger';
 import type { RefObject } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { PerspectiveCamera } from 'three';
@@ -12,6 +13,7 @@ import {
   type ScrollTimelineSnapshot,
   type Vector3Tuple,
 } from '@/features/scroll-timeline/model/scroll-timeline-snapshot';
+import { createScrollTriggerLifecycle } from '@/features/scroll-timeline/model/scroll-trigger-lifecycle';
 import { viewportMediaQuery } from '@/shared/config/responsive';
 
 type UseScrollTimelineParams = {
@@ -43,6 +45,7 @@ type ScrollTimelineUiState = {
 const DESKTOP_FRAME_MEDIA_QUERY = viewportMediaQuery.desktopUp;
 const DESKTOP_SCROLL_SCRUB_DURATION = 0.2;
 const WEB_UI_INTERACTIVE_THRESHOLD = 0.96;
+const scrollTriggerLifecycle = createScrollTriggerLifecycle();
 
 /**
  * web UI가 실제로 상호작용 가능한 상태인지 계산합니다.
@@ -190,6 +193,7 @@ export const useScrollTimeline = ({
 
     let isDisposed = false;
     let scrollTriggerInstance: { kill: () => void } | null = null;
+    let scrollTriggerPlugin: typeof ScrollTriggerPlugin | null = null;
     const desktopMediaQuery = window.matchMedia(DESKTOP_FRAME_MEDIA_QUERY);
     const frameScroller = document.querySelector<HTMLElement>('[data-app-scroll-viewport="true"]');
     const scroller = desktopMediaQuery.matches && frameScroller ? frameScroller : undefined;
@@ -209,6 +213,8 @@ export const useScrollTimeline = ({
       if (isDisposed) return;
 
       gsap.registerPlugin(ScrollTrigger);
+      scrollTriggerLifecycle.activate(ScrollTrigger);
+      scrollTriggerPlugin = ScrollTrigger;
       scrollTriggerInstance = ScrollTrigger.create({
         end: () => {
           const el = triggerRef.current;
@@ -266,6 +272,7 @@ export const useScrollTimeline = ({
     return () => {
       isDisposed = true;
       scrollTriggerInstance?.kill();
+      if (scrollTriggerPlugin) scrollTriggerLifecycle.release(scrollTriggerPlugin);
       const resetSnapshot = getScrollTimelineSnapshot({
         initialPosition,
         progress: 0,
