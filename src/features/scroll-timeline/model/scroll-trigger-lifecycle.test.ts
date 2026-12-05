@@ -43,7 +43,13 @@ const createHarness = (remainingTriggers: number) => {
   liveLoops = 1;
   loop();
 
-  return { flushFrame, liveLoops: () => liveLoops, requestFrame, scrollTrigger };
+  return {
+    flushFrame,
+    isEnabled: () => enabled,
+    liveLoops: () => liveLoops,
+    requestFrame,
+    scrollTrigger,
+  };
 };
 
 describe('scroll-trigger-lifecycle', () => {
@@ -133,5 +139,36 @@ describe('scroll-trigger-lifecycle', () => {
 
     expect(scrollTrigger.disable).toHaveBeenCalledTimes(1);
     expect(scrollTrigger.enable).toHaveBeenCalledTimes(1);
+  });
+
+  it('함께 기다리던 쪽 하나가 먼저 떠나도, 아직 인스턴스를 만들려는 쪽이 있으면 켜진 채로 두어야 한다', async () => {
+    const { flushFrame, isEnabled, requestFrame, scrollTrigger } = createHarness(0);
+    const lifecycle = createScrollTriggerLifecycle(requestFrame);
+
+    lifecycle.release(scrollTrigger);
+    const leaving = lifecycle.activate(scrollTrigger);
+    const staying = lifecycle.activate(scrollTrigger);
+    flushFrame();
+    await Promise.all([leaving, staying]);
+    lifecycle.release(scrollTrigger);
+
+    expect(scrollTrigger.disable).toHaveBeenCalledTimes(1);
+    expect(isEnabled()).toBe(true);
+  });
+
+  it('켜 달라고 한 쪽이 모두 떠나면, 남은 인스턴스가 없을 때 ScrollTrigger를 꺼야 한다', async () => {
+    const { flushFrame, isEnabled, requestFrame, scrollTrigger } = createHarness(0);
+    const lifecycle = createScrollTriggerLifecycle(requestFrame);
+
+    lifecycle.release(scrollTrigger);
+    const first = lifecycle.activate(scrollTrigger);
+    const second = lifecycle.activate(scrollTrigger);
+    flushFrame();
+    await Promise.all([first, second]);
+    lifecycle.release(scrollTrigger);
+    lifecycle.release(scrollTrigger);
+
+    expect(scrollTrigger.disable).toHaveBeenCalledTimes(2);
+    expect(isEnabled()).toBe(false);
   });
 });

@@ -11,6 +11,7 @@ type RequestFrame = (callback: () => void) => void;
  *
  * 인스턴스를 kill 해도 플러그인은 켜진 채로 남아 매 프레임 rAF 루프를 돌리므로,
  * 마지막 인스턴스가 사라질 때 끄고 다시 쓸 때만 켭니다.
+ * `activate`를 부른 쪽은 인스턴스를 만들었든 못 만들었든 `release`를 정확히 한 번 불러야 합니다.
  *
  * @param requestFrame 다음 프레임에 콜백을 부르는 함수입니다. 기본값은 `requestAnimationFrame`입니다.
  * @returns 인스턴스를 만들기 전에 기다리는 `activate`와 정리할 때 부르는 `release`입니다.
@@ -20,6 +21,7 @@ export const createScrollTriggerLifecycle = (
 ) => {
   let state: 'disabled' | 'enabled' | 'enabling' = 'enabled';
   let enabling: Promise<void> | null = null;
+  let holders = 0;
 
   return {
     /**
@@ -33,6 +35,8 @@ export const createScrollTriggerLifecycle = (
      * @returns ScrollTrigger가 켜지면 이행하는 promise입니다.
      */
     activate: (scrollTrigger: ScrollTriggerSwitch): Promise<void> => {
+      holders += 1;
+
       if (state === 'enabled') return Promise.resolve();
       if (state === 'enabling' && enabling) return enabling;
 
@@ -50,12 +54,15 @@ export const createScrollTriggerLifecycle = (
     },
     /**
      * 남은 인스턴스가 없으면 ScrollTrigger를 꺼 전역 리스너와 rAF 루프를 멈춥니다.
-     * 다시 켜는 중이면 곧 인스턴스가 만들어지므로 끄지 않습니다.
+     * 다시 켜는 중이거나, 켜지기를 기다렸다가 아직 인스턴스를 만들지 않은 쪽이 있으면 끄지 않습니다.
+     * 그 사이에 끄면 꺼진 플러그인으로 만든 인스턴스가 스크롤에 반응하지 않습니다.
      *
      * @param scrollTrigger gsap/ScrollTrigger 에서 불러온 플러그인입니다.
      */
     release: (scrollTrigger: ScrollTriggerSwitch) => {
-      if (state !== 'enabled' || scrollTrigger.getAll().length > 0) return;
+      holders = Math.max(0, holders - 1);
+
+      if (holders > 0 || state !== 'enabled' || scrollTrigger.getAll().length > 0) return;
 
       scrollTrigger.disable();
       state = 'disabled';
