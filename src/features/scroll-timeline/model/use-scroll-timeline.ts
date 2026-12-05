@@ -213,7 +213,14 @@ export const useScrollTimeline = ({
       if (isDisposed) return;
 
       gsap.registerPlugin(ScrollTrigger);
-      scrollTriggerLifecycle.activate(ScrollTrigger);
+      await scrollTriggerLifecycle.activate(ScrollTrigger);
+
+      // 켜는 한 프레임 사이에 홈을 떠났으면 인스턴스 없이 켜진 채 남지 않게 다시 끈다
+      if (isDisposed) {
+        scrollTriggerLifecycle.release(ScrollTrigger);
+        return;
+      }
+
       scrollTriggerPlugin = ScrollTrigger;
       scrollTriggerInstance = ScrollTrigger.create({
         end: () => {

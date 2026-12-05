@@ -3,65 +3,135 @@
 import { createScrollTriggerLifecycle } from '@/features/scroll-timeline/model/scroll-trigger-lifecycle';
 
 /**
- * 남은 인스턴스 수를 정할 수 있는 ScrollTrigger 대역을 만듭니다.
+ * GSAP의 `_rafBugFix`처럼 켜져 있는 동안 매 프레임 자신을 다시 예약하는 루프와
+ * 남은 인스턴스 수를 흉내 내는 ScrollTrigger 대역을 만듭니다.
  *
  * @param remainingTriggers getAll()이 돌려줄 인스턴스 수입니다.
- * @returns enable/disable 호출을 기록하는 대역입니다.
+ * @returns ScrollTrigger 대역, 프레임을 한 장 넘기는 함수, 지금 살아 있는 루프 수를 읽는 함수입니다.
  */
-const createScrollTriggerDouble = (remainingTriggers: number) => ({
-  disable: vi.fn(),
-  enable: vi.fn(),
-  getAll: vi.fn(() => Array.from({ length: remainingTriggers }, () => ({}))),
-});
+const createHarness = (remainingTriggers: number) => {
+  let frameQueue: (() => void)[] = [];
+  let enabled = true;
+  let liveLoops = 0;
+  const requestFrame = (callback: () => void) => {
+    frameQueue.push(callback);
+  };
+  const loop = () => {
+    if (!enabled) {
+      liveLoops -= 1;
+      return;
+    }
+    requestFrame(loop);
+  };
+  const scrollTrigger = {
+    disable: vi.fn(() => {
+      enabled = false;
+    }),
+    enable: vi.fn(() => {
+      enabled = true;
+      liveLoops += 1;
+      loop();
+    }),
+    getAll: vi.fn(() => Array.from({ length: remainingTriggers }, () => ({}))),
+  };
+  const flushFrame = () => {
+    const callbacks = frameQueue;
+    frameQueue = [];
+    callbacks.forEach(callback => callback());
+  };
+
+  liveLoops = 1;
+  loop();
+
+  return { flushFrame, liveLoops: () => liveLoops, requestFrame, scrollTrigger };
+};
 
 describe('scroll-trigger-lifecycle', () => {
-  let lifecycle: ReturnType<typeof createScrollTriggerLifecycle>;
-
-  beforeEach(() => {
-    lifecycle = createScrollTriggerLifecycle();
-  });
-
-  it('마지막 인스턴스가 사라지면, 페이지를 떠난 뒤에도 도는 전역 루프를 멈추도록 ScrollTrigger를 꺼야 한다', () => {
-    const scrollTrigger = createScrollTriggerDouble(0);
+  it('마지막 인스턴스가 사라지면, 페이지를 떠난 뒤에도 도는 전역 루프가 멈추도록 ScrollTrigger를 꺼야 한다', () => {
+    const { flushFrame, liveLoops, requestFrame, scrollTrigger } = createHarness(0);
+    const lifecycle = createScrollTriggerLifecycle(requestFrame);
 
     lifecycle.release(scrollTrigger);
+    flushFrame();
 
     expect(scrollTrigger.disable).toHaveBeenCalledTimes(1);
+    expect(liveLoops()).toBe(0);
   });
 
   it('다른 인스턴스가 남아 있으면, 그 인스턴스가 멈추지 않게 ScrollTrigger를 끄지 않아야 한다', () => {
-    const scrollTrigger = createScrollTriggerDouble(1);
+    const { requestFrame, scrollTrigger } = createHarness(1);
+    const lifecycle = createScrollTriggerLifecycle(requestFrame);
 
     lifecycle.release(scrollTrigger);
 
     expect(scrollTrigger.disable).not.toHaveBeenCalled();
   });
 
-  it('직접 끈 적이 있으면, 새 인스턴스가 빈 객체가 되지 않게 만들기 전에 다시 켜야 한다', () => {
-    const scrollTrigger = createScrollTriggerDouble(0);
+  it('끈 직후 같은 프레임 안에서 다시 켜도, 이전 루프가 끝난 다음에 켜서 루프가 하나만 남아야 한다', async () => {
+    const { flushFrame, liveLoops, requestFrame, scrollTrigger } = createHarness(0);
+    const lifecycle = createScrollTriggerLifecycle(requestFrame);
 
     lifecycle.release(scrollTrigger);
-    lifecycle.activate(scrollTrigger);
+    const activation = lifecycle.activate(scrollTrigger);
+
+    expect(scrollTrigger.enable).not.toHaveBeenCalled();
+    flushFrame();
+    await activation;
+    flushFrame();
+    flushFrame();
 
     expect(scrollTrigger.enable).toHaveBeenCalledTimes(1);
+    expect(liveLoops()).toBe(1);
   });
 
-  it('끈 적이 없으면, 루프가 두 겹으로 돌지 않게 다시 켜지 않아야 한다', () => {
-    const scrollTrigger = createScrollTriggerDouble(0);
+  it('끄고 켜기를 여러 번 되풀이해도, 루프는 하나만 남아야 한다', async () => {
+    const { flushFrame, liveLoops, requestFrame, scrollTrigger } = createHarness(0);
+    const lifecycle = createScrollTriggerLifecycle(requestFrame);
 
-    lifecycle.activate(scrollTrigger);
-    lifecycle.activate(scrollTrigger);
+    for (let round = 0; round < 3; round += 1) {
+      lifecycle.release(scrollTrigger);
+      const activation = lifecycle.activate(scrollTrigger);
+      flushFrame();
+      await activation;
+    }
+    flushFrame();
+
+    expect(liveLoops()).toBe(1);
+  });
+
+  it('끈 적이 없으면, 루프가 두 겹으로 돌지 않게 다시 켜지 않아야 한다', async () => {
+    const { requestFrame, scrollTrigger } = createHarness(0);
+    const lifecycle = createScrollTriggerLifecycle(requestFrame);
+
+    await lifecycle.activate(scrollTrigger);
 
     expect(scrollTrigger.enable).not.toHaveBeenCalled();
   });
 
-  it('한 번 다시 켠 뒤에는, 다시 끄기 전까지 또 켜지 않아야 한다', () => {
-    const scrollTrigger = createScrollTriggerDouble(0);
+  it('다시 켜는 중에 또 켜 달라고 하면, 같은 대기를 공유해 한 번만 켜야 한다', async () => {
+    const { flushFrame, requestFrame, scrollTrigger } = createHarness(0);
+    const lifecycle = createScrollTriggerLifecycle(requestFrame);
 
     lifecycle.release(scrollTrigger);
-    lifecycle.activate(scrollTrigger);
-    lifecycle.activate(scrollTrigger);
+    const first = lifecycle.activate(scrollTrigger);
+    const second = lifecycle.activate(scrollTrigger);
+    flushFrame();
+    await Promise.all([first, second]);
 
+    expect(scrollTrigger.enable).toHaveBeenCalledTimes(1);
+  });
+
+  it('다시 켜는 중에 정리가 와도, 곧 만들어질 인스턴스를 위해 끄지 않아야 한다', async () => {
+    const { flushFrame, requestFrame, scrollTrigger } = createHarness(0);
+    const lifecycle = createScrollTriggerLifecycle(requestFrame);
+
+    lifecycle.release(scrollTrigger);
+    const activation = lifecycle.activate(scrollTrigger);
+    lifecycle.release(scrollTrigger);
+    flushFrame();
+    await activation;
+
+    expect(scrollTrigger.disable).toHaveBeenCalledTimes(1);
     expect(scrollTrigger.enable).toHaveBeenCalledTimes(1);
   });
 });
