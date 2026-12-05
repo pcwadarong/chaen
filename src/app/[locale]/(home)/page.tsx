@@ -15,6 +15,12 @@ type HomeRouteProps = {
 };
 
 /**
+ * 빌드 때 사진 조회가 실패해 빈 목록이 박혀도 한 시간 안에 다시 만들어지게 합니다.
+ * 갤러리에서 사진을 바꾸면 `manage-gallery-actions`가 그 자리에서 다시 만들게 합니다.
+ */
+export const revalidate = 3600;
+
+/**
  * 홈 메타데이터를 생성합니다.
  */
 export const generateMetadata = async ({ params }: HomeRouteProps): Promise<Metadata> => {

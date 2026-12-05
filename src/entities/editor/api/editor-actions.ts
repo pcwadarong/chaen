@@ -132,21 +132,30 @@ export const saveEditorDraftAction = async ({
   const supabase = createOptionalServiceRoleSupabaseClient();
   if (!supabase) throw createEditorError('serviceRoleUnavailable');
   const config = getEditorContentTableConfig(contentType);
-  const existingContentPublication = contentId
-    ? await getExistingContentPublication({
-        config,
-        contentId,
-        supabase,
-      })
-    : null;
+  // 서로의 결과가 필요 없는 조회라 한 번에 보낸다. 차례로 기다리면 DB 왕복 수만큼 저장이 늦어진다
+  const [existingContentPublication, normalizedRelationIds, existingDraftId] = await Promise.all([
+    contentId
+      ? getExistingContentPublication({
+          config,
+          contentId,
+          supabase,
+        })
+      : null,
+    getRelationIdsBySlugs({
+      contentType,
+      slugs: parsedState.data.tags,
+    }),
+    draftId
+      ? null
+      : resolveEditorDraftId({
+          contentId,
+          contentType,
+        }),
+  ]);
   const existingPublicationState = resolveEditorPublicationState(
     existingContentPublication?.publish_at ?? null,
     existingContentPublication?.visibility,
   );
-  const normalizedRelationIds = await getRelationIdsBySlugs({
-    contentType,
-    slugs: parsedState.data.tags,
-  });
   const draftWebsiteUrl =
     contentType === 'project' ? parsedSettings.data.websiteUrl.trim() || null : null;
   const draftGithubUrl =
@@ -169,12 +178,7 @@ export const saveEditorDraftAction = async ({
     visibility: parsedSettings.data.visibility,
     website_url: draftWebsiteUrl,
   };
-  const resolvedDraftId =
-    draftId ??
-    (await resolveEditorDraftId({
-      contentId,
-      contentType,
-    }));
+  const resolvedDraftId = draftId ?? existingDraftId;
 
   // 초안 없이 연 창인데 그사이 다른 창이 초안을 만들었다. 확인 없이 쓰면 그 초안을 덮는다
   if (!draftId && resolvedDraftId) throw createEditorError('draftConflict');
@@ -265,26 +269,50 @@ export const publishEditorContentAction = async ({
 
   const supabase = createOptionalServiceRoleSupabaseClient();
   if (!supabase) throw createEditorError('serviceRoleUnavailable');
-  // 오래된 창에서 발행하면 다른 곳에서 고친 최신 draft 를 지우고 옛 본문이 나간다
-  if (draftId && expectedUpdatedAt) {
-    const { data: currentDraft } = await supabase
-      .from('drafts')
-      .select('updated_at')
-      .eq('id', draftId)
-      .maybeSingle<{ updated_at: string }>();
-    // 초안이 없어졌으면 다른 창이 먼저 발행했거나 지운 것이다. 그대로 두면 옛 본문으로 덮어 발행한다
-    if (!currentDraft || Date.parse(currentDraft.updated_at) !== Date.parse(expectedUpdatedAt))
-      throw createEditorError('draftConflict');
-  }
   const targetContentId = contentId ?? crypto.randomUUID();
   const config = getEditorContentTableConfig(contentType);
-  const existingContentPublication = contentId
-    ? await getExistingContentPublication({
-        config,
-        contentId: targetContentId,
-        supabase,
-      })
-    : null;
+  // 확인 조회는 서로의 결과가 필요 없어 한 번에 보내고, 쓰기는 전부 통과한 뒤에만 시작한다.
+  // 태그 조회를 쓰기 뒤에 두면 조회가 실패했을 때 본문만 바뀐 채 태그가 지워진다.
+  // 결과는 모두 받아 둔 뒤 차례로 판정한다. 먼저 실패한 조회가 초안 충돌 판정을 가리면 안 된다
+  const [draftRead, publicationRead, duplicateRead, redirectLocaleRead, relationIdsRead] =
+    await Promise.allSettled([
+      draftId && expectedUpdatedAt
+        ? supabase
+            .from('drafts')
+            .select('updated_at')
+            .eq('id', draftId)
+            .maybeSingle<{ updated_at: string }>()
+            .then(({ data }) => data)
+        : undefined,
+      contentId
+        ? getExistingContentPublication({
+            config,
+            contentId: targetContentId,
+            supabase,
+          })
+        : null,
+      checkSlugDuplicate(normalizedSlug, {
+        excludeId: contentId ?? null,
+        type: contentType,
+      }),
+      resolvePublishRedirectLocale(locale),
+      getRelationIdsBySlugs({
+        contentType,
+        slugs: parsedState.data.tags,
+      }).catch(() => {
+        throw createEditorError('publishFailed');
+      }),
+    ]);
+  const currentDraft = unwrapSettled(draftRead);
+  // 오래된 창에서 발행하면 다른 곳에서 고친 최신 draft 를 지우고 옛 본문이 나간다.
+  // 초안이 없어졌으면 다른 창이 먼저 발행했거나 지운 것이다. 그대로 두면 옛 본문으로 덮어 발행한다
+  if (
+    expectedUpdatedAt &&
+    currentDraft !== undefined &&
+    (!currentDraft || Date.parse(currentDraft.updated_at) !== Date.parse(expectedUpdatedAt))
+  )
+    throw createEditorError('draftConflict');
+  const existingContentPublication = unwrapSettled(publicationRead);
   const existingPublicationState = resolveEditorPublicationState(
     existingContentPublication?.publish_at ?? null,
     existingContentPublication?.visibility,
@@ -304,19 +332,16 @@ export const publishEditorContentAction = async ({
     }
   }
 
-  const duplicateResult = await checkSlugDuplicate(normalizedSlug, {
-    excludeId: contentId ?? null,
-    type: contentType,
-  });
+  if (unwrapSettled(duplicateRead).data.duplicate) throw createEditorError('duplicateSlug');
 
-  if (duplicateResult.data.duplicate) throw createEditorError('duplicateSlug');
+  const redirectLocale = unwrapSettled(redirectLocaleRead);
+  const relationIds = unwrapSettled(relationIdsRead);
 
   const nowIso = new Date().toISOString();
   const effectivePublishAt =
     existingPublicationState === 'published'
       ? (existingContentPublication?.publish_at ?? null)
       : (parsedSettings.data.publishAt ?? nowIso);
-  const redirectLocale = await resolvePublishRedirectLocale(locale);
   const redirectPath = getPublishRedirectPath({
     contentId: targetContentId,
     contentType,
@@ -361,18 +386,24 @@ export const publishEditorContentAction = async ({
   }
 
   try {
-    await syncEditorContentTranslations({
-      config,
-      contentId: targetContentId,
-      supabase,
-      translations: parsedState.data.translations,
-    });
-    await syncEditorContentRelations({
-      config,
-      contentId: targetContentId,
-      supabase,
-      relationSlugs: parsedState.data.tags,
-    });
+    // 번역과 태그는 서로 다른 테이블이고 둘 다 위에서 쓴 본문 행만 참조해서 함께 보낸다.
+    // 한쪽이 실패해도 다른 쪽이 끝난 뒤에 실패를 알린다. 먼저 알리면 재시도와 남은 쓰기가 겹쳐 옛 태그가 남는다
+    const syncResults = await Promise.allSettled([
+      syncEditorContentTranslations({
+        config,
+        contentId: targetContentId,
+        supabase,
+        translations: parsedState.data.translations,
+      }),
+      syncEditorContentRelations({
+        config,
+        contentId: targetContentId,
+        relationIds,
+        supabase,
+      }),
+    ]);
+    if (syncResults.some(({ status }) => status === 'rejected'))
+      throw createEditorError('publishFailed');
     await deleteEditorDrafts({
       contentId: targetContentId,
       contentType,
@@ -438,6 +469,18 @@ const getPublishRedirectPath = ({
     locale,
     pathname: contentType === 'article' ? `/articles/${slug}` : `/project/${slug}`,
   });
+};
+
+/**
+ * `Promise.allSettled` 결과에서 값을 꺼내고, 실패였으면 원래 오류를 그대로 던집니다.
+ *
+ * @param result 조회 하나의 settle 결과입니다.
+ * @returns 조회가 이행한 값입니다.
+ */
+const unwrapSettled = <T>(result: PromiseSettledResult<T>): T => {
+  if (result.status === 'rejected') throw result.reason;
+
+  return result.value;
 };
 
 const resolvePublishRedirectLocale = async (inputLocale?: string | null): Promise<AppLocale> => {
@@ -657,17 +700,19 @@ const syncEditorContentTranslations = async ({
 
 /**
  * 콘텐츠 relation table 연결을 현재 editor 상태 기준으로 동기화합니다.
+ *
+ * @param relationIds 발행 전 확인 단계에서 slug를 미리 바꿔 둔 tag/tech stack id 목록입니다.
  */
 const syncEditorContentRelations = async ({
   config,
   contentId,
+  relationIds,
   supabase,
-  relationSlugs,
 }: {
   config: EditorContentTableConfig;
   contentId: string;
+  relationIds: string[];
   supabase: NonNullable<ReturnType<typeof createOptionalServiceRoleSupabaseClient>>;
-  relationSlugs: string[];
 }) => {
   const { error: deleteError } = await supabase
     .from(config.relationTable)
@@ -676,10 +721,6 @@ const syncEditorContentRelations = async ({
 
   if (deleteError) throw new Error(`[editor] relation 초기화 실패: ${deleteError.message}`);
 
-  const relationIds = await getRelationIdsBySlugs({
-    contentType: config.table === 'articles' ? 'article' : 'project',
-    slugs: relationSlugs,
-  });
   if (relationIds.length === 0) return;
 
   const relationRows = relationIds.map(relationId => ({
