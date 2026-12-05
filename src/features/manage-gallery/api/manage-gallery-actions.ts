@@ -2,6 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import {
@@ -34,6 +35,7 @@ import {
 } from '@/entities/hero-photo/api/manage-photo-files';
 import { buildUnlockedPhotoPath } from '@/entities/hero-photo/lib/build-unlocked-photo-path';
 import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
+import { locales } from '@/i18n/routing';
 import {
   type ActionResult,
   createActionFailure,
@@ -41,6 +43,7 @@ import {
 } from '@/shared/lib/action/action-result';
 import { validateActionInput } from '@/shared/lib/action/validate-action-input';
 import { AdminAuthorizationError, requireAdmin } from '@/shared/lib/auth/require-admin';
+import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 
 const idSchema = z.object({ id: z.uuid() });
 const photoHallSchema = z.object({ enabled: z.boolean(), isPublic: z.boolean() });
@@ -126,6 +129,8 @@ const runGalleryAction = <T>(
 ): GalleryActionResult =>
   runAdminAction(schema, input, async data => {
     const { tickets, ...state } = await action(data);
+    // 홈은 정적 페이지라 갤러리 상태로 고른 hero 사진이 빌드 때 값으로 남는다. 다시 만들게 해야 바뀐 사진이 보인다
+    locales.forEach(locale => revalidatePath(buildLocalizedPathname({ locale })));
 
     return { ...state, tickets: tickets.map(ticket => ({ ...ticket, passSecret: '' })) };
   });

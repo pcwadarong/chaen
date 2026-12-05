@@ -1,5 +1,7 @@
 /* @vitest-environment node */
 
+import { revalidatePath } from 'next/cache';
+
 import {
   createArtworkUploadTargets,
   downloadGalleryArtworkFile,
@@ -40,6 +42,7 @@ import {
 } from '@/features/manage-gallery/api/manage-gallery-actions';
 import { AdminAuthorizationError, requireAdmin } from '@/shared/lib/auth/require-admin';
 
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/entities/gallery/api/gallery-store', () => ({
   createArtworkUploadTargets: vi.fn(),
   downloadGalleryArtworkFile: vi.fn(),
@@ -263,6 +266,27 @@ describe('manage-gallery-actions', () => {
     await setHallEnabled({ enabled: false, hallId: 'photo' });
 
     expect(state.halls.photo).toEqual({ enabled: false, isPublic: true });
+  });
+
+  it('갤러리 상태 저장에 성공하면, 그 상태로 사진을 고르는 4개 언어 홈을 모두 다시 만들게 해야 한다', async () => {
+    vi.mocked(revalidatePath).mockClear();
+
+    await savePhotos([]);
+
+    expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path)).toEqual([
+      '/ko',
+      '/en',
+      '/ja',
+      '/fr',
+    ]);
+  });
+
+  it('갤러리 상태 저장에 실패하면, 홈을 다시 만들게 하지 않아야 한다', async () => {
+    vi.mocked(revalidatePath).mockClear();
+    vi.mocked(updateGalleryState).mockRejectedValueOnce(new Error('storage'));
+
+    expect((await savePhotos([])).ok).toBe(false);
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it('요청에 없는 사진이 이미 저장되어 있으면, 지우지 않고 뒤에 남겨야 한다', async () => {
