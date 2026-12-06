@@ -369,51 +369,31 @@ export const publishEditorContentAction = async ({
           website_url: normalizedWebsiteUrl,
         };
 
-  if (contentId) {
-    const { error } = await supabase
-      .from(config.table)
-      .update(contentPayload)
-      .eq('id', targetContentId);
-
-    if (error) throw createEditorError('publishFailed');
-  } else {
-    const { error } = await supabase.from(config.table).insert({
-      ...contentPayload,
-      created_at: nowIso,
-      id: targetContentId,
-    });
-
-    if (error) throw createEditorError('publishFailed');
-  }
-
-  try {
-    // 번역과 태그는 서로 다른 테이블이고 둘 다 위에서 쓴 본문 행만 참조해서 함께 보낸다.
-    // 한쪽이 실패해도 다른 쪽이 끝난 뒤에 실패를 알린다. 먼저 알리면 재시도와 남은 쓰기가 겹쳐 옛 태그가 남는다
-    const syncResults = await Promise.allSettled([
-      syncEditorContentTranslations({
-        config,
-        contentId: targetContentId,
-        supabase,
-        translations: parsedState.data.translations,
-      }),
-      syncEditorContentRelations({
-        config,
-        contentId: targetContentId,
-        relationIds,
-        supabase,
-      }),
-    ]);
-    if (syncResults.some(({ status }) => status === 'rejected'))
-      throw createEditorError('publishFailed');
-    await deleteEditorDrafts({
+  // 본문, 번역, 태그, 초안 삭제를 DB 함수 하나로 보내 한 트랜잭션으로 쓴다. 나눠 쓰면 번역 delete 뒤
+  // insert 가 실패했을 때 번역이 하나도 없는 글이 남고, 공개 목록이 그 글에서 오류로 멈춘다.
+  // 함수는 초안 행을 잠그고 다시 비교해, 위 확인 조회 뒤에 다른 창이 저장한 경우도 막는다
+  const { error: publishError } = await supabase.rpc('publish_editor_content', {
+    p_content: contentId
+      ? { ...contentPayload, id: targetContentId }
+      : { ...contentPayload, created_at: nowIso, id: targetContentId },
+    p_content_type: contentType,
+    p_draft_id: draftId ?? null,
+    p_expected_updated_at: draftId && expectedUpdatedAt ? expectedUpdatedAt : null,
+    p_is_new: !contentId,
+    p_relations: relationIds.map(relationId => ({
+      [config.relationForeignKey]: targetContentId,
+      [config.relationIdColumn]: relationId,
+    })),
+    p_translations: buildEditorTranslationRows({
       contentId: targetContentId,
-      contentType,
-      draftId,
-      expectedUpdatedAt,
-    });
-  } catch {
-    throw createEditorError('publishFailed');
-  }
+      foreignKey: config.translationForeignKey,
+      translations: parsedState.data.translations,
+    }),
+  });
+
+  if (publishError?.message === PUBLISH_DRAFT_CONFLICT_MESSAGE)
+    throw createEditorError('draftConflict');
+  if (publishError) throw createEditorError('publishFailed');
 
   revalidateEditorContent({
     contentId: targetContentId,
@@ -471,6 +451,9 @@ const getPublishRedirectPath = ({
     pathname: contentType === 'article' ? `/articles/${slug}` : `/project/${slug}`,
   });
 };
+
+/** `publish_editor_content`가 초안이 바뀌었거나 사라졌을 때 던지는 오류 메시지입니다. */
+const PUBLISH_DRAFT_CONFLICT_MESSAGE = 'draft_conflict';
 
 /**
  * `Promise.allSettled` 결과에서 값을 꺼내고, 실패였으면 원래 오류를 그대로 던집니다.
@@ -662,101 +645,6 @@ const normalizeProjectExternalUrl = (
   }
 
   return normalized;
-};
-
-/**
- * 콘텐츠 본문 translation 테이블을 현재 editor 상태 기준으로 동기화합니다.
- */
-const syncEditorContentTranslations = async ({
-  config,
-  contentId,
-  supabase,
-  translations,
-}: {
-  config: EditorContentTableConfig;
-  contentId: string;
-  supabase: NonNullable<ReturnType<typeof createOptionalServiceRoleSupabaseClient>>;
-  translations: EditorState['translations'];
-}) => {
-  const { error: deleteError } = await supabase
-    .from(config.translationTable)
-    .delete()
-    .eq(config.translationForeignKey, contentId);
-
-  if (deleteError) throw new Error(`[editor] 번역 초기화 실패: ${deleteError.message}`);
-
-  const translationRows = buildEditorTranslationRows({
-    contentId,
-    foreignKey: config.translationForeignKey,
-    translations,
-  });
-  if (translationRows.length === 0) return;
-
-  const { error: insertError } = await supabase
-    .from(config.translationTable)
-    .insert(translationRows);
-
-  if (insertError) throw new Error(`[editor] 번역 저장 실패: ${insertError.message}`);
-};
-
-/**
- * 콘텐츠 relation table 연결을 현재 editor 상태 기준으로 동기화합니다.
- *
- * @param relationIds 발행 전 확인 단계에서 slug를 미리 바꿔 둔 tag/tech stack id 목록입니다.
- */
-const syncEditorContentRelations = async ({
-  config,
-  contentId,
-  relationIds,
-  supabase,
-}: {
-  config: EditorContentTableConfig;
-  contentId: string;
-  relationIds: string[];
-  supabase: NonNullable<ReturnType<typeof createOptionalServiceRoleSupabaseClient>>;
-}) => {
-  const { error: deleteError } = await supabase
-    .from(config.relationTable)
-    .delete()
-    .eq(config.relationForeignKey, contentId);
-
-  if (deleteError) throw new Error(`[editor] relation 초기화 실패: ${deleteError.message}`);
-
-  if (relationIds.length === 0) return;
-
-  const relationRows = relationIds.map(relationId => ({
-    [config.relationForeignKey]: contentId,
-    [config.relationIdColumn]: relationId,
-  }));
-  const { error: insertError } = await supabase.from(config.relationTable).insert(relationRows);
-  if (insertError) throw new Error(`[editor] relation 저장 실패: ${insertError.message}`);
-};
-
-/**
- * 발행 완료 후 연결된 draft를 제거합니다.
- */
-const deleteEditorDrafts = async ({
-  contentId,
-  contentType,
-  draftId,
-  expectedUpdatedAt,
-}: {
-  contentId: string;
-  contentType: 'article' | 'project';
-  draftId?: string | null;
-  /** 발행 검사 뒤 다른 창이 저장했으면 그 초안은 남겨 다시 발행할 수 있게 한다 */
-  expectedUpdatedAt?: string | null;
-}) => {
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) throw createEditorError('serviceRoleUnavailable');
-  let query = supabase.from('drafts').delete().eq('content_type', contentType);
-
-  if (draftId) query = query.eq('id', draftId);
-  else query = query.eq('content_id', contentId);
-  if (draftId && expectedUpdatedAt) query = query.eq('updated_at', expectedUpdatedAt);
-
-  const { error } = await query;
-  if (error) throw new Error(`[editor] draft 정리 실패: ${error.message}`);
 };
 
 /**
