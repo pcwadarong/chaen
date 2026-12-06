@@ -35,4 +35,16 @@ describe('og-image helpers', () => {
     expect(buildContentOgImageUrl('   ')).toBe('https://chaen.dev/thumbnail.png');
     expect(buildContentOgImageUrl('not a url')).toBe('https://chaen.dev/thumbnail.png');
   });
+
+  it('사이트 주소를 붙일 수 없는 // 경로는 기본 이미지를 쓴다', () => {
+    expect(buildContentOgImageUrl('//')).toBe('https://chaen.dev/thumbnail.png');
+    expect(buildContentOgImageUrl('//[invalid/x.png')).toBe('https://chaen.dev/thumbnail.png');
+  });
+
+  it('http(s)가 아닌 주소는 기본 이미지를 쓴다', () => {
+    expect(buildContentOgImageUrl('javascript:alert(1)')).toBe('https://chaen.dev/thumbnail.png');
+    expect(buildContentOgImageUrl('data:image/png;base64,AA')).toBe(
+      'https://chaen.dev/thumbnail.png',
+    );
+  });
 });
