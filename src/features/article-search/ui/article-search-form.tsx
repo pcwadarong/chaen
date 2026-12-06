@@ -110,11 +110,9 @@ const createSearchHref = (pathname: string, searchParamsSnapshot: string, query:
 };
 
 /**
- * 아티클 목록 페이지의 클라이언트 검색 폼입니다.
- *
- * URL을 단일 진실 공급원으로 두고 입력값은 URL 상태를 따라가는 controlled input으로 유지합니다.
+ * 검색 폼 본체입니다. 주소의 검색 조건은 문자열로 받아, 조건을 읽기 전에도 같은 폼을 그릴 수 있습니다.
  */
-export const ArticleSearchForm = ({
+const ArticleSearchFormContent = ({
   autoFocus = false,
   clearText,
   fullWidth = false,
@@ -124,18 +122,17 @@ export const ArticleSearchForm = ({
   placeholder,
   searchQuery,
   searchMode = 'debounced',
+  searchParamsSnapshot,
   submitText,
-}: ArticleSearchFormProps) => {
+}: ArticleSearchFormProps & { searchParamsSnapshot: string }) => {
   const pathname = usePathname();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [isPending, startTransition] = React.useTransition();
   const [isAwaitingSubmitCompletion, setIsAwaitingSubmitCompletion] = React.useState(false);
   const [inputValue, setInputValue] = React.useState(searchQuery);
   const debounceTimerRef = React.useRef<number | null>(null);
   const skipDebounceRef = React.useRef(false);
-  const searchParamsSnapshot = searchParams?.toString() ?? '';
-  const currentQuery = searchParams?.get('q')?.trim() ?? searchQuery;
+  const currentQuery = new URLSearchParams(searchParamsSnapshot).get('q')?.trim() ?? searchQuery;
   const hasInputValue = inputValue.length > 0;
 
   /**
@@ -330,3 +327,30 @@ const submitButtonClass = css({
 const pendingInputClass = css({
   opacity: 0.7,
 });
+
+/**
+ * 주소의 검색 조건을 읽어 검색 폼 본체에 넘깁니다.
+ */
+const ArticleSearchFormWithSearchParams = (props: ArticleSearchFormProps) => {
+  const searchParams = useSearchParams();
+
+  return (
+    <ArticleSearchFormContent {...props} searchParamsSnapshot={searchParams?.toString() ?? ''} />
+  );
+};
+
+/**
+ * 아티클 목록 페이지의 클라이언트 검색 폼입니다.
+ *
+ * URL을 단일 진실 공급원으로 두고 입력값은 URL 상태를 따라가는 controlled input으로 유지합니다.
+ * 미리 만든 페이지에서 `useSearchParams`는 가장 가까운 Suspense 까지 클라이언트 렌더링으로 넘기므로,
+ * 경계를 폼 안에 두어 페이지 본문이 HTML 에서 빠지지 않게 합니다. 경계 대기 중엔 조건 없는 같은 폼을 그립니다.
+ *
+ * @param props 검색 폼 문구와 동작 옵션입니다.
+ * @returns 검색 폼입니다.
+ */
+export const ArticleSearchForm = (props: ArticleSearchFormProps) => (
+  <React.Suspense fallback={<ArticleSearchFormContent {...props} searchParamsSnapshot="" />}>
+    <ArticleSearchFormWithSearchParams {...props} />
+  </React.Suspense>
+);
