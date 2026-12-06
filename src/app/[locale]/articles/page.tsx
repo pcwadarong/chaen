@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import React from 'react';
 
+import type { ArticlesListQueryKey } from '@/entities/article/model/list-route';
 import { type AppLocale, locales } from '@/i18n/routing';
 import { buildLocaleAlternates } from '@/shared/lib/seo/metadata';
 import { buildAbsoluteSiteUrl } from '@/shared/lib/seo/site-url';
@@ -18,13 +19,8 @@ import {
   normalizeTagParams,
 } from '@/views/articles';
 
-type ArticlesRouteSearchParams = {
-  cursor?: string | string[];
-  cursorHistory?: string | string[];
-  page?: string | string[];
-  q?: string | string[];
-  tag?: string | string[];
-};
+// 읽는 검색 조건을 늘리면 ARTICLES_LIST_QUERY_KEYS 에도 넣어야 한다. 빠지면 그 조건이 붙은 주소도 미리 만든 첫 페이지가 받는다
+type ArticlesRouteSearchParams = Partial<Record<ArticlesListQueryKey, string | string[]>>;
 
 type ArticlesRouteProps = {
   params: Promise<{

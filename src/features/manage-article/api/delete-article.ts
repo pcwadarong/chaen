@@ -4,6 +4,7 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 
+import { revalidateArticleListPath } from '@/entities/article/api/shared/revalidate-article-list-path';
 import { ARTICLES_CACHE_TAG, createArticleCacheTag } from '@/entities/article/model/cache-tags';
 import { ADMIN_LOCALE } from '@/features/admin-session/model/admin-path';
 import { locales } from '@/i18n/routing';
@@ -24,12 +25,7 @@ const ARTICLE_DELETE_FAILED = 'article.deleteFailed';
  */
 const revalidateArticlePublicPaths = (articleSlug: string) => {
   locales.forEach(locale => {
-    revalidatePath(
-      buildLocalizedPathname({
-        locale,
-        pathname: '/articles',
-      }),
-    );
+    revalidateArticleListPath(locale);
     revalidatePath(
       buildLocalizedPathname({
         locale,
