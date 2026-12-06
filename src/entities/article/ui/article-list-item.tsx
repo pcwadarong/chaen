@@ -60,7 +60,7 @@ export const ArticleListItem = ({ article }: ArticleListItemProps) => {
               alt=""
               className={imageClass}
               fill
-              sizes="8.75rem"
+              sizes="11.75rem"
               src={previewThumbnailSrc}
               unoptimized
             />
@@ -146,10 +146,9 @@ const mediaClass = css({
   _mobileLargeUp: {
     display: 'block',
     position: 'relative',
-    flex: '[0 0 8.75rem]',
-    width: '[8.75rem]',
-    minWidth: '[8.75rem]',
-    aspectRatio: 'square',
+    flex: '[0 0 auto]',
+    height: '[8.75rem]',
+    aspectRatio: 'landscape',
     justifySelf: 'end',
     overflow: 'hidden',
     borderRadius: 'sm',

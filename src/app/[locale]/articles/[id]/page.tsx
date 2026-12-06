@@ -8,7 +8,7 @@ import type { AppLocale } from '@/i18n/routing';
 import { resolvePublicContentPathSegment } from '@/shared/lib/content/public-content';
 import { buildPathnameByLocale, resolveCanonicalLocale } from '@/shared/lib/seo/canonical';
 import { buildLocaleAlternates, buildLocalizedPathname } from '@/shared/lib/seo/metadata';
-import { buildOgImageUrl } from '@/shared/lib/seo/og-image';
+import { buildContentOgImageUrl } from '@/shared/lib/seo/og-image';
 import { buildAbsoluteSiteUrl } from '@/shared/lib/seo/site-url';
 import {
   ArticleDetailPage,
@@ -55,10 +55,7 @@ export const generateMetadata = async ({ params }: ArticleDetailRouteProps): Pro
     locale: canonicalLocale,
     pathname: `/articles/${articlePathSegment}`,
   });
-  const ogImageUrl = buildOgImageUrl({
-    id: articlePathSegment,
-    type: 'article',
-  });
+  const ogImageUrl = buildContentOgImageUrl(item.thumbnail_url);
 
   return {
     title: item.title,
