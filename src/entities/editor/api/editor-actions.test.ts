@@ -1467,6 +1467,11 @@ describe('editor-actions', () => {
   });
 });
 
+/**
+ * 테스트가 직접 응답 시점을 정하는 promise를 만듭니다.
+ *
+ * @returns 대기 중인 promise와 그 promise를 이행시키는 함수입니다.
+ */
 const createDeferred = <T>() => {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>(resolvePromise => {
