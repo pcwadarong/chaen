@@ -544,48 +544,14 @@ describe('editor-actions', () => {
       }),
       select: vi.fn().mockReturnThis(),
     };
-    const articlesUpdateQuery = {
-      eq: vi.fn().mockResolvedValue({ error: null }),
-      update: vi.fn().mockReturnThis(),
-    };
-    const translationsDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockResolvedValue({ error: null }),
-    };
-    const translationsInsertQuery = {
-      insert: vi.fn().mockResolvedValue({ error: null }),
-    };
-    const articleTagsDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockResolvedValue({ error: null }),
-    };
-    const draftsDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi
-        .fn()
-        .mockImplementation((column: string) =>
-          column === 'id' ? Promise.resolve({ error: null }) : draftsDeleteQuery,
-        ),
-    };
-    const articleTranslationsFromCalls: string[] = [];
+    const publishRpc = vi.fn().mockResolvedValue({ error: null });
 
     vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
       from: vi.fn((table: string) => {
-        if (table === 'articles') {
-          return articleReadQuery.select.mock.calls.length === 0
-            ? articleReadQuery
-            : articlesUpdateQuery;
-        }
-        if (table === 'article_translations') {
-          articleTranslationsFromCalls.push(table);
-          return articleTranslationsFromCalls.length === 1
-            ? translationsDeleteQuery
-            : translationsInsertQuery;
-        }
-        if (table === 'article_tags') return articleTagsDeleteQuery;
-        if (table === 'drafts') return draftsDeleteQuery;
+        if (table === 'articles') return articleReadQuery;
         throw new Error(`unexpected table: ${table}`);
       }),
+      rpc: publishRpc,
     } as never);
 
     const result = await publishEditorContentAction({
@@ -615,12 +581,15 @@ describe('editor-actions', () => {
       },
     });
 
-    expect(articlesUpdateQuery.update).toHaveBeenCalledWith(
+    expect(publishRpc).toHaveBeenCalledWith(
+      'publish_editor_content',
       expect.objectContaining({
-        publish_at: '2026-03-10T09:00:00.000Z',
+        p_content: expect.objectContaining({
+          publish_at: '2026-03-10T09:00:00.000Z',
+        }),
       }),
     );
-    expect(articlesUpdateQuery.update.mock.calls[0]?.[0]).not.toHaveProperty('updated_at');
+    expect(publishRpc.mock.calls[0]?.[1].p_content).not.toHaveProperty('updated_at');
     expect(result).toEqual({ redirectPath: '/ko/articles/published-article' });
     expect(revalidatePath).toHaveBeenCalledWith('/ko/articles');
     expect(revalidatePath).toHaveBeenCalledWith('/en/articles');
@@ -654,48 +623,14 @@ describe('editor-actions', () => {
       }),
       select: vi.fn().mockReturnThis(),
     };
-    const articlesUpdateQuery = {
-      eq: vi.fn().mockResolvedValue({ error: null }),
-      update: vi.fn().mockReturnThis(),
-    };
-    const translationsDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockResolvedValue({ error: null }),
-    };
-    const translationsInsertQuery = {
-      insert: vi.fn().mockResolvedValue({ error: null }),
-    };
-    const articleTagsDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockResolvedValue({ error: null }),
-    };
-    const draftsDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi
-        .fn()
-        .mockImplementation((column: string) =>
-          column === 'id' ? Promise.resolve({ error: null }) : draftsDeleteQuery,
-        ),
-    };
-    const articleTranslationsFromCalls: string[] = [];
+    const publishRpc = vi.fn().mockResolvedValue({ error: null });
 
     vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
       from: vi.fn((table: string) => {
-        if (table === 'articles') {
-          return articleReadQuery.select.mock.calls.length === 0
-            ? articleReadQuery
-            : articlesUpdateQuery;
-        }
-        if (table === 'article_translations') {
-          articleTranslationsFromCalls.push(table);
-          return articleTranslationsFromCalls.length === 1
-            ? translationsDeleteQuery
-            : translationsInsertQuery;
-        }
-        if (table === 'article_tags') return articleTagsDeleteQuery;
-        if (table === 'drafts') return draftsDeleteQuery;
+        if (table === 'articles') return articleReadQuery;
         throw new Error(`unexpected table: ${table}`);
       }),
+      rpc: publishRpc,
     } as never);
 
     const result = await publishEditorContentAction({
@@ -754,48 +689,14 @@ describe('editor-actions', () => {
       }),
       select: vi.fn().mockReturnThis(),
     };
-    const articlesUpdateQuery = {
-      eq: vi.fn().mockResolvedValue({ error: null }),
-      update: vi.fn().mockReturnThis(),
-    };
-    const translationsDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockResolvedValue({ error: null }),
-    };
-    const translationsInsertQuery = {
-      insert: vi.fn().mockResolvedValue({ error: null }),
-    };
-    const articleTagsDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockResolvedValue({ error: null }),
-    };
-    const draftsDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi
-        .fn()
-        .mockImplementation((column: string) =>
-          column === 'id' ? Promise.resolve({ error: null }) : draftsDeleteQuery,
-        ),
-    };
-    const articleTranslationsFromCalls: string[] = [];
+    const publishRpc = vi.fn().mockResolvedValue({ error: null });
 
     vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
       from: vi.fn((table: string) => {
-        if (table === 'articles') {
-          return articleReadQuery.select.mock.calls.length === 0
-            ? articleReadQuery
-            : articlesUpdateQuery;
-        }
-        if (table === 'article_translations') {
-          articleTranslationsFromCalls.push(table);
-          return articleTranslationsFromCalls.length === 1
-            ? translationsDeleteQuery
-            : translationsInsertQuery;
-        }
-        if (table === 'article_tags') return articleTagsDeleteQuery;
-        if (table === 'drafts') return draftsDeleteQuery;
+        if (table === 'articles') return articleReadQuery;
         throw new Error(`unexpected table: ${table}`);
       }),
+      rpc: publishRpc,
     } as never);
 
     const result = await publishEditorContentAction({
@@ -825,9 +726,12 @@ describe('editor-actions', () => {
       },
     });
 
-    expect(articlesUpdateQuery.update).toHaveBeenCalledWith(
+    expect(publishRpc).toHaveBeenCalledWith(
+      'publish_editor_content',
       expect.objectContaining({
-        publish_at: '2026-03-22T01:00:00.000Z',
+        p_content: expect.objectContaining({
+          publish_at: '2026-03-22T01:00:00.000Z',
+        }),
       }),
     );
     expect(result).toEqual({ redirectPath: '/ko/articles' });
@@ -865,48 +769,14 @@ describe('editor-actions', () => {
       }),
       select: vi.fn().mockReturnThis(),
     };
-    const articlesUpdateQuery = {
-      eq: vi.fn().mockResolvedValue({ error: null }),
-      update: vi.fn().mockReturnThis(),
-    };
-    const translationsDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockResolvedValue({ error: null }),
-    };
-    const translationsInsertQuery = {
-      insert: vi.fn().mockResolvedValue({ error: null }),
-    };
-    const articleTagsDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockResolvedValue({ error: null }),
-    };
-    const draftsDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi
-        .fn()
-        .mockImplementation((column: string) =>
-          column === 'id' ? Promise.resolve({ error: null }) : draftsDeleteQuery,
-        ),
-    };
-    const articleTranslationsFromCalls: string[] = [];
+    const publishRpc = vi.fn().mockResolvedValue({ error: null });
 
     vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
       from: vi.fn((table: string) => {
-        if (table === 'articles') {
-          return articleReadQuery.select.mock.calls.length === 0
-            ? articleReadQuery
-            : articlesUpdateQuery;
-        }
-        if (table === 'article_translations') {
-          articleTranslationsFromCalls.push(table);
-          return articleTranslationsFromCalls.length === 1
-            ? translationsDeleteQuery
-            : translationsInsertQuery;
-        }
-        if (table === 'article_tags') return articleTagsDeleteQuery;
-        if (table === 'drafts') return draftsDeleteQuery;
+        if (table === 'articles') return articleReadQuery;
         throw new Error(`unexpected table: ${table}`);
       }),
+      rpc: publishRpc,
     } as never);
 
     const result = await publishEditorContentAction({
@@ -1023,48 +893,14 @@ describe('editor-actions', () => {
       }),
       select: vi.fn().mockReturnThis(),
     };
-    const projectsUpdateQuery = {
-      eq: vi.fn().mockResolvedValue({ error: null }),
-      update: vi.fn().mockReturnThis(),
-    };
-    const translationsDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockResolvedValue({ error: null }),
-    };
-    const translationsInsertQuery = {
-      insert: vi.fn().mockResolvedValue({ error: null }),
-    };
-    const projectTechStacksDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockResolvedValue({ error: null }),
-    };
-    const draftsDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi
-        .fn()
-        .mockImplementation((column: string) =>
-          column === 'id' ? Promise.resolve({ error: null }) : draftsDeleteQuery,
-        ),
-    };
-    const projectTranslationsFromCalls: string[] = [];
+    const publishRpc = vi.fn().mockResolvedValue({ error: null });
 
     vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
       from: vi.fn((table: string) => {
-        if (table === 'projects') {
-          return projectReadQuery.select.mock.calls.length === 0
-            ? projectReadQuery
-            : projectsUpdateQuery;
-        }
-        if (table === 'project_translations') {
-          projectTranslationsFromCalls.push(table);
-          return projectTranslationsFromCalls.length === 1
-            ? translationsDeleteQuery
-            : translationsInsertQuery;
-        }
-        if (table === 'project_tech_stacks') return projectTechStacksDeleteQuery;
-        if (table === 'drafts') return draftsDeleteQuery;
+        if (table === 'projects') return projectReadQuery;
         throw new Error(`unexpected table: ${table}`);
       }),
+      rpc: publishRpc,
     } as never);
 
     const result = await publishEditorContentAction({
@@ -1094,12 +930,15 @@ describe('editor-actions', () => {
       },
     });
 
-    expect(projectsUpdateQuery.update).toHaveBeenCalledWith(
+    expect(publishRpc).toHaveBeenCalledWith(
+      'publish_editor_content',
       expect.objectContaining({
-        publish_at: '2026-03-22T01:00:00.000Z',
+        p_content: expect.objectContaining({
+          publish_at: '2026-03-22T01:00:00.000Z',
+        }),
       }),
     );
-    expect(projectsUpdateQuery.update.mock.calls[0]?.[0]).not.toHaveProperty('allow_comments');
+    expect(publishRpc.mock.calls[0]?.[1].p_content).not.toHaveProperty('allow_comments');
     expect(result).toEqual({ redirectPath: '/ko/project' });
     expect(revalidatePath).toHaveBeenCalledWith('/ko/project');
     expect(revalidatePath).toHaveBeenCalledWith('/fr/project');
@@ -1188,52 +1027,25 @@ describe('editor-actions', () => {
       maybeSingle: vi.fn(() => draftRead.promise),
       select: vi.fn().mockReturnThis(),
     };
-    const draftsDeleteQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi
-        .fn()
-        .mockImplementation((column: string) =>
-          column === 'updated_at' ? Promise.resolve({ error: null }) : draftsDeleteQuery,
-        ),
-    };
     const articleReadQuery = {
       eq: vi.fn().mockReturnThis(),
       maybeSingle: vi.fn(() => articleRead.promise),
       select: vi.fn().mockReturnThis(),
     };
-    const articlesUpdateQuery = {
-      eq: vi.fn().mockResolvedValue({ error: null }),
-      update: vi.fn().mockReturnThis(),
-    };
     const tagsQuery = {
       in: vi.fn(() => tagsRead.promise),
       select: vi.fn().mockReturnThis(),
     };
-    const deleteThenInsert = () => ({
-      delete: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockResolvedValue({ error: null }),
-      insert: vi.fn().mockResolvedValue({ error: null }),
-    });
-    const translationsQuery = deleteThenInsert();
-    const articleTagsQuery = deleteThenInsert();
+    const publishRpc = vi.fn().mockResolvedValue({ error: null });
 
     vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
       from: vi.fn((table: string) => {
-        if (table === 'drafts') {
-          return draftsReadQuery.select.mock.calls.length === 0
-            ? draftsReadQuery
-            : draftsDeleteQuery;
-        }
-        if (table === 'articles') {
-          return articleReadQuery.select.mock.calls.length === 0
-            ? articleReadQuery
-            : articlesUpdateQuery;
-        }
+        if (table === 'drafts') return draftsReadQuery;
+        if (table === 'articles') return articleReadQuery;
         if (table === 'tags') return tagsQuery;
-        if (table === 'article_translations') return translationsQuery;
-        if (table === 'article_tags') return articleTagsQuery;
         throw new Error(`unexpected table: ${table}`);
       }),
+      rpc: publishRpc,
     } as never);
 
     const publishPromise = publishEditorContentAction({
@@ -1270,7 +1082,7 @@ describe('editor-actions', () => {
       expect(checkSlugDuplicate).toHaveBeenCalled();
       expect(tagsQuery.in).toHaveBeenCalled();
     });
-    expect(articlesUpdateQuery.update).not.toHaveBeenCalled();
+    expect(publishRpc).not.toHaveBeenCalled();
 
     draftRead.resolve({ data: { updated_at: '2026-03-14T09:00:00.000Z' }, error: null });
     articleRead.resolve({
@@ -1283,7 +1095,8 @@ describe('editor-actions', () => {
     await expect(publishPromise).resolves.toEqual({
       redirectPath: '/ko/articles/parallel-article',
     });
-    expect(articleTagsQuery.insert).toHaveBeenCalledWith([
+    expect(publishRpc).toHaveBeenCalledTimes(1);
+    expect(publishRpc.mock.calls[0]?.[1].p_relations).toEqual([
       { article_id: 'article-1', tag_id: 'tag-id-1' },
     ]);
   });
@@ -1516,74 +1329,17 @@ describe('editor-actions', () => {
     expect(articlesQuery.update).not.toHaveBeenCalled();
   });
 
-  it('번역 동기화가 실패하면, 태그 동기화가 끝난 뒤에야 발행 실패를 알리고 초안은 지우지 않아야 한다', async () => {
-    vi.mocked(requireAdmin).mockResolvedValue({
-      isAdmin: true,
-      isAuthenticated: true,
-      userEmail: 'admin@example.com',
-      userId: 'admin-id',
-    });
-    vi.mocked(checkSlugDuplicate).mockResolvedValue({
-      data: { duplicate: false, source: null },
-      schemaMissing: false,
-    });
-
-    const tagInsert = createDeferred<{ error: null }>();
-    const articleReadQuery = {
-      eq: vi.fn().mockReturnThis(),
-      maybeSingle: vi.fn().mockResolvedValue({
-        data: { publish_at: '2026-03-10T09:00:00.000Z', visibility: 'public' },
-        error: null,
-      }),
-      select: vi.fn().mockReturnThis(),
-    };
-    const articlesUpdateQuery = {
-      eq: vi.fn().mockResolvedValue({ error: null }),
-      update: vi.fn().mockReturnThis(),
-    };
-    const tagsQuery = {
-      in: vi.fn().mockResolvedValue({ data: [{ id: 'tag-id-1', slug: 'react' }], error: null }),
-      select: vi.fn().mockReturnThis(),
-    };
-    const translationsQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockResolvedValue({ error: null }),
-      insert: vi.fn().mockResolvedValue({ error: { message: 'insert failed' } }),
-    };
-    const articleTagsQuery = {
-      delete: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockResolvedValue({ error: null }),
-      insert: vi.fn(() => tagInsert.promise),
-    };
-    const draftsQuery = { delete: vi.fn() };
-
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
-      from: vi.fn((table: string) => {
-        if (table === 'articles') {
-          return articleReadQuery.select.mock.calls.length === 0
-            ? articleReadQuery
-            : articlesUpdateQuery;
-        }
-        if (table === 'tags') return tagsQuery;
-        if (table === 'article_translations') return translationsQuery;
-        if (table === 'article_tags') return articleTagsQuery;
-        if (table === 'drafts') return draftsQuery;
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    } as never);
-
-    let settled = false;
-    const publishPromise = publishEditorContentAction({
-      contentId: 'article-1',
-      contentType: 'article',
+  describe('발행 쓰기(publish_editor_content)', () => {
+    const publishInput = {
+      contentType: 'article' as const,
       editorState: {
         dirty: true,
         slug: '',
-        tags: ['react'],
+        tags: [],
         translations: {
           en: { content: '', description: '', title: '' },
           fr: { content: '', description: '', title: '' },
-          ja: { content: '', description: '', title: '' },
+          ja: { content: 'ja 본문', description: '', title: 'ja 제목' },
           ko: { content: '본문', description: '설명', title: '제목' },
         },
       },
@@ -1592,23 +1348,122 @@ describe('editor-actions', () => {
         allowComments: true,
         githubUrl: '',
         publishAt: null,
-        slug: 'sync-failed',
+        slug: 'rpc-article',
         thumbnailUrl: '',
-        visibility: 'public',
+        visibility: 'public' as const,
         websiteUrl: '',
       },
-    }).finally(() => {
-      settled = true;
+    };
+
+    /**
+     * 발행 전 확인 조회는 모두 통과시키고, 쓰기는 주어진 rpc 대역으로 받는 Supabase 대역을 만듭니다.
+     *
+     * @param publishRpc publish_editor_content 호출을 받을 대역입니다.
+     */
+    const mockPublishClient = (publishRpc: ReturnType<typeof vi.fn>) => {
+      vi.mocked(requireAdmin).mockResolvedValue({
+        isAdmin: true,
+        isAuthenticated: true,
+        userEmail: 'admin@example.com',
+        userId: 'admin-id',
+      });
+      vi.mocked(checkSlugDuplicate).mockResolvedValue({
+        data: { duplicate: false, source: null },
+        schemaMissing: false,
+      });
+      const readQuery = (data: unknown) => ({
+        eq: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({ data, error: null }),
+        select: vi.fn().mockReturnThis(),
+      });
+
+      vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
+        from: vi.fn((table: string) => {
+          if (table === 'drafts') return readQuery({ updated_at: '2026-03-14T09:00:00.000Z' });
+          if (table === 'articles')
+            return readQuery({ publish_at: '2026-03-10T09:00:00.000Z', visibility: 'public' });
+          throw new Error(`unexpected table: ${table}`);
+        }),
+        rpc: publishRpc,
+      } as never);
+    };
+
+    beforeEach(() => {
+      vi.mocked(revalidatePath).mockClear();
     });
-    publishPromise.catch(() => undefined);
 
-    await vi.waitFor(() => expect(articleTagsQuery.insert).toHaveBeenCalled());
-    expect(settled).toBe(false);
+    it('새 글은 본문, 내용 있는 언어의 번역, 초안 정보를 한 번의 호출로 넘겨 한 트랜잭션으로 쓰게 해야 한다', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-03-14T06:15:00.000Z'));
+      vi.spyOn(crypto, 'randomUUID').mockReturnValue('00000000-0000-4000-8000-000000000001');
+      const publishRpc = vi.fn().mockResolvedValue({ error: null });
+      mockPublishClient(publishRpc);
 
-    tagInsert.resolve({ error: null });
+      await publishEditorContentAction({ ...publishInput, draftId: 'draft-1' });
 
-    await expect(publishPromise).rejects.toThrow('publishFailed');
-    expect(draftsQuery.delete).not.toHaveBeenCalled();
+      expect(publishRpc).toHaveBeenCalledTimes(1);
+      expect(publishRpc).toHaveBeenCalledWith('publish_editor_content', {
+        p_content: {
+          allow_comments: true,
+          created_at: '2026-03-14T06:15:00.000Z',
+          id: '00000000-0000-4000-8000-000000000001',
+          publish_at: '2026-03-14T06:15:00.000Z',
+          slug: 'rpc-article',
+          thumbnail_url: null,
+          visibility: 'public',
+        },
+        p_content_type: 'article',
+        p_draft_id: 'draft-1',
+        p_expected_updated_at: null,
+        p_is_new: true,
+        p_relations: [],
+        p_translations: [
+          {
+            article_id: '00000000-0000-4000-8000-000000000001',
+            content: 'ja 본문',
+            description: null,
+            locale: 'ja',
+            title: 'ja 제목',
+          },
+          {
+            article_id: '00000000-0000-4000-8000-000000000001',
+            content: '본문',
+            description: '설명',
+            locale: 'ko',
+            title: '제목',
+          },
+        ],
+      });
+    });
+
+    it('쓰기가 실패하면, DB 가 모두 되돌렸으므로 캐시를 비우지 않고 발행 실패로 알려야 한다', async () => {
+      mockPublishClient(vi.fn().mockResolvedValue({ error: { message: 'insert failed' } }));
+
+      await expect(
+        publishEditorContentAction({ ...publishInput, contentId: 'article-1', draftId: 'draft-1' }),
+      ).rejects.toThrow('publishFailed');
+      expect(revalidatePath).not.toHaveBeenCalled();
+    });
+
+    it('확인 조회 뒤 다른 창이 초안을 저장해 쓰기가 거절되면, 재시도가 아니라 새로고침을 안내하는 draftConflict로 알려야 한다', async () => {
+      const publishRpc = vi.fn().mockResolvedValue({ error: { message: 'draft_conflict' } });
+      mockPublishClient(publishRpc);
+
+      await expect(
+        publishEditorContentAction({
+          ...publishInput,
+          contentId: 'article-1',
+          draftId: 'draft-1',
+          expectedUpdatedAt: '2026-03-14T09:00:00.000Z',
+        }),
+      ).rejects.toThrow('draftConflict');
+      expect(publishRpc.mock.calls[0]?.[1]).toMatchObject({
+        p_draft_id: 'draft-1',
+        p_expected_updated_at: '2026-03-14T09:00:00.000Z',
+        p_is_new: false,
+      });
+      expect(revalidatePath).not.toHaveBeenCalled();
+    });
   });
 });
 
