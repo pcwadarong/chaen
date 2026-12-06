@@ -116,7 +116,7 @@ describe('ArticleDetailRoute', () => {
     await expect(element.props.tagLabelsPromise).resolves.toEqual(['React']);
   });
 
-  it('아티클 상세 메타데이터에 OG 이미지를 포함한다', async () => {
+  it('아티클 상세 메타데이터에 글 썸네일을 OG 이미지로 쓴다', async () => {
     vi.mocked(getArticleDetailShellData).mockResolvedValueOnce({
       availableLocales: ['ko'],
       item: {
@@ -125,7 +125,7 @@ describe('ArticleDetailRoute', () => {
         title: 'Frontend Performance',
         description: 'detail',
         content: '# heading',
-        thumbnail_url: null,
+        thumbnail_url: 'https://cdn.example.com/article-thumb.webp',
         tags: ['react'],
         created_at: '2026-03-01T00:00:00.000Z',
         updated_at: null,
@@ -142,10 +142,10 @@ describe('ArticleDetailRoute', () => {
       }),
     ).resolves.toMatchObject({
       openGraph: {
-        images: ['https://chaen.dev/api/og/article/frontend-performance-slug'],
+        images: ['https://cdn.example.com/article-thumb.webp'],
       },
       twitter: {
-        images: ['https://chaen.dev/api/og/article/frontend-performance-slug'],
+        images: ['https://cdn.example.com/article-thumb.webp'],
       },
     });
   });

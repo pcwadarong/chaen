@@ -105,7 +105,7 @@ describe('ProjectDetailRoute', () => {
     });
   });
 
-  it('프로젝트 상세 메타데이터에 OG 이미지를 포함한다', async () => {
+  it('썸네일 없는 프로젝트는 기본 OG 이미지를 쓴다', async () => {
     vi.mocked(getProjectDetailShellData).mockResolvedValueOnce({
       availableLocales: ['ko'],
       item: {
@@ -131,10 +131,10 @@ describe('ProjectDetailRoute', () => {
       }),
     ).resolves.toMatchObject({
       openGraph: {
-        images: ['https://chaen.dev/api/og/project/supabase-editorial-slug'],
+        images: ['https://chaen.dev/thumbnail.png'],
       },
       twitter: {
-        images: ['https://chaen.dev/api/og/project/supabase-editorial-slug'],
+        images: ['https://chaen.dev/thumbnail.png'],
       },
     });
   });

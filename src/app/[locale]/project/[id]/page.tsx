@@ -8,7 +8,7 @@ import type { AppLocale } from '@/i18n/routing';
 import { resolvePublicContentPathSegment } from '@/shared/lib/content/public-content';
 import { buildPathnameByLocale, resolveCanonicalLocale } from '@/shared/lib/seo/canonical';
 import { buildLocaleAlternates, buildLocalizedPathname } from '@/shared/lib/seo/metadata';
-import { buildOgImageUrl } from '@/shared/lib/seo/og-image';
+import { buildContentOgImageUrl } from '@/shared/lib/seo/og-image';
 import { buildAbsoluteSiteUrl } from '@/shared/lib/seo/site-url';
 import {
   getProjectDetailArchivePageData,
@@ -53,10 +53,7 @@ export const generateMetadata = async ({ params }: ProjectDetailRouteProps): Pro
     locale: canonicalLocale,
     pathname: `/project/${projectPathSegment}`,
   });
-  const ogImageUrl = buildOgImageUrl({
-    id: projectPathSegment,
-    type: 'project',
-  });
+  const ogImageUrl = buildContentOgImageUrl(item.thumbnail_url);
 
   return {
     title: item.title,
