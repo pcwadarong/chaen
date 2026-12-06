@@ -4,6 +4,7 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 
+import { revalidateArticleListPath } from '@/entities/article/api/shared/revalidate-article-list-path';
 import { ARTICLES_CACHE_TAG, createArticleCacheTag } from '@/entities/article/model/cache-tags';
 import { checkSlugDuplicate } from '@/entities/editor/api/check-slug-duplicate';
 import type { EditorContentTableConfig } from '@/entities/editor/api/editor.utils';
@@ -808,12 +809,7 @@ const revalidatePublicContentPaths = ({
 }) => {
   locales.forEach(locale => {
     if (contentType === 'article') {
-      revalidatePath(
-        buildLocalizedPathname({
-          locale,
-          pathname: '/articles',
-        }),
-      );
+      revalidateArticleListPath(locale);
       revalidatePath(
         buildLocalizedPathname({
           locale,

@@ -30,6 +30,27 @@ describe('ArticleSearchForm', () => {
     vi.restoreAllMocks();
   });
 
+  it('미리 만든 페이지처럼 주소의 검색 조건을 아직 못 읽어도, 페이지 전체가 비지 않게 같은 검색 폼을 그려야 한다', () => {
+    useSearchParamsMock.mockImplementation(() => {
+      throw new Promise(() => {});
+    });
+
+    render(
+      <ArticleSearchForm
+        clearText="초기화"
+        pendingText="검색 중"
+        placeholder="검색어 입력"
+        searchQuery=""
+        submitText="검색"
+      />,
+    );
+
+    expect(screen.getByRole('search').tagName).toBe('FORM');
+    expect((screen.getByRole('searchbox', { name: '검색어 입력' }) as HTMLInputElement).value).toBe(
+      '',
+    );
+  });
+
   it('입력 변경 후 500ms debounce로 router.replace를 호출한다', () => {
     render(
       <ArticleSearchForm

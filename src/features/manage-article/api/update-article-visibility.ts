@@ -3,6 +3,7 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 
+import { revalidateArticleListPath } from '@/entities/article/api/shared/revalidate-article-list-path';
 import { ARTICLES_CACHE_TAG, createArticleCacheTag } from '@/entities/article/model/cache-tags';
 import { buildAdminSubPath } from '@/features/admin-session/model/admin-path';
 import { locales } from '@/i18n/routing';
@@ -32,12 +33,7 @@ const revalidateArticleVisibilityPaths = ({ articleSlug }: { articleSlug?: strin
   revalidatePath(buildAdminSubPath('/content'));
 
   locales.forEach(itemLocale => {
-    revalidatePath(
-      buildLocalizedPathname({
-        locale: itemLocale,
-        pathname: '/articles',
-      }),
-    );
+    revalidateArticleListPath(itemLocale);
     revalidatePath(
       buildLocalizedPathname({
         locale: itemLocale,
