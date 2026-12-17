@@ -9,6 +9,7 @@ export default [
   route('api/pdf/options/:kind', 'routes/api-pdf-options.ts'),
   route('api/pdf/file/:assetKey', 'routes/api-pdf-file.ts'),
   route('api/article-popular-tags', 'routes/api-popular-tags.ts'),
+  route('api/tags', 'routes/api-tags.ts'),
   route(':locale', 'routes/locale-layout.tsx', [
     index('routes/home.tsx'),
     route('articles', 'routes/articles.tsx'),
