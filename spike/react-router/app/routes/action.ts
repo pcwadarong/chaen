@@ -9,6 +9,8 @@ import {
   verifyGuestbookSecretAction,
 } from '@/features/guestbook-entry/server/guestbook-entry-actions';
 
+import { isLocalDatabase } from '../is-local-database.server';
+
 import type { Route } from './+types/action';
 
 type EncodedArg = { formData: [string, string][] } | { value: unknown };
@@ -28,8 +30,6 @@ const writeActions = {
 };
 
 /** 쓰기는 이 컴퓨터의 가짜 DB에만 허용합니다. 운영 DB 주소로 실행하면 목록에서 빠집니다. */
-const isLocalDatabase =
-  new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://none').hostname === '127.0.0.1';
 const actions: Record<string, (...args: never[]) => Promise<unknown>> = {
   ...readActions,
   ...(isLocalDatabase && writeActions),
@@ -46,7 +46,8 @@ const decode = (arg: EncodedArg) => {
 export const action = async ({ request }: Route.ActionArgs) => {
   // 다른 사이트가 방문자의 브라우저로 이 주소를 부르지 못하게 합니다.
   const origin = request.headers.get('Origin');
-  if (!origin || new URL(origin).host !== new URL(request.url).host) {
+  // 샌드박스 iframe처럼 출처를 숨긴 요청은 주소 대신 `null`이라는 글자를 보냅니다.
+  if (!origin || !URL.canParse(origin) || new URL(origin).host !== new URL(request.url).host) {
     return Response.json(null, { status: 403 });
   }
 
