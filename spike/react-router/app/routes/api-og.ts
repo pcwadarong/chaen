@@ -6,11 +6,31 @@ import { normalizeHttpUrl } from '@/shared/lib/url/normalize-http-url';
 import type { Route } from './+types/api-og';
 
 const TIMEOUT_MS = 10_000;
+const MAX_BYTES = 2 * 1024 * 1024;
 const REQUEST_HEADERS = {
   accept: 'text/html,application/xhtml+xml',
   'accept-language': 'ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7',
   'user-agent':
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+};
+
+/**
+ * 앞부분만 읽습니다. 큰 파일의 주소를 넣어 Worker의 메모리(128MB)를 채우지 못하게 합니다.
+ * 필요한 정보는 `<head>`에 있어서, 잘린 페이지에서도 대부분 찾을 수 있습니다.
+ */
+const readStart = async (response: Response) => {
+  const reader = response.body?.getReader();
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  while (reader && size < MAX_BYTES) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    size += value.length;
+  }
+  await reader?.cancel();
+
+  return new Blob(chunks).arrayBuffer();
 };
 
 /** EUC-KR처럼 UTF-8이 아닌 페이지의 제목이 깨지지 않게 응답이 알려 준 문자 집합으로 읽습니다. */
@@ -50,10 +70,12 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
       headers: REQUEST_HEADERS,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    data = extractEmbedMetaFromHtml(
-      url,
-      decodeHtml(await response.arrayBuffer(), response.headers.get('content-type')),
-    );
+    const contentType = response.headers.get('content-type');
+    if (contentType && !/\b(html|xhtml\+xml)\b/i.test(contentType)) {
+      await response.body?.cancel();
+    } else {
+      data = extractEmbedMetaFromHtml(url, decodeHtml(await readStart(response), contentType));
+    }
   } catch (error) {
     console.error('[api/og] 링크 정보를 읽지 못했습니다.', { error, url });
   }
