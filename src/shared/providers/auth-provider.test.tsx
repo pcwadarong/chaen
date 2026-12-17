@@ -5,6 +5,7 @@ import { renderToString } from 'react-dom/server';
 
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client';
 import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
+import { hasSupabaseSessionCookie } from '@/shared/lib/supabase/has-session-cookie';
 import { AuthProvider, useAuth } from '@/shared/providers/auth-provider';
 
 import '@testing-library/jest-dom/vitest';
@@ -17,11 +18,16 @@ vi.mock('@/shared/lib/supabase/config', () => ({
   hasSupabaseEnv: vi.fn(() => true),
 }));
 
+vi.mock('@/shared/lib/supabase/has-session-cookie', () => ({
+  hasSupabaseSessionCookie: vi.fn(() => true),
+}));
+
 const AuthStateReader = () => {
   const authState = useAuth();
 
   return (
     <>
+      <span data-testid="is-ready">{String(authState.isReady)}</span>
       <span data-testid="is-authenticated">{String(authState.isAuthenticated)}</span>
       <span data-testid="is-admin">{String(authState.isAdmin)}</span>
       <span data-testid="user-id">{authState.userId ?? ''}</span>
@@ -245,7 +251,65 @@ describe('AuthProvider', () => {
     });
   });
 
-  it('unmount 시 auth state subscription을 정리한다', () => {
+  it('로그인 쿠키가 없을 때, 브라우저 클라이언트를 만들지 않고 비로그인으로 확정해야 한다', () => {
+    vi.mocked(hasSupabaseSessionCookie).mockReturnValueOnce(false);
+
+    render(
+      <AuthProvider adminUserId="admin-user-id">
+        <AuthStateReader />
+      </AuthProvider>,
+    );
+
+    expect(createBrowserSupabaseClient).not.toHaveBeenCalled();
+    expect(screen.getByTestId('is-ready')).toHaveTextContent('true');
+    expect(screen.getByTestId('is-authenticated')).toHaveTextContent('false');
+  });
+
+  it('로그인 쿠키 없이 열어 둔 탭으로 로그인한 뒤 돌아왔을 때, 로그인 상태를 반영해야 한다', async () => {
+    const { client } = createSupabaseClientMock({
+      data: { user: { id: 'admin-user-id' } },
+      error: null,
+    });
+    vi.mocked(createBrowserSupabaseClient).mockReturnValue(client);
+    vi.mocked(hasSupabaseSessionCookie).mockReturnValueOnce(false);
+
+    render(
+      <AuthProvider adminUserId="admin-user-id">
+        <AuthStateReader />
+      </AuthProvider>,
+    );
+    expect(screen.getByTestId('is-admin')).toHaveTextContent('false');
+
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('is-admin')).toHaveTextContent('true');
+    });
+  });
+
+  it('브라우저 클라이언트를 시작하지 못했을 때, 비로그인으로 확정해야 한다', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(createBrowserSupabaseClient).mockImplementationOnce(() => {
+      throw new Error('start failed');
+    });
+
+    render(
+      <AuthProvider adminUserId="admin-user-id">
+        <AuthStateReader />
+      </AuthProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('is-ready')).toHaveTextContent('true');
+    });
+    expect(screen.getByTestId('is-authenticated')).toHaveTextContent('false');
+
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('unmount 시 auth state subscription을 정리한다', async () => {
     const { client, unsubscribe } = createSupabaseClientMock();
     vi.mocked(createBrowserSupabaseClient).mockReturnValue(client);
 
@@ -255,6 +319,9 @@ describe('AuthProvider', () => {
       </AuthProvider>,
     );
 
+    await waitFor(() => {
+      expect(client.auth.onAuthStateChange).toHaveBeenCalledTimes(1);
+    });
     unmount();
 
     expect(unsubscribe).toHaveBeenCalledTimes(1);
