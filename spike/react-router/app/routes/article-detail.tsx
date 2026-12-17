@@ -3,21 +3,21 @@ import { Suspense } from 'react';
 import { Await, data } from 'react-router';
 import { css } from 'styled-system/css';
 
+import ArticleDetailError from '@/app/[locale]/articles/[id]/error';
+import ArticleDetailNotFound from '@/app/[locale]/articles/[id]/not-found';
+import { generateMetadata } from '@/app/[locale]/articles/[id]/page';
 import { ArticleListItem } from '@/entities/article/ui/article-list-item';
 import { getArticleDetailArchivePageAction } from '@/features/browse-article-archive/api/get-article-archive-page';
 import { deleteArticleAction } from '@/features/manage-article/api/delete-article';
 import { incrementArticleViewCountAction } from '@/features/track-article-view/api/increment-article-view-count-action';
 import { ArticleDetailMetaBar } from '@/features/track-article-view/ui/article-detail-meta-bar';
 import { Link } from '@/i18n/navigation';
-import { type AppLocale, locales } from '@/i18n/routing';
+import type { AppLocale } from '@/i18n/routing';
 import {
   resolvePublicContentPathSegment,
   resolvePublicContentPublishedAt,
 } from '@/shared/lib/content/public-content';
-import { resolveCanonicalLocale } from '@/shared/lib/seo/canonical';
-import { buildLocaleAlternates, buildLocalizedPathname } from '@/shared/lib/seo/metadata';
-import { buildContentOgImageUrl } from '@/shared/lib/seo/og-image';
-import { buildAbsoluteSiteUrl } from '@/shared/lib/seo/site-url';
+import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 import { buildArticleJsonLd, buildBreadcrumbJsonLd } from '@/shared/lib/seo/structured-data';
 import { JsonLd } from '@/shared/ui/seo/JsonLd';
 import {
@@ -36,18 +36,19 @@ import {
 import { DetailPageShell } from '@/widgets/detail-page/ui/detail-page-shell';
 
 import { ArticleBody } from '../article-body';
+import { createDetailErrorBoundary } from '../detail-error-boundary';
 import { messagesByLocale } from '../messages';
-import { alternateLinks } from '../seo';
-import { getArticleBodyHtml } from '../stored-body.server';
+import { toMeta } from '../seo';
+import { getBodyHtml } from '../stored-body.server';
 
 import type { Route } from './+types/article-detail';
 
 export const loader = async ({ params }: Route.LoaderArgs) => {
   const locale = params.locale as AppLocale;
-  const { availableLocales, item, resolvedLocale } = await getArticleDetailShellData({
-    articleSlug: params.id,
-    locale,
-  });
+  const [{ item, resolvedLocale }, metadata] = await Promise.all([
+    getArticleDetailShellData({ articleSlug: params.id, locale }),
+    generateMetadata({ params: Promise.resolve(params) }),
+  ]);
 
   if (!item?.publish_at) throw data(null, { status: 404 });
 
@@ -56,7 +57,6 @@ export const loader = async ({ params }: Route.LoaderArgs) => {
   const pathSegment = resolvePublicContentPathSegment(item);
   const pathFor = (candidate: AppLocale) =>
     buildLocalizedPathname({ locale: candidate, pathname: `/articles/${pathSegment}` });
-  const canonicalLocale = resolveCanonicalLocale({ requestedLocale: locale, resolvedLocale });
   const description = item.description ?? copy.ArticleDetail.emptySummary;
   // 본문보다 늦어도 되는 목록은 기다리지 않고 흘려보냅니다.
   const archivePage = getArticleDetailArchivePageData({ item, locale: effectiveLocale });
@@ -65,7 +65,11 @@ export const loader = async ({ params }: Route.LoaderArgs) => {
     locale: effectiveLocale,
   });
   const [contentHtml, tagLabels] = await Promise.all([
-    getArticleBodyHtml({ locale, markdown: item.content }),
+    getBodyHtml({
+      emptyText: copy.ArticleDetail.emptyContent,
+      locale,
+      markdown: item.content,
+    }),
     getArticleTagLabels({ item, locale }),
   ]);
 
@@ -95,44 +99,12 @@ export const loader = async ({ params }: Route.LoaderArgs) => {
     ],
     pathSegment,
     relatedArticles,
-    seo: {
-      alternates: buildLocaleAlternates({
-        canonicalLocale,
-        pathnameByLocale: Object.fromEntries(
-          (availableLocales.length > 0 ? availableLocales : [...locales]).map(candidate => [
-            candidate,
-            pathFor(candidate),
-          ]),
-        ),
-      }),
-      description,
-      image: buildContentOgImageUrl(item.thumbnail_url),
-      title: item.title,
-      url: buildAbsoluteSiteUrl(pathFor(canonicalLocale)),
-    },
+    meta: toMeta(metadata),
     tagLabels,
   };
 };
 
-export const meta = ({ loaderData }: Route.MetaArgs) => {
-  if (!loaderData) return [];
-  const { alternates, description, image, title, url } = loaderData.seo;
-
-  return [
-    { title: `${title} | chaen` },
-    { content: description, name: 'description' },
-    ...alternateLinks(alternates),
-    { content: title, property: 'og:title' },
-    { content: description, property: 'og:description' },
-    { content: url, property: 'og:url' },
-    { content: image, property: 'og:image' },
-    { content: 'article', property: 'og:type' },
-    { content: 'summary_large_image', name: 'twitter:card' },
-    { content: title, name: 'twitter:title' },
-    { content: description, name: 'twitter:description' },
-    { content: image, name: 'twitter:image' },
-  ];
-};
+export const meta = ({ loaderData }: Route.MetaArgs) => loaderData?.meta ?? toMeta();
 
 const ArticleDetailRoute = ({ loaderData, params }: Route.ComponentProps) => {
   const { archivePage, contentHtml, item, jsonLd, pathSegment, relatedArticles, tagLabels } =
@@ -141,12 +113,15 @@ const ArticleDetailRoute = ({ loaderData, params }: Route.ComponentProps) => {
   const t = useTranslations('ArticleDetail');
   const articlesT = useTranslations('Articles');
   const detailUi = useTranslations('DetailUi');
+  const id = `${locale}/${item.id}`;
   const publishedDate = resolvePublicContentPublishedAt(item).slice(0, 10);
 
   return (
     <>
       <JsonLd data={jsonLd} />
+      {/* 다른 글로 넘어가면 화면을 새로 만듭니다. 그대로 두면 본문 스크롤 위치와 댓글이 남습니다. */}
       <DetailPageShell
+        key={id}
         bottomContent={
           <>
             <ArticleCommentsSection articleId={item.id} locale={locale} />
@@ -246,11 +221,13 @@ const ArticleDetailRoute = ({ loaderData, params }: Route.ComponentProps) => {
         }
         title={item.title}
       >
-        <ArticleBody html={contentHtml} key={`${locale}/${item.id}`} />
+        <ArticleBody html={contentHtml} />
       </DetailPageShell>
     </>
   );
 };
+
+export const ErrorBoundary = createDetailErrorBoundary(ArticleDetailNotFound, ArticleDetailError);
 
 export default ArticleDetailRoute;
 

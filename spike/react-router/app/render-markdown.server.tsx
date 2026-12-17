@@ -16,9 +16,11 @@ import { messagesByLocale } from './messages';
  * @returns 완성된 본문 HTML입니다.
  */
 export const renderMarkdown = async ({
+  emptyText,
   locale,
   markdown,
 }: {
+  emptyText?: string;
   locale: AppLocale;
   markdown: string | null;
 }): Promise<string> => {
@@ -29,11 +31,7 @@ export const renderMarkdown = async ({
         messages={messagesByLocale[locale] as never}
         timeZone="Asia/Seoul"
       >
-        <MarkdownRenderer
-          emptyText={messagesByLocale[locale].ArticleDetail.emptyContent}
-          locale={locale}
-          markdown={markdown}
-        />
+        <MarkdownRenderer emptyText={emptyText} locale={locale} markdown={markdown} />
       </IntlProvider>
     </QueryClientProvider>,
   );

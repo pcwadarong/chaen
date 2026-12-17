@@ -1,7 +1,10 @@
 import { createRequestHandler } from 'react-router';
 
+import { runWithRequestMemo } from '../app/shims/next-cache';
+
 const loadBuild = () => import('virtual:react-router/server-build');
-const handler = createRequestHandler(loadBuild, import.meta.env.MODE);
+const handleRequest = createRequestHandler(loadBuild, import.meta.env.MODE);
+const handler = (request: Request) => runWithRequestMemo(() => handleRequest(request));
 
 const HTML_CACHE_CONTROL = 'public, max-age=3600';
 

@@ -9,6 +9,7 @@ export default [
   route(':locale', 'routes/locale-layout.tsx', [
     index('routes/home.tsx'),
     route('articles', 'routes/articles.tsx'),
+    route('articles/tag/:tag', 'routes/article-tag.tsx'),
     route('articles/:id', 'routes/article-detail.tsx'),
   ]),
 ] satisfies RouteConfig;
