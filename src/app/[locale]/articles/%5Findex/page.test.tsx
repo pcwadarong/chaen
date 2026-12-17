@@ -1,11 +1,11 @@
-import ArticlesRoute, { generateMetadata } from '@/app/[locale]/articles/page';
+import ArticlesRoute, { generateMetadata } from '@/app/[locale]/articles/(search)/page';
 
 import ArticlesFirstPageRoute, {
   generateMetadata as generateFirstPageMetadata,
   revalidate,
 } from './page';
 
-vi.mock('@/app/[locale]/articles/page', () => ({
+vi.mock('@/app/[locale]/articles/(search)/page', () => ({
   default: vi.fn(async () => 'articles-route'),
   generateMetadata: vi.fn(async () => ({ title: 'articles' })),
 }));

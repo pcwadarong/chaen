@@ -8,70 +8,12 @@ type RouteLoadingSkeletonProps = {
   loadingText: string;
 };
 
-type DetailPageLoadingSkeletonProps = RouteLoadingSkeletonProps;
-type DetailPageShellLoadingSkeletonProps = RouteLoadingSkeletonProps;
-
 /**
  * 페이지 로딩에서 재사용하는 기본 스켈레톤 블록입니다.
  */
 const SkeletonBlock = ({ className }: { className?: string }) => (
   <div aria-hidden className={cx(skeletonBlockClass, className)} />
 );
-
-/**
- * 상세 페이지 레이아웃과 같은 그리드 구조를 사용하는 로딩 스켈레톤입니다.
- * 데스크톱에서는 좌측 아카이브 컬럼을 함께 렌더링하고, 모바일에서는 본문만 꽉 채웁니다.
- */
-export const DetailPageLoadingSkeleton = ({ loadingText }: DetailPageLoadingSkeletonProps) => (
-  <main
-    aria-busy="true"
-    className={detailShellClass}
-    data-page-scroll-mode="independent"
-    role="status"
-  >
-    <span className={srOnlyClass}>{loadingText}</span>
-    <aside className={detailSidebarClass}>
-      <div className={detailSidebarViewportClass}>
-        {Array.from({ length: 7 }).map((_, index) => (
-          <div className={detailSidebarItemClass} key={index}>
-            <SkeletonBlock className={css({ width: '12', height: '3' })} />
-            <SkeletonBlock className={css({ width: '[72%]', height: '7' })} />
-            <SkeletonBlock className={css({ width: 'full', height: '4' })} />
-          </div>
-        ))}
-      </div>
-    </aside>
-    <section className={detailContentClass}>
-      <div className={detailHeroClass}>
-        <SkeletonBlock className={css({ width: '[min(30rem, 78%)]', height: '10' })} />
-        <SkeletonBlock className={css({ width: '[min(36rem, 88%)]', height: '5' })} />
-        <div className={detailTagsClass}>
-          <SkeletonBlock className={tagPillClass} />
-          <SkeletonBlock className={tagPillClass} />
-          <SkeletonBlock className={tagPillClass} />
-        </div>
-      </div>
-      <div className={detailMetaWrapClass}>
-        <SkeletonBlock className={detailMetaClass} />
-      </div>
-      <div className={detailBodyClass}>
-        <SkeletonBlock className={css({ width: '[42%]', height: '6' })} />
-        <SkeletonBlock className={codeBlockClass} />
-        <SkeletonBlock className={imageBlockTallClass} />
-        <SkeletonBlock className={css({ width: '[54%]', height: '5' })} />
-        <SkeletonBlock className={imageBlockMediumClass} />
-      </div>
-    </section>
-  </main>
-);
-
-/**
- * 상세 shell이 준비되기 전까지 원래 상세 프레임과 같은 구조를 유지합니다.
- * shell 이후의 아카이브/태그/관련 글은 페이지 내부 Suspense fallback이 이어받습니다.
- */
-export const DetailPageShellLoadingSkeleton = ({
-  loadingText,
-}: DetailPageShellLoadingSkeletonProps) => <DetailPageLoadingSkeleton loadingText={loadingText} />;
 
 /**
  * 기록 목록 페이지 레이아웃을 닮은 로딩 스켈레톤입니다.
@@ -112,72 +54,12 @@ export const ArticlesPageLoadingSkeleton = ({ loadingText }: RouteLoadingSkeleto
 );
 
 /**
- * 개별 라우트 스켈레톤이 없을 때 사용하는 전역 페이지 로딩 스켈레톤입니다.
+ * 페이지 모양을 따로 흉내 내지 않는 로딩 화면입니다.
  */
 export const GenericPageLoadingSkeleton = ({ loadingText }: RouteLoadingSkeletonProps) => (
   <main aria-busy="true" className={genericLoadingShellClass} role="status">
     <span className={srOnlyClass}>{loadingText}</span>
     <LoadingDots className={genericLoadingDotsClass} dotClassName={genericLoadingDotClass} />
-  </main>
-);
-
-/**
- * 프로젝트 목록 페이지 레이아웃을 닮은 로딩 스켈레톤입니다.
- */
-export const ProjectPageLoadingSkeleton = ({ loadingText }: RouteLoadingSkeletonProps) => (
-  <main aria-busy="true" className={pageShellClass} role="status">
-    <span className={srOnlyClass}>{loadingText}</span>
-    <div className={headerSkeletonClass}>
-      <div className={headerHeadlineRowClass}>
-        <div className={headerTextStackClass}>
-          <SkeletonBlock className={css({ width: '[18rem]', height: '10' })} />
-          <SkeletonBlock className={css({ width: '[min(30rem, 78%)]', height: '5' })} />
-        </div>
-        <SkeletonBlock className={headerActionClass} />
-      </div>
-    </div>
-    <section className={pageSectionClass}>
-      <div className={projectGridClass}>
-        {Array.from({ length: 4 }).map((_, index) => (
-          <div className={projectCardClass} key={index}>
-            <SkeletonBlock className={projectImageClass} />
-            <div className={projectCardBodyClass}>
-              <SkeletonBlock className={css({ width: '12', height: '4' })} />
-              <SkeletonBlock className={css({ width: '[68%]', height: '7' })} />
-              <SkeletonBlock className={css({ width: '[54%]', height: '5' })} />
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  </main>
-);
-
-/**
- * 이력 페이지 레이아웃을 닮은 로딩 스켈레톤입니다.
- */
-export const ResumePageLoadingSkeleton = ({ loadingText }: RouteLoadingSkeletonProps) => (
-  <main aria-busy="true" className={resumeShellClass} role="status">
-    <span className={srOnlyClass}>{loadingText}</span>
-    <div className={headerSkeletonClass}>
-      <div className={headerHeadlineRowClass}>
-        <div className={headerTextStackClass}>
-          <SkeletonBlock className={css({ width: '[18rem]', height: '10' })} />
-          <SkeletonBlock className={css({ width: '[min(16rem, 64%)]', height: '5' })} />
-        </div>
-        <SkeletonBlock className={headerActionClass} />
-      </div>
-    </div>
-    <section className={pageSectionClass}>
-      <div className={resumeBodyClass}>
-        <SkeletonBlock className={css({ width: '[42%]', height: '5' })} />
-        <SkeletonBlock className={css({ width: '[58%]', height: '5' })} />
-        <SkeletonBlock className={css({ width: '[36%]', height: '5' })} />
-        <SkeletonBlock className={css({ width: '[42%]', height: '5' })} />
-        <SkeletonBlock className={css({ width: '[58%]', height: '5' })} />
-        <SkeletonBlock className={css({ width: '[36%]', height: '5' })} />
-      </div>
-    </section>
   </main>
 );
 
@@ -271,41 +153,10 @@ const pageShellClass = css({
   gap: '5',
 });
 
-const resumeShellClass = css({
-  width: 'full',
-  maxWidth: 'contentCompact',
-  boxSizing: 'border-box',
-  mx: 'auto',
-  px: '4',
-  pt: '12',
-  pb: '20',
-  display: 'grid',
-  gap: '5',
-});
-
 const headerSkeletonClass = css({
   display: 'grid',
   gap: '4',
   pb: '7',
-});
-
-const headerHeadlineRowClass = css({
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'flex-start',
-  gap: '4',
-  flexWrap: 'wrap',
-});
-
-const headerTextStackClass = css({
-  display: 'grid',
-  gap: '4',
-});
-
-const headerActionClass = css({
-  width: '[7.5rem]',
-  height: '[3.25rem]',
-  borderRadius: 'full',
 });
 
 const pageSectionClass = css({
@@ -402,36 +253,6 @@ const smallTagPillClass = css({
   borderRadius: 'full',
 });
 
-const projectGridClass = css({
-  display: 'grid',
-  gap: '6',
-  _desktopUp: {
-    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-  },
-});
-
-const projectCardClass = css({
-  display: 'grid',
-  overflow: 'hidden',
-  borderRadius: '2xl',
-  border: '[1px solid var(--colors-border)]',
-});
-
-const projectImageClass = css({
-  aspectRatio: '[4 / 2.15]',
-});
-
-const projectCardBodyClass = css({
-  display: 'grid',
-  gap: '4',
-  p: '5',
-});
-
-const resumeBodyClass = css({
-  display: 'grid',
-  gap: '4',
-});
-
 const guestPageShellClass = css({
   width: 'full',
   maxWidth: 'contentCompact',
@@ -519,126 +340,4 @@ const guestActionGlyphClass = css({
   width: '[0.75rem]',
   height: '[3rem]',
   borderRadius: 'full',
-});
-
-const detailShellClass = css({
-  display: 'block',
-  _desktopUp: {
-    display: 'grid',
-    gridTemplateColumns: '[minmax(16rem, 20rem) minmax(0, 1fr)]',
-    height: 'full',
-    minHeight: '0',
-    overflow: 'hidden',
-  },
-});
-
-const detailSidebarClass = css({
-  display: 'none',
-  _desktopUp: {
-    display: 'flex',
-    minHeight: '0',
-    height: 'full',
-    borderRight: '[1px solid var(--colors-border)]',
-  },
-});
-
-const detailSidebarViewportClass = css({
-  display: 'grid',
-  gap: '0',
-  width: 'full',
-  minHeight: '0',
-  overflowY: 'hidden',
-});
-
-const detailSidebarItemClass = css({
-  display: 'grid',
-  gap: '4',
-  px: '6',
-  py: '6',
-  borderBottom: '[1px solid var(--colors-border)]',
-});
-
-const detailContentClass = css({
-  display: 'grid',
-  gap: '0',
-  pt: '10',
-  pb: '24',
-  _desktopUp: {
-    height: 'full',
-    minHeight: '0',
-    overflowY: 'hidden',
-    pb: '0',
-  },
-});
-
-const detailHeroClass = css({
-  display: 'grid',
-  justifyItems: 'center',
-  gap: '5',
-  pb: '10',
-  px: '4',
-  borderBottom: '[1px solid var(--colors-border)]',
-  _desktopUp: {
-    pb: '8',
-  },
-});
-
-const detailTagsClass = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  justifyContent: 'center',
-  gap: '2',
-});
-
-const tagPillClass = css({
-  width: '[6.5rem]',
-  height: '[2.25rem]',
-  borderRadius: 'full',
-});
-
-const detailMetaWrapClass = css({
-  display: 'flex',
-  justifyContent: 'center',
-  pt: '6',
-  pb: '10',
-});
-
-const detailMetaClass = css({
-  width: '[min(33rem, calc(100% - 3rem))]',
-  height: '[3rem]',
-  borderRadius: 'full',
-});
-
-const detailBodyClass = css({
-  display: 'grid',
-  gap: '6',
-  width: 'full',
-  maxWidth: '[48rem]',
-  mx: 'auto',
-  px: '4',
-  pb: '24',
-});
-
-const codeBlockClass = css({
-  width: 'full',
-  height: '[14rem]',
-  borderRadius: '2xl',
-});
-
-const imageBlockTallClass = css({
-  width: 'full',
-  height: '[24rem]',
-  borderRadius: '2xl',
-  _desktopUp: {
-    height: '[34rem]',
-  },
-});
-
-const imageBlockMediumClass = css({
-  width: 'full',
-  height: '[16rem]',
-  borderRadius: '2xl',
-  _desktopUp: {
-    height: '[22rem]',
-  },
 });

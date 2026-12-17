@@ -1,15 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import LocaleLoading from '@/app/[locale]/loading';
+import GalleryLoading from '@/app/[locale]/gallery/loading';
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => `Common.${key}`,
 }));
 
-describe('LocaleLoading', () => {
-  it('개별 loading이 없는 라우트용 전역 fallback을 렌더링한다', () => {
-    render(<LocaleLoading />);
+describe('GalleryLoading', () => {
+  it('갤러리로 이동하는 중 로딩 상태를 알려야 한다', () => {
+    render(<GalleryLoading />);
 
     expect(screen.getByRole('status')).toBeTruthy();
   });

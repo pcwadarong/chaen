@@ -1,8 +1,8 @@
 import { data } from 'react-router';
 
+import { generateMetadata } from '@/app/[locale]/articles/(search)/page';
 import ArticleDetailError from '@/app/[locale]/articles/[id]/error';
 import ArticleDetailNotFound from '@/app/[locale]/articles/[id]/not-found';
-import { generateMetadata } from '@/app/[locale]/articles/page';
 import {
   getArticlesPageData,
   isSupportedArticlesPageRequest,

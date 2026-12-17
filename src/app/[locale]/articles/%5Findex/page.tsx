@@ -1,6 +1,6 @@
 import ArticlesRoute, {
   generateMetadata as generateArticlesMetadata,
-} from '@/app/[locale]/articles/page';
+} from '@/app/[locale]/articles/(search)/page';
 
 type ArticlesFirstPageRouteProps = {
   params: Promise<{ locale: string }>;
