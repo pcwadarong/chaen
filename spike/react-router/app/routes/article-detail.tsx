@@ -37,13 +37,17 @@ import { DetailPageShell } from '@/widgets/detail-page/ui/detail-page-shell';
 
 import { ArticleBody } from '../article-body';
 import { createDetailErrorBoundary } from '../detail-error-boundary';
+import { pageStateContext, publicHtmlHeaders } from '../html-cache';
 import { messagesByLocale } from '../messages';
 import { toMeta } from '../seo';
 import { getBodyHtml } from '../stored-body.server';
+import { withDeadline } from '../with-deadline';
 
 import type { Route } from './+types/article-detail';
 
-export const loader = async ({ params }: Route.LoaderArgs) => {
+export const headers = publicHtmlHeaders;
+
+export const loader = async ({ context, params }: Route.LoaderArgs) => {
   const locale = params.locale as AppLocale;
   const [{ item, resolvedLocale }, metadata] = await Promise.all([
     getArticleDetailShellData({ articleSlug: params.id, locale }),
@@ -58,12 +62,21 @@ export const loader = async ({ params }: Route.LoaderArgs) => {
   const pathFor = (candidate: AppLocale) =>
     buildLocalizedPathname({ locale: candidate, pathname: `/articles/${pathSegment}` });
   const description = item.description ?? copy.ArticleDetail.emptySummary;
+  const itemWithoutBody = { ...item, content: null };
   // 본문보다 늦어도 되는 목록은 기다리지 않고 흘려보냅니다.
-  const archivePage = getArticleDetailArchivePageData({ item, locale: effectiveLocale });
-  const relatedArticles = getArticleDetailRelatedArticlesData({
-    articleId: item.id,
-    locale: effectiveLocale,
-  });
+  const markIncomplete = () => {
+    context.get(pageStateContext).isComplete = false;
+  };
+  const archivePage = withDeadline(
+    getArticleDetailArchivePageData({ item, locale: effectiveLocale }),
+    { items: [itemWithoutBody], nextCursor: null },
+    markIncomplete,
+  );
+  const relatedArticles = withDeadline(
+    getArticleDetailRelatedArticlesData({ articleId: item.id, locale: effectiveLocale }),
+    [],
+    markIncomplete,
+  );
   const [contentHtml, tagLabels] = await Promise.all([
     getBodyHtml({
       emptyText: copy.ArticleDetail.emptyContent,
@@ -76,7 +89,7 @@ export const loader = async ({ params }: Route.LoaderArgs) => {
   return {
     archivePage,
     contentHtml,
-    item: { ...item, content: null },
+    item: itemWithoutBody,
     jsonLd: [
       buildBreadcrumbJsonLd([
         { name: copy.Navigation.home, path: buildLocalizedPathname({ locale }) },

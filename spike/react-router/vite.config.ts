@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { globSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -94,6 +94,21 @@ const serverOnlyMarkdown = (): Plugin => ({
   },
 });
 
+/**
+ * 파일 이름에 버전이나 해시가 있는 정적 파일을 브라우저가 1년 동안 다시 묻지 않게 합니다.
+ * `public/`에 두면 운영 사이트에도 올라가므로 빌드 결과에만 만듭니다.
+ */
+const staticHeaders = (): Plugin => ({
+  name: 'spike-static-headers',
+  generateBundle() {
+    if (this.environment.name !== 'client') return;
+    const source = ['assets', 'decoders', 'fonts', 'models', 'textures']
+      .map(folder => `/${folder}/*\n  Cache-Control: public, max-age=31536000, immutable\n`)
+      .join('');
+    this.emitFile({ fileName: '_headers', source, type: 'asset' });
+  },
+});
+
 /** `REPORT=1`일 때 브라우저용 파일마다 어떤 패키지가 얼마나 들었는지 적습니다. */
 const bundleReport = (): Plugin => ({
   name: 'spike-bundle-report',
@@ -131,7 +146,9 @@ const bodyVersion = () => {
       'pnpm-lock.yaml',
       'spike/react-router/app/islands/*',
       'spike/react-router/app/render-markdown.server.tsx',
+      'spike/react-router/app/shims/*',
       'spike/react-router/pnpm-lock.yaml',
+      'spike/react-router/vite.config.ts',
       'src/entities/editor-core/**/*.{ts,tsx}',
       'src/features/edit-markdown-adapter/**/*.{ts,tsx}',
       'src/shared/{lib,ui}/**/*.{ts,tsx}',
@@ -157,6 +174,7 @@ export default defineConfig({
   define: {
     ...publicEnv,
     __BODY_VERSION__: JSON.stringify(bodyVersion()),
+    __BUILD_ID__: JSON.stringify(randomUUID()),
     'process.env.SUPABASE_ADMIN_USER_ID': 'undefined',
   },
   plugins: [
@@ -166,6 +184,7 @@ export default defineConfig({
     svgr({ include: '**/*.svg', svgrOptions: { exportType: 'default' } }),
     cloudflare({ viteEnvironment: { name: 'ssr' } }),
     reactRouter(),
+    staticHeaders(),
     bundleReport(),
   ],
   resolve: {

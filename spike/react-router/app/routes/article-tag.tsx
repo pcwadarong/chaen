@@ -12,9 +12,12 @@ import {
 import { ArticleTagPage } from '@/views/articles/ui/article-tag-page';
 
 import { createDetailErrorBoundary } from '../detail-error-boundary';
+import { publicHtmlHeaders } from '../html-cache';
 import { toMeta } from '../seo';
 
 import type { Route } from './+types/article-tag';
+
+export const headers = publicHtmlHeaders;
 
 export const loader = async ({ params, request }: Route.LoaderArgs) => {
   const { locale } = params;

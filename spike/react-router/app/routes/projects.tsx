@@ -2,9 +2,12 @@ import { generateMetadata } from '@/app/[locale]/project/page';
 import { getProjectListPageData } from '@/views/project/model/get-project-list-page-data';
 import { ProjectListPage } from '@/views/project/ui/project-list-page';
 
+import { publicHtmlHeaders } from '../html-cache';
 import { toMeta } from '../seo';
 
 import type { Route } from './+types/projects';
+
+export const headers = publicHtmlHeaders;
 
 export const loader = async ({ params }: Route.LoaderArgs) => {
   const [pageData, metadata] = await Promise.all([

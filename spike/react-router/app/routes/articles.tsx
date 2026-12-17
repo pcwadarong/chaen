@@ -11,9 +11,12 @@ import {
 import { ArticlesPage } from '@/views/articles/ui/articles-page';
 
 import { createDetailErrorBoundary } from '../detail-error-boundary';
+import { publicHtmlHeaders } from '../html-cache';
 import { toMeta } from '../seo';
 
 import type { Route } from './+types/articles';
+
+export const headers = publicHtmlHeaders;
 
 export const loader = async ({ params, request }: Route.LoaderArgs) => {
   const search = Object.fromEntries(new URL(request.url).searchParams);
