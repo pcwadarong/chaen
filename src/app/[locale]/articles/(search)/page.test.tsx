@@ -1,7 +1,7 @@
 import { isValidElement } from 'react';
 import { vi } from 'vitest';
 
-import ArticlesRoute, { generateMetadata } from '@/app/[locale]/articles/page';
+import ArticlesRoute, { generateMetadata } from '@/app/[locale]/articles/(search)/page';
 import { getArticlesPageData } from '@/views/articles';
 
 const { notFoundMock } = vi.hoisted(() => ({

@@ -51,6 +51,7 @@ The project follows FSD principles integrated with Next.js App Router best pract
 - **`use client`**: Apply only for State, Effects, Browser APIs, `next/navigation`, or complex portal/focus management.
 - **Server-First**: Components used solely for styling or static translations (`next-intl`) must remain Server Components.
   - _Exception_: `loading.tsx` and `not-found.tsx` under `src/app/[locale]` must be Client Components. They receive no `params`, so a server-side next-intl call reads `headers()` for the locale and silently drops every page under that route segment out of static generation. The build output still marks those pages as static (`●`); only `next build --debug` prints the reason. `src/app/[locale]/locale-client-boundary.test.ts` guards this.
+- **No `loading.tsx` above static pages**: It wraps the page in a Suspense boundary, so the title and body arrive hidden and only appear after JavaScript runs, and `notFound()` answers 200 instead of 404. Put it only next to routes that render per request (search, tag, guest, gallery).
 
 ---
 
