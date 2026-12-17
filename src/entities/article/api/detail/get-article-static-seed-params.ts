@@ -5,7 +5,8 @@ type ArticleStaticSeedParam = {
 };
 
 /**
- * 아티클 상세의 first-hit static 검증용 대표 slug를 최소 개수만 반환합니다.
+ * 배포할 때 미리 만들 아티클 상세의 slug를 모두 반환합니다.
+ * 빠진 글은 첫 방문자가 페이지를 만드는 동안 로딩 표시 없이 기다립니다.
  */
 export const getArticleStaticSeedParams = async (): Promise<ArticleStaticSeedParam[]> => {
   const supabase = createOptionalPublicServerSupabaseClient();
@@ -19,8 +20,7 @@ export const getArticleStaticSeedParams = async (): Promise<ArticleStaticSeedPar
     .not('slug', 'is', null)
     .not('publish_at', 'is', null)
     .lte('publish_at', nowIsoString)
-    .order('publish_at', { ascending: false })
-    .limit(1);
+    .order('publish_at', { ascending: false });
 
   if (error) return [];
 
