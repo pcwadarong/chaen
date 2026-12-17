@@ -59,7 +59,7 @@ describe('ArticleDetailRoute', () => {
     process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
   });
 
-  it('상세 slug는 대표 경로만 seed한다', async () => {
+  it('미리 만들 상세 목록을 조회한 slug 그대로 넘겨야 한다', async () => {
     vi.mocked(getArticleStaticSeedParams).mockResolvedValueOnce([{ id: 'seed-article' }]);
 
     await expect(generateStaticParams()).resolves.toEqual([{ id: 'seed-article' }]);

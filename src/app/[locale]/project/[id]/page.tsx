@@ -17,7 +17,7 @@ import {
 } from '@/views/project';
 
 /**
- * 상세 slug는 대표 경로를 일부만 빌드하고 나머지는 첫 요청 시 정적으로 생성합니다.
+ * 공개된 상세는 배포할 때 모두 만들고, 그 뒤에 발행한 것은 첫 요청 시 정적으로 생성합니다.
  */
 export const generateStaticParams = async () => getProjectStaticSeedParams();
 
