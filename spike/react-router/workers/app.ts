@@ -3,6 +3,7 @@ import { createRequestHandler, RouterContextProvider } from 'react-router';
 import { hasSupabaseSessionCookie } from '@/shared/lib/supabase/has-session-cookie';
 
 import { pageStateContext } from '../app/html-cache';
+import { redirectToLocale, rememberLocale } from '../app/locale-request';
 import { runWithRequestMemo } from '../app/shims/next-cache';
 
 type WorkerContext = { waitUntil(promise: Promise<unknown>): void };
@@ -20,12 +21,13 @@ const render = async (request: Request) => {
 };
 
 /** 저장한 HTML이든 새로 만든 HTML이든 방문자의 브라우저에는 남기지 않습니다. */
-const toVisitor = (response: Response, cacheStatus: string) => {
+const toVisitor = (request: Request, response: Response, cacheStatus: string) => {
   const result = new Response(response.body, response);
   if (result.headers.get('Cache-Control')?.includes('s-maxage')) {
     result.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
   }
   result.headers.set('X-Spike-Cache', cacheStatus);
+  rememberLocale(request, result);
 
   return result;
 };
@@ -35,16 +37,16 @@ const handleDocument = async (request: Request, ctx: WorkerContext) => {
   // 로그인한 사람에게 저장된 화면을 주거나, 그 사람의 화면을 저장하면 안 됩니다.
   const canUseCache =
     !import.meta.env.DEV && !hasSupabaseSessionCookie(request.headers.get('Cookie') ?? '');
-  if (!canUseCache) return toVisitor((await render(request)).response, 'BYPASS');
+  if (!canUseCache) return toVisitor(request, (await render(request)).response, 'BYPASS');
 
   // 배포마다 캐시를 나눕니다. 나누지 않으면 옛 HTML이 사라진 JS를 찾고, 서버에서만 바뀐 문구도 늦게 보입니다.
   const cache = await caches.open(`html-${__BUILD_ID__}`);
   const cached = await cache.match(request);
-  if (cached) return toVisitor(cached, 'HIT');
+  if (cached) return toVisitor(request, cached, 'HIT');
 
   const { pageState, response } = await render(request);
   if (response.status !== 200 || !response.headers.get('Cache-Control')?.includes('s-maxage')) {
-    return toVisitor(response, 'BYPASS');
+    return toVisitor(request, response, 'BYPASS');
   }
 
   const copy = response.clone();
@@ -55,7 +57,7 @@ const handleDocument = async (request: Request, ctx: WorkerContext) => {
   };
   ctx.waitUntil(store().catch(error => console.error('[html-cache] 저장하지 못했습니다.', error)));
 
-  return toVisitor(response, 'MISS');
+  return toVisitor(request, response, 'MISS');
 };
 
 export default {
@@ -66,9 +68,12 @@ export default {
       !/^\/(api|_action|__manifest)(\/|$)/.test(new URL(request.url).pathname);
     if (!isPage) return (await render(request)).response;
 
-    return request.method === 'GET'
-      ? handleDocument(request, ctx)
-      : toVisitor((await render(request)).response, 'BYPASS');
+    return (
+      redirectToLocale(request) ??
+      (request.method === 'GET'
+        ? handleDocument(request, ctx)
+        : toVisitor(request, (await render(request)).response, 'BYPASS'))
+    );
   },
 } satisfies {
   fetch: (request: Request, env: unknown, ctx: WorkerContext) => Promise<Response>;
