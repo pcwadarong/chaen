@@ -6,13 +6,18 @@ const apps = [
   ['next', 4411],
   ['rr', 4410],
 ];
+// 세 번째 값은 목록에서 눌러 볼 항목과, 눌렀을 때 바뀌는 주소입니다.
 const pages = [
-  ['목록', '/ko/articles'],
-  ['상세', '/ko/articles/sample-article-1'],
-];
+  ['글 목록', '/ko/articles', ['[data-article-list-item]', 'sample-article-2']],
+  ['글 상세', '/ko/articles/sample-article-1'],
+  ['프로젝트 목록', '/ko/project', ['main a[href*="sample-project"]', 'sample-project-2']],
+  ['프로젝트 상세', '/ko/project/sample-project-1'],
+  ['이력서', '/ko/resume'],
+  ['방명록', '/ko/guest'],
+].filter(([label]) => label.includes(process.env.ONLY ?? ''));
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
 
-const visit = async (port, path) => {
+const visit = async (port, path, target) => {
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,
     locale: 'ko-KR',
@@ -53,18 +58,22 @@ const visit = async (port, path) => {
   }));
   const loaded = { ...bytes }; // 글을 누르기 전까지 받은 양만 첫 화면 용량으로 셉니다.
   let click = null;
-  if (path === '/ko/articles') {
+  if (target) {
     click = await page.evaluate(
-      () =>
+      ([selector, slug]) =>
         new Promise(resolve => {
           const started = performance.now();
           const tick = () =>
-            /sample-article-2$/.test(location.pathname) && document.querySelector('article h1')
+            location.pathname.endsWith(slug) && document.querySelector('article h1')
               ? resolve(performance.now() - started)
               : requestAnimationFrame(tick);
-          document.querySelectorAll('[data-article-list-item]')[1].click();
+          const item = [...document.querySelectorAll(selector)].find(
+            node => node.matches(`[href$="${slug}"]`) || node.querySelector(`[href$="${slug}"]`),
+          );
+          (item.matches('a') ? item : (item.querySelector(`[href$="${slug}"]`) ?? item)).click();
           tick();
         }),
+      target,
     );
   }
   await context.close();
@@ -80,12 +89,12 @@ const visit = async (port, path) => {
 };
 
 const samples = new Map();
-for (const [, port] of apps) for (const [, path] of pages) await visit(port, path); // 서버와 프록시 캐시를 데웁니다.
+for (const [, port] of apps) for (const [, path, target] of pages) await visit(port, path, target); // 서버와 프록시 캐시를 데웁니다.
 for (let run = 0; run < RUNS; run += 1) {
-  for (const [label, path] of pages) {
+  for (const [label, path, target] of pages) {
     for (const [name, port] of run % 2 ? apps : [...apps].reverse()) {
       const key = `${label} ${name}`;
-      samples.set(key, [...(samples.get(key) ?? []), await visit(port, path)]);
+      samples.set(key, [...(samples.get(key) ?? []), await visit(port, path, target)]);
     }
   }
 }

@@ -36,6 +36,29 @@ const serverActions = (): Plugin => ({
   },
 });
 
+/**
+ * 브라우저에서도 그려지는 컴포넌트는 `async`일 수 없어서, 기다리는 방식을 React의 `use`로 바꿉니다.
+ * `use`는 서버 컴포넌트에서도 되므로, 실제로 옮길 때는 운영 파일을 이렇게 고치면 됩니다.
+ */
+const asyncComponents = (): Plugin => ({
+  name: 'spike-async-components',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!id.endsWith('/src/views/project/ui/project-detail-page.tsx')) return null;
+
+    const changed = code
+      .replaceAll('= async ({', '= ({')
+      .replaceAll('await initialArchivePagePromise', 'use(initialArchivePagePromise)');
+    if (changed.split('use(initialArchivePagePromise)').length !== 3 || /\bawait /.test(changed)) {
+      this.error(
+        'project-detail-page.tsx가 바뀌었습니다. async 컴포넌트를 바꾸는 규칙을 확인하세요.',
+      );
+    }
+
+    return { code: `import { use } from 'react';\n${changed}`, map: null };
+  },
+});
+
 const interactiveMarkdown =
   /\/shared\/ui\/markdown\/(link-embed-card|markdown-(gallery|image|mermaid|spoiler-button))$/;
 
@@ -44,18 +67,28 @@ const serverOnlyMarkdown = (): Plugin => ({
   name: 'spike-server-only-markdown',
   enforce: 'pre',
   resolveId(source, importer) {
+    // 본문을 HTML로 만드는 파일만 진짜 변환기를 씁니다. alias가 먼저 실행되어 경로 끝으로 비교합니다.
+    if (
+      source.endsWith('/shared/ui/markdown/markdown-renderer') &&
+      !importer?.endsWith('/app/render-markdown.server.tsx')
+    ) {
+      return shim('markdown-renderer.tsx');
+    }
     // mermaid는 브라우저에서만 그리므로 Worker에 넣지 않습니다.
     if (this.environment.name !== 'client') {
       if (source === 'mermaid') return shim('empty.ts');
+      if (
+        source.endsWith('/pdf-file/api/create-pdf-download-log') &&
+        !importer?.includes('/app/shims/')
+      ) {
+        return shim('create-pdf-download-log.server.ts');
+      }
 
       // 본문 변환기가 쓰는 컴포넌트에만 표시를 남깁니다. 갤러리 안의 이미지는 갤러리가 함께 연결합니다.
       return importer?.includes('/src/shared/lib/markdown/') && interactiveMarkdown.test(source)
         ? path.join(here, 'app/islands/markers.server.tsx')
         : null;
     }
-    // alias가 먼저 실행되어 `@/`가 실제 경로로 바뀐 뒤라 경로 끝으로 비교합니다.
-    if (source.endsWith('/shared/ui/markdown/markdown-renderer'))
-      return shim('markdown-renderer.tsx');
 
     return null;
   },
@@ -128,6 +161,7 @@ export default defineConfig({
   },
   plugins: [
     serverActions(),
+    asyncComponents(),
     serverOnlyMarkdown(),
     svgr({ include: '**/*.svg', svgrOptions: { exportType: 'default' } }),
     cloudflare({ viteEnvironment: { name: 'ssr' } }),

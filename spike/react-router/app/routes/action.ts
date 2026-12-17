@@ -1,21 +1,60 @@
 import { getArticleCommentsPageAction } from '@/features/article-comment/server/article-comment-actions';
 import { getArticleDetailArchivePageAction } from '@/features/browse-article-archive/api/get-article-archive-page';
+import { getProjectDetailArchivePageAction } from '@/features/browse-project-archive/api/get-project-archive-page';
+import {
+  deleteGuestbookEntryAction,
+  getGuestbookThreadsPage,
+  submitGuestbookEntry,
+  updateGuestbookEntryAction,
+  verifyGuestbookSecretAction,
+} from '@/features/guestbook-entry/server/guestbook-entry-actions';
 
 import type { Route } from './+types/action';
 
-/** 운영 DB를 쓰므로 읽기 함수만 허용합니다. 조회수, 댓글, 삭제는 실행되지 않습니다. */
-const readOnlyActions = { getArticleCommentsPageAction, getArticleDetailArchivePageAction };
+type EncodedArg = { formData: [string, string][] } | { value: unknown };
+
+/** 조회수, 댓글 쓰기, 관리자 삭제는 목록에 없어서 실행되지 않습니다. */
+const readActions = {
+  getArticleCommentsPageAction,
+  getArticleDetailArchivePageAction,
+  getGuestbookThreadsPage,
+  getProjectDetailArchivePageAction,
+  verifyGuestbookSecretAction,
+};
+const writeActions = {
+  deleteGuestbookEntryAction,
+  submitGuestbookEntry,
+  updateGuestbookEntryAction,
+};
+
+/** 쓰기는 이 컴퓨터의 가짜 DB에만 허용합니다. 운영 DB 주소로 실행하면 목록에서 빠집니다. */
+const isLocalDatabase =
+  new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://none').hostname === '127.0.0.1';
+const actions: Record<string, (...args: never[]) => Promise<unknown>> = {
+  ...readActions,
+  ...(isLocalDatabase && writeActions),
+};
+
+const decode = (arg: EncodedArg) => {
+  if (!('formData' in arg)) return arg.value;
+  const form = new FormData();
+  arg.formData.forEach(([key, value]) => form.append(key, value));
+
+  return form;
+};
 
 export const action = async ({ request }: Route.ActionArgs) => {
-  const { args, name } = (await request.json()) as { args: never[]; name: string };
-
-  if (!Object.hasOwn(readOnlyActions, name)) {
-    return Response.json({ data: null, errorMessage: 'spike: read only', ok: false });
+  // 다른 사이트가 방문자의 브라우저로 이 주소를 부르지 못하게 합니다.
+  const origin = request.headers.get('Origin');
+  if (!origin || new URL(origin).host !== new URL(request.url).host) {
+    return Response.json(null, { status: 403 });
   }
 
-  const run = readOnlyActions[name as keyof typeof readOnlyActions] as (
-    ...input: never[]
-  ) => Promise<unknown>;
+  const { args, name } = (await request.json()) as { args: EncodedArg[]; name: string };
 
-  return Response.json(await run(...args));
+  if (!Object.hasOwn(actions, name)) {
+    return Response.json({ data: null, errorMessage: 'spike: not allowed', ok: false });
+  }
+
+  return Response.json(await actions[name](...(args.map(decode) as never[])));
 };

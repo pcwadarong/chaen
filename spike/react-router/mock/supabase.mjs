@@ -1,4 +1,6 @@
-// 두 앱을 같은 조건으로 비교하려고 만든 읽기 전용 가짜 Supabase입니다. 운영 DB에 접속하지 않습니다.
+// 두 앱을 같은 조건으로 비교하려고 만든 가짜 Supabase입니다. 운영 DB에 접속하지 않습니다.
+// 쓰기는 방명록과 PDF 다운로드 기록만 메모리에 받습니다. 다시 켜면 처음 상태로 돌아갑니다.
+import { randomUUID, scryptSync } from 'node:crypto';
 import http from 'node:http';
 
 const PORT = Number(process.env.MOCK_PORT ?? 54998);
@@ -111,6 +113,79 @@ const translations = articles.flatMap((article, i) =>
   })),
 );
 const tags = ['react', 'performance', 'css', 'three'].map((slug, i) => ({ id: `tag-${i}`, slug }));
+// 2번은 본문 기능을 모두 쓰고, 3번은 본문이 비었고, 14번은 한국어 번역만 있습니다.
+const projects = Array.from({ length: 14 }, (_, i) => ({
+  created_at: articles[i].created_at,
+  display_order: i + 1,
+  github_url: i % 2 ? null : 'https://example.com/repo',
+  id: `00000000-0000-4000-9000-${String(i + 1).padStart(12, '0')}`,
+  period_end: i ? '2026-03-01' : null,
+  period_start: '2025-09-01',
+  publish_at: articles[i].publish_at,
+  slug: `sample-project-${i + 1}`,
+  thumbnail_url: '/thumbnail.png',
+  updated_at: articles[i].updated_at,
+  visibility: 'public',
+  website_url: 'https://example.com',
+}));
+const projectTranslations = projects.flatMap((project, i) =>
+  (i === 13 ? ['ko'] : LOCALES).map(locale => ({
+    content: i === 1 ? featureContent : i === 2 ? null : content,
+    description: `예시 프로젝트 ${i + 1}의 설명입니다.`,
+    locale,
+    project_id: project.id,
+    title: `예시 프로젝트 ${i + 1} (${locale})`,
+  })),
+);
+const techStacks = ['frontend', 'backend', 'infra', 'collaboration'].map(category => ({
+  category,
+  id: `stack-${category}`,
+  name: `${category} 도구`,
+  slug: category,
+}));
+
+const salt = '00112233445566778899aabbccddeeff';
+const passwordHash = `${salt}:${scryptSync('1234', salt, 64, { N: 2 ** 14, maxmem: 64 * 1024 * 1024, p: 1, r: 8 }).toString('hex')}`;
+const guest = (n, values = {}) => {
+  const at = new Date(Date.UTC(2026, 10, 30, 15, 30) - n * 3_600_000).toISOString();
+
+  return {
+    author_blog_url: n === 1 ? 'https://example.com/blog' : null,
+    author_name: `방문자 ${n}`,
+    content: `예시 방명록 ${n}번째 글입니다.`,
+    created_at: at,
+    deleted_at: null,
+    id: `00000000-0000-4000-a000-${String(n).padStart(12, '0')}`,
+    is_admin_author: false,
+    is_secret: false,
+    parent_id: null,
+    password_hash: passwordHash,
+    updated_at: at,
+    ...values,
+  };
+};
+// 2번은 비밀글, 4번은 답글 없는 삭제 글(안 보임), 5번은 답글 있는 삭제 글(자리만 보임)입니다.
+const guestbook = Array.from({ length: 15 }, (_, i) =>
+  guest(i + 1, {
+    ...(i === 1 && { content: '비밀글 본문입니다.', is_secret: true }),
+    ...((i === 3 || i === 4) && { deleted_at: '2026-12-01T00:00:00.000Z' }),
+  }),
+);
+for (const [n, parent] of [
+  [101, 3],
+  [102, 5],
+]) {
+  guestbook.push(
+    guest(n, {
+      author_name: 'admin',
+      content: `${parent}번 글에 남긴 답글입니다.`,
+      is_admin_author: true,
+      parent_id: guestbook[parent - 1].id,
+      password_hash: null,
+    }),
+  );
+}
+
 const tables = {
   article_comments: [],
   article_tags: articles.flatMap((article, i) => [
@@ -119,11 +194,28 @@ const tables = {
   ]),
   article_translations: translations,
   articles,
+  guestbook_entries: guestbook,
+  pdf_download_logs: [],
+  project_tech_stacks: projects.flatMap((project, i) =>
+    techStacks.slice(0, i % 5).map(stack => ({ project_id: project.id, tech_stack_id: stack.id })),
+  ),
+  project_translations: projectTranslations,
+  projects,
+  resume_contents: LOCALES.filter(locale => locale !== 'fr').map(locale => ({
+    body: `${section(1)}\n\n![이력서 그림](${image(21)})`,
+    description: `이력서 설명 (${locale})`,
+    locale,
+    title: `이력서 제목 (${locale})`,
+    updated_at: '2026-12-01T00:00:00.000Z',
+  })),
   tag_translations: tags.flatMap(tag =>
     LOCALES.map(locale => ({ label: tag.slug, locale, tag_id: tag.id })),
   ),
   tags,
+  tech_stacks: techStacks,
 };
+const initialGuestbook = structuredClone(guestbook);
+const writable = ['guestbook_entries', 'pdf_download_logs'];
 
 const splitTop = text => {
   const parts = [];
@@ -205,9 +297,10 @@ const query = (table, params) => {
 
     return 0;
   });
-  const limit = params.get('limit');
+  const offset = Number(params.get('offset') ?? 0);
+  const limit = Number(params.get('limit') ?? rows.length);
 
-  return limit ? rows.slice(0, Number(limit)) : rows;
+  return rows.slice(offset, offset + limit);
 };
 
 http
@@ -231,6 +324,14 @@ http
         'content-type': 'application/json',
       });
       response.end(JSON.stringify(body));
+    };
+    const sendRows = rows => {
+      // `.single()`은 배열이 아니라 한 줄을 기대합니다.
+      if (!request.headers.accept?.includes('vnd.pgrst.object')) return send(200, rows);
+
+      return rows.length === 1
+        ? send(200, rows[0])
+        : send(406, { code: 'PGRST116', message: 'not a single row' });
     };
     if (request.method === 'OPTIONS') return send(200, {});
     const imageNumber = url.pathname.match(/^\/img\/(\d+)\.svg$/)?.[1];
@@ -257,15 +358,59 @@ http
         ]),
       );
     }
+    // 비교할 앱을 바꾸기 전에 방명록을 처음 상태로 돌립니다.
+    if (url.pathname === '/reset') {
+      tables.guestbook_entries = structuredClone(initialGuestbook);
+      tables.pdf_download_logs = [];
+
+      return send(200, {});
+    }
     if (url.pathname.startsWith('/auth/'))
       return send(401, { code: 401, msg: 'Auth session missing!' });
     await new Promise(resolve => setTimeout(resolve, LATENCY_MS));
 
     const table = url.pathname.match(/^\/rest\/v1\/(\w+)$/)?.[1];
     if (request.method === 'GET' && table) {
-      const rows = query(table, url.searchParams);
+      return sendRows(query(table, url.searchParams) ?? []);
+    }
+    if (writable.includes(table)) {
+      if (request.headers.authorization !== 'Bearer fake-service-role')
+        return send(403, { code: '42501', message: 'permission denied' });
+      const values = JSON.parse(Buffer.concat(chunks));
+      if (request.method === 'POST') {
+        const at = new Date().toISOString();
+        const row = {
+          created_at: at,
+          deleted_at: null,
+          id: randomUUID(),
+          updated_at: at,
+          ...values,
+        };
+        tables[table].push(row);
 
-      return send(200, rows ?? []);
+        return sendRows([row]);
+      }
+      if (request.method === 'PATCH') {
+        const ids = query(table, url.searchParams).map(row => row.id);
+        const rows = tables[table].filter(row => ids.includes(row.id));
+        rows.forEach(row => Object.assign(row, values, { updated_at: new Date().toISOString() }));
+
+        return sendRows(rows);
+      }
+    }
+    const storage = url.pathname.match(/^\/storage\/v1\/object\/(list|sign)\/(.+)$/);
+    if (storage?.[1] === 'list') {
+      // 포트폴리오는 국문만 올라가 있는 상태입니다.
+      const { search } = JSON.parse(Buffer.concat(chunks));
+
+      return send(200, search === 'ParkChaewon-Portfolio-en.pdf' ? [] : [{ name: search }]);
+    }
+    if (storage && request.method === 'POST')
+      return send(200, { signedURL: `/object/sign/${storage[2]}?token=fake` });
+    if (storage) {
+      response.writeHead(200, { 'content-type': 'application/pdf' });
+
+      return response.end('%PDF-1.4 fake');
     }
     if (url.pathname === '/rest/v1/rpc/get_article_translation_with_fallback') {
       const { fallback_locales: chain, target_article_id: id } = JSON.parse(Buffer.concat(chunks));
@@ -274,6 +419,16 @@ http
         .find(Boolean);
 
       return send(200, row ? [{ ...articles.find(article => article.id === id), ...row }] : []);
+    }
+    if (url.pathname === '/rest/v1/rpc/get_project_translation_with_fallback') {
+      const { fallback_locales: chain, target_project_id: id } = JSON.parse(Buffer.concat(chunks));
+      const row = chain
+        .map(locale =>
+          projectTranslations.find(item => item.project_id === id && item.locale === locale),
+        )
+        .find(Boolean);
+
+      return send(200, row ? [{ ...projects.find(project => project.id === id), ...row }] : []);
     }
     // 운영 함수의 순위 계산은 레포에 없습니다. 제목 일치를 앞에 두는 것으로 화면과 다음 페이지 넘기기만 확인합니다.
     if (url.pathname === '/rest/v1/rpc/search_article_translations') {

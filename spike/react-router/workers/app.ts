@@ -28,7 +28,8 @@ export default {
     }
 
     const response = await handler(request);
-    if (response.status === 200) {
+    // 방명록처럼 화면이 직접 캐시 규칙을 정했으면 저장하지 않습니다.
+    if (response.status === 200 && !response.headers.has('Cache-Control')) {
       const stored = new Response(response.clone().body, response);
       stored.headers.set('Cache-Control', HTML_CACHE_CONTROL);
       ctx.waitUntil(cache.put(request, stored));

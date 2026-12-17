@@ -6,8 +6,8 @@ export default {
     compatibilityDate: '2026-10-26',
     compatibilityFlags: ['nodejs_compat'],
     entrypoint,
-    // 발행된 글의 본문 HTML을 둡니다.
-    env: { ARTICLE_BODY: { type: 'kv' } },
+    // 본문 HTML을 KV에 둡니다. 방명록 쓰기와 PDF 주소 만들기에는 DB 관리 키가 필요합니다.
+    env: { ARTICLE_BODY: { type: 'kv' }, SUPABASE_SERVICE_ROLE_KEY: { type: 'secret' } },
     name: 'chaen-spike-react-router',
     previewUrls: false,
     workersDev: false,
