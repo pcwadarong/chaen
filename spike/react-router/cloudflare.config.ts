@@ -10,6 +10,8 @@ export default {
     env: {
       ARTICLE_BODY: { type: 'kv' },
       // Supabase에서 옮겨 올 DB입니다. 지금은 이 컴퓨터에서만 씁니다.
+      // 관리자 세션 서명과 OTP 비밀값 암호화에 씁니다. 바꾸면 모든 세션이 끊기고 등록한 OTP를 읽지 못합니다.
+      BETTER_AUTH_SECRET: { type: 'secret' },
       DB: { type: 'd1', id: 'local-chaen', name: 'chaen' },
       // 비공개 파일(이력서, 갤러리 작품)은 공개 주소가 붙지 않도록 버킷을 나눕니다.
       FILES_PRIVATE: { type: 'r2', name: 'chaen-private' },
