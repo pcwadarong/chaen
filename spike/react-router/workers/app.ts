@@ -4,7 +4,7 @@ import { hasAuthSessionCookie } from '@/shared/lib/auth/auth-cookie';
 import { readPublicCacheVersion } from '@/shared/lib/cache/public-cache-version';
 
 import { pageStateContext } from '../app/html-cache';
-import { redirectToLocale, rememberLocale } from '../app/locale-request';
+import { redirectLocalizedAdmin, redirectToLocale, rememberLocale } from '../app/locale-request';
 import { runWithRequestMemo } from '../app/shims/next-cache';
 import { runWithRequest } from '../app/shims/next-headers';
 
@@ -84,6 +84,8 @@ export default {
       ['GET', 'HEAD'].includes(request.method) &&
       !/^\/(api|_action|__manifest)(\/|$)/.test(new URL(request.url).pathname);
     if (!isPage) return (await render(request)).response;
+    const adminRedirect = redirectLocalizedAdmin(request);
+    if (adminRedirect) return adminRedirect;
     // 관리자 화면은 언어 주소가 없고, 로그인한 사람의 화면이라 저장하지 않습니다.
     if (/^\/admin(\/|$)/.test(new URL(request.url).pathname)) {
       return toVisitor(request, (await render(request)).response, 'BYPASS');
