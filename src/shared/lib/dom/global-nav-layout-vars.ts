@@ -12,6 +12,10 @@ export const GLOBAL_NAV_HEIGHT_CSS_VAR = '--global-nav-height';
  * 값은 `0px` 또는 `calc(-1 * (var(--global-nav-height) + 0.5rem))` 형태로 관리됩니다.
  */
 export const GLOBAL_NAV_OFFSET_CSS_VAR = '--global-nav-offset';
+/**
+ * 전역 내비 아래에 붙는 요소가 읽는 위치입니다. 내비가 보이면 내비 높이, 숨으면 0입니다.
+ * Panda 스타일은 이 이름을 문자열로 직접 씁니다(`admin-console-page.tsx`). 바꾸면 함께 고칩니다.
+ */
 export const GLOBAL_NAV_DOCKED_TOP_CSS_VAR = '--global-nav-docked-top';
 
 /**
@@ -43,14 +47,6 @@ export const buildGlobalNavHeightVar = () => `var(${GLOBAL_NAV_HEIGHT_CSS_VAR}, 
 export const buildGlobalNavOffsetVar = () => `var(${GLOBAL_NAV_OFFSET_CSS_VAR}, 0px)`;
 
 /**
- * 글로벌 네비게이션 아래에 도킹되는 요소가 직접 읽는 CSS 변수 참조값을 반환합니다.
- *
- * 관리자 셸처럼 "보일 때는 네비 아래, 숨겨지면 0" 규칙만 필요할 때
- * 높이/오프셋을 다시 계산하지 않고 바로 사용할 수 있도록 분리합니다.
- */
-export const buildGlobalNavDockedTopVar = () => `var(${GLOBAL_NAV_DOCKED_TOP_CSS_VAR}, 0px)`;
-
-/**
  * 전역 네비게이션이 숨겨질 때 적용할 오프셋 계산식을 반환합니다.
  *
  * GlobalNav의 hidden 상태가 `translateY(calc(-100% - 0.5rem))`를 사용하므로,
@@ -58,14 +54,3 @@ export const buildGlobalNavDockedTopVar = () => `var(${GLOBAL_NAV_DOCKED_TOP_CSS
  */
 export const buildHiddenGlobalNavOffsetValue = () =>
   `calc(-1 * (${buildGlobalNavHeightVar()} + 0.5rem))`;
-
-/**
- * 글로벌 네비게이션 아래에 고정되는 요소의 `top` 계산식을 반환합니다.
- */
-export const buildGlobalNavDockedTopValue = () => buildGlobalNavDockedTopVar();
-
-/**
- * 글로벌 네비게이션 아래에 배치되는 본문 영역의 `padding-top` 계산식을 반환합니다.
- */
-export const buildGlobalNavDockedPaddingTopValue = (extraOffset = '0rem') =>
-  `calc(${buildGlobalNavDockedTopValue()} + ${extraOffset})`;
