@@ -17,6 +17,10 @@ export default {
       // 비공개 파일(이력서, 갤러리 작품)은 공개 주소가 붙지 않도록 버킷을 나눕니다.
       FILES_PRIVATE: { type: 'r2', name: 'chaen-private' },
       FILES_PUBLIC: { type: 'r2', name: 'chaen-public' },
+      // 관리자 대시보드의 검색 유입 그래프가 쓰는 Search Console 서비스 계정입니다. 셋 중 하나라도 비면 그래프만 "설정 안 됨"으로 보입니다.
+      GOOGLE_SEARCH_CONSOLE_CLIENT_EMAIL: { type: 'secret' },
+      GOOGLE_SEARCH_CONSOLE_PRIVATE_KEY: { type: 'secret' },
+      GOOGLE_SEARCH_CONSOLE_SITE_URL: { type: 'secret' },
       // 방문자 비밀번호 해시에 섞는 비밀 키입니다. 잃어버리면 모든 비밀번호를 확인할 수 없어 따로 보관합니다.
       PASSWORD_PEPPER: { type: 'secret' },
     },

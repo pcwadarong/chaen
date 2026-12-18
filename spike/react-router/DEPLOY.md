@@ -21,7 +21,7 @@ chaen.work를 Vercel에서 Cloudflare로 옮기는 순서입니다. 위에서부
   npx cf auth login
   npx wrangler login
   ```
-- [ ] **Workers 요금제 확인.** 서버 코드가 압축 후 3,075KiB입니다(`pnpm run deploy --dry-run`의 `Total Upload`). 무료 플랜 한도 3MB(3,072KiB)를 넘어서 **무료 플랜이면 배포가 거절됩니다.** 압축 전 30MB 중 약 25MB가 관리자 검색 유입 화면의 `googleapis` 패키지입니다. 이걸 줄이거나 유료 플랜($5)을 씁니다
+- [ ] **서버 코드 크기 확인.** `pnpm run deploy --dry-run`의 `Total Upload`가 압축 후 3MB(3,072KiB) 아래여야 무료 플랜에 올라갑니다. 지금은 2,199KiB입니다. 큰 패키지를 더하면 여기서 다시 봅니다
 - [ ] 이 셸에서 `source env.sh`를 했어도 괜찮습니다. `pnpm run deploy`가 로컬 주소(`127.0.0.1:4310`)를 배포용 주소로 덮어쓰고, 로컬용 가짜 비밀값을 지운 채 빌드합니다
 
 ## 2. chaen.work DNS를 Cloudflare로 옮기기
@@ -114,7 +114,15 @@ KV(`ARTICLE_BODY`, 본문 HTML 캐시)는 만들지 않습니다. 첫 배포 때
 - [ ] `BETTER_AUTH_SECRET`을 복사하고 `pbpaste | npx wrangler secret put BETTER_AUTH_SECRET --name chaen`
 - [ ] 클립보드 비우기: `pbcopy < /dev/null`
 - [ ] `PASSWORD_PEPPER_ID`는 넣지 않습니다. 비어 있으면 `p1`을 씁니다. 키를 바꿀 때만 씁니다
-- [ ] `npx wrangler secret list --name chaen`에 두 이름이 보이는지 확인(값은 보이지 않습니다)
+- [ ] 관리자 대시보드 검색 유입 그래프용 Search Console 값 세 개를 Vercel 환경 변수(또는 서비스 계정 JSON 키)에서 복사해 같은 방법으로 넣습니다
+      | 이름 | 값 |
+      | ------------------------------------ | -------------------------------------------------------------------- |
+      | `GOOGLE_SEARCH_CONSOLE_CLIENT_EMAIL` | 서비스 계정 이메일(JSON 키의 `client_email`) |
+      | `GOOGLE_SEARCH_CONSOLE_PRIVATE_KEY` | JSON 키의 `private_key`. 줄바꿈이 `\n` 글자여도 됩니다 |
+      | `GOOGLE_SEARCH_CONSOLE_SITE_URL` | Vercel과 같은 값(`sc-domain:chaen.work` 같은 Search Console 속성 이름) |
+- [ ] `npx wrangler secret list --name chaen`에 다섯 이름이 보이는지 확인(값은 보이지 않습니다)
+
+> 다섯 값은 `cloudflare.config.ts`에 필수 비밀값으로 적혀 있어, 빠지면 배포가 멈춥니다. Search Console을 쓰지 않으려면 그 세 줄을 설정에서 지웁니다.
 
 > `chaen` Worker가 아직 없으면 wrangler가 빈 Worker를 만들고 비밀값을 넣습니다. 8번 배포가 코드를 덮어쓰고 비밀값은 남습니다. 9번에서 비밀글이 열리는지로 한 번 더 확인합니다. 키 없이 배포하면 비밀번호를 쓰는 기능이 모두 에러로 멈춥니다. 조용히 약한 해시로 저장되지 않도록 일부러 그렇게 했습니다.
 
@@ -133,6 +141,10 @@ KV(`ARTICLE_BODY`, 본문 HTML 캐시)는 만들지 않습니다. 첫 배포 때
 
 - [ ] `https://chaen.work/admin/login`에서 로그인하면 OTP 앱 등록 화면이 나옵니다. 비밀값을 OTP 앱에 넣고, **예비 코드 10개를 비밀번호 관리자에 저장**한 뒤 첫 코드를 입력합니다
 - [ ] 로그아웃 후 다시 로그인해 OTP 코드를 묻는지 확인
+
+**검색 유입 그래프**
+
+- [ ] 관리자 대시보드(`/admin`)의 검색 유입 그래프가 Vercel 사이트와 같은 숫자인지. "설정 안 됨"이면 Search Console 값이 빠진 것이고, 에러 문구가 보이면 Google이 준 메시지입니다(키 형식, 서비스 계정 권한 등)
 
 **비밀 키와 CPU 시간**
 
