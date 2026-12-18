@@ -59,7 +59,6 @@
     "better-auth": "1.7.30",
     "chaeditor": "0.2.0",
     "drizzle-orm": "^0.45.4",
-    "googleapis": "^171.4.0",
     "gsap": "^3.13.0",
     "katex": "^0.16.44",
     "mermaid": "^11.13.0",
