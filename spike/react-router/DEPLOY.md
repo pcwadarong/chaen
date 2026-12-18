@@ -1,10 +1,175 @@
-# 배포 전 체크리스트
+# 배포 체크리스트
 
-Cloudflare에 처음 배포하기 전에 위에서부터 차례로 확인합니다. 항목이 늘면 여기에 더합니다.
+chaen.work를 Vercel에서 Cloudflare로 옮기는 순서입니다. 위에서부터 차례로 하고, 앞 단계가 끝나야 다음 단계가 됩니다.
 
-## 1. `PASSWORD_PEPPER` 비밀 키 (#161)
+```
+1 준비 ─▶ 2 DNS 옮기기 ─▶ 3 비밀 키 만들기 ─▶ 4 리소스 만들기
+                                                   │
+   ┌───────────────────────────────────────────────┘
+   ▼
+5 글쓰기 멈추고 백업 ─▶ 6 데이터 넣기 ─▶ 7 비밀값 넣기 ─▶ 8 배포(주소 넘기기) ─▶ 9 확인
+```
 
-방문자 비밀번호(방명록, 댓글)를 해시하기 전에 섞는 서버 전용 키입니다.
+7번까지는 사이트가 그대로 Vercel에서 열립니다. 방문자가 바뀌는 순간은 8번 하나입니다. Vercel 프로젝트는 지우지 않고 남겨 두어 10번처럼 되돌릴 수 있게 합니다.
+
+명령은 모두 `spike/react-router`에서 실행합니다.
+
+## 1. 준비
+
+- [ ] 도구 로그인 두 개. 배포는 `cf`, D1·R2·비밀값은 `wrangler`로 해서 둘 다 로그인합니다
+  ```bash
+  npx cf auth login
+  npx wrangler login
+  ```
+- [ ] **Workers 요금제 확인.** 서버 코드가 압축 후 3,075KiB입니다(`pnpm run deploy --dry-run`의 `Total Upload`). 무료 플랜 한도 3MB(3,072KiB)를 넘어서 **무료 플랜이면 배포가 거절됩니다.** 압축 전 30MB 중 약 25MB가 관리자 검색 유입 화면의 `googleapis` 패키지입니다. 이걸 줄이거나 유료 플랜($5)을 씁니다
+- [ ] 이 셸에서 `source env.sh`를 했어도 괜찮습니다. `pnpm run deploy`가 로컬 주소(`127.0.0.1:4310`)를 배포용 주소로 덮어쓰고, 로컬용 가짜 비밀값을 지운 채 빌드합니다
+
+## 2. chaen.work DNS를 Cloudflare로 옮기기
+
+지금 DNS는 Vercel에 있습니다. Worker에 도메인을 붙이려면 Cloudflare가 chaen.work의 DNS를 맡아야 합니다.
+
+- [ ] Cloudflare 대시보드 → **Add a domain** → `chaen.work`, Free 플랜
+- [ ] Cloudflare가 읽어 온 레코드를 Vercel의 레코드와 **하나씩 맞춰 봅니다.** 메일(MX, SPF·DKIM TXT), 검색 콘솔 확인용 TXT가 빠지면 에러 없이 메일과 인증이 끊깁니다
+- [ ] Vercel을 가리키는 레코드(`chaen.work`의 A, `www`의 CNAME 등)는 **DNS only(회색 구름)** 로 둡니다. 8번 전까지 사이트를 Vercel이 그대로 내보내게 하려는 것입니다
+- [ ] 도메인을 산 곳(Vercel이면 Vercel의 Domains 설정)에서 네임서버를 Cloudflare가 알려 준 두 개로 바꿉니다
+- [ ] Cloudflare에서 `chaen.work`가 **Active**가 되고, `https://chaen.work`가 지금처럼 열리는지 확인. 몇 분에서 하루까지 걸립니다
+
+## 3. 비밀 키 두 개 만들기
+
+`PASSWORD_PEPPER`와 `BETTER_AUTH_SECRET`은 Worker 비밀값과 비밀번호 관리자 **두 곳에** 둡니다. Worker 비밀값은 저장한 뒤 다시 볼 수 없어서, 사람이 꺼내 볼 수 있는 사본은 비밀번호 관리자 하나뿐입니다.
+
+```
+              ┌────────────────────────────┐
+  만든 키 ──▶ │ ① 비밀번호 관리자 (지금)     │  사람이 꺼내 볼 수 있는 유일한 사본
+              └────────────────────────────┘
+              ┌────────────────────────────┐
+         └──▶ │ ② Worker 비밀값 (7번에서)   │  Worker만 읽음. 사람은 다시 못 봄
+              └────────────────────────────┘
+```
+
+| 키                   | 쓰는 곳                                    | 잃으면                                                                                     |
+| -------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `PASSWORD_PEPPER`    | 방명록·댓글 비밀번호, 관리자 비밀번호 해시 | 저장된 비밀번호를 하나도 확인할 수 없습니다. 에러 없이 "비밀번호가 틀렸다"로만 보입니다    |
+| `BETTER_AUTH_SECRET` | 관리자 세션 서명, OTP 비밀값 암호화        | 세션이 끊기고 등록한 OTP를 읽지 못해 관리자 로그인이 막힙니다(부록 "OTP를 다시 등록할 때") |
+
+- [ ] `openssl rand -base64 32`로 하나 만들어 비밀번호 관리자에 저장
+      | 항목 | 값 |
+      | ---- | ------------------------------------------------------------------------------------- |
+      | 이름 | `chaen PASSWORD_PEPPER (p1)` |
+      | 메모 | 방명록·댓글·관리자 비밀번호 해시 키. 잃으면 비밀번호 확인 불가. 바꾸려면 코드 수정 필요 |
+- [ ] 한 번 더 만들어 `chaen BETTER_AUTH_SECRET`으로 저장. 메모: 세션 서명, OTP 암호화
+- [ ] 두 값이 **레포, `.env`, `env.sh`, 채팅, PR, DB 백업 폴더(`~/chaen-backup`)** 어디에도 없는지 확인. 레포는 공개이고, DB와 키가 함께 새면 키를 쓰는 의미가 없습니다
+
+## 4. 리소스 만들기
+
+- [ ] D1 만들기. 출력의 `database_id`를 아래 단계에서 `CHAEN_D1_ID`로 씁니다(비밀값은 아닙니다)
+  ```bash
+  npx wrangler d1 create chaen
+  export CHAEN_D1_ID=<출력의 database_id>
+  ```
+- [ ] R2 버킷 두 개: `npx wrangler r2 bucket create chaen-public`, `npx wrangler r2 bucket create chaen-private`
+- [ ] `chaen-public`에만 사용자 지정 도메인 `files.chaen.work` 연결(R2 → 버킷 → Settings → Custom Domains). `chaen-private`의 공개 주소(r2.dev 포함)는 꺼 둡니다
+- [ ] **Images → Transformations**에서 `chaen.work` 영역을 켭니다. 끄면 사진관이 원본(긴 변 2400px)을 받습니다. 무료로 한 달 5,000개의 서로 다른 변환을 쓰고, 넘으면 요금 없이 변환이 실패해 원본을 받습니다
+- [ ] 원격 D1에 표 만들기. `0001`~`0003` 세 개가 적용되는지 봅니다
+  ```bash
+  node scripts/wrangler-d1.mjs migrations apply chaen
+  ```
+
+KV(`ARTICLE_BODY`, 본문 HTML 캐시)는 만들지 않습니다. 첫 배포 때 `cf`가 만듭니다.
+
+> 로컬 D1의 id는 `local-chaen`으로 고정입니다. 로컬 상태 파일 이름이 id에서 나와서, 설정 파일에 원격 id를 적으면 로컬 DB가 빈 DB로 바뀝니다. 그래서 원격 id는 `CHAEN_D1_ID`로만 넘기고, `scripts/wrangler-d1.mjs`와 `pnpm run deploy`가 이 값을 읽습니다.
+
+## 5. 글쓰기 멈추고 최신 백업 받기
+
+여기서 받은 백업이 Cloudflare로 가는 마지막 데이터입니다. 이후 Vercel 사이트에 쓴 글, 방명록, 댓글은 옮겨지지 않습니다.
+
+- [ ] 관리자 화면에서 글·프로젝트·이력서·갤러리를 더 고치지 않습니다
+- [ ] Supabase를 다시 백업합니다. `pg_dump`로 `schema.sql`, `data.sql`, 그리고 Storage 파일 폴더. 모두 `~/chaen-backup` 아래 새 폴더에 두고 `chmod -R go-rwx`
+- [ ] 메인 사진 순서를 `photo-order.txt`(한 줄에 파일 이름 하나, 올린 시각 순)로 Storage 백업 폴더에 둡니다. 없으면 이름 순이 됩니다
+
+## 6. 데이터 넣기
+
+- [ ] Supabase 데이터를 D1용 SQL로 바꾸기. 출력 파일은 개인정보가 있어 레포 밖에만 씁니다. 백업에 없는 파일을 가리키는 주소가 있으면 멈춥니다
+  ```bash
+  node scripts/supabase-to-d1.mjs <schema.sql> <data.sql> ~/chaen-backup/<폴더>/d1-seed.sql \
+    --files-base=https://files.chaen.work --files-dir=<Storage 백업 폴더>
+  ```
+- [ ] 원격 D1에 넣기: `node scripts/wrangler-d1.mjs execute chaen --file ~/chaen-backup/<폴더>/d1-seed.sql`
+- [ ] 파일 올리기: `node scripts/upload-files-to-r2.mjs <Storage 백업 폴더> --remote`
+      | 백업 폴더 | 버킷 |
+      | ------------------------------------------------ | --------------- |
+      | article, project, photo | `chaen-public` |
+      | resume의 attachments, images, thumbnails, videos | `chaen-public` |
+      | resume의 나머지(pdf), gallery-private | `chaen-private` |
+- [ ] 관리자 계정 만들기. 비밀번호(12자 이상)와 `PASSWORD_PEPPER`를 터미널에서 직접 입력합니다. 비밀번호는 비밀번호 관리자에 저장합니다
+  ```bash
+  node scripts/create-admin.mjs --email=<이메일> --remote
+  ```
+
+## 7. Worker 비밀값 넣기
+
+값을 명령줄에 쓰면 셸 기록에 남습니다. 비밀번호 관리자에서 복사한 뒤 클립보드로 넘깁니다.
+
+- [ ] `PASSWORD_PEPPER`를 복사하고 `pbpaste | npx wrangler secret put PASSWORD_PEPPER --name chaen`
+- [ ] `BETTER_AUTH_SECRET`을 복사하고 `pbpaste | npx wrangler secret put BETTER_AUTH_SECRET --name chaen`
+- [ ] 클립보드 비우기: `pbcopy < /dev/null`
+- [ ] `PASSWORD_PEPPER_ID`는 넣지 않습니다. 비어 있으면 `p1`을 씁니다. 키를 바꿀 때만 씁니다
+- [ ] `npx wrangler secret list --name chaen`에 두 이름이 보이는지 확인(값은 보이지 않습니다)
+
+> `chaen` Worker가 아직 없으면 wrangler가 빈 Worker를 만들고 비밀값을 넣습니다. 8번 배포가 코드를 덮어쓰고 비밀값은 남습니다. 9번에서 비밀글이 열리는지로 한 번 더 확인합니다. 키 없이 배포하면 비밀번호를 쓰는 기능이 모두 에러로 멈춥니다. 조용히 약한 해시로 저장되지 않도록 일부러 그렇게 했습니다.
+
+## 8. 배포하고 주소 넘기기
+
+여기서 방문자가 Vercel에서 Cloudflare로 넘어갑니다.
+
+- [ ] 시험 배포로 설정 확인: `pnpm run deploy --dry-run`. 바인딩 네 개(`ARTICLE_BODY`, `DB (chaen)`, `FILES_PRIVATE`, `FILES_PUBLIC`)가 보여야 합니다
+- [ ] Cloudflare DNS에서 Vercel을 가리키는 `chaen.work` 레코드(A 또는 CNAME)를 지웁니다. 남아 있으면 Worker에 도메인을 붙이지 못합니다
+- [ ] 배포: `pnpm run deploy`. 도메인 `chaen.work`가 Worker에 붙습니다
+- [ ] `www.chaen.work`를 쓰고 있었다면 Cloudflare Redirect Rules로 `https://chaen.work`로 넘깁니다. 로그인을 받는 주소가 `chaen.work`와 `127.0.0.1:4310`뿐이라(`src/shared/lib/auth/auth.ts`의 `ALLOWED_HOSTS`) www에서 열면 관리자 로그인이 거절됩니다
+
+## 9. 배포 후 확인
+
+**관리자**
+
+- [ ] `https://chaen.work/admin/login`에서 로그인하면 OTP 앱 등록 화면이 나옵니다. 비밀값을 OTP 앱에 넣고, **예비 코드 10개를 비밀번호 관리자에 저장**한 뒤 첫 코드를 입력합니다
+- [ ] 로그아웃 후 다시 로그인해 OTP 코드를 묻는지 확인
+
+**비밀 키와 CPU 시간**
+
+- [ ] 방명록에 테스트 비밀글을 쓰고 그 비밀번호로 열기. 열리면 `PASSWORD_PEPPER`가 들어간 것입니다
+- [ ] 대시보드 Workers → chaen → Metrics에서 댓글·방명록 쓰기 요청의 CPU 시간이 무료 한도(10ms) 안인지. 로컬 측정은 해시 4~6ms였습니다
+- [ ] Supabase 시절 비밀번호(약 20ms)를 확인하는 요청이 통과하는지. 실패하면 유료 플랜($5)을 검토합니다
+
+**파일**
+
+- [ ] 홈 사진 순서가 Vercel 사이트와 같은지
+- [ ] 이력서 PDF가 내려받아지고, `https://files.chaen.work/resume/pdf/...`는 404인지
+- [ ] 글·프로젝트 본문 이미지가 `files.chaen.work`에서 오는지
+
+**공개 화면 캐시**
+
+- [ ] 로그아웃한 창에서 글 목록을 두 번 열어 응답 헤더 `X-Spike-Cache`가 `HIT`인지
+- [ ] 관리자로 글 공개 여부를 바꾼 뒤, 로그아웃한 창에서 같은 목록이 `MISS`로 바로 바뀐 내용을 보여 주는지
+- [ ] 한국 밖 지역에서 캐시가 맞을 때 응답 시간 재기. 번호를 읽으러 D1까지 다녀오는 시간이 더해집니다
+
+**갤러리**
+
+- [ ] 사진관에서 사진 하나의 주소가 `/cdn-cgi/image/...`로 `200`과 작은 용량으로 오는지
+- [ ] 초대 링크(`/ko/gallery/invite/{코드}`)로 들어가 입장권 쿠키가 생기고 그 관의 작품이 보이는지. 쿠키는 `Secure`라 https에서만 심깁니다
+- [ ] 관리자 갤러리에서 사진 한 장을 "코드로만 보기"로 옮긴 뒤, `files.chaen.work`의 원래 주소가 404인지
+
+## 10. 되돌리기
+
+Vercel 프로젝트를 남겨 두었다면 DNS만 바꾸면 됩니다.
+
+1. Workers → chaen → Settings → Domains에서 `chaen.work`를 뗍니다
+2. Cloudflare DNS에 2번에서 맞춰 둔 Vercel 레코드를 DNS only로 다시 만듭니다
+
+되돌린 뒤에는 Cloudflare에 쓰인 글·방명록·댓글이 Vercel 쪽에 없습니다. 일주일쯤 문제가 없으면 Vercel 프로젝트에서 도메인을 뗍니다.
+
+## 부록
+
+### `PASSWORD_PEPPER`가 하는 일
 
 ```
 방문자 비밀번호 "1234"
@@ -21,57 +186,7 @@ D1에 저장: v2:p1:{salt}:{결과}
 
 DB만 새면 공격자는 비밀번호를 대입해 볼 수 없습니다. 키가 없어서 첫 단계부터 막힙니다.
 
-### 왜 두 곳에 두나
-
-Worker 비밀값은 **저장한 뒤 다시 볼 수 없습니다.** 대시보드와 CLI 모두 덮어쓰기만 됩니다.
-
-```
-              ┌────────────────────────────┐
-  만든 키 ──▶ │ ① Worker 비밀값             │  Worker만 읽음. 사람은 다시 못 봄
-              └────────────────────────────┘
-              ┌────────────────────────────┐
-         └──▶ │ ② 비밀번호 관리자            │  사람이 꺼내 볼 수 있는 유일한 사본
-              └────────────────────────────┘
-```
-
-> **키를 잃으면 `v2`로 저장된 비밀번호를 하나도 확인할 수 없습니다.** 에러 없이 "비밀번호가 틀렸다"로만 보여서, 수정·삭제·비밀글 열기가 원인을 모른 채 모두 막힙니다.
-
-### 순서
-
-- [ ] **① 키 만들기**
-
-  ```bash
-  openssl rand -base64 32
-  ```
-
-- [ ] **② 비밀번호 관리자에 먼저 저장.** Worker에 넣기 전에 해야 사람 손에 사본이 없는 순간이 생기지 않습니다.
-
-  | 항목 | 값                                                                                    |
-  | ---- | ------------------------------------------------------------------------------------- |
-  | 이름 | `chaen PASSWORD_PEPPER (p1)`                                                          |
-  | 값   | ①의 출력                                                                              |
-  | 메모 | 방명록·댓글 비밀번호 해시 키. 잃으면 모든 비밀번호 확인 불가. 바꾸려면 코드 수정 필요 |
-
-- [ ] **③ Worker 비밀값에 넣기.** 둘 중 하나.
-  - 대시보드: Workers & Pages → Worker → Settings → Variables and Secrets → Add → Type **Secret**, Name `PASSWORD_PEPPER`
-  - CLI: `npx wrangler secret put PASSWORD_PEPPER --name <Worker 이름>`. 값은 입력창으로 받아서 셸 기록에 남지 않습니다. `cloudflare.config.ts`를 wrangler가 못 읽을 수 있어 `--name`을 직접 줍니다.
-
-- [ ] **④ `PASSWORD_PEPPER_ID`는 비워 둡니다.** 비어 있으면 `p1`을 씁니다. 키를 바꿀 때만 씁니다.
-
-- [ ] **⑤ 배포 후 확인.** 방명록에 테스트 비밀글을 쓰고 그 비밀번호로 열어 봅니다. 열리면 키가 들어간 것입니다.
-
-> 키 없이 배포하면 비밀번호를 쓰는 기능이 모두 에러로 멈춥니다. 옛 해시 확인도 새 방식으로 바꾸는 단계에서 키를 읽다가 멈춥니다. 조용히 약한 해시로 저장되지 않도록 일부러 그렇게 했습니다.
-
-### 하지 말 것
-
-| 하지 말 것                                    | 이유                                                                          |
-| --------------------------------------------- | ----------------------------------------------------------------------------- |
-| 레포, `.env`, `env.sh`에 넣기                 | 레포가 공개입니다. `env.sh`의 값은 로컬용 가짜 값이고 진짜 키와 달라야 합니다 |
-| 채팅, PR, 이슈에 붙여넣기                     | 기록이 남습니다                                                               |
-| DB 백업(`~/chaen-backup` 등)과 같은 곳에 두기 | DB와 키가 함께 새면 키를 쓰는 의미가 없습니다                                 |
-| 쓰고 있는 키를 그냥 덮어쓰기                  | 아래 "키를 바꿀 때"                                                           |
-
-### 키를 바꿀 때
+### `PASSWORD_PEPPER`를 바꿀 때
 
 새었다고 의심될 때만 바꿉니다. 그냥 덮어쓰면 기존 `v2:p1` 해시가 전부 확인 불가가 됩니다. 지금 코드는 키 이름이 다른 해시를 통과시키지 않습니다.
 
@@ -81,62 +196,10 @@ Worker 비밀값은 **저장한 뒤 다시 볼 수 없습니다.** 대시보드�
 4. 방문자가 비밀번호를 확인할 때마다 `p1` 해시가 `p2`로 바뀜
 5. 충분히 지나면 `PASSWORD_PEPPER_OLD` 제거
 
-## 2. 실제 서버에서 CPU 시간 재기 (#161)
+### OTP를 다시 등록할 때
 
-- [ ] 댓글·방명록 쓰기 요청의 CPU 시간이 무료 한도(10ms) 안인지. 로컬 측정은 해시 4~6ms였고 실제 서버와 다를 수 있습니다
-- [ ] Supabase 시절 해시(약 20ms)를 확인하는 요청이 무료 플랜에서 통과하는지. 실패하면 유료 플랜($5)을 검토합니다
+`BETTER_AUTH_SECRET`을 잃었거나 바꿨으면 등록한 OTP를 읽지 못합니다. D1에서 OTP 행을 지우고 다시 로그인해 등록합니다.
 
-## 3. 파일을 R2로 옮기기 (3단계)
-
-공개 파일(article, project, photo)은 `chaen-public`, 비공개 파일(이력서, 갤러리 작품)은 `chaen-private`에 둡니다. 비공개 버킷에는 공개 주소를 붙이지 않습니다.
-
-- [ ] R2 버킷 두 개 만들기: `npx wrangler r2 bucket create chaen-public`, `npx wrangler r2 bucket create chaen-private`
-- [ ] `chaen-public`에만 사용자 지정 도메인 `files.chaen.work` 연결 (대시보드 R2 → 버킷 → Settings → Custom Domains). `chaen-private`의 공개 주소(r2.dev 포함)는 꺼진 채로 둡니다
-- [ ] 백업 폴더를 그대로 올리기: `node scripts/upload-files-to-r2.mjs <백업 폴더> --remote`
-  - 메인 사진은 올린 시각 순으로 보여서, 백업 폴더의 `photo-order.txt` 순서대로 하나씩 올립니다. 이 파일이 없으면 이름 순이 됩니다
-- [ ] DB를 만들 때 주소 바꾸기: `node scripts/supabase-to-d1.mjs <schema.sql> <data.sql> <출력.sql> --files-base=https://files.chaen.work --files-dir=<백업 폴더>`. 백업에 없는 파일을 가리키면 멈춥니다
-- [ ] `NEXT_PUBLIC_FILES_BASE_URL`은 비워 두거나 `https://files.chaen.work`로 둡니다. 시험용 `http://127.0.0.1:4310/files`가 들어가면 모든 이미지가 깨집니다
-- [ ] 배포 후 확인: 홈 사진 순서가 지금 사이트와 같은지, 이력서 PDF가 내려받아지는지, `https://files.chaen.work/resume/...`이 404인지
-
-## 4. 관리자 로그인 (4a)
-
-관리자는 비밀번호와 OTP 앱 코드를 모두 맞혀야 들어갑니다. OTP 앱을 등록하기 전 계정은 관리자 화면을 열 수 없습니다.
-
-### `BETTER_AUTH_SECRET`
-
-세션 서명과, DB에 저장하는 OTP 비밀값의 암호화에 씁니다. `PASSWORD_PEPPER`와 같은 방식으로 두 곳에 둡니다.
-
-| 잃거나 바꾸면    | 결과                                                                                                                                       |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 모든 로그인 세션 | 끊깁니다. 다시 로그인하면 됩니다                                                                                                           |
-| 등록한 OTP 앱    | 읽지 못해 로그인할 수 없습니다. DB에서 `auth_two_factors` 행을 지우고 `auth_users.two_factor_enabled`를 0으로 바꾼 뒤 다시 등록해야 합니다 |
-
-- [ ] `openssl rand -base64 32`로 만든 값을 **비밀번호 관리자에 먼저** `chaen BETTER_AUTH_SECRET`으로 저장
-- [ ] Worker 비밀값에 넣기: `npx wrangler secret put BETTER_AUTH_SECRET --name <Worker 이름>`
-
-### 계정 만들기
-
-- [ ] 원격 D1에 표 만들기: `npx wrangler d1 migrations apply chaen --remote -c wrangler.d1.jsonc`
-- [ ] `node scripts/create-admin.mjs --email=<이메일> --remote`. 비밀번호(12자 이상)와 `PASSWORD_PEPPER`를 터미널에서 직접 입력합니다. 비밀번호는 비밀번호 관리자에 저장해 둡니다
-- [ ] `https://chaen.work/admin/login`에서 로그인하면 OTP 앱 등록 화면이 나옵니다. 비밀값을 OTP 앱에 넣고, **예비 코드 10개를 비밀번호 관리자에 저장**한 뒤 첫 코드를 입력합니다
-- [ ] 로그아웃 후 다시 로그인해 OTP 코드를 묻는지 확인
-
-> 로그인을 받는 주소는 `chaen.work`와 시험용 `127.0.0.1:4310`뿐입니다(`src/shared/lib/auth/auth.ts`의 `ALLOWED_HOSTS`). `www.chaen.work` 같은 다른 주소로 열면 로그인이 거절되니, 그런 주소는 `chaen.work`로 넘기거나 목록에 더합니다.
-
-## 5. 공개 화면 캐시 (글을 고치면 바로 보이는지)
-
-공개 화면 HTML은 한 시간 캐시하고, 관리자가 글·프로젝트를 고치면 D1의 `public_cache_version` 번호가 올라 모든 데이터센터의 캐시가 한 번에 바뀝니다. 이 표가 없으면 캐시를 아예 쓰지 않습니다(느려지지만 옛 화면은 나오지 않습니다).
-
-- [ ] 4번의 `migrations apply`가 `0003_public_cache_version.sql`까지 적용했는지 확인: `npx wrangler d1 execute chaen --remote -c wrangler.d1.jsonc --command "SELECT version FROM public_cache_version"`
-- [ ] 로그아웃한 창에서 글 목록을 두 번 열어 응답 헤더 `X-Spike-Cache`가 `HIT`인지 확인
-- [ ] 관리자로 글 공개 여부를 바꾼 뒤, 로그아웃한 창에서 같은 목록이 `MISS`로 바로 바뀐 내용을 보여 주는지 확인
-- [ ] 한국 밖 지역에서 캐시가 맞을 때 응답 시간을 재기(번호를 읽으러 D1까지 다녀오는 시간이 더해집니다)
-
-## 6. 갤러리 (4c-2)
-
-공개 사진은 Cloudflare 이미지 변환(`/cdn-cgi/image/...`)으로 줄여 보냅니다. Next의 `/_next/image`를 대신합니다. 무료로 한 달 5,000개의 서로 다른 변환을 쓰고, 넘으면 요금이 붙지 않고 변환이 실패합니다. 실패하면 `onerror=redirect`로 원본을 받습니다.
-
-- [ ] 대시보드 **Images > Transformations**에서 `chaen.work` 영역의 Transformations를 켜기. 끄면 사진관이 원본(긴 변 2400px)을 받습니다
-- [ ] 사진은 `files.chaen.work`에 있어 같은 영역이라 Sources 허용 목록은 필요 없는지, 사진관에서 사진 하나의 주소가 `200`과 작은 용량으로 오는지 확인
-- [ ] 초대 링크(`/ko/gallery/invite/{코드}`)로 들어가 입장권 쿠키가 생기고 그 관의 작품 이미지가 보이는지 확인. 쿠키는 `Secure`라 https에서만 심깁니다
-- [ ] 관리자 갤러리에서 사진 한 장을 "코드로만 보기"로 옮긴 뒤, `files.chaen.work`의 원래 주소가 404인지 확인
+```bash
+node scripts/wrangler-d1.mjs execute chaen --command "DELETE FROM auth_two_factors; UPDATE auth_users SET two_factor_enabled = 0"
+```
