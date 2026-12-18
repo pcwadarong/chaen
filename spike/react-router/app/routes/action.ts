@@ -25,6 +25,8 @@ import { updateProjectDisplayOrderAction } from '@/features/manage-project/api/u
 import { updateProjectVisibilityAction } from '@/features/manage-project/api/update-project-visibility';
 import { incrementArticleViewCountAction } from '@/features/track-article-view/api/increment-article-view-count-action';
 
+import { flushPublicCacheVersion } from '../shims/next-cache';
+
 import type { Route } from './+types/action';
 
 type EncodedArg = { formData: [string, string][] } | { value: unknown };
@@ -85,8 +87,14 @@ export const action = async ({ request }: Route.ActionArgs) => {
   }
 
   try {
-    return Response.json(await actions[name](...(args.map(decode) as never[])));
+    const result = await actions[name](...(args.map(decode) as never[]));
+    await flushPublicCacheVersion();
+
+    return Response.json(result);
   } catch (error) {
+    // 삭제처럼 쓰고 나서 redirect()로 끝나는 함수도 있어, 던진 뒤에도 번호를 올립니다.
+    await flushPublicCacheVersion();
+
     // 서버 함수 안의 redirect()는 Response를 던집니다. 브라우저가 그 주소로 옮겨 가도록 알려 줍니다.
     if (error instanceof Response && error.headers.has('Location')) {
       // 3xx로 답하면 React Router가 Location이 없는 리다이렉트로 보고 막아서, 본문의 표시로 알립니다.
