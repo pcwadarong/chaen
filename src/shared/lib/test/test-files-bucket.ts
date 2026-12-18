@@ -18,8 +18,17 @@ export const createTestFilesBucket = (
   const store = new Map<string, StoredFile>();
   const encoder = new TextEncoder();
 
-  const put = (key: string, body: string, contentType?: string, uploaded = new Date(0)) => {
-    store.set(key, { body: encoder.encode(body), contentType, uploaded });
+  const put = (
+    key: string,
+    body: string | Uint8Array<ArrayBuffer>,
+    contentType?: string,
+    uploaded = new Date(0),
+  ) => {
+    store.set(key, {
+      body: typeof body === 'string' ? encoder.encode(body) : body,
+      contentType,
+      uploaded,
+    });
   };
 
   Object.entries(files).forEach(([key, value]) =>
@@ -39,10 +48,11 @@ export const createTestFilesBucket = (
     delete: async keys => {
       (Array.isArray(keys) ? keys : [keys]).forEach(key => store.delete(key));
     },
-    get: async key => {
+    get: async (key, options) => {
       const file = store.get(key);
       if (!file) return null;
-      const bytes = file.body;
+      const range = options?.range;
+      const bytes = range ? file.body.slice(range.offset, range.offset + range.length) : file.body;
 
       return {
         ...toObject(key, file),

@@ -2,17 +2,13 @@
 
 import { useRef, useState } from 'react';
 
-import {
-  GALLERY_BUCKET,
-  GALLERY_UPLOAD_LIMIT,
-  type GalleryUploadTarget,
-} from '@/entities/gallery/model/schema';
-import { PHOTO_STORAGE_BUCKET } from '@/entities/hero-photo/model/config';
+import { GALLERY_UPLOAD_LIMIT, type GalleryUploadTarget } from '@/entities/gallery/model/schema';
 import {
   addArtworks,
   requestArtworkUploads,
   requestPhotoUploads,
 } from '@/features/manage-gallery/api/manage-gallery-actions';
+import { uploadGalleryFile } from '@/features/manage-gallery/api/upload-gallery-file';
 import { prepareArtworkFiles } from '@/features/manage-gallery/model/prepare-artwork-files';
 import {
   runUploadBatch,
@@ -22,7 +18,6 @@ import {
 } from '@/features/manage-gallery/model/run-upload-batch';
 import type { AdminGallery } from '@/features/manage-gallery/model/use-admin-gallery';
 import type { WorkHallId } from '@/features/manage-gallery/model/works';
-import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client';
 
 /** 올릴 곳입니다. 사진은 공개 저장소에, 나머지와 코드로만 볼 사진은 비공개 저장소에 올립니다. */
 export type UploadPlace = {
@@ -81,14 +76,8 @@ export const useWorkUpload = ({
    * 올릴 곳에 따라 다른 저장소와 저장 방법을 고릅니다. 공개 사진은 한 크기만 올립니다.
    */
   const createTransport = ({ hallId, isPublicFile, slotIds = [] }: UploadPlace) => {
-    const client = createBrowserSupabaseClient();
-    const storage = client.storage.from(isPublicFile ? PHOTO_STORAGE_BUCKET : GALLERY_BUCKET);
-    const send = async ({ path, token }: GalleryUploadTarget['full'], blob: Blob) => {
-      const { error } = await storage.uploadToSignedUrl(path, token, blob, {
-        contentType: 'image/jpeg',
-      });
-      if (error) throw error;
-    };
+    const send = ({ path }: GalleryUploadTarget['full'], blob: Blob) =>
+      uploadGalleryFile(isPublicFile ? 'photo' : 'artwork', path, blob);
 
     return {
       addArtworks: async (items: UploadedArtwork[]) => {

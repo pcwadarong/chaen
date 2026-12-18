@@ -12,7 +12,6 @@ import {
   type GalleryUploadTarget,
 } from '@/entities/gallery/model/schema';
 import { resolveFileLocation } from '@/shared/lib/storage/r2-files';
-import { createServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
 
 import 'server-only';
 
@@ -20,63 +19,24 @@ const STATE_DIRECTORY = 'state';
 const ARTWORK_DIRECTORY = 'artworks';
 const STATE_HISTORY_LIMIT = 5;
 const THUMBNAIL_TYPE = 'image/webp';
-/** 브라우저가 올릴 때와 같은 크기와 화질입니다. */
-const FULL_EDGE = 2400;
-const WALL_EDGE = 1024;
-const JPEG_QUALITY = 92;
-
-type StorageClient = ReturnType<typeof createServiceRoleSupabaseClient>;
 
 /**
- * 작품 이미지의 Storage 경로를 만듭니다.
+ * 작품 이미지의 버킷 안 경로를 만듭니다.
  */
 const buildArtworkPath = (artworkId: string, size: GalleryImageSize) =>
   `${ARTWORK_DIRECTORY}/${artworkId}/${size}`;
 
-/**
- * 최신 순으로 정렬된 상태 파일 경로 목록을 읽습니다.
- */
-const listStatePaths = async (supabase: StorageClient): Promise<string[]> => {
-  const { data, error } = await supabase.storage.from(GALLERY_BUCKET).list(STATE_DIRECTORY, {
-    limit: 100,
-    sortBy: { column: 'name', order: 'desc' },
-  });
-
-  // 첫 저장 전에는 버킷이 없습니다. 저장 경로는 버킷을 먼저 만들므로 이 분기에 오지 않습니다.
-  if (error?.message === 'Bucket not found') return [];
-  if (error) throw new Error(`[gallery] 상태 목록 조회 실패: ${error.message}`);
-
-  return (data ?? [])
-    .filter(file => file.name.endsWith('.json'))
-    .map(file => `${STATE_DIRECTORY}/${file.name}`);
-};
+/** 브라우저가 올릴 수 있는 작품 이미지 경로입니다. id는 서버가 만든 UUID입니다. */
+const UPLOADABLE_ARTWORK_PATH =
+  /^artworks\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(full|wall)$/;
 
 /**
- * 가장 최근 상태를 읽습니다. 저장된 적이 없으면 `null`이고, 읽기나 검증 실패는 예외입니다.
+ * 브라우저가 올리려는 경로가 서버가 내준 작품 이미지 자리 모양인지 확인합니다.
  *
- * 한 파일을 덮어쓰지 않고 저장할 때마다 새 파일을 만드는 이유: Storage CDN은 덮어쓴 파일의
- * 이전 내용을 잠시 돌려줄 수 있어, 전시실을 껐는데도 열려 있는 구간이 생깁니다.
+ * @param path - 버킷 안 경로
+ * @returns `artworks/{uuid}/full` 또는 `artworks/{uuid}/wall`이면 true
  */
-const loadState = async (
-  supabase: StorageClient,
-  [latestPath]: string[],
-): Promise<GalleryState | null> => {
-  if (!latestPath) return null;
-
-  const { data, error } = await supabase.storage.from(GALLERY_BUCKET).download(latestPath);
-  if (error) throw new Error(`[gallery] 상태 조회 실패: ${error.message}`);
-
-  return galleryStateSchema.parse(JSON.parse(await data.text()));
-};
-
-/**
- * 관리자 화면에서 쓰는 상태를 읽습니다. 실패를 빈 상태로 감추지 않고 예외로 알립니다.
- */
-export const readGalleryStateForAdmin = async (): Promise<GalleryState> => {
-  const supabase = createServiceRoleSupabaseClient();
-
-  return (await loadState(supabase, await listStatePaths(supabase))) ?? createEmptyGalleryState();
-};
+export const isUploadableArtworkPath = (path: string) => UPLOADABLE_ARTWORK_PATH.test(path);
 
 /**
  * 방문자가 보는 상태 파일의 R2 키를 최신 순으로 읽습니다.
@@ -96,6 +56,29 @@ const listPublishedStateKeys = async (): Promise<string[]> => {
   return keys.sort().reverse();
 };
 
+/**
+ * 상태 파일 하나를 읽어 검증합니다. 목록에 있던 파일이 사라졌으면 예외입니다.
+ */
+const readStateFile = async (key: string): Promise<GalleryState> => {
+  const { bucket } = resolveFileLocation(GALLERY_BUCKET, STATE_DIRECTORY);
+  const object = await bucket.get(key);
+  if (!object) throw new Error(`[gallery] 상태 파일이 사라졌습니다: ${key}`);
+
+  return galleryStateSchema.parse(JSON.parse(await object.text()));
+};
+
+/**
+ * 관리자 화면에서 쓰는 상태를 읽습니다. 실패를 빈 상태로 감추지 않고 예외로 알립니다.
+ *
+ * 한 파일을 덮어쓰지 않고 저장할 때마다 새 파일을 만드는 이유: 이름이 바뀌어야 방문자 요청이
+ * 기억한 내용을 버리고 새로 읽습니다(`loadStateOnce`).
+ */
+export const readGalleryStateForAdmin = async (): Promise<GalleryState> => {
+  const [latestKey] = await listPublishedStateKeys();
+
+  return latestKey ? readStateFile(latestKey) : createEmptyGalleryState();
+};
+
 /** 상태 파일은 저장할 때마다 이름이 새로 생기고 내용이 바뀌지 않아, 이름이 같으면 다시 받지 않습니다. */
 let lastState: { key: string; state: GalleryState } | null = null;
 
@@ -108,11 +91,7 @@ const loadStateOnce = async (): Promise<GalleryState> => {
   if (!key) return createEmptyGalleryState();
   if (lastState?.key === key) return lastState.state;
 
-  const { bucket } = resolveFileLocation(GALLERY_BUCKET, STATE_DIRECTORY);
-  const object = await bucket.get(key);
-  if (!object) throw new Error(`[gallery] 상태 파일이 사라졌습니다: ${key}`);
-
-  const state = galleryStateSchema.parse(JSON.parse(await object.text()));
+  const state = await readStateFile(key);
   lastState = { key, state };
 
   return state;
@@ -131,29 +110,6 @@ export const readGalleryState = cache(async (): Promise<GalleryState | null> => 
   }
 });
 
-let isBucketVerified = false;
-
-/**
- * 비공개 버킷을 준비합니다. 같은 이름의 공개 버킷이 있으면 저장을 거부합니다.
- * 확인한 결과는 인스턴스가 살아 있는 동안 다시 묻지 않습니다.
- */
-const ensurePrivateBucket = async (supabase: StorageClient) => {
-  if (isBucketVerified) return;
-
-  const { data: buckets, error: listError } = await supabase.storage.listBuckets();
-  if (listError) throw new Error(`[gallery] 버킷 확인 실패: ${listError.message}`);
-
-  const bucket = buckets.find(candidate => candidate.name === GALLERY_BUCKET);
-  if (bucket?.public) throw new Error('[gallery] 공개 버킷에는 작품을 저장할 수 없습니다.');
-
-  if (!bucket) {
-    const { error } = await supabase.storage.createBucket(GALLERY_BUCKET, { public: false });
-    if (error) throw new Error(`[gallery] 버킷 생성 실패: ${error.message}`);
-  }
-
-  isBucketVerified = true;
-};
-
 /**
  * 최신 상태를 읽어 바꾼 뒤 새 파일로 저장합니다.
  * 읽기에 실패하면 저장하지 않습니다. 빈 상태로 덮어쓰면 작품 목록이 모두 사라집니다.
@@ -161,75 +117,98 @@ const ensurePrivateBucket = async (supabase: StorageClient) => {
 export const updateGalleryState = async (
   update: (state: GalleryState) => GalleryState | Promise<GalleryState>,
 ): Promise<GalleryState> => {
-  const supabase = createServiceRoleSupabaseClient();
-  await ensurePrivateBucket(supabase);
-
-  const paths = await listStatePaths(supabase);
+  const keys = await listPublishedStateKeys();
+  const [latestKey] = keys;
   const nextState = galleryStateSchema.parse(
-    await update((await loadState(supabase, paths)) ?? createEmptyGalleryState()),
+    await update(latestKey ? await readStateFile(latestKey) : createEmptyGalleryState()),
   );
   const fileName = `${String(Date.now()).padStart(15, '0')}-${randomUUID()}.json`;
-  const storage = supabase.storage.from(GALLERY_BUCKET);
-  const { error } = await storage.upload(
-    `${STATE_DIRECTORY}/${fileName}`,
-    JSON.stringify(nextState),
-    { contentType: 'application/json', upsert: false },
-  );
+  const { bucket, key } = resolveFileLocation(GALLERY_BUCKET, `${STATE_DIRECTORY}/${fileName}`);
 
-  if (error) throw new Error(`[gallery] 상태 저장 실패: ${error.message}`);
+  try {
+    await bucket.put(key, JSON.stringify(nextState), {
+      httpMetadata: { contentType: 'application/json' },
+    });
+  } catch (error) {
+    throw new Error(`[gallery] 상태 저장 실패: ${(error as Error).message}`, { cause: error });
+  }
 
   // 정리는 저장 결과와 무관하므로 응답을 보낸 뒤에 합니다. 방금 만든 파일까지 더해 개수를 셉니다.
-  const stalePaths = paths.slice(STATE_HISTORY_LIMIT - 1);
-  if (stalePaths.length > 0) {
-    after(async () => {
-      const { error: cleanupError } = await storage.remove(stalePaths);
-      if (cleanupError)
-        console.warn('[gallery] 이전 상태 파일을 정리하지 못했습니다.', cleanupError);
-    });
+  const staleKeys = keys.slice(STATE_HISTORY_LIMIT - 1);
+  if (staleKeys.length > 0) {
+    after(() =>
+      bucket
+        .delete(staleKeys)
+        .catch(error => console.warn('[gallery] 이전 상태 파일을 정리하지 못했습니다.', error)),
+    );
   }
 
   return nextState;
 };
 
 /**
- * 브라우저가 저장소에 바로 올릴 수 있는 일회용 업로드 주소를 작품마다 만듭니다.
- * 파일이 함수를 거치지 않아 Vercel의 본문 제한 4.5MB를 받지 않습니다.
+ * 작품마다 새 id와 올릴 경로를 만듭니다. 파일은 브라우저가 `/api/gallery/uploads`로 올립니다.
  */
-export const createArtworkUploadTargets = async (count: number): Promise<GalleryUploadTarget[]> => {
-  const supabase = createServiceRoleSupabaseClient();
-  await ensurePrivateBucket(supabase);
+export const createArtworkUploadTargets = (count: number): GalleryUploadTarget[] =>
+  Array.from({ length: count }, () => {
+    const id = randomUUID();
 
-  const storage = supabase.storage.from(GALLERY_BUCKET);
-  const createSlot = async (artworkId: string, size: GalleryImageSize) => {
-    const { data, error } = await storage.createSignedUploadUrl(buildArtworkPath(artworkId, size));
-    if (error) throw new Error(`[gallery] 업로드 주소 생성 실패: ${error.message}`);
+    return {
+      full: { path: buildArtworkPath(id, 'full') },
+      id,
+      wall: { path: buildArtworkPath(id, 'wall') },
+    };
+  });
 
-    return { path: data.path, token: data.token };
-  };
+/**
+ * 브라우저가 올린 작품 이미지를 비공개 버킷에 저장합니다. 같은 경로가 있으면 덮어씁니다.
+ *
+ * @param path - `isUploadableArtworkPath`로 확인한 경로
+ * @param file - JPEG 이미지
+ */
+export const storeGalleryArtworkFile = async (path: string, file: Blob) => {
+  const { bucket, key } = resolveFileLocation(GALLERY_BUCKET, path);
 
-  return Promise.all(
-    Array.from({ length: count }, async () => {
-      const id = randomUUID();
-      const [full, wall] = await Promise.all([createSlot(id, 'full'), createSlot(id, 'wall')]);
+  await bucket.put(key, file, { httpMetadata: { contentType: file.type } });
+};
 
-      return { full, id, wall };
+/**
+ * 작품의 두 크기(full, wall)가 모두 올라와 있는지 확인합니다.
+ *
+ * @param artworkId - 작품 id
+ * @returns 둘 다 있으면 true
+ */
+export const hasUploadedArtworkFiles = async (artworkId: string): Promise<boolean> => {
+  const found = await Promise.all(
+    (['full', 'wall'] as const).map(size => {
+      const { bucket, key } = resolveFileLocation(
+        GALLERY_BUCKET,
+        buildArtworkPath(artworkId, size),
+      );
+
+      return bucket.head(key);
     }),
   );
+
+  return found.every(Boolean);
 };
 
 /**
  * 여러 작품의 모든 크기의 이미지를 한 번에 지웁니다. 아직 만들지 않은 크기는 없어도 됩니다.
  */
 export const removeGalleryArtworkFiles = async (artworkIds: string[]) => {
-  const { error } = await createServiceRoleSupabaseClient()
-    .storage.from(GALLERY_BUCKET)
-    .remove(
-      artworkIds.flatMap(id =>
-        (['thumb', 'wall', 'full'] as const).map(size => buildArtworkPath(id, size)),
-      ),
-    );
+  const { bucket } = resolveFileLocation(GALLERY_BUCKET, ARTWORK_DIRECTORY);
+  const keys = artworkIds.flatMap(id =>
+    (['thumb', 'wall', 'full'] as const).map(
+      size => resolveFileLocation(GALLERY_BUCKET, buildArtworkPath(id, size)).key,
+    ),
+  );
 
-  if (error) throw new Error(`[gallery] 작품 파일 삭제 실패: ${error.message}`);
+  try {
+    await bucket.delete(keys);
+  } catch (error) {
+    throw new Error(`[gallery] 작품 파일 삭제 실패: ${(error as Error).message}`, { cause: error });
+  }
 };
 
 /**
@@ -275,39 +254,4 @@ export const downloadGalleryThumbnail = async ({
   const wall = await downloadGalleryArtworkFile(id, 'wall');
 
   return wall && { contentType, file: wall };
-};
-
-/**
- * 공개 저장소에 있던 사진을 작품으로 저장합니다. 위치 정보는 남기지 않습니다.
- */
-export const storePhotoAsArtwork = async (
-  artworkId: string,
-  file: Blob,
-): Promise<Pick<GalleryState['artworks'][number], 'contentType' | 'height' | 'width'>> => {
-  const supabase = createServiceRoleSupabaseClient();
-  await ensurePrivateBucket(supabase);
-
-  const { default: sharp } = await import('sharp');
-  const source = Buffer.from(await file.arrayBuffer());
-  const encode = (edge: number) =>
-    sharp(source)
-      .rotate()
-      .resize(edge, edge, { fit: 'inside', withoutEnlargement: true })
-      .flatten({ background: '#ffffff' })
-      .jpeg({ quality: JPEG_QUALITY })
-      .toBuffer({ resolveWithObject: true });
-  const upload = async (size: GalleryImageSize, bytes: Buffer) => {
-    const { error } = await supabase.storage
-      .from(GALLERY_BUCKET)
-      .upload(buildArtworkPath(artworkId, size), new Blob([new Uint8Array(bytes)]), {
-        contentType: 'image/jpeg',
-        upsert: true,
-      });
-    if (error) throw new Error(`[gallery] 사진 저장 실패: ${error.message}`);
-  };
-  const [full, wall] = await Promise.all([encode(FULL_EDGE), encode(WALL_EDGE)]);
-
-  await Promise.all([upload('full', full.data), upload('wall', wall.data)]);
-
-  return { contentType: 'image/jpeg', height: full.info.height, width: full.info.width };
 };
