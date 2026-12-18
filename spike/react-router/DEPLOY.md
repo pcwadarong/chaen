@@ -122,3 +122,12 @@ Worker 비밀값은 **저장한 뒤 다시 볼 수 없습니다.** 대시보드�
 - [ ] 로그아웃 후 다시 로그인해 OTP 코드를 묻는지 확인
 
 > 로그인을 받는 주소는 `chaen.work`와 시험용 `127.0.0.1:4310`뿐입니다(`src/shared/lib/auth/auth.ts`의 `ALLOWED_HOSTS`). `www.chaen.work` 같은 다른 주소로 열면 로그인이 거절되니, 그런 주소는 `chaen.work`로 넘기거나 목록에 더합니다.
+
+## 5. 공개 화면 캐시 (글을 고치면 바로 보이는지)
+
+공개 화면 HTML은 한 시간 캐시하고, 관리자가 글·프로젝트를 고치면 D1의 `public_cache_version` 번호가 올라 모든 데이터센터의 캐시가 한 번에 바뀝니다. 이 표가 없으면 캐시를 아예 쓰지 않습니다(느려지지만 옛 화면은 나오지 않습니다).
+
+- [ ] 4번의 `migrations apply`가 `0003_public_cache_version.sql`까지 적용했는지 확인: `npx wrangler d1 execute chaen --remote -c wrangler.d1.jsonc --command "SELECT version FROM public_cache_version"`
+- [ ] 로그아웃한 창에서 글 목록을 두 번 열어 응답 헤더 `X-Spike-Cache`가 `HIT`인지 확인
+- [ ] 관리자로 글 공개 여부를 바꾼 뒤, 로그아웃한 창에서 같은 목록이 `MISS`로 바로 바뀐 내용을 보여 주는지 확인
+- [ ] 한국 밖 지역에서 캐시가 맞을 때 응답 시간을 재기(번호를 읽으러 D1까지 다녀오는 시간이 더해집니다)
