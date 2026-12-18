@@ -51,7 +51,14 @@ const readingPageClass = css({
   width: 'full',
   maxWidth: 'contentWide',
   mx: 'auto',
-  px: { base: '4', md: '8' },
+  pl: {
+    base: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+    md: '[max(var(--spacing-8), env(safe-area-inset-left))]',
+  },
+  pr: {
+    base: '[max(var(--spacing-4), env(safe-area-inset-right))]',
+    md: '[max(var(--spacing-8), env(safe-area-inset-right))]',
+  },
   pt: { base: '4', md: '5' },
   pb: '20',
 });

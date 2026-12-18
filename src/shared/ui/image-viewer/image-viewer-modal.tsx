@@ -828,7 +828,10 @@ const viewerBackdropClass = css({
   backgroundColor: '[rgb(15 23 42 / 0.86)]',
   display: 'grid',
   placeItems: 'center',
-  p: '4',
+  pt: '[max(var(--spacing-4), env(safe-area-inset-top))]',
+  pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
+  pb: '[max(var(--spacing-4), env(safe-area-inset-bottom))]',
+  pl: '[max(var(--spacing-4), env(safe-area-inset-left))]',
 });
 
 const viewerFrameClass = css({
@@ -921,8 +924,8 @@ const viewerCloseButtonClass = css({
 
 const viewerTopActionGroupClass = css({
   position: 'fixed',
-  top: '4',
-  right: '4',
+  top: '[max(var(--spacing-4), env(safe-area-inset-top))]',
+  right: '[max(var(--spacing-4), env(safe-area-inset-right))]',
   zIndex: '10',
   display: 'inline-flex',
   alignItems: 'center',

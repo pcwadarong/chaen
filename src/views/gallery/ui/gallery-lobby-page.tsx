@@ -115,7 +115,9 @@ const streetPageClass = css({
 const streetHeaderClass = css({
   position: 'absolute',
   top: '4',
-  insetInline: '4',
+  // 거리 장면은 화면 끝까지 채우고, 위에 얹은 글자와 버튼만 노치를 비킵니다.
+  left: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+  right: '[max(var(--spacing-4), env(safe-area-inset-right))]',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -149,7 +151,8 @@ const streetLinkClass = css({
 
 const counterClass = css({
   position: 'absolute',
-  insetInline: '4',
+  left: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+  right: '[max(var(--spacing-4), env(safe-area-inset-right))]',
   bottom: '[max(1rem, env(safe-area-inset-bottom))]',
   display: 'grid',
   justifyItems: 'center',

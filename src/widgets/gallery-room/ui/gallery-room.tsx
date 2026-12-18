@@ -215,14 +215,16 @@ const fallbackClass = css({
   position: 'absolute',
   inset: '0',
   overflowY: 'auto',
-  px: '4',
+  pl: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+  pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
   pt: '4',
   pb: '12',
 });
 
 const panelClass = css({
   position: 'absolute',
-  insetInline: '4',
+  left: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+  right: '[max(var(--spacing-4), env(safe-area-inset-right))]',
   bottom: '[max(1rem, env(safe-area-inset-bottom))]',
   mx: 'auto',
   width: 'fit',

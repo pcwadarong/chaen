@@ -253,7 +253,8 @@ const headerClass = css({
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: '3',
-  px: '5',
+  pl: '[max(var(--spacing-5), env(safe-area-inset-left))]',
+  pr: '[max(var(--spacing-5), env(safe-area-inset-right))]',
   pt: '3',
   pb: '4',
   borderBottomWidth: '1px',
@@ -269,6 +270,9 @@ const titleClass = css({
 
 const contentClass = css({
   overflowY: 'auto',
-  px: '5',
-  py: '4',
+  pl: '[max(var(--spacing-5), env(safe-area-inset-left))]',
+  pr: '[max(var(--spacing-5), env(safe-area-inset-right))]',
+  pt: '4',
+  // 시트가 화면 아래 끝에 붙으므로 마지막 항목이 홈 인디케이터에 가리지 않게 합니다.
+  pb: '[max(var(--spacing-4), env(safe-area-inset-bottom))]',
 });

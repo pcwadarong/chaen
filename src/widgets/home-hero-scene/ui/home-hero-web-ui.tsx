@@ -69,5 +69,6 @@ const contentClass = css({
   width: 'full',
   maxWidth: 'contentWide',
   boxSizing: 'border-box',
-  px: '4',
+  pl: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+  pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
 });

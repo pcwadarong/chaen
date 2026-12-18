@@ -287,7 +287,8 @@ const fallbackClass = css({
   position: 'absolute',
   inset: '0',
   overflowY: 'auto',
-  px: '4',
+  pl: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+  pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
   pt: '4',
   pb: '12',
 });
@@ -302,7 +303,8 @@ const captionClass = css({
   display: 'grid',
   justifyItems: 'center',
   gap: '3',
-  px: '6',
+  pl: '[max(var(--spacing-6), env(safe-area-inset-left))]',
+  pr: '[max(var(--spacing-6), env(safe-area-inset-right))]',
   pt: '24',
   pb: '[max(1.75rem, env(safe-area-inset-bottom))]',
   background:

@@ -47,15 +47,15 @@ export const ToastViewport = ({ closeLabel: _closeLabel, items, onClose }: Toast
 
 const viewportClass = css({
   position: 'fixed',
-  right: '4',
-  bottom: '4',
+  right: '[max(var(--spacing-4), env(safe-area-inset-right))]',
+  bottom: '[max(var(--spacing-4), env(safe-area-inset-bottom))]',
   zIndex: '70',
   display: 'grid',
   gap: '3',
   width: '[min(24rem,calc(100vw-1.5rem))]',
   _mobileLargeDown: {
-    right: '3',
-    bottom: '3',
+    right: '[max(var(--spacing-3), env(safe-area-inset-right))]',
+    bottom: '[max(var(--spacing-3), env(safe-area-inset-bottom))]',
   },
 });
 

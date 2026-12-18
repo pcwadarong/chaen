@@ -96,7 +96,11 @@ const backdropClass = css({
   inset: '0',
   zIndex: '1200',
   backgroundColor: '[rgb(15 23 42 / 0.86)]',
-  p: '4',
+  // 바탕은 화면 끝까지 덮고, 창은 노치와 홈 인디케이터를 비킵니다.
+  pt: '[max(var(--spacing-4), env(safe-area-inset-top))]',
+  pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
+  pb: '[max(var(--spacing-4), env(safe-area-inset-bottom))]',
+  pl: '[max(var(--spacing-4), env(safe-area-inset-left))]',
   display: 'grid',
   placeItems: 'center',
   overflow: 'hidden',
