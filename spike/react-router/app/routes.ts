@@ -1,4 +1,4 @@
-import { index, route, type RouteConfig } from '@react-router/dev/routes';
+import { index, layout, route, type RouteConfig } from '@react-router/dev/routes';
 
 export default [
   route('robots.txt', 'routes/robots.ts'),
@@ -6,9 +6,18 @@ export default [
   route('_action', 'routes/action.ts'),
   route('files/*', 'routes/files.ts'),
   route('api/auth/*', 'routes/api-auth.ts'),
+  route('api/editor/slug-check', 'routes/api-editor-slug-check.ts'),
   route('admin', 'routes/admin-layout.tsx', [
-    index('routes/admin-home.tsx'),
+    layout('routes/admin-console-layout.tsx', [
+      index('routes/admin-home.tsx'),
+      route('content', 'routes/admin-content.tsx'),
+      route('drafts', 'routes/admin-drafts.tsx'),
+    ]),
     route('login', 'routes/admin-login.tsx'),
+    route('articles/new', 'routes/admin-editor.tsx', { id: 'admin-article-new' }),
+    route('articles/:id/edit', 'routes/admin-editor.tsx', { id: 'admin-article-edit' }),
+    route('projects/new', 'routes/admin-editor.tsx', { id: 'admin-project-new' }),
+    route('projects/:id/edit', 'routes/admin-editor.tsx', { id: 'admin-project-edit' }),
   ]),
   route('api/articles', 'routes/api-articles.ts'),
   route('api/og', 'routes/api-og.ts'),
