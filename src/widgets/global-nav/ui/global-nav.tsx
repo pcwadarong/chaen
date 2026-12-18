@@ -454,6 +454,8 @@ const mobileSearchOverlayClass = css({
   zIndex: '2',
   display: 'flex',
   alignItems: 'center',
+  // 헤더의 상단 여백까지 덮으므로, 검색창은 그 아래 남은 높이에서 가운데에 둡니다.
+  pt: '[env(safe-area-inset-top)]',
   backgroundColor: 'surface',
   backdropFilter: '[blur(18px) saturate(135%)]',
   _desktopUp: {

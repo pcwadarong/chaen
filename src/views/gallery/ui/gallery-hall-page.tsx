@@ -51,9 +51,10 @@ const readingPageClass = css({
   width: 'full',
   maxWidth: 'contentWide',
   mx: 'auto',
+  // 위쪽 막대가 왼쪽으로 3만큼 나가 있어서, 노치가 있으면 그만큼 더 비킵니다.
   pl: {
-    base: '[max(var(--spacing-4), env(safe-area-inset-left))]',
-    md: '[max(var(--spacing-8), env(safe-area-inset-left))]',
+    base: '[max(var(--spacing-4), calc(env(safe-area-inset-left) + var(--spacing-3)))]',
+    md: '[max(var(--spacing-8), calc(env(safe-area-inset-left) + var(--spacing-3)))]',
   },
   pr: {
     base: '[max(var(--spacing-4), env(safe-area-inset-right))]',

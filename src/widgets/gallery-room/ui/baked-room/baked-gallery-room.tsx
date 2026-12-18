@@ -287,7 +287,8 @@ const fallbackClass = css({
   position: 'absolute',
   inset: '0',
   overflowY: 'auto',
-  pl: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+  // 위쪽 막대가 왼쪽으로 3만큼 나가 있어서, 노치가 있으면 그만큼 더 비킵니다.
+  pl: '[max(var(--spacing-4), calc(env(safe-area-inset-left) + var(--spacing-3)))]',
   pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
   pt: '4',
   pb: '12',
