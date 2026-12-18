@@ -97,3 +97,28 @@ Worker 비밀값은 **저장한 뒤 다시 볼 수 없습니다.** 대시보드�
 - [ ] DB를 만들 때 주소 바꾸기: `node scripts/supabase-to-d1.mjs <schema.sql> <data.sql> <출력.sql> --files-base=https://files.chaen.work --files-dir=<백업 폴더>`. 백업에 없는 파일을 가리키면 멈춥니다
 - [ ] `NEXT_PUBLIC_FILES_BASE_URL`은 비워 두거나 `https://files.chaen.work`로 둡니다. 시험용 `http://127.0.0.1:4310/files`가 들어가면 모든 이미지가 깨집니다
 - [ ] 배포 후 확인: 홈 사진 순서가 지금 사이트와 같은지, 이력서 PDF가 내려받아지는지, `https://files.chaen.work/resume/...`이 404인지
+
+## 4. 관리자 로그인 (4a)
+
+관리자는 비밀번호와 OTP 앱 코드를 모두 맞혀야 들어갑니다. OTP 앱을 등록하기 전 계정은 관리자 화면을 열 수 없습니다.
+
+### `BETTER_AUTH_SECRET`
+
+세션 서명과, DB에 저장하는 OTP 비밀값의 암호화에 씁니다. `PASSWORD_PEPPER`와 같은 방식으로 두 곳에 둡니다.
+
+| 잃거나 바꾸면    | 결과                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 모든 로그인 세션 | 끊깁니다. 다시 로그인하면 됩니다                                                                                                           |
+| 등록한 OTP 앱    | 읽지 못해 로그인할 수 없습니다. DB에서 `auth_two_factors` 행을 지우고 `auth_users.two_factor_enabled`를 0으로 바꾼 뒤 다시 등록해야 합니다 |
+
+- [ ] `openssl rand -base64 32`로 만든 값을 **비밀번호 관리자에 먼저** `chaen BETTER_AUTH_SECRET`으로 저장
+- [ ] Worker 비밀값에 넣기: `npx wrangler secret put BETTER_AUTH_SECRET --name <Worker 이름>`
+
+### 계정 만들기
+
+- [ ] 원격 D1에 표 만들기: `npx wrangler d1 migrations apply chaen --remote -c wrangler.d1.jsonc`
+- [ ] `node scripts/create-admin.mjs --email=<이메일> --remote`. 비밀번호(12자 이상)와 `PASSWORD_PEPPER`를 터미널에서 직접 입력합니다. 비밀번호는 비밀번호 관리자에 저장해 둡니다
+- [ ] `https://chaen.work/admin/login`에서 로그인하면 OTP 앱 등록 화면이 나옵니다. 비밀값을 OTP 앱에 넣고, **예비 코드 10개를 비밀번호 관리자에 저장**한 뒤 첫 코드를 입력합니다
+- [ ] 로그아웃 후 다시 로그인해 OTP 코드를 묻는지 확인
+
+> 로그인을 받는 주소는 `chaen.work`와 시험용 `127.0.0.1:4310`뿐입니다(`src/shared/lib/auth/auth.ts`의 `ALLOWED_HOSTS`). `www.chaen.work` 같은 다른 주소로 열면 로그인이 거절되니, 그런 주소는 `chaen.work`로 넘기거나 목록에 더합니다.

@@ -5,6 +5,11 @@ export default [
   route('sitemap.xml', 'routes/sitemap.ts'),
   route('_action', 'routes/action.ts'),
   route('files/*', 'routes/files.ts'),
+  route('api/auth/*', 'routes/api-auth.ts'),
+  route('admin', 'routes/admin-layout.tsx', [
+    index('routes/admin-home.tsx'),
+    route('login', 'routes/admin-login.tsx'),
+  ]),
   route('api/articles', 'routes/api-articles.ts'),
   route('api/og', 'routes/api-og.ts'),
   route('api/attachments/download', 'routes/api-attachment-download.ts'),

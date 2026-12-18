@@ -1,12 +1,36 @@
-/** 로그인은 3단계에서 옮깁니다. 그때까지 모든 요청을 로그인하지 않은 방문자로 봅니다. */
-export const cookies = async () => ({
-  get: (_name: string) => undefined,
-  getAll: () => [],
-  set: () => {
-    throw new Error('시험 앱은 쿠키를 쓰지 않습니다.');
-  },
-});
+import { AsyncLocalStorage } from 'node:async_hooks';
 
-export const headers = (): never => {
-  throw new Error('시험 앱은 요청 헤더 읽기를 지원하지 않습니다.');
+const currentRequest = new AsyncLocalStorage<Request>();
+
+/** 요청 하나를 처리하는 동안 `headers()`, `cookies()`가 그 요청을 읽게 합니다. workers/app.ts가 감쌉니다. */
+export const runWithRequest = <T>(request: Request, run: () => T): T =>
+  currentRequest.run(request, run);
+
+const readRequest = () => {
+  const request = currentRequest.getStore();
+  if (!request) throw new Error('요청 밖에서 next/headers를 불렀습니다.');
+
+  return request;
+};
+
+/** 지금 요청의 헤더입니다. Next와 달리 읽기만 합니다. */
+export const headers = async (): Promise<Headers> => readRequest().headers;
+
+/** 지금 요청의 쿠키를 읽습니다. 쿠키를 심는 일은 Better Auth 응답이 맡아 `set`은 막아 둡니다. */
+export const cookies = async () => {
+  const entries = (readRequest().headers.get('cookie') ?? '')
+    .split(/;\s*/)
+    .filter(Boolean)
+    .map(pair => {
+      const [name = '', value = ''] = pair.split(/=(.*)/s, 2);
+      return { name, value: decodeURIComponent(value) };
+    });
+
+  return {
+    get: (name: string) => entries.find(entry => entry.name === name),
+    getAll: () => entries,
+    set: () => {
+      throw new Error('시험 앱은 쿠키를 서버 코드에서 심지 않습니다.');
+    },
+  };
 };
