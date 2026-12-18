@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { eq } from 'drizzle-orm';
 import { vi } from 'vitest';
 
 import {
@@ -7,337 +8,206 @@ import {
   deleteArticleComment,
   updateArticleComment,
 } from '@/entities/article/comment/api/mutate-article-comment';
-import {
-  hashGuestbookPassword,
-  verifyGuestbookPassword,
-} from '@/entities/guestbook/model/password';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { ARTICLE_COMMENT_ERROR_CODE } from '@/entities/article/comment/error';
+import { hashGuestbookPassword } from '@/entities/guestbook/model/password';
+import { articleComments, articles } from '@/shared/lib/db/schema';
+import { createTestDatabase } from '@/shared/lib/test/test-database';
 
-vi.mock('@/shared/lib/supabase/service-role', () => ({
-  createOptionalServiceRoleSupabaseClient: vi.fn(),
+let testDatabase = createTestDatabase();
+
+vi.mock('@/shared/lib/db/client', () => ({
+  getDb: () => testDatabase.database,
 }));
 
-vi.mock('@/entities/guestbook/model/password', () => ({
-  hashGuestbookPassword: vi.fn(() => 'hashed-password'),
-  verifyGuestbookPassword: vi.fn(() => true),
-}));
+const ARTICLE_ID = 'frontend';
+const OLD_TIME = '2026-03-07T00:00:00.000Z';
 
-describe('article comment mutations', () => {
-  afterEach(() => {
-    vi.clearAllMocks();
+type CommentSeed = {
+  articleId?: string;
+  id: string;
+  parentId?: string | null;
+};
+
+/** 수정 시각을 과거로 둬서, 고친 뒤 시각이 바뀌었는지 비교할 수 있게 넣습니다. */
+const insertComment = async ({ articleId = ARTICLE_ID, id, parentId = null }: CommentSeed) => {
+  await testDatabase.database.insert(articleComments).values({
+    articleId,
+    authorName: `author-${id}`,
+    content: `content-${id}`,
+    createdAt: OLD_TIME,
+    id,
+    parentId,
+    passwordHash: hashGuestbookPassword('1234'),
+    replyToAuthorName: parentId ? `author-${parentId}` : null,
+    replyToCommentId: parentId,
+    updatedAt: OLD_TIME,
+  });
+};
+
+const readComment = (id: string) =>
+  testDatabase.database.select().from(articleComments).where(eq(articleComments.id, id)).get();
+
+const baseInput = {
+  articleId: ARTICLE_ID,
+  authorName: 'guest',
+  content: 'hello',
+  password: '1234',
+};
+
+beforeEach(async () => {
+  testDatabase.sqlite.close();
+  testDatabase = createTestDatabase();
+  await testDatabase.database.insert(articles).values([
+    { createdAt: OLD_TIME, id: ARTICLE_ID, publishAt: OLD_TIME, slug: 'frontend' },
+    { createdAt: OLD_TIME, id: 'other', publishAt: OLD_TIME, slug: 'other' },
+  ]);
+});
+
+describe('createArticleComment', () => {
+  it('루트 댓글을 새 id로 저장하고, 응답에는 비밀번호 해시를 싣지 않는다', async () => {
+    const created = await createArticleComment({
+      ...baseInput,
+      authorBlogUrl: 'https://example.com',
+    });
+
+    expect(created).toMatchObject({
+      article_id: ARTICLE_ID,
+      author_blog_url: 'https://example.com/',
+      parent_id: null,
+      reply_to_comment_id: null,
+    });
+    expect(created).not.toHaveProperty('password_hash');
+    expect((await readComment(created.id))?.passwordHash).toMatch(/^[0-9a-f]{32}:[0-9a-f]{128}$/);
   });
 
-  it('루트 댓글을 생성할 때 비밀번호 해시를 저장한다', async () => {
-    const insertSingle = vi.fn().mockResolvedValue({
-      data: {
-        article_id: 'frontend',
-        author_blog_url: null,
-        author_name: 'guest',
-        content: 'hello',
-        created_at: '2026-03-07T00:00:00.000Z',
-        deleted_at: null,
-        id: 'comment-1',
-        parent_id: null,
-        password_hash: 'hashed-password',
-        reply_to_author_name: null,
-        reply_to_comment_id: null,
-        updated_at: '2026-03-07T00:00:00.000Z',
-      },
-      error: null,
-    });
+  it('답글의 답글은 루트 아래에 두고, 답한 사람 이름을 남긴다', async () => {
+    await insertComment({ id: 'root-1' });
+    await insertComment({ id: 'reply-1', parentId: 'root-1' });
 
-    const client = {
-      from: vi.fn().mockReturnValue({
-        insert: vi.fn().mockReturnThis(),
-        select: vi.fn().mockReturnThis(),
-        single: insertSingle,
-      }),
-    };
-
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue(client as never);
-
-    await createArticleComment({
-      articleId: 'frontend',
-      authorName: 'guest',
-      content: 'hello',
-      password: '1234',
-    });
-
-    const call = client.from.mock.results[0]?.value;
-    expect(call.insert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        password_hash: 'hashed-password',
-        parent_id: null,
-        reply_to_author_name: null,
-      }),
-    );
-    expect(hashGuestbookPassword).toHaveBeenCalledWith('1234');
-  });
-
-  it('대댓글의 대댓글은 루트 아래에 저장하고 대상 작성자 멘션을 보존한다', async () => {
-    const rootSingle = vi.fn().mockResolvedValue({
-      data: {
-        article_id: 'frontend',
-        author_blog_url: null,
-        author_name: 'root-author',
-        content: 'root',
-        created_at: '2026-03-07T00:00:00.000Z',
-        deleted_at: null,
-        id: 'root-1',
-        parent_id: null,
-        password_hash: 'hash',
-        reply_to_author_name: null,
-        reply_to_comment_id: null,
-        updated_at: '2026-03-07T00:00:00.000Z',
-      },
-      error: null,
-    });
-
-    const replySingle = vi.fn().mockResolvedValue({
-      data: {
-        article_id: 'frontend',
-        author_blog_url: null,
-        author_name: 'reply-author',
-        content: 'reply',
-        created_at: '2026-03-07T00:01:00.000Z',
-        deleted_at: null,
-        id: 'reply-1',
-        parent_id: 'root-1',
-        password_hash: 'hash',
-        reply_to_author_name: 'root-author',
-        reply_to_comment_id: 'root-1',
-        updated_at: '2026-03-07T00:01:00.000Z',
-      },
-      error: null,
-    });
-
-    const insertSingle = vi.fn().mockResolvedValue({
-      data: {
-        article_id: 'frontend',
-        author_blog_url: null,
-        author_name: 'nested-reply',
-        content: 'nested',
-        created_at: '2026-03-07T00:02:00.000Z',
-        deleted_at: null,
-        id: 'reply-2',
-        parent_id: 'root-1',
-        password_hash: 'hashed-password',
-        reply_to_author_name: 'reply-author',
-        reply_to_comment_id: 'reply-1',
-        updated_at: '2026-03-07T00:02:00.000Z',
-      },
-      error: null,
-    });
-
-    const client = {
-      from: vi
-        .fn()
-        .mockReturnValueOnce({
-          select: vi.fn().mockReturnThis(),
-          eq: vi.fn().mockReturnThis(),
-          is: vi.fn().mockReturnThis(),
-          single: rootSingle,
-        })
-        .mockReturnValueOnce({
-          select: vi.fn().mockReturnThis(),
-          eq: vi.fn().mockReturnThis(),
-          is: vi.fn().mockReturnThis(),
-          single: replySingle,
-        })
-        .mockReturnValueOnce({
-          insert: vi.fn().mockReturnThis(),
-          select: vi.fn().mockReturnThis(),
-          single: insertSingle,
-        }),
-    };
-
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue(client as never);
-
-    await createArticleComment({
-      articleId: 'frontend',
-      authorName: 'nested-reply',
-      content: 'nested',
+    const created = await createArticleComment({
+      ...baseInput,
       parentId: 'root-1',
-      password: '1234',
       replyToCommentId: 'reply-1',
     });
 
-    const insertCall = client.from.mock.results[2]?.value;
-    expect(insertCall.insert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        parent_id: 'root-1',
-        reply_to_author_name: 'reply-author',
-        reply_to_comment_id: 'reply-1',
-      }),
-    );
+    expect(created).toMatchObject({
+      parent_id: 'root-1',
+      reply_to_author_name: 'author-reply-1',
+      reply_to_comment_id: 'reply-1',
+    });
   });
 
   it('답글의 parentId는 반드시 루트 댓글이어야 한다', async () => {
-    const replySingle = vi.fn().mockResolvedValue({
-      data: {
-        article_id: 'frontend',
-        author_blog_url: null,
-        author_name: 'reply-author',
-        content: 'reply',
-        created_at: '2026-03-07T00:01:00.000Z',
-        deleted_at: null,
-        id: 'reply-1',
-        parent_id: 'root-1',
-        password_hash: 'hash',
-        reply_to_author_name: 'root-author',
-        reply_to_comment_id: 'root-1',
-        updated_at: '2026-03-07T00:01:00.000Z',
-      },
-      error: null,
-    });
+    await insertComment({ id: 'root-1' });
+    await insertComment({ id: 'reply-1', parentId: 'root-1' });
 
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        is: vi.fn().mockReturnThis(),
-        single: replySingle,
-      }),
-    } as never);
+    await expect(createArticleComment({ ...baseInput, parentId: 'reply-1' })).rejects.toThrow(
+      'parentId must reference a root comment',
+    );
+  });
+
+  it('다른 글의 댓글이나 다른 스레드의 답글에는 답할 수 없다', async () => {
+    await insertComment({ articleId: 'other', id: 'other-root' });
+    await insertComment({ id: 'root-1' });
+    await insertComment({ id: 'root-2' });
+    await insertComment({ id: 'reply-2', parentId: 'root-2' });
 
     await expect(
-      createArticleComment({
-        articleId: 'frontend',
-        authorName: 'nested-reply',
-        content: 'nested',
-        parentId: 'reply-1',
-        password: '1234',
-      }),
-    ).rejects.toThrow('parentId must reference a root comment');
+      createArticleComment({ ...baseInput, parentId: 'other-root' }),
+    ).rejects.toMatchObject({ code: ARTICLE_COMMENT_ERROR_CODE.parentCommentArticleMismatch });
+    await expect(
+      createArticleComment({ ...baseInput, parentId: 'root-1', replyToCommentId: 'reply-2' }),
+    ).rejects.toMatchObject({ code: ARTICLE_COMMENT_ERROR_CODE.replyTargetMismatch });
+  });
+
+  it('지운 댓글에는 답할 수 없다', async () => {
+    await insertComment({ id: 'root-1' });
+    await deleteArticleComment({ articleId: ARTICLE_ID, commentId: 'root-1', password: '1234' });
+
+    await expect(createArticleComment({ ...baseInput, parentId: 'root-1' })).rejects.toMatchObject({
+      code: ARTICLE_COMMENT_ERROR_CODE.commentNotFound,
+    });
   });
 
   it('비밀번호가 없으면 등록에 실패한다', async () => {
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
-      from: vi.fn(),
-    } as never);
-
-    await expect(
-      createArticleComment({
-        articleId: 'frontend',
-        authorName: 'guest',
-        content: 'hello',
-        password: '',
-      }),
-    ).rejects.toThrow('password is required');
+    await expect(createArticleComment({ ...baseInput, password: ' ' })).rejects.toThrow(
+      'password is required',
+    );
   });
 
   it('위험한 블로그 URL은 저장하지 않도록 등록을 거부한다', async () => {
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
-      from: vi.fn(),
-    } as never);
-
     await expect(
-      createArticleComment({
-        articleId: 'frontend',
-        authorBlogUrl: 'javascript:alert(1)',
-        authorName: 'guest',
-        content: 'hello',
-        password: '1234',
-      }),
+      createArticleComment({ ...baseInput, authorBlogUrl: 'javascript:alert(1)' }),
     ).rejects.toThrow('authorBlogUrl must be a valid http/https URL');
   });
 
-  it('수정/삭제는 비밀번호 검증을 거친다', async () => {
-    const single = vi.fn().mockResolvedValue({
-      data: {
-        article_id: 'frontend',
-        author_blog_url: null,
-        author_name: 'guest',
-        content: 'secret',
-        created_at: '2026-03-07T00:00:00.000Z',
-        deleted_at: null,
-        id: 'comment-1',
-        parent_id: null,
-        password_hash: 'hash',
-        reply_to_author_name: null,
-        reply_to_comment_id: null,
-        updated_at: '2026-03-07T00:00:00.000Z',
-      },
-      error: null,
-    });
+  it('없는 글에는 댓글을 저장하지 않는다', async () => {
+    await expect(
+      createArticleComment({ ...baseInput, articleId: 'missing' }),
+    ).rejects.toMatchObject({ code: ARTICLE_COMMENT_ERROR_CODE.createFailed });
+  });
+});
 
-    const updateSingle = vi.fn().mockResolvedValue({
-      data: {
-        article_id: 'frontend',
-        author_blog_url: null,
-        author_name: 'guest',
-        content: 'updated',
-        created_at: '2026-03-07T00:00:00.000Z',
-        deleted_at: null,
-        id: 'comment-1',
-        parent_id: null,
-        password_hash: 'hash',
-        reply_to_author_name: null,
-        reply_to_comment_id: null,
-        updated_at: '2026-03-07T00:03:00.000Z',
-      },
-      error: null,
-    });
+describe('댓글 수정·삭제', () => {
+  it('비밀번호가 맞으면 본문과 수정 시각을 바꾼 결과를 돌려준다', async () => {
+    await insertComment({ id: 'root-1' });
 
-    const updateClient = {
-      from: vi
-        .fn()
-        .mockReturnValueOnce({
-          select: vi.fn().mockReturnThis(),
-          eq: vi.fn().mockReturnThis(),
-          is: vi.fn().mockReturnThis(),
-          single,
-        })
-        .mockReturnValueOnce({
-          update: vi.fn().mockReturnThis(),
-          eq: vi.fn().mockReturnThis(),
-          select: vi.fn().mockReturnThis(),
-          single: updateSingle,
-        }),
-    };
-
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue(updateClient as never);
-
-    await updateArticleComment({
-      articleId: 'frontend',
-      commentId: 'comment-1',
-      content: 'updated',
+    const updated = await updateArticleComment({
+      articleId: ARTICLE_ID,
+      commentId: 'root-1',
+      content: ' edited ',
       password: '1234',
     });
 
-    expect(verifyGuestbookPassword).toHaveBeenCalledWith('1234', 'hash');
-    const updateCall = updateClient.from.mock.results[1]?.value;
-    expect(updateCall.update).toHaveBeenCalledWith({
-      content: 'updated',
-    });
+    expect(updated.content).toBe('edited');
+    expect(updated.updated_at > OLD_TIME).toBe(true);
+    expect(updated).not.toHaveProperty('password_hash');
+  });
 
-    const deleteClient = {
-      from: vi
-        .fn()
-        .mockReturnValueOnce({
-          select: vi.fn().mockReturnThis(),
-          eq: vi.fn().mockReturnThis(),
-          is: vi.fn().mockReturnThis(),
-          single,
-        })
-        .mockReturnValueOnce({
-          update: vi.fn().mockReturnThis(),
-          eq: vi.fn().mockReturnThis(),
-        }),
-    };
+  it('비밀번호가 틀리면 고치지도 지우지도 않는다', async () => {
+    await insertComment({ id: 'root-1' });
 
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue(deleteClient as never);
+    await expect(
+      updateArticleComment({
+        articleId: ARTICLE_ID,
+        commentId: 'root-1',
+        content: 'edited',
+        password: 'wrong',
+      }),
+    ).rejects.toMatchObject({ code: ARTICLE_COMMENT_ERROR_CODE.invalidPassword });
+    await expect(
+      deleteArticleComment({ articleId: ARTICLE_ID, commentId: 'root-1', password: 'wrong' }),
+    ).rejects.toMatchObject({ code: ARTICLE_COMMENT_ERROR_CODE.invalidPassword });
 
-    await deleteArticleComment({
-      articleId: 'frontend',
-      commentId: 'comment-1',
-      password: '1234',
-    });
+    const stored = await readComment('root-1');
+    expect(stored?.content).toBe('content-root-1');
+    expect(stored?.deletedAt).toBeNull();
+  });
 
-    expect(verifyGuestbookPassword).toHaveBeenCalledTimes(2);
-    const deleteCall = deleteClient.from.mock.results[1]?.value;
-    expect(deleteCall.update).toHaveBeenCalledWith({
-      deleted_at: expect.any(String),
-    });
+  it('다른 글 주소로는 고칠 수 없다', async () => {
+    await insertComment({ id: 'root-1' });
+
+    await expect(
+      updateArticleComment({
+        articleId: 'other',
+        commentId: 'root-1',
+        content: 'edited',
+        password: '1234',
+      }),
+    ).rejects.toMatchObject({ code: ARTICLE_COMMENT_ERROR_CODE.commentArticleMismatch });
+  });
+
+  it('삭제는 지운 시각만 남기고, 지운 댓글은 다시 찾지 못한다', async () => {
+    await insertComment({ id: 'root-1' });
+    await insertComment({ id: 'reply-1', parentId: 'root-1' });
+
+    await expect(
+      deleteArticleComment({ articleId: ARTICLE_ID, commentId: 'reply-1', password: '1234' }),
+    ).resolves.toEqual({ articleId: ARTICLE_ID, id: 'reply-1', parentId: 'root-1' });
+    expect((await readComment('reply-1'))?.deletedAt).not.toBeNull();
+
+    await expect(
+      deleteArticleComment({ articleId: ARTICLE_ID, commentId: 'reply-1', password: '1234' }),
+    ).rejects.toMatchObject({ code: ARTICLE_COMMENT_ERROR_CODE.commentNotFound });
   });
 });

@@ -6,7 +6,7 @@ export default {
     compatibilityDate: '2026-10-26',
     compatibilityFlags: ['nodejs_compat'],
     entrypoint,
-    // 본문 HTML을 KV에 둡니다. 방명록 쓰기와 PDF 주소 만들기에는 DB 관리 키가 필요합니다.
+    // 본문 HTML을 KV에 둡니다. PDF 주소 만들기(Supabase Storage)에는 아직 관리 키가 필요합니다.
     env: {
       ARTICLE_BODY: { type: 'kv' },
       // Supabase에서 옮겨 올 DB입니다. 지금은 이 컴퓨터에서만 씁니다.
