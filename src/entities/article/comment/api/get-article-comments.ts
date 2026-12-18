@@ -1,9 +1,9 @@
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
 
 import type {
   ArticleComment,
   ArticleCommentPage,
-  ArticleCommentRow,
   ArticleCommentsSort,
   ArticleCommentThreadItem,
 } from '@/entities/article/comment/model';
@@ -12,8 +12,8 @@ import {
   createArticleCommentCacheTag,
   createArticleCommentsCacheTag,
 } from '@/entities/article/comment/model';
-import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
-import { createOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
+import { getDb } from '@/shared/lib/db/client';
+import { articleComments } from '@/shared/lib/db/schema';
 
 import 'server-only';
 
@@ -43,13 +43,21 @@ const normalizeSort = (sort?: string | null): ArticleCommentsSort =>
   sort === 'oldest' ? 'oldest' : 'latest';
 
 /**
- * DB row를 공개 댓글 타입으로 변환합니다.
+ * 화면에 내보낼 댓글 열입니다. 비밀번호 해시는 처음부터 읽지 않습니다.
  */
-const toPublicArticleComment = (comment: ArticleCommentRow): ArticleComment => {
-  const { password_hash: _passwordHash, ...publicComment } = comment;
-
-  return publicComment;
-};
+const publicCommentColumns = {
+  article_id: articleComments.articleId,
+  author_blog_url: articleComments.authorBlogUrl,
+  author_name: articleComments.authorName,
+  content: articleComments.content,
+  created_at: articleComments.createdAt,
+  deleted_at: articleComments.deletedAt,
+  id: articleComments.id,
+  parent_id: articleComments.parentId,
+  reply_to_author_name: articleComments.replyToAuthorName,
+  reply_to_comment_id: articleComments.replyToCommentId,
+  updated_at: articleComments.updatedAt,
+} satisfies Record<keyof ArticleComment, unknown>;
 
 /**
  * 화면에 노출되는 댓글 엔트리 수를 계산합니다.
@@ -111,53 +119,37 @@ const paginateThreadsByVisibleEntries = (
 const fetchArticleCommentRoots = async (
   articleId: string,
   sort: ArticleCommentsSort,
-): Promise<ArticleCommentRow[]> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return [];
-
-  const { data, error } = await supabase
-    .from('article_comments')
-    .select('*')
-    .eq('article_id', articleId)
-    .is('parent_id', null)
-    .order('created_at', { ascending: sort === 'oldest' });
-
-  if (error) throw new Error(`[article-comments] 루트 댓글 조회 실패: ${error.message}`);
-
-  return (data ?? []) as ArticleCommentRow[];
-};
+): Promise<ArticleComment[]> =>
+  getDb()
+    .select(publicCommentColumns)
+    .from(articleComments)
+    .where(and(eq(articleComments.articleId, articleId), isNull(articleComments.parentId)))
+    .orderBy(sort === 'oldest' ? asc(articleComments.createdAt) : desc(articleComments.createdAt));
 
 /**
- * 전달된 루트 댓글 id 목록의 대댓글을 단일 `.in()` 쿼리로 조회해 parent별로 그룹핑합니다.
+ * 전달된 루트 댓글 id 목록의 대댓글을 한 번에 조회해 parent별로 그룹핑합니다.
  *
  * parent별 개별 조회(N+1) 대신 한 번의 쿼리로 읽고, 모든 parentId를 빈 배열로 초기화한 뒤
  * `created_at` 오름차순 정렬 결과를 순서대로 담아 parent 내부 순서를 보존합니다.
  */
 const fetchRepliesByParentIds = async (
   parentIds: string[],
-): Promise<Record<string, ArticleCommentRow[]>> => {
+): Promise<Record<string, ArticleComment[]>> => {
   if (parentIds.length === 0) return {};
 
-  const repliesByParentId: Record<string, ArticleCommentRow[]> = Object.fromEntries(
+  const repliesByParentId: Record<string, ArticleComment[]> = Object.fromEntries(
     parentIds.map(parentId => [parentId, []]),
   );
 
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return repliesByParentId;
+  const replies = await getDb()
+    .select(publicCommentColumns)
+    .from(articleComments)
+    .where(and(inArray(articleComments.parentId, parentIds), isNull(articleComments.deletedAt)))
+    .orderBy(asc(articleComments.createdAt));
 
-  const { data, error } = await supabase
-    .from('article_comments')
-    .select('*')
-    .in('parent_id', parentIds)
-    .is('deleted_at', null)
-    .order('created_at', { ascending: true });
-
-  if (error) throw new Error(`[article-comments] 대댓글 조회 실패: ${error.message}`);
-
-  (data ?? []).forEach(reply => {
-    const typedReply = reply as ArticleCommentRow;
-    if (typedReply.parent_id && repliesByParentId[typedReply.parent_id]) {
-      repliesByParentId[typedReply.parent_id].push(typedReply);
+  replies.forEach(reply => {
+    if (reply.parent_id && repliesByParentId[reply.parent_id]) {
+      repliesByParentId[reply.parent_id].push(reply);
     }
   });
 
@@ -175,14 +167,14 @@ const readArticleCommentThreads = async (
   const repliesByParentId = await fetchRepliesByParentIds(roots.map(root => root.id));
 
   return roots.flatMap(root => {
-    const replies = (repliesByParentId[root.id] ?? []).map(toPublicArticleComment);
+    const replies = repliesByParentId[root.id] ?? [];
     const shouldHideDeletedRoot = Boolean(root.deleted_at) && replies.length === 0;
 
     if (shouldHideDeletedRoot) return [];
 
     return [
       {
-        ...toPublicArticleComment(root),
+        ...root,
         replies,
       },
     ];
@@ -225,7 +217,7 @@ export const getArticleComments = async ({
   const normalizedPage = normalizePage(page);
   const normalizedSort = normalizeSort(sort);
 
-  if (!normalizedArticleId || !hasSupabaseEnv()) {
+  if (!normalizedArticleId) {
     return {
       items: [],
       page: 1,

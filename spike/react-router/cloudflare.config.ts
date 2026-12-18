@@ -7,7 +7,12 @@ export default {
     compatibilityFlags: ['nodejs_compat'],
     entrypoint,
     // 본문 HTML을 KV에 둡니다. 방명록 쓰기와 PDF 주소 만들기에는 DB 관리 키가 필요합니다.
-    env: { ARTICLE_BODY: { type: 'kv' }, SUPABASE_SERVICE_ROLE_KEY: { type: 'secret' } },
+    env: {
+      ARTICLE_BODY: { type: 'kv' },
+      // Supabase에서 옮겨 올 DB입니다. 지금은 이 컴퓨터에서만 씁니다.
+      DB: { type: 'd1', id: 'local-chaen', name: 'chaen' },
+      SUPABASE_SERVICE_ROLE_KEY: { type: 'secret' },
+    },
     name: 'chaen-spike-react-router',
     previewUrls: false,
     workersDev: false,

@@ -1,16 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { eq, inArray } from 'drizzle-orm';
 
 import type { TechStack } from '@/entities/tech-stack/model/types';
 import { TECH_STACK_CATEGORY_ORDER } from '@/entities/tech-stack/model/types';
-import { createOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { getDb } from '@/shared/lib/db/client';
+import { projectTechStacks, techStacks } from '@/shared/lib/db/schema';
 
 import 'server-only';
-
-type ProjectTechStackRelationRow = {
-  project_id: string;
-  tech_stack_id: string;
-};
 
 const sortTechStacks = (items: TechStack[]) =>
   [...items].sort((left, right) => {
@@ -29,17 +25,16 @@ const sortTechStacks = (items: TechStack[]) =>
  * 전체 기술 스택 풀을 카테고리/이름 기준으로 반환합니다.
  */
 export const getAllTechStacks = async (): Promise<TechStack[]> => {
-  const supabase =
-    createOptionalServiceRoleSupabaseClient() ?? createOptionalPublicServerSupabaseClient();
-  if (!supabase) return [];
+  const rows = await getDb()
+    .select({
+      category: techStacks.category,
+      id: techStacks.id,
+      name: techStacks.name,
+      slug: techStacks.slug,
+    })
+    .from(techStacks);
 
-  const { data, error } = await supabase.from('tech_stacks').select('id,slug,name,category');
-
-  if (error) {
-    throw new Error(`[tech-stacks] 전체 목록 조회 실패: ${error.message}`);
-  }
-
-  return sortTechStacks((data ?? []) as TechStack[]);
+  return sortTechStacks(rows);
 };
 
 /**
@@ -111,49 +106,26 @@ export const getProjectTechStackMap = async (
 ): Promise<Map<string, TechStack[]>> => {
   if (projectIds.length === 0) return new Map();
 
-  const supabase =
-    createOptionalServiceRoleSupabaseClient() ?? createOptionalPublicServerSupabaseClient();
-  if (!supabase) return new Map();
+  const rows = await getDb()
+    .select({
+      category: techStacks.category,
+      id: techStacks.id,
+      name: techStacks.name,
+      projectId: projectTechStacks.projectId,
+      slug: techStacks.slug,
+    })
+    .from(projectTechStacks)
+    .innerJoin(techStacks, eq(techStacks.id, projectTechStacks.techStackId))
+    .where(inArray(projectTechStacks.projectId, projectIds));
 
-  const relationQuery = supabase.from('project_tech_stacks').select('project_id,tech_stack_id');
-  const { data: relationRows, error: relationError } =
-    projectIds.length === 1
-      ? await relationQuery.eq('project_id', projectIds[0])
-      : await relationQuery.in('project_id', projectIds);
-
-  if (relationError) {
-    throw new Error(`[tech-stacks] 프로젝트 relation 조회 실패: ${relationError.message}`);
-  }
-
-  const typedRelationRows = (relationRows ?? []) as ProjectTechStackRelationRow[];
-  const techStackIds = Array.from(new Set(typedRelationRows.map(row => row.tech_stack_id)));
-
-  if (techStackIds.length === 0) {
-    return new Map(projectIds.map(projectId => [projectId, []] as const));
-  }
-
-  const { data: techStackRows, error: techStackError } = await supabase
-    .from('tech_stacks')
-    .select('id,slug,name,category')
-    .in('id', techStackIds);
-
-  if (techStackError) {
-    throw new Error(`[tech-stacks] 기술 스택 조회 실패: ${techStackError.message}`);
-  }
-
-  const techStackById = new Map(((techStackRows ?? []) as TechStack[]).map(row => [row.id, row]));
   const techStacksByProjectId = new Map(
     projectIds.map(projectId => [projectId, [] as TechStack[]]),
   );
 
-  typedRelationRows.forEach(row => {
-    const techStack = techStackById.get(row.tech_stack_id);
-
-    if (!techStack) return;
-
-    const items = techStacksByProjectId.get(row.project_id) ?? [];
+  rows.forEach(({ projectId, ...techStack }) => {
+    const items = techStacksByProjectId.get(projectId) ?? [];
     items.push(techStack);
-    techStacksByProjectId.set(row.project_id, items);
+    techStacksByProjectId.set(projectId, items);
   });
 
   techStacksByProjectId.forEach((items, projectId) => {

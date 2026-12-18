@@ -19,7 +19,10 @@ declare const __BODY_VERSION__: string;
 declare const __BUILD_ID__: string;
 
 declare module 'cloudflare:workers' {
+  import type { AnyD1Database } from 'drizzle-orm/d1';
+
   export const env: {
+    DB: AnyD1Database;
     ARTICLE_BODY: {
       get(key: string, options?: { cacheTtl?: number }): Promise<string | null>;
       put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;

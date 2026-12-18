@@ -1,15 +1,13 @@
+import { and, desc, eq, inArray, isNotNull, lte, ne } from 'drizzle-orm';
 import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
 
-import {
-  type ArticleTranslationRow,
-  getEmbeddedArticleBaseRow,
-} from '@/entities/article/api/shared/map-article-translation';
 import { ARTICLES_CACHE_TAG, createArticleCacheTag } from '@/entities/article/model/cache-tags';
 import type { ArticleListItem } from '@/entities/article/model/types';
 import { getRelatedTagIds } from '@/entities/tag/api/query-tags';
+import { getDb } from '@/shared/lib/db/client';
+import { asContentLocales } from '@/shared/lib/db/content-locale';
+import { articles, articleTags, articleTranslations } from '@/shared/lib/db/schema';
 import { buildContentLocaleFallbackChain } from '@/shared/lib/i18n/content-locale-fallback';
-import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
-import { createOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
 
 import 'server-only';
 
@@ -21,12 +19,37 @@ type GetRelatedArticlesOptions = {
 
 type RelatedArticleTranslationRow = {
   article_id: string;
-  articles: ArticleTranslationRow['articles'];
   created_at: string;
   description: string | null;
   locale: string;
+  publish_at: string | null;
+  slug: string | null;
+  thumbnail_url: string | null;
   title: string;
 };
+
+const relatedArticleColumns = {
+  article_id: articleTranslations.articleId,
+  created_at: articles.createdAt,
+  description: articleTranslations.description,
+  locale: articleTranslations.locale,
+  publish_at: articles.publishAt,
+  slug: articles.slug,
+  thumbnail_url: articles.thumbnailUrl,
+  title: articleTranslations.title,
+};
+
+/**
+ * 지금 공개된 글만 고릅니다. Supabase 접근 정책은 모든 행을 열어 두어,
+ * 예전 코드는 비공개 글이나 예약 글이 관련 글에 섞일 수 있었습니다.
+ */
+const isPublishedArticle = () =>
+  and(
+    eq(articles.visibility, 'public'),
+    isNotNull(articles.publishAt),
+    isNotNull(articles.slug),
+    lte(articles.publishAt, new Date().toISOString()),
+  );
 
 /**
  * 관련 글 노출 개수를 안전한 범위로 정규화합니다.
@@ -57,16 +80,14 @@ const pickBestTranslation = (
  * 번역 행을 화면용 관련 아티클 요약으로 변환합니다.
  */
 const toArticleListItem = (row: RelatedArticleTranslationRow): ArticleListItem | null => {
-  const articleBase = getEmbeddedArticleBaseRow(row.articles);
-  if (!articleBase) return null;
-  if (!articleBase.publish_at || !articleBase.slug) return null;
+  if (!row.publish_at || !row.slug) return null;
 
   return {
     description: row.description,
     id: row.article_id,
-    publish_at: articleBase.publish_at,
-    slug: articleBase.slug,
-    thumbnail_url: articleBase.thumbnail_url,
+    publish_at: row.publish_at,
+    slug: row.slug,
+    thumbnail_url: row.thumbnail_url,
     title: row.title,
   };
 };
@@ -104,34 +125,16 @@ const fetchCandidateArticleIdsBySharedTags = async ({
     entityId: articleId,
     relationTable: 'article_tags',
   });
-  if (relatedTagIds.schemaMissing) return [];
   if (relatedTagIds.data.length === 0) return [];
 
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return [];
+  const data = await getDb()
+    .select({ article_id: articleTags.articleId, tag_id: articleTags.tagId })
+    .from(articleTags)
+    .where(
+      and(ne(articleTags.articleId, articleId), inArray(articleTags.tagId, relatedTagIds.data)),
+    );
 
-  const { data, error } = await supabase
-    .from('article_tags')
-    .select('article_id,tag_id')
-    .neq('article_id', articleId)
-    .in('tag_id', relatedTagIds.data);
-
-  if (error) {
-    const normalizedMessage = error.message.toLowerCase();
-    if (
-      normalizedMessage.includes('article_tags') &&
-      normalizedMessage.includes('does not exist')
-    ) {
-      return [];
-    }
-
-    throw new Error(`[articles] 관련 글 후보 조회 실패: ${error.message}`);
-  }
-
-  return sortCandidateArticleIdsBySharedTags(
-    articleId,
-    (data ?? []) as Array<{ article_id: string; tag_id: string }>,
-  );
+  return sortCandidateArticleIdsBySharedTags(articleId, data);
 };
 
 /**
@@ -148,36 +151,22 @@ const fetchRelatedArticlesByIds = async ({
 }): Promise<ArticleListItem[]> => {
   if (articleIds.length === 0) return [];
 
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return [];
-
   const localeFallbackChain = buildContentLocaleFallbackChain(locale);
   const targetArticleIds = articleIds.slice(0, Math.max(limit * 4, limit));
-  const { data, error } = await supabase
-    .from('article_translations')
-    .select(
-      'article_id,locale,title,description,articles!inner(id,created_at,publish_at,slug,thumbnail_url)',
-    )
-    .in('article_id', targetArticleIds)
-    .in('locale', localeFallbackChain)
-    .not('articles.publish_at', 'is', null)
-    .not('articles.slug', 'is', null);
-
-  if (error) {
-    const normalizedMessage = error.message.toLowerCase();
-    if (
-      (normalizedMessage.includes('article_translations') ||
-        normalizedMessage.includes('articles')) &&
-      normalizedMessage.includes('does not exist')
-    ) {
-      return [];
-    }
-
-    throw new Error(`[articles] 관련 글 번역 조회 실패: ${error.message}`);
-  }
+  const data = await getDb()
+    .select(relatedArticleColumns)
+    .from(articleTranslations)
+    .innerJoin(articles, eq(articles.id, articleTranslations.articleId))
+    .where(
+      and(
+        inArray(articleTranslations.articleId, targetArticleIds),
+        inArray(articleTranslations.locale, asContentLocales(localeFallbackChain)),
+        isPublishedArticle(),
+      ),
+    );
 
   const translationsByArticleId = new Map<string, RelatedArticleTranslationRow[]>();
-  ((data ?? []) as RelatedArticleTranslationRow[]).forEach(row => {
+  data.forEach(row => {
     const rows = translationsByArticleId.get(row.article_id) ?? [];
     rows.push(row);
     translationsByArticleId.set(row.article_id, rows);
@@ -208,37 +197,23 @@ const fetchRecentArticles = async ({
   limit: number;
   locale: string;
 }): Promise<ArticleListItem[]> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return [];
-
   const localeFallbackChain = buildContentLocaleFallbackChain(locale);
-  for (const candidateLocale of localeFallbackChain) {
-    const { data, error } = await supabase
-      .from('article_translations')
-      .select(
-        'article_id,locale,title,description,articles!inner(id,created_at,publish_at,slug,thumbnail_url)',
+  for (const candidateLocale of asContentLocales(localeFallbackChain)) {
+    const data = await getDb()
+      .select(relatedArticleColumns)
+      .from(articleTranslations)
+      .innerJoin(articles, eq(articles.id, articleTranslations.articleId))
+      .where(
+        and(
+          eq(articleTranslations.locale, candidateLocale),
+          ne(articleTranslations.articleId, articleId),
+          isPublishedArticle(),
+        ),
       )
-      .eq('locale', candidateLocale)
-      .neq('article_id', articleId)
-      .not('articles.publish_at', 'is', null)
-      .not('articles.slug', 'is', null)
-      .order('publish_at', { ascending: false, referencedTable: 'articles' })
+      .orderBy(desc(articles.publishAt))
       .limit(limit);
 
-    if (error) {
-      const normalizedMessage = error.message.toLowerCase();
-      if (
-        (normalizedMessage.includes('article_translations') ||
-          normalizedMessage.includes('articles')) &&
-        normalizedMessage.includes('does not exist')
-      ) {
-        return [];
-      }
-
-      throw new Error(`[articles] 최근 글 fallback 조회 실패: ${error.message}`);
-    }
-
-    const items = ((data ?? []) as RelatedArticleTranslationRow[])
+    const items = data
       .flatMap(row => {
         const item = toArticleListItem(row);
         return item ? [item] : [];
@@ -258,15 +233,12 @@ export const getRelatedArticles = async ({
   articleId,
   limit,
   locale,
-}: GetRelatedArticlesOptions): Promise<ArticleListItem[]> => {
-  if (!hasSupabaseEnv()) return [];
-
-  return readCachedRelatedArticles({
+}: GetRelatedArticlesOptions): Promise<ArticleListItem[]> =>
+  readCachedRelatedArticles({
     articleId,
     limit: normalizeRelatedArticlesLimit(limit),
     locale: locale.toLowerCase(),
   });
-};
 
 /**
  * 관련 아티클 조회 결과를 캐시합니다.

@@ -1,33 +1,71 @@
 // @vitest-environment node
-
 import { unstable_cacheTag } from 'next/cache';
+import { vi } from 'vitest';
 
 import { getArticleComments } from '@/entities/article/comment/api/get-article-comments';
-import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
-import { createOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
+import { articleComments, articles } from '@/shared/lib/db/schema';
+import { createTestDatabase } from '@/shared/lib/test/test-database';
 
 vi.mock('next/cache', () => ({
   unstable_cacheLife: vi.fn(),
   unstable_cacheTag: vi.fn(),
 }));
 
-vi.mock('@/shared/lib/supabase/config', () => ({
-  hasSupabaseEnv: vi.fn(),
+let testDatabase = createTestDatabase();
+
+vi.mock('@/shared/lib/db/client', () => ({
+  getDb: () => testDatabase.database,
 }));
 
-vi.mock('@/shared/lib/supabase/public-server', () => ({
-  createOptionalPublicServerSupabaseClient: vi.fn(),
-}));
+const ARTICLE_ID = 'frontend';
+
+/** 2026-03-06 00:MM 형태의 ISO 시각을 만듭니다. */
+const at = (minute: number) => `2026-03-06T00:${String(minute).padStart(2, '0')}:00.000Z`;
+
+type CommentSeed = {
+  articleId?: string;
+  content?: string;
+  createdAt: string;
+  deletedAt?: string | null;
+  id: string;
+  parentId?: string | null;
+};
+
+/** 부모를 먼저 넣어야 parent_id 참조가 걸리므로, 호출하는 쪽에서 루트 → 답글 순서로 넘깁니다. */
+const insertComments = async (seeds: CommentSeed[]) => {
+  await testDatabase.database.insert(articleComments).values(
+    seeds.map(({ articleId = ARTICLE_ID, content, createdAt, deletedAt = null, id, parentId }) => ({
+      articleId,
+      authorName: `author-${id}`,
+      content: content ?? `content-${id}`,
+      createdAt,
+      deletedAt,
+      id,
+      parentId: parentId ?? null,
+      passwordHash: 'hashed-password',
+      replyToAuthorName: parentId ? `author-${parentId}` : null,
+      replyToCommentId: parentId ?? null,
+      updatedAt: createdAt,
+    })),
+  );
+};
 
 describe('getArticleComments', () => {
+  beforeEach(async () => {
+    testDatabase = createTestDatabase();
+    await testDatabase.database.insert(articles).values([
+      { createdAt: at(0), id: ARTICLE_ID, publishAt: at(0), slug: 'frontend' },
+      { createdAt: at(0), id: 'other', publishAt: at(0), slug: 'other' },
+    ]);
+  });
+
   afterEach(() => {
+    testDatabase.sqlite.close();
     vi.clearAllMocks();
   });
 
-  it('Supabase env가 없으면 빈 페이지를 반환한다', async () => {
-    vi.mocked(hasSupabaseEnv).mockReturnValue(false);
-
-    const result = await getArticleComments({ articleId: 'frontend' });
+  it('articleId가 비어 있으면 DB를 읽지 않고 빈 페이지를 돌려준다', async () => {
+    const result = await getArticleComments({ articleId: '   ' });
 
     expect(result).toEqual({
       items: [],
@@ -40,288 +78,156 @@ describe('getArticleComments', () => {
     expect(unstable_cacheTag).not.toHaveBeenCalled();
   });
 
-  it('루트 댓글과 대댓글을 묶어 공개 페이지를 반환한다', async () => {
-    const rootQuery = {
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      in: vi.fn().mockReturnThis(),
-      is: vi.fn().mockReturnThis(),
-      order: vi.fn().mockResolvedValue({
-        data: [
-          {
-            article_id: 'frontend',
-            author_blog_url: null,
-            author_name: 'guest',
-            content: 'secret root',
-            created_at: '2026-03-06T00:00:00.000Z',
-            deleted_at: null,
-            id: 'root-1',
-            parent_id: null,
-            password_hash: 'hash',
-            reply_to_author_name: null,
-            reply_to_comment_id: null,
-            updated_at: '2026-03-06T00:00:00.000Z',
-          },
-        ],
-        error: null,
-      }),
-    };
+  it('루트 댓글과 대댓글을 묶고, 해당 글의 댓글만 돌려준다', async () => {
+    await insertComments([
+      { createdAt: at(0), id: 'root-1' },
+      { articleId: 'other', createdAt: at(1), id: 'other-root' },
+    ]);
+    await insertComments([{ createdAt: at(2), id: 'reply-1', parentId: 'root-1' }]);
 
-    const replyQuery = {
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      in: vi.fn().mockReturnThis(),
-      is: vi.fn().mockReturnThis(),
-      order: vi.fn().mockResolvedValue({
-        data: [
-          {
-            article_id: 'frontend',
-            author_blog_url: null,
-            author_name: 'reply-user',
-            content: 'reply',
-            created_at: '2026-03-06T00:01:00.000Z',
-            deleted_at: null,
-            id: 'reply-1',
-            parent_id: 'root-1',
-            password_hash: 'hash',
-            reply_to_author_name: 'guest',
-            reply_to_comment_id: 'root-1',
-            updated_at: '2026-03-06T00:01:00.000Z',
-          },
-        ],
-        error: null,
-      }),
-    };
+    const result = await getArticleComments({ articleId: ARTICLE_ID });
 
-    const supabaseClient = {
-      from: vi.fn(() => {
-        const callCount = supabaseClient.from.mock.calls.length;
-        return callCount === 1 ? rootQuery : replyQuery;
-      }),
-    };
-
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
-
-    const result = await getArticleComments({ articleId: 'frontend' });
-
-    expect(result.items).toHaveLength(1);
-    expect(result.items[0]?.content).toBe('secret root');
-    expect(result.items[0]?.replies).toHaveLength(1);
+    expect(result.items.map(item => item.id)).toEqual(['root-1']);
+    expect(result.items[0]?.replies.map(reply => reply.id)).toEqual(['reply-1']);
+    expect(result.items[0]?.replies[0]).toMatchObject({
+      parent_id: 'root-1',
+      reply_to_author_name: 'author-root-1',
+      reply_to_comment_id: 'root-1',
+    });
     expect(result.totalCount).toBe(2);
-    expect(vi.mocked(unstable_cacheTag).mock.calls.flat()).toContain('article-comments');
-    expect(vi.mocked(unstable_cacheTag).mock.calls.flat()).toContain('article-comments:frontend');
+    expect(vi.mocked(unstable_cacheTag).mock.calls.flat()).toEqual(
+      expect.arrayContaining(['article-comments', `article-comments:${ARTICLE_ID}`]),
+    );
   });
 
-  it('삭제된 루트 댓글은 답글이 없으면 제외하고 페이지를 계산한다', async () => {
-    const rootQuery = {
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      in: vi.fn().mockReturnThis(),
-      is: vi.fn().mockReturnThis(),
-      order: vi.fn().mockResolvedValue({
-        data: [
-          {
-            article_id: 'frontend',
-            author_blog_url: null,
-            author_name: 'guest-a',
-            content: 'a',
-            created_at: '2026-03-06T00:00:00.000Z',
-            deleted_at: null,
-            id: 'root-1',
-            parent_id: null,
-            password_hash: 'hash',
-            reply_to_author_name: null,
-            reply_to_comment_id: null,
-            updated_at: '2026-03-06T00:00:00.000Z',
-          },
-          {
-            article_id: 'frontend',
-            author_blog_url: null,
-            author_name: 'guest-b',
-            content: '',
-            created_at: '2026-03-06T00:01:00.000Z',
-            deleted_at: '2026-03-06T00:02:00.000Z',
-            id: 'root-2',
-            parent_id: null,
-            password_hash: 'hash',
-            reply_to_author_name: null,
-            reply_to_comment_id: null,
-            updated_at: '2026-03-06T00:02:00.000Z',
-          },
-        ],
-        error: null,
-      }),
-    };
+  it('돌려주는 댓글과 대댓글에 password_hash가 없다', async () => {
+    await insertComments([{ createdAt: at(0), id: 'root-1' }]);
+    await insertComments([{ createdAt: at(1), id: 'reply-1', parentId: 'root-1' }]);
 
-    const replyQuery = {
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      in: vi.fn().mockReturnThis(),
-      is: vi.fn().mockReturnThis(),
-      order: vi
-        .fn()
-        .mockResolvedValueOnce({
-          data: [],
-          error: null,
-        })
-        .mockResolvedValueOnce({
-          data: [],
-          error: null,
-        }),
-    };
+    const result = await getArticleComments({ articleId: ARTICLE_ID, bypassCache: true });
+    const [root] = result.items;
 
-    const supabaseClient = {
-      from: vi.fn(() => {
-        const callCount = supabaseClient.from.mock.calls.length;
-        return callCount === 1 ? rootQuery : replyQuery;
-      }),
-    };
+    expect(root).toBeDefined();
+    expect(root).not.toHaveProperty('password_hash');
+    expect(root?.replies[0]).not.toHaveProperty('password_hash');
+  });
 
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
+  it('latest는 루트를 최신순, oldest는 오래된 순으로 두고 대댓글은 항상 오래된 순이다', async () => {
+    await insertComments([
+      { createdAt: at(0), id: 'root-old' },
+      { createdAt: at(10), id: 'root-new' },
+    ]);
+    await insertComments([
+      { createdAt: at(5), id: 'reply-late', parentId: 'root-old' },
+      { createdAt: at(1), id: 'reply-early', parentId: 'root-old' },
+    ]);
 
-    const result = await getArticleComments({ articleId: 'frontend', page: 3, pageSize: 1 });
+    const latest = await getArticleComments({ articleId: ARTICLE_ID, sort: 'latest' });
+    const oldest = await getArticleComments({ articleId: ARTICLE_ID, sort: 'oldest' });
 
-    expect(result.items).toHaveLength(1);
-    expect(result.items[0]?.id).toBe('root-1');
+    expect(latest.sort).toBe('latest');
+    expect(latest.items.map(item => item.id)).toEqual(['root-new', 'root-old']);
+    expect(oldest.sort).toBe('oldest');
+    expect(oldest.items.map(item => item.id)).toEqual(['root-old', 'root-new']);
+    expect(oldest.items[0]?.replies.map(reply => reply.id)).toEqual(['reply-early', 'reply-late']);
+  });
+
+  it('삭제된 루트는 남은 답글이 없으면 빼고, 그 결과로 페이지를 계산한다', async () => {
+    await insertComments([
+      { createdAt: at(0), id: 'root-1' },
+      { createdAt: at(1), deletedAt: at(2), id: 'root-deleted' },
+    ]);
+
+    const result = await getArticleComments({ articleId: ARTICLE_ID, page: 3, pageSize: 1 });
+
+    expect(result.items.map(item => item.id)).toEqual(['root-1']);
     expect(result.page).toBe(1);
     expect(result.totalCount).toBe(1);
     expect(result.totalPages).toBe(1);
   });
 
-  it('답글까지 포함한 화면 엔트리 수를 기준으로 댓글 페이지를 분할한다', async () => {
-    const rootQuery = {
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      in: vi.fn().mockReturnThis(),
-      is: vi.fn().mockReturnThis(),
-      order: vi.fn().mockResolvedValue({
-        data: [
-          {
-            article_id: 'frontend',
-            author_blog_url: null,
-            author_name: 'guest-a',
-            content: 'root-a',
-            created_at: '2026-03-06T00:00:00.000Z',
-            deleted_at: null,
-            id: 'root-1',
-            parent_id: null,
-            password_hash: 'hash',
-            reply_to_author_name: null,
-            reply_to_comment_id: null,
-            updated_at: '2026-03-06T00:00:00.000Z',
-          },
-          {
-            article_id: 'frontend',
-            author_blog_url: null,
-            author_name: 'guest-b',
-            content: 'root-b',
-            created_at: '2026-03-06T00:10:00.000Z',
-            deleted_at: null,
-            id: 'root-2',
-            parent_id: null,
-            password_hash: 'hash',
-            reply_to_author_name: null,
-            reply_to_comment_id: null,
-            updated_at: '2026-03-06T00:10:00.000Z',
-          },
-        ],
-        error: null,
-      }),
-    };
+  it('삭제된 루트라도 남은 답글이 있으면 스레드를 유지한다', async () => {
+    await insertComments([{ createdAt: at(0), deletedAt: at(3), id: 'root-deleted' }]);
+    await insertComments([{ createdAt: at(1), id: 'reply-1', parentId: 'root-deleted' }]);
 
-    const replyQuery = {
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      in: vi.fn().mockReturnThis(),
-      is: vi.fn().mockReturnThis(),
-      order: vi
-        .fn()
-        .mockResolvedValueOnce({
-          data: Array.from({ length: 9 }, (_, index) => ({
-            article_id: 'frontend',
-            author_blog_url: null,
-            author_name: `reply-${index + 1}`,
-            content: `reply-${index + 1}`,
-            created_at: `2026-03-06T00:${String(index + 1).padStart(2, '0')}:00.000Z`,
-            deleted_at: null,
-            id: `reply-${index + 1}`,
-            parent_id: 'root-1',
-            password_hash: 'hash',
-            reply_to_author_name: 'guest-a',
-            reply_to_comment_id: 'root-1',
-            updated_at: `2026-03-06T00:${String(index + 1).padStart(2, '0')}:00.000Z`,
-          })),
-          error: null,
-        })
-        .mockResolvedValueOnce({
-          data: [],
-          error: null,
-        }),
-    };
+    const result = await getArticleComments({ articleId: ARTICLE_ID });
 
-    const supabaseClient = {
-      from: vi.fn(() => {
-        const callCount = supabaseClient.from.mock.calls.length;
-        return callCount === 1 ? rootQuery : replyQuery;
-      }),
-    };
-
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
-
-    const result = await getArticleComments({
-      articleId: 'frontend',
-      page: 2,
-      pageSize: 10,
-    });
-
-    expect(result.totalCount).toBe(11);
-    expect(result.totalPages).toBe(2);
-    expect(result.page).toBe(2);
-    expect(result.items).toHaveLength(1);
-    expect(result.items[0]?.id).toBe('root-2');
+    expect(result.items.map(item => item.id)).toEqual(['root-deleted']);
+    expect(result.items[0]?.deleted_at).toBe(at(3));
+    expect(result.items[0]?.replies.map(reply => reply.id)).toEqual(['reply-1']);
   });
 
-  it('bypassCache가 true면 cacheTag를 거치지 않고 fresh read를 수행한다', async () => {
-    const rootQuery = {
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      in: vi.fn().mockReturnThis(),
-      is: vi.fn().mockReturnThis(),
-      order: vi.fn().mockResolvedValue({
-        data: [
-          {
-            article_id: 'frontend',
-            author_blog_url: null,
-            author_name: 'guest',
-            content: 'fresh root',
-            created_at: '2026-03-06T00:00:00.000Z',
-            deleted_at: null,
-            id: 'root-1',
-            parent_id: null,
-            password_hash: 'hash',
-            reply_to_author_name: null,
-            reply_to_comment_id: null,
-            updated_at: '2026-03-06T00:00:00.000Z',
-          },
-        ],
-        error: null,
-      }),
-    };
+  it('삭제된 대댓글은 목록과 개수에서 빠지고, 답글이 전부 삭제된 삭제 루트도 빠진다', async () => {
+    await insertComments([
+      { createdAt: at(0), id: 'root-1' },
+      { createdAt: at(1), deletedAt: at(9), id: 'root-deleted' },
+    ]);
+    await insertComments([
+      { createdAt: at(2), id: 'reply-alive', parentId: 'root-1' },
+      { createdAt: at(3), deletedAt: at(4), id: 'reply-deleted', parentId: 'root-1' },
+      { createdAt: at(5), deletedAt: at(6), id: 'reply-of-deleted', parentId: 'root-deleted' },
+    ]);
 
-    const supabaseClient = {
-      from: vi.fn(() => rootQuery),
-    };
+    const result = await getArticleComments({ articleId: ARTICLE_ID });
 
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
+    expect(result.items.map(item => item.id)).toEqual(['root-1']);
+    expect(result.items[0]?.replies.map(reply => reply.id)).toEqual(['reply-alive']);
+    expect(result.totalCount).toBe(2);
+  });
 
-    const result = await getArticleComments({ articleId: 'frontend', bypassCache: true });
+  it('답글까지 센 화면 엔트리 수로 페이지를 나누되 스레드를 쪼개지 않는다', async () => {
+    await insertComments([
+      { createdAt: at(0), id: 'root-1' },
+      { createdAt: at(30), id: 'root-2' },
+    ]);
+    await insertComments(
+      Array.from({ length: 9 }, (_, index) => ({
+        createdAt: at(index + 1),
+        id: `reply-${index + 1}`,
+        parentId: 'root-1',
+      })),
+    );
 
-    expect(result.items).toHaveLength(1);
-    expect(result.items[0]?.id).toBe('root-1');
+    const firstPage = await getArticleComments({
+      articleId: ARTICLE_ID,
+      page: 1,
+      pageSize: 10,
+      sort: 'oldest',
+    });
+    const secondPage = await getArticleComments({
+      articleId: ARTICLE_ID,
+      page: 2,
+      pageSize: 10,
+      sort: 'oldest',
+    });
+
+    expect(firstPage.totalCount).toBe(11);
+    expect(firstPage.totalPages).toBe(2);
+    expect(firstPage.items.map(item => item.id)).toEqual(['root-1']);
+    expect(firstPage.items[0]?.replies).toHaveLength(9);
+    expect(secondPage.page).toBe(2);
+    expect(secondPage.items.map(item => item.id)).toEqual(['root-2']);
+  });
+
+  it('한 스레드가 pageSize보다 커도 잘리지 않고 한 페이지를 차지한다', async () => {
+    await insertComments([{ createdAt: at(0), id: 'root-1' }]);
+    await insertComments([
+      { createdAt: at(1), id: 'reply-1', parentId: 'root-1' },
+      { createdAt: at(2), id: 'reply-2', parentId: 'root-1' },
+    ]);
+
+    const result = await getArticleComments({ articleId: ARTICLE_ID, pageSize: 2 });
+
+    expect(result.totalPages).toBe(1);
+    expect(result.items[0]?.replies).toHaveLength(2);
+  });
+
+  it('bypassCache가 true면 cacheTag를 거치지 않고 DB를 바로 읽는다', async () => {
+    await insertComments([{ createdAt: at(0), id: 'root-1' }]);
+
+    const result = await getArticleComments({ articleId: ARTICLE_ID, bypassCache: true });
+
+    expect(result.items.map(item => item.id)).toEqual(['root-1']);
     expect(unstable_cacheTag).not.toHaveBeenCalled();
   });
 });

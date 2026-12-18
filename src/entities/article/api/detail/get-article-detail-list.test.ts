@@ -1,435 +1,232 @@
 // @vitest-environment node
-
-import { unstable_cacheTag } from 'next/cache';
 import { vi } from 'vitest';
 
 import {
   getArticleDetailList,
   getArticleDetailListWindow,
 } from '@/entities/article/api/detail/get-article-detail-list';
-import { parseLocaleAwarePublishedAtIdCursor } from '@/shared/lib/pagination/keyset-pagination';
-import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
-import { createOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
+import { articles, articleTranslations } from '@/shared/lib/db/schema';
+import { createTestDatabase } from '@/shared/lib/test/test-database';
 
 vi.mock('next/cache', () => ({
   unstable_cacheLife: vi.fn(),
   unstable_cacheTag: vi.fn(),
 }));
 
-vi.mock('@/shared/lib/supabase/config', () => ({
-  hasSupabaseEnv: vi.fn(),
+let testDatabase = createTestDatabase();
+
+vi.mock('@/shared/lib/db/client', () => ({
+  getDb: () => testDatabase.database,
 }));
 
-vi.mock('@/shared/lib/supabase/public-server', () => ({
-  createOptionalPublicServerSupabaseClient: vi.fn(),
-}));
+const FUTURE = '2999-01-01T00:00:00.000Z';
 
-type QueryResult = {
-  data: unknown;
-  error: { message: string } | null;
-};
+type ArticleLocale = 'en' | 'fr' | 'ja' | 'ko';
+
+const day = (date: number) => `2026-03-${String(date).padStart(2, '0')}T00:00:00.000Z`;
 
 /**
- * Supabase query builder mock을 생성합니다.
+ * 글 한 건과 번역들을 넣습니다. 번역 제목은 `{id} {locale}`, 요약은 `{id} {locale} 요약`입니다.
  */
-const createQueryMock = ({
-  result,
-  terminalCall = 1,
-  terminalMethod,
+const insertArticle = async ({
+  id,
+  locales = ['ko'],
+  publishAt,
+  slug = id,
+  visibility = 'public',
 }: {
-  result: QueryResult;
-  terminalCall?: number;
-  terminalMethod: 'in' | 'limit';
+  id: string;
+  locales?: ArticleLocale[];
+  publishAt: string | null;
+  slug?: string | null;
+  visibility?: 'private' | 'public';
 }) => {
-  const query = {
-    eq: vi.fn().mockReturnThis(),
-    in: vi.fn(() =>
-      terminalMethod === 'in' && query.in.mock.calls.length >= terminalCall
-        ? Promise.resolve(result)
-        : query,
-    ),
-    limit: vi
-      .fn()
-      .mockResolvedValue(terminalMethod === 'limit' ? result : { data: null, error: null }),
-    not: vi.fn().mockReturnThis(),
-    or: vi.fn().mockReturnThis(),
-    order: vi.fn().mockReturnThis(),
-    select: vi.fn().mockReturnThis(),
-  };
+  const db = testDatabase.database;
 
-  return query;
+  await db.insert(articles).values({ createdAt: day(1), id, publishAt, slug, visibility });
+  await db.insert(articleTranslations).values(
+    locales.map(locale => ({
+      articleId: id,
+      description: `${id} ${locale} 요약`,
+      locale,
+      title: `${id} ${locale}`,
+    })),
+  );
 };
+
+/** 아카이브 항목 하나를 기대값 모양으로 만듭니다. */
+const archiveItem = (id: string, date: number, locale: ArticleLocale = 'ko') => ({
+  description: `${id} ${locale} 요약`,
+  id,
+  publish_at: day(date),
+  slug: id,
+  title: `${id} ${locale}`,
+});
 
 describe('getArticleDetailList', () => {
   beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-03-11T12:00:00.000Z'));
+    testDatabase = createTestDatabase();
   });
 
   afterEach(() => {
-    vi.clearAllMocks();
-    vi.useRealTimers();
+    testDatabase.sqlite.close();
   });
 
-  it('content schema 기준으로 최신순 아티클 요약 목록을 반환한다', async () => {
-    const articlesQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            id: 'frontend',
-            publish_at: '2026-03-02T00:00:00.000Z',
-            slug: 'frontend',
-          },
-        ],
-        error: null,
-      },
-      terminalMethod: 'limit',
-    });
-    const translationsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            article_id: 'frontend',
-            locale: 'ko',
-            title: 'Frontend',
-            description: 'detail',
-          },
-        ],
-        error: null,
-      },
-      terminalCall: 2,
-      terminalMethod: 'in',
-    });
-    const supabaseClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'articles') return articlesQuery;
-        if (table === 'article_translations') return translationsQuery;
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    };
+  it('공개 글 요약을 최신순으로 돌려주고, 비공개 글과 예약 글, slug 없는 글은 뺀다', async () => {
+    await insertArticle({ id: 'older', publishAt: day(1) });
+    await insertArticle({ id: 'newer', publishAt: day(2) });
+    await insertArticle({ id: 'private', publishAt: day(3), visibility: 'private' });
+    await insertArticle({ id: 'scheduled', publishAt: FUTURE });
+    await insertArticle({ id: 'draft', publishAt: null });
+    await insertArticle({ id: 'no-slug', publishAt: day(4), slug: null });
 
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
-
-    const result = await getArticleDetailList({ locale: 'ko' });
-
-    expect(result).toEqual({
-      items: [
-        {
-          id: 'frontend',
-          title: 'Frontend',
-          description: 'detail',
-          publish_at: '2026-03-02T00:00:00.000Z',
-          slug: 'frontend',
-        },
-      ],
+    await expect(getArticleDetailList({ locale: 'ko' })).resolves.toEqual({
+      items: [archiveItem('newer', 2), archiveItem('older', 1)],
       nextCursor: null,
     });
-    expect(articlesQuery.or).toHaveBeenCalledWith('publish_at.lte.2026-03-11T12:00:00.000Z');
-    expect(translationsQuery.in).toHaveBeenNthCalledWith(2, 'locale', ['ko', 'en', 'ja', 'fr']);
-    expect(unstable_cacheTag).toHaveBeenCalledWith('articles');
   });
 
-  it('limit보다 많은 결과가 있으면 요청 locale을 포함한 다음 cursor를 반환한다', async () => {
-    const articlesQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            id: 'article-2',
-            publish_at: '2026-03-02T00:00:00.000Z',
-            slug: 'article-2',
-          },
-          {
-            id: 'article-1',
-            publish_at: '2026-03-01T00:00:00.000Z',
-            slug: 'article-1',
-          },
-        ],
-        error: null,
-      },
-      terminalMethod: 'limit',
-    });
-    const translationsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            article_id: 'article-2',
-            locale: 'fr',
-            title: 'Article Two',
-            description: 'detail',
-          },
-        ],
-        error: null,
-      },
-      terminalCall: 2,
-      terminalMethod: 'in',
-    });
-    const supabaseClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'articles') return articlesQuery;
-        if (table === 'article_translations') return translationsQuery;
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    };
-
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
-
-    const result = await getArticleDetailList({ locale: 'fr', limit: 1 });
-
-    expect(result.items).toHaveLength(1);
-    expect(parseLocaleAwarePublishedAtIdCursor(result.nextCursor)).toEqual({
-      id: 'article-2',
-      locale: 'fr',
-      publishedAt: '2026-03-02T00:00:00.000Z',
-    });
-  });
-
-  it('요청 locale 번역이 없어도 fallback locale 아카이브 항목을 반환한다', async () => {
-    const articlesQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            id: 'english-archive',
-            publish_at: '2026-03-03T00:00:00.000Z',
-            slug: 'english-archive',
-          },
-        ],
-        error: null,
-      },
-      terminalMethod: 'limit',
-    });
-    const translationsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            article_id: 'english-archive',
-            locale: 'en',
-            title: 'English Archive',
-            description: 'detail en',
-          },
-        ],
-        error: null,
-      },
-      terminalCall: 2,
-      terminalMethod: 'in',
-    });
-    const supabaseClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'articles') return articlesQuery;
-        if (table === 'article_translations') return translationsQuery;
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    };
-
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
+  it('요청 언어 번역이 없는 글은 대체 언어 번역으로 보여준다', async () => {
+    await insertArticle({ id: 'en-and-ja', locales: ['ja', 'en'], publishAt: day(2) });
+    await insertArticle({ id: 'ko-and-fr', locales: ['ko', 'fr'], publishAt: day(1) });
 
     const result = await getArticleDetailList({ locale: 'fr' });
 
-    expect(result).toEqual({
-      items: [
-        {
-          id: 'english-archive',
-          title: 'English Archive',
-          description: 'detail en',
-          publish_at: '2026-03-03T00:00:00.000Z',
-          slug: 'english-archive',
-        },
-      ],
+    expect(result.items).toEqual([
+      archiveItem('en-and-ja', 2, 'en'),
+      archiveItem('ko-and-fr', 1, 'fr'),
+    ]);
+  });
+
+  it('limit보다 글이 많으면 다음 cursor를 주고, 그 cursor로 겹치지 않게 이어 읽는다', async () => {
+    await insertArticle({ id: 'a', publishAt: day(1) });
+    await insertArticle({ id: 'b', publishAt: day(2) });
+    await insertArticle({ id: 'c', publishAt: day(3) });
+
+    const firstPage = await getArticleDetailList({ limit: 2, locale: 'ko' });
+    const secondPage = await getArticleDetailList({
+      cursor: firstPage.nextCursor,
+      limit: 2,
+      locale: 'ko',
+    });
+
+    expect(firstPage.items.map(item => item.id)).toEqual(['c', 'b']);
+    expect(firstPage.nextCursor).not.toBeNull();
+    expect(secondPage).toEqual({ items: [archiveItem('a', 1)], nextCursor: null });
+  });
+
+  it('다음 페이지는 첫 페이지를 요청한 언어로 이어서 보여준다', async () => {
+    await insertArticle({ id: 'a', locales: ['ko', 'en'], publishAt: day(1) });
+    await insertArticle({ id: 'b', locales: ['ko', 'en'], publishAt: day(2) });
+
+    const firstPage = await getArticleDetailList({ limit: 1, locale: 'en' });
+    const secondPage = await getArticleDetailList({
+      cursor: firstPage.nextCursor,
+      limit: 1,
+      locale: 'ko',
+    });
+
+    expect(firstPage.items.map(item => item.title)).toEqual(['b en']);
+    expect(secondPage.items.map(item => item.title)).toEqual(['a en']);
+  });
+
+  it('글이 없으면 빈 목록을 돌려준다', async () => {
+    await expect(getArticleDetailList({ locale: 'ko' })).resolves.toEqual({
+      items: [],
       nextCursor: null,
     });
-  });
-
-  it('content schema가 없으면 명시적 에러를 던진다', async () => {
-    const articlesQuery = createQueryMock({
-      result: {
-        data: null,
-        error: {
-          message: 'relation "public.articles" does not exist',
-        },
-      },
-      terminalMethod: 'limit',
-    });
-    const supabaseClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'articles') return articlesQuery;
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    };
-
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
-
-    await expect(getArticleDetailList({ locale: 'ko' })).rejects.toThrow(
-      '[articles] content schema가 없습니다.',
-    );
-  });
-
-  it('권한 오류는 base row 조회 실패로 전파한다', async () => {
-    const articlesQuery = createQueryMock({
-      result: {
-        data: null,
-        error: {
-          message: 'permission denied for table articles',
-        },
-      },
-      terminalMethod: 'limit',
-    });
-    const supabaseClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'articles') return articlesQuery;
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    };
-
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
-
-    await expect(getArticleDetailList({ locale: 'ko' })).rejects.toThrow(
-      '[articles] 상세 목록 base row 조회 실패: permission denied for table articles',
-    );
   });
 });
 
 describe('getArticleDetailListWindow', () => {
-  afterEach(() => {
-    vi.clearAllMocks();
+  const currentItem = {
+    description: 'current summary',
+    id: 'current',
+    publish_at: day(10),
+    slug: 'current',
+    title: 'Current Article',
+  };
+
+  beforeEach(async () => {
+    testDatabase = createTestDatabase();
+    await insertArticle({ id: 'current', publishAt: day(10) });
   });
 
-  it('현재 글 아래쪽을 우선 채우고 부족하면 위쪽 최근 글로 앞을 메운다', async () => {
-    const olderArticlesQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            id: 'older-1',
-            publish_at: '2026-03-01T00:00:00.000Z',
-            slug: 'older-1',
-          },
-        ],
-        error: null,
-      },
-      terminalMethod: 'limit',
-    });
-    const olderTranslationsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            article_id: 'older-1',
-            locale: 'ko',
-            title: 'Older One',
-            description: 'older summary',
-          },
-        ],
-        error: null,
-      },
-      terminalCall: 2,
-      terminalMethod: 'in',
-    });
-    const newerArticlesQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            id: 'newer-2',
-            publish_at: '2026-03-04T00:00:00.000Z',
-            slug: 'newer-2',
-          },
-          {
-            id: 'newer-3',
-            publish_at: '2026-03-05T00:00:00.000Z',
-            slug: 'newer-3',
-          },
-        ],
-        error: null,
-      },
-      terminalMethod: 'limit',
-    });
-    const newerTranslationsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            article_id: 'newer-2',
-            locale: 'ko',
-            title: 'Newer Two',
-            description: 'newer summary 2',
-          },
-          {
-            article_id: 'newer-3',
-            locale: 'ko',
-            title: 'Newer Three',
-            description: 'newer summary 3',
-          },
-        ],
-        error: null,
-      },
-      terminalCall: 2,
-      terminalMethod: 'in',
-    });
-    // olderPage와 newer base row 조회가 Promise.all로 병렬 실행되므로
-    // 호출 순서가 아닌 테이블 + older/newer 순서 기준으로 query mock을 반환합니다.
-    const articlesQueue = [olderArticlesQuery, newerArticlesQuery];
-    const translationsQueue = [olderTranslationsQuery, newerTranslationsQuery];
-    const supabaseClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'articles') return articlesQueue.shift();
-        if (table === 'article_translations') return translationsQueue.shift();
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    };
+  afterEach(() => {
+    testDatabase.sqlite.close();
+  });
 
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
+  it('현재 글 아래쪽 이전 글이 모자라면 위쪽에 현재 글과 가까운 최신 글을 더 채운다', async () => {
+    await insertArticle({ id: 'older-1', publishAt: day(9) });
+    await insertArticle({ id: 'newer-1', publishAt: day(11) });
+    await insertArticle({ id: 'newer-2', publishAt: day(12) });
+    await insertArticle({ id: 'newer-3', publishAt: day(13) });
 
-    const result = await getArticleDetailListWindow({
-      currentItem: {
-        description: 'current summary',
-        id: 'current',
-        publish_at: '2026-03-02T00:00:00.000Z',
-        slug: 'current',
-        title: 'Current Article',
-      },
-      limit: 4,
-      locale: 'ko',
-    });
+    const result = await getArticleDetailListWindow({ currentItem, limit: 4, locale: 'ko' });
 
     expect(result).toEqual({
       items: [
-        {
-          id: 'newer-3',
-          title: 'Newer Three',
-          description: 'newer summary 3',
-          publish_at: '2026-03-05T00:00:00.000Z',
-          slug: 'newer-3',
-        },
-        {
-          id: 'newer-2',
-          title: 'Newer Two',
-          description: 'newer summary 2',
-          publish_at: '2026-03-04T00:00:00.000Z',
-          slug: 'newer-2',
-        },
-        {
-          id: 'current',
-          title: 'Current Article',
-          description: 'current summary',
-          publish_at: '2026-03-02T00:00:00.000Z',
-          slug: 'current',
-        },
-        {
-          id: 'older-1',
-          title: 'Older One',
-          description: 'older summary',
-          publish_at: '2026-03-01T00:00:00.000Z',
-          slug: 'older-1',
-        },
+        archiveItem('newer-2', 12),
+        archiveItem('newer-1', 11),
+        currentItem,
+        archiveItem('older-1', 9),
       ],
       nextCursor: null,
     });
-    expect(newerArticlesQuery.or).toHaveBeenCalledWith(
-      expect.stringContaining('publish_at.gt.2026-03-02T00:00:00.000Z),and(publish_at.lte.'),
-    );
-    expect(newerArticlesQuery.or).toHaveBeenCalledWith(
-      expect.stringContaining('publish_at.eq.2026-03-02T00:00:00.000Z,id.gt.current)'),
-    );
+  });
+
+  it('양쪽에 글이 넉넉하면 위쪽은 한 칸만 두고 나머지는 이전 글로 채운 뒤 다음 cursor를 준다', async () => {
+    for (let date = 1; date <= 9; date += 1) {
+      await insertArticle({ id: `older-${date}`, publishAt: day(date) });
+    }
+    await insertArticle({ id: 'newer-1', publishAt: day(11) });
+    await insertArticle({ id: 'newer-2', publishAt: day(12) });
+
+    const result = await getArticleDetailListWindow({ currentItem, limit: 5, locale: 'ko' });
+
+    expect(result.items.map(item => item.id)).toEqual([
+      'newer-1',
+      'current',
+      'older-9',
+      'older-8',
+      'older-7',
+    ]);
+    expect(result.nextCursor).not.toBeNull();
+
+    const nextPage = await getArticleDetailList({
+      cursor: result.nextCursor,
+      limit: 2,
+      locale: 'ko',
+    });
+
+    expect(nextPage.items.map(item => item.id)).toEqual(['older-6', 'older-5']);
+  });
+
+  it('현재 글과 발행 시각이 같은 글은 id 순서로 위아래를 나눈다', async () => {
+    await insertArticle({ id: 'a-same-time', publishAt: day(10) });
+    await insertArticle({ id: 'z-same-time', publishAt: day(10) });
+
+    const result = await getArticleDetailListWindow({ currentItem, limit: 3, locale: 'ko' });
+
+    expect(result.items.map(item => item.id)).toEqual(['z-same-time', 'current', 'a-same-time']);
+  });
+
+  it('위쪽 최신 글에도 비공개 글과 예약 글은 넣지 않는다', async () => {
+    await insertArticle({ id: 'older-1', publishAt: day(9) });
+    await insertArticle({ id: 'newer-private', publishAt: day(11), visibility: 'private' });
+    await insertArticle({ id: 'newer-scheduled', publishAt: FUTURE });
+    await insertArticle({ id: 'newer-public', publishAt: day(12) });
+
+    const result = await getArticleDetailListWindow({ currentItem, limit: 4, locale: 'ko' });
+
+    expect(result.items.map(item => item.id)).toEqual(['newer-public', 'current', 'older-1']);
+  });
+
+  it('limit이 1이면 현재 글 하나만 돌려준다', async () => {
+    await insertArticle({ id: 'older-1', publishAt: day(9) });
+
+    await expect(
+      getArticleDetailListWindow({ currentItem, limit: 1, locale: 'ko' }),
+    ).resolves.toEqual({ items: [currentItem], nextCursor: null });
   });
 });
