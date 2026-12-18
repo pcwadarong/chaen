@@ -13,7 +13,6 @@ const buildLocaleScopedDisallowRules = (): string[] =>
     `/${locale}/admin/login`,
     `/${locale}/admin/login/`,
     `/${locale}/auth/callback/`,
-    `/${locale}/supabase/callback/`,
   ]);
 
 /**
@@ -30,7 +29,6 @@ const robots = (): MetadataRoute.Robots => ({
       '/admin/login',
       '/admin/login/',
       '/auth/callback/',
-      '/supabase/callback/',
       ...buildLocaleScopedDisallowRules(),
     ],
   },
