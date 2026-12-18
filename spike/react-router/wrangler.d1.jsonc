@@ -1,11 +1,15 @@
-// `wrangler d1` 명령은 cloudflare.config.ts를 읽지 못해 D1 명령에만 이 파일을 씁니다.
-// 앱과 같은 로컬 DB를 보도록 binding, 이름, id를 cloudflare.config.ts와 맞춥니다.
-// 앱(vite)은 로컬 DB를 .cloudflare/state에 두므로 --persist-to도 맞춥니다.
+// `wrangler d1`, `wrangler r2` 명령은 cloudflare.config.ts를 읽지 못해 이 파일을 씁니다.
+// 앱과 같은 로컬 DB와 버킷을 보도록 binding, 이름, id를 cloudflare.config.ts와 맞춥니다.
+// 앱(vite)은 로컬 상태를 .cloudflare/state에 두므로 --persist-to도 맞춥니다.
 // 사용: npx wrangler d1 migrations apply chaen --local -c wrangler.d1.jsonc --persist-to .cloudflare/state
 {
   "name": "chaen-spike-react-router",
   "compatibility_date": "2026-10-26",
   "d1_databases": [
     { "binding": "DB", "database_name": "chaen", "database_id": "local-chaen", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [
+    { "binding": "FILES_PRIVATE", "bucket_name": "chaen-private" },
+    { "binding": "FILES_PUBLIC", "bucket_name": "chaen-public" }
   ]
 }

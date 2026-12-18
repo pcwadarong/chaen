@@ -102,49 +102,70 @@ describe('readGalleryState', () => {
   beforeEach(() => vi.resetModules());
 
   /**
-   * 요청마다 새로 읽는 것처럼 상태를 읽습니다.
+   * 요청마다 새로 읽는 것처럼 상태를 읽습니다. 모듈을 새로 불러오므로 버킷도 같은 모듈 판에 끼웁니다.
    */
-  const load = async () => {
+  const load = async (files: Record<string, string>) => {
+    const { setTestFilesBuckets } = await import('@/shared/lib/test/test-files-bucket');
+    const { filesPrivate } = setTestFilesBuckets({ private: files });
+    const get = vi.spyOn(filesPrivate.bucket, 'get');
+    const list = vi.spyOn(filesPrivate.bucket, 'list');
     const { readGalleryState } = await import('@/entities/gallery/api/gallery-store');
 
-    return readGalleryState;
+    return { filesPrivate, get, list, read: readGalleryState };
   };
 
   it('최신 파일이 그대로면, 이름만 확인하고 내용을 다시 받지 않아야 한다', async () => {
-    const { bucket } = createStorage();
-    bucket.list.mockResolvedValue({ data: [{ name: '2.json' }], error: null });
-    bucket.download.mockImplementation(async () => ({ data: new Blob([STATE]), error: null }));
-    const read = await load();
+    const { get, list, read } = await load({ 'gallery/state/2.json': STATE });
 
     await read();
     await read();
 
-    expect(bucket.list).toHaveBeenCalledTimes(2);
-    expect(bucket.download).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(get).toHaveBeenCalledTimes(1);
   });
 
   it('새 파일이 생기면, 기억한 내용을 쓰지 않고 새로 받아야 한다', async () => {
-    const { bucket } = createStorage();
-    bucket.download.mockImplementation(async () => ({ data: new Blob([STATE]), error: null }));
-    const read = await load();
+    const { filesPrivate, get, read } = await load({ 'gallery/state/1.json': STATE });
 
-    bucket.list.mockResolvedValue({ data: [{ name: '1.json' }], error: null });
     await read();
-    bucket.list.mockResolvedValue({ data: [{ name: '2.json' }, { name: '1.json' }], error: null });
+    filesPrivate.put('gallery/state/2.json', STATE);
     await read();
 
-    expect(bucket.download).toHaveBeenLastCalledWith('state/2.json');
+    expect(get).toHaveBeenLastCalledWith('gallery/state/2.json');
+  });
+
+  it('상태 파일이 여러 쪽에 걸쳐 있으면, 이름이 가장 뒤인 파일을 읽어야 한다', async () => {
+    const { setTestFilesBuckets } = await import('@/shared/lib/test/test-files-bucket');
+    const closed = createEmptyGalleryState();
+    closed.halls.portfolio.enabled = false;
+    setTestFilesBuckets(
+      {
+        private: {
+          'gallery/state/1.json': STATE,
+          'gallery/state/2.json': STATE,
+          'gallery/state/3.json': JSON.stringify(closed),
+          'gallery/state/readme.txt': 'x',
+        },
+      },
+      { pageSize: 2 },
+    );
+    const { readGalleryState } = await import('@/entities/gallery/api/gallery-store');
+
+    expect((await readGalleryState())?.halls.portfolio.enabled).toBe(false);
+  });
+
+  it('상태 파일이 하나도 없으면, 빈 상태를 돌려줘야 한다', async () => {
+    const { read } = await load({});
+
+    expect(await read()).toEqual(createEmptyGalleryState());
   });
 
   it('이름을 확인하지 못하면, 기억한 내용이 있어도 닫힘으로 처리해야 한다', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { bucket } = createStorage();
-    bucket.list.mockResolvedValue({ data: [{ name: '1.json' }], error: null });
-    bucket.download.mockImplementation(async () => ({ data: new Blob([STATE]), error: null }));
-    const read = await load();
+    const { list, read } = await load({ 'gallery/state/1.json': STATE });
     await read();
 
-    bucket.list.mockResolvedValue({ data: null, error: { message: 'boom' } });
+    list.mockRejectedValue(new Error('boom'));
     expect(await read()).toBeNull();
   });
 });
@@ -155,47 +176,47 @@ describe('downloadGalleryThumbnail', () => {
   beforeEach(() => vi.resetModules());
 
   /**
-   * 저장소에 있는 파일만 돌려주게 하고 작은 이미지를 읽습니다.
+   * 비공개 버킷에 있는 파일만 돌려주게 하고 작은 이미지를 읽습니다.
    */
-  const read = async (files: Record<string, Blob>) => {
-    const { bucket } = createStorage();
-    bucket.download.mockImplementation(async (path: string) =>
-      files[path] ? { data: files[path], error: null } : { data: null, error: { message: '404' } },
-    );
+  const read = async (files: Record<string, { body: string; contentType?: string }>) => {
+    const { setTestFilesBuckets } = await import('@/shared/lib/test/test-files-bucket');
+    const { filesPrivate } = setTestFilesBuckets({ private: files });
+    const get = vi.spyOn(filesPrivate.bucket, 'get');
     const { downloadGalleryThumbnail } = await import('@/entities/gallery/api/gallery-store');
 
-    return { bucket, result: await downloadGalleryThumbnail(ARTWORK) };
+    return { get, result: await downloadGalleryThumbnail(ARTWORK) };
   };
 
   it('만들어 둔 작은 이미지가 있으면, 큰 이미지를 읽지 않아야 한다', async () => {
-    const { bucket, result } = await read({ 'artworks/a/thumb': new Blob(['thumb']) });
+    const { get, result } = await read({
+      'gallery/artworks/a/thumb': { body: 'thumb', contentType: 'image/webp' },
+    });
 
+    expect(result).toMatchObject({ contentType: 'image/webp' });
     expect(await result?.file.text()).toBe('thumb');
-    expect(bucket.download).toHaveBeenCalledTimes(1);
+    expect(get).toHaveBeenCalledTimes(1);
   });
 
-  it('작은 이미지가 없으면, 긴 변 512px의 WebP를 만들어 돌려줘야 한다', async () => {
-    const { default: sharp } = await import('sharp');
-    const bytes = await sharp({
-      create: { background: '#336699', channels: 3, height: 1024, width: 768 },
-    })
-      .jpeg()
-      .toBuffer();
-    const { result } = await read({ 'artworks/a/wall': new Blob([new Uint8Array(bytes)]) });
-    const metadata = await sharp(await result!.file.arrayBuffer()).metadata();
-
-    expect(metadata).toMatchObject({ format: 'webp', height: 512, width: 384 });
-  });
-
-  it('큰 이미지가 깨져 있으면, 실패하지 않고 큰 이미지를 그대로 돌려줘야 한다', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { result } = await read({ 'artworks/a/wall': new Blob(['broken']) });
+  it('작은 이미지가 없으면, 벽에 거는 이미지를 원본 형식으로 돌려줘야 한다', async () => {
+    const { result } = await read({ 'gallery/artworks/a/wall': { body: 'wall' } });
 
     expect(result).toMatchObject({ contentType: 'image/jpeg' });
-    expect(await result?.file.text()).toBe('broken');
+    expect(await result?.file.text()).toBe('wall');
   });
 
-  it('작품 파일이 없으면, 이미지를 만들지 않아야 한다', async () => {
+  it('작품 파일이 없으면, null을 돌려줘야 한다', async () => {
     expect((await read({})).result).toBeNull();
+  });
+});
+
+describe('downloadGalleryArtworkFile', () => {
+  beforeEach(() => vi.resetModules());
+
+  it('작품 파일은 공개 버킷이 아니라 비공개 버킷에서만 읽어야 한다', async () => {
+    const { setTestFilesBuckets } = await import('@/shared/lib/test/test-files-bucket');
+    setTestFilesBuckets({ public: { 'gallery/artworks/a/full': 'leak' } });
+    const { downloadGalleryArtworkFile } = await import('@/entities/gallery/api/gallery-store');
+
+    expect(await downloadGalleryArtworkFile('a', 'full')).toBeNull();
   });
 });

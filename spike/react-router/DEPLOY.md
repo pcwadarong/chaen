@@ -85,3 +85,15 @@ Worker 비밀값은 **저장한 뒤 다시 볼 수 없습니다.** 대시보드�
 
 - [ ] 댓글·방명록 쓰기 요청의 CPU 시간이 무료 한도(10ms) 안인지. 로컬 측정은 해시 4~6ms였고 실제 서버와 다를 수 있습니다
 - [ ] Supabase 시절 해시(약 20ms)를 확인하는 요청이 무료 플랜에서 통과하는지. 실패하면 유료 플랜($5)을 검토합니다
+
+## 3. 파일을 R2로 옮기기 (3단계)
+
+공개 파일(article, project, photo)은 `chaen-public`, 비공개 파일(이력서, 갤러리 작품)은 `chaen-private`에 둡니다. 비공개 버킷에는 공개 주소를 붙이지 않습니다.
+
+- [ ] R2 버킷 두 개 만들기: `npx wrangler r2 bucket create chaen-public`, `npx wrangler r2 bucket create chaen-private`
+- [ ] `chaen-public`에만 사용자 지정 도메인 `files.chaen.work` 연결 (대시보드 R2 → 버킷 → Settings → Custom Domains). `chaen-private`의 공개 주소(r2.dev 포함)는 꺼진 채로 둡니다
+- [ ] 백업 폴더를 그대로 올리기: `node scripts/upload-files-to-r2.mjs <백업 폴더> --remote`
+  - 메인 사진은 올린 시각 순으로 보여서, 백업 폴더의 `photo-order.txt` 순서대로 하나씩 올립니다. 이 파일이 없으면 이름 순이 됩니다
+- [ ] DB를 만들 때 주소 바꾸기: `node scripts/supabase-to-d1.mjs <schema.sql> <data.sql> <출력.sql> --files-base=https://files.chaen.work --files-dir=<백업 폴더>`. 백업에 없는 파일을 가리키면 멈춥니다
+- [ ] `NEXT_PUBLIC_FILES_BASE_URL`은 비워 두거나 `https://files.chaen.work`로 둡니다. 시험용 `http://127.0.0.1:4310/files`가 들어가면 모든 이미지가 깨집니다
+- [ ] 배포 후 확인: 홈 사진 순서가 지금 사이트와 같은지, 이력서 PDF가 내려받아지는지, `https://files.chaen.work/resume/...`이 404인지

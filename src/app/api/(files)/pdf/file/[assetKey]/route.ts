@@ -1,5 +1,5 @@
 import { createPdfDownloadLog } from '@/entities/pdf-file/api/create-pdf-download-log';
-import { getPdfFileUrl } from '@/entities/pdf-file/api/get-pdf-file-url';
+import { readPdfFileResponse } from '@/entities/pdf-file/api/read-pdf-file';
 import { getPdfFileAssetStorageConfig } from '@/entities/pdf-file/model/config';
 import {
   doesPdfDownloadSourceMatchKind,
@@ -16,7 +16,7 @@ type PdfFileAssetRouteContext = {
 };
 
 /**
- * 특정 PDF 자산의 내부 다운로드 경로를 signed URL 생성 플로우로 위임합니다.
+ * 특정 PDF 자산을 내려받게 하고, 어디서 받았는지 기록합니다.
  */
 export const GET = async (request: Request, { params }: PdfFileAssetRouteContext) => {
   const { assetKey } = await params;
@@ -27,12 +27,9 @@ export const GET = async (request: Request, { params }: PdfFileAssetRouteContext
 
   const storageConfig = getPdfFileAssetStorageConfig(assetKey);
 
-  const signedUrl = await getPdfFileUrl({
-    accessType: 'signed',
-    assetKey,
-  });
+  const fileResponse = await readPdfFileResponse({ assetKey });
 
-  if (!signedUrl) {
+  if (!fileResponse) {
     return createApiErrorResponse(PDF_FILE_API_ERROR_MESSAGE.notFound, 404);
   }
 
@@ -70,7 +67,7 @@ export const GET = async (request: Request, { params }: PdfFileAssetRouteContext
       });
   }
 
-  return Response.redirect(signedUrl);
+  return fileResponse;
 };
 
 /**
