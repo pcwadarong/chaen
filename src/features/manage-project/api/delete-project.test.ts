@@ -1,9 +1,24 @@
+// @vitest-environment node
+
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { vi } from 'vitest';
 
 import { deleteProjectAction } from '@/features/manage-project/api/delete-project';
-import { requireAdmin } from '@/shared/lib/auth/require-admin';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import {
+  drafts,
+  projects,
+  projectTechStacks,
+  projectTranslations,
+  techStacks,
+} from '@/shared/lib/db/schema';
+import { createTestDatabase } from '@/shared/lib/test/test-database';
+
+let testDatabase = createTestDatabase();
+
+vi.mock('@/shared/lib/db/client', () => ({
+  getDb: () => testDatabase.database,
+}));
 
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
@@ -15,44 +30,62 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@/shared/lib/auth/require-admin', () => ({
-  requireAdmin: vi.fn(),
+  requireAdmin: vi.fn(async () => ({ isAdmin: true })),
 }));
 
-vi.mock('@/shared/lib/supabase/service-role', () => ({
-  createOptionalServiceRoleSupabaseClient: vi.fn(),
-}));
+const db = () => testDatabase.database;
+
+const insertProjectWithDependents = async (id: string) => {
+  await db()
+    .insert(projects)
+    .values({ createdAt: '2026-03-01T00:00:00.000Z', id, slug: `${id}-slug` });
+  await db().insert(projectTranslations).values({ locale: 'ko', projectId: id, title: '제목' });
+  await db().insert(projectTechStacks).values({ projectId: id, techStackId: 'stack-1' });
+  await db()
+    .insert(drafts)
+    .values({
+      content: {},
+      contentId: id,
+      contentType: 'project',
+      description: {},
+      id: `${id}-draft`,
+      tags: [],
+      title: {},
+    });
+};
+
+beforeEach(async () => {
+  testDatabase = createTestDatabase();
+  vi.clearAllMocks();
+  await db()
+    .insert(techStacks)
+    .values({ category: 'frontend', id: 'stack-1', name: 'React', slug: 'react' });
+});
+
+afterEach(() => testDatabase.sqlite.close());
 
 describe('deleteProjectAction', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(requireAdmin).mockResolvedValue({
-      isAdmin: true,
-      isAuthenticated: true,
-      userEmail: 'admin@example.com',
-      userId: 'admin-id',
-    });
+  it('프로젝트와 번역, 기술 스택 연결, 초안을 함께 지우고 기술 스택 자체는 남긴다', async () => {
+    await insertProjectWithDependents('project-1');
+    await insertProjectWithDependents('project-2');
+
+    await deleteProjectAction({ projectId: 'project-1', projectSlug: 'project-1-slug' });
+
+    for (const table of [projects, projectTranslations, projectTechStacks, drafts]) {
+      await expect(db().select().from(table)).resolves.toHaveLength(1);
+    }
+    await expect(db().select().from(techStacks)).resolves.toHaveLength(1);
   });
 
-  it('project 연관 데이터와 홈 노출 경로까지 함께 정리한다', async () => {
-    const rpc = vi.fn().mockResolvedValue({ error: null });
+  it('홈 노출 경로까지 정리하고 목록으로 이동한다', async () => {
+    await insertProjectWithDependents('project-1');
 
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
-      rpc,
-    } as never);
+    await deleteProjectAction({ projectId: 'project-1', projectSlug: 'project-1-slug' });
 
-    await deleteProjectAction({
-      projectId: 'project-1',
-      projectSlug: 'project-1-slug',
-    });
-
-    expect(rpc).toHaveBeenCalledWith('delete_project_with_dependents', {
-      target_project_id: 'project-1',
-    });
     expect(revalidateTag).toHaveBeenCalledWith('projects');
     expect(revalidateTag).toHaveBeenCalledWith('project:project-1');
-    expect(revalidatePath).toHaveBeenCalledWith('/ko/project');
-    expect(revalidatePath).toHaveBeenCalledWith('/en/project/project-1-slug');
-    expect(revalidatePath).toHaveBeenCalledWith('/ko');
+    expect(revalidatePath).toHaveBeenCalledWith('/ko/project/project-1-slug');
+    expect(revalidatePath).toHaveBeenCalledWith('/en');
     expect(redirect).toHaveBeenCalledWith('/ko/project');
   });
 });

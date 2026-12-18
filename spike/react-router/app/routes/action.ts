@@ -1,4 +1,9 @@
 import {
+  deleteEditorDraftAction,
+  publishEditorContentAction,
+  saveEditorDraftAction,
+} from '@/entities/editor/api/editor-actions';
+import {
   deleteArticleCommentAction,
   getArticleCommentsPageAction,
   submitArticleComment,
@@ -13,6 +18,11 @@ import {
   updateGuestbookEntryAction,
   verifyGuestbookSecretAction,
 } from '@/features/guestbook-entry/server/guestbook-entry-actions';
+import { deleteArticleAction } from '@/features/manage-article/api/delete-article';
+import { updateArticleVisibilityAction } from '@/features/manage-article/api/update-article-visibility';
+import { deleteProjectAction } from '@/features/manage-project/api/delete-project';
+import { updateProjectDisplayOrderAction } from '@/features/manage-project/api/update-project-display-order';
+import { updateProjectVisibilityAction } from '@/features/manage-project/api/update-project-visibility';
 import { incrementArticleViewCountAction } from '@/features/track-article-view/api/increment-article-view-count-action';
 
 import type { Route } from './+types/action';
@@ -20,23 +30,37 @@ import type { Route } from './+types/action';
 type EncodedArg = { formData: [string, string][] } | { value: unknown };
 
 /**
- * 브라우저가 부를 수 있는 서버 함수 목록입니다. 관리자 쓰기는 아직 Supabase를 써서 빠져 있습니다.
- * 방문자 쓰기는 D1에만 기록합니다. 시험 앱의 D1은 이 컴퓨터에만 있어 운영 데이터에 닿지 않습니다.
+ * 브라우저가 부를 수 있는 서버 함수 목록입니다. 시험 앱의 D1은 이 컴퓨터에만 있어 운영 데이터에 닿지 않습니다.
+ * 관리자 함수는 각자 첫 줄에서 관리자인지 확인합니다. 파일 올리기와 갤러리, 이력서 쓰기는 아직 Supabase를 써서 빠져 있습니다.
  */
 const actions: Record<string, (...args: never[]) => Promise<unknown>> = {
+  deleteArticleAction,
   deleteArticleCommentAction,
+  deleteEditorDraftAction,
   deleteGuestbookEntryAction,
+  deleteProjectAction,
   getArticleCommentsPageAction,
   getArticleDetailArchivePageAction,
   getGuestbookThreadsPage,
   getProjectDetailArchivePageAction,
   incrementArticleViewCountAction,
+  publishEditorContentAction,
+  saveEditorDraftAction,
   submitArticleComment,
   submitGuestbookEntry,
   updateArticleCommentAction,
+  updateArticleVisibilityAction,
   updateGuestbookEntryAction,
+  updateProjectDisplayOrderAction,
+  updateProjectVisibilityAction,
   verifyGuestbookSecretAction,
 };
+
+/**
+ * 관리자 함수가 화면에 알리려고 던지는 오류 모양입니다. 편집기 오류(`__EDITOR_ERROR__:코드:문구`)와
+ * `article.deleteFailed` 같은 코드만 그대로 넘기고, 그 밖의 오류(DB 오류 문구 등)는 감춥니다.
+ */
+const SHAREABLE_ERROR = /^(__EDITOR_ERROR__:|[a-z]+\.[A-Za-z]+$|Forbidden$)/;
 
 const decode = (arg: EncodedArg) => {
   if (!('formData' in arg)) return arg.value;
@@ -60,5 +84,21 @@ export const action = async ({ request }: Route.ActionArgs) => {
     return Response.json({ data: null, errorMessage: 'spike: not allowed', ok: false });
   }
 
-  return Response.json(await actions[name](...(args.map(decode) as never[])));
+  try {
+    return Response.json(await actions[name](...(args.map(decode) as never[])));
+  } catch (error) {
+    // 서버 함수 안의 redirect()는 Response를 던집니다. 브라우저가 그 주소로 옮겨 가도록 알려 줍니다.
+    if (error instanceof Response && error.headers.has('Location')) {
+      // 3xx로 답하면 React Router가 Location이 없는 리다이렉트로 보고 막아서, 본문의 표시로 알립니다.
+      return Response.json({ __redirect: error.headers.get('Location') });
+    }
+
+    const message = error instanceof Error ? error.message : '';
+    if (!SHAREABLE_ERROR.test(message)) console.error(`[action] ${name} failed`, error);
+
+    return Response.json(
+      { error: SHAREABLE_ERROR.test(message) ? message : 'action failed' },
+      { status: 500 },
+    );
+  }
 };

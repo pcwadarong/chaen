@@ -1,5 +1,6 @@
 'use server';
 
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
@@ -7,13 +8,12 @@ import { z } from 'zod';
 import { revalidateArticleListPath } from '@/entities/article/api/shared/revalidate-article-list-path';
 import { ARTICLES_CACHE_TAG, createArticleCacheTag } from '@/entities/article/model/cache-tags';
 import { checkSlugDuplicate } from '@/entities/editor/api/check-slug-duplicate';
-import type { EditorContentTableConfig } from '@/entities/editor/api/editor.utils';
 import {
   buildDraftFieldRecord,
   buildEditorTranslationRows,
-  getEditorContentTableConfig,
   resolveEditorPublicationState,
 } from '@/entities/editor/api/editor.utils';
+import { getRelationIdsBySlugs } from '@/entities/editor/api/editor-relations';
 import { createEditorError, EDITOR_ERROR_MESSAGE } from '@/entities/editor/model/editor-error';
 import { validateEditorState } from '@/entities/editor/model/editor-state-utils';
 import type {
@@ -23,7 +23,6 @@ import type {
   PublishSettings,
 } from '@/entities/editor/model/editor-types';
 import { createProjectCacheTag, PROJECTS_CACHE_TAG } from '@/entities/project/model/cache-tags';
-import { getTechStackIdsBySlugs } from '@/entities/tech-stack/api/query-tech-stacks';
 import { buildAdminSubPath } from '@/features/admin-session/model/admin-path';
 import {
   type AppLocale,
@@ -33,9 +32,19 @@ import {
   locales,
 } from '@/i18n/routing';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
+import { getDb } from '@/shared/lib/db/client';
+import {
+  articles,
+  articleTags,
+  articleTranslations,
+  drafts,
+  projects,
+  projectTechStacks,
+  projectTranslations,
+  resumeDrafts,
+} from '@/shared/lib/db/schema';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 import { isValidSlugFormat, normalizeSlugInput } from '@/shared/lib/slug/slug';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
 import { normalizeHttpUrl } from '@/shared/lib/url/normalize-http-url';
 
 const translationFieldSchema = z.object({
@@ -65,16 +74,6 @@ const publishSettingsSchema = z.object({
   visibility: z.enum(['public', 'private']),
   websiteUrl: z.string(),
 });
-
-type EditorDraftRow = {
-  id: string;
-  updated_at: string;
-};
-
-type EditorContentPublishRow = {
-  publish_at: string | null;
-  visibility: string | null;
-};
 
 type SaveEditorDraftActionInput = {
   contentId?: string;
@@ -130,18 +129,9 @@ export const saveEditorDraftAction = async ({
       parsedSettings.error.issues[0]?.message ?? EDITOR_ERROR_MESSAGE.draftSaveInvalidSettings,
     );
 
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) throw createEditorError('serviceRoleUnavailable');
-  const config = getEditorContentTableConfig(contentType);
   // 서로의 결과가 필요 없는 조회라 한 번에 보낸다. 차례로 기다리면 DB 왕복 수만큼 저장이 늦어진다
   const [existingContentPublication, normalizedRelationIds, existingDraftId] = await Promise.all([
-    contentId
-      ? getExistingContentPublication({
-          config,
-          contentId,
-          supabase,
-        })
-      : null,
+    contentId ? getExistingContentPublication({ contentId, contentType }) : null,
     getRelationIdsBySlugs({
       contentType,
       slugs: parsedState.data.tags,
@@ -154,7 +144,7 @@ export const saveEditorDraftAction = async ({
         }),
   ]);
   const existingPublicationState = resolveEditorPublicationState(
-    existingContentPublication?.publish_at ?? null,
+    existingContentPublication?.publishAt ?? null,
     existingContentPublication?.visibility,
   );
   const draftWebsiteUrl =
@@ -162,61 +152,80 @@ export const saveEditorDraftAction = async ({
   const draftGithubUrl =
     contentType === 'project' ? parsedSettings.data.githubUrl.trim() || null : null;
   const draftPayload = {
-    allow_comments: contentType === 'article' ? parsedSettings.data.allowComments : false,
+    allowComments: contentType === 'article' ? parsedSettings.data.allowComments : false,
     content: buildDraftFieldRecord(parsedState.data.translations, 'content'),
-    content_id: contentId ?? null,
-    content_type: contentType,
+    contentId: contentId ?? null,
+    contentType,
     description: buildDraftFieldRecord(parsedState.data.translations, 'description'),
-    github_url: draftGithubUrl,
-    publish_at:
+    githubUrl: draftGithubUrl,
+    publishAt:
       existingPublicationState === 'published'
-        ? (existingContentPublication?.publish_at ?? null)
+        ? (existingContentPublication?.publishAt ?? null)
         : parsedSettings.data.publishAt,
     slug: normalizeSlugInput(parsedSettings.data.slug) || null,
     tags: normalizedRelationIds,
-    thumbnail_url: parsedSettings.data.thumbnailUrl.trim() || null,
+    thumbnailUrl: parsedSettings.data.thumbnailUrl.trim() || null,
     title: buildDraftFieldRecord(parsedState.data.translations, 'title'),
     visibility: parsedSettings.data.visibility,
-    website_url: draftWebsiteUrl,
+    websiteUrl: draftWebsiteUrl,
   };
   const resolvedDraftId = draftId ?? existingDraftId;
 
   // 초안 없이 연 창인데 그사이 다른 창이 초안을 만들었다. 확인 없이 쓰면 그 초안을 덮는다
   if (!draftId && resolvedDraftId) throw createEditorError('draftConflict');
 
-  if (resolvedDraftId) {
-    // updated_at 을 조건에 걸어 비교와 쓰기를 한 번에 한다. 먼저 읽고 비교하면 그 사이에 다른 창이 끼어든다
-    let query = supabase
-      .from('drafts')
-      .update({ ...draftPayload, updated_at: new Date().toISOString() })
-      .eq('id', resolvedDraftId);
-    if (draftId && expectedUpdatedAt) query = query.eq('updated_at', expectedUpdatedAt);
-    const { data, error } = await query.select('id,updated_at').maybeSingle<EditorDraftRow>();
+  const db = getDb();
 
-    if (error) throw createEditorError('draftSaveFailed');
-    if (!data) throw createEditorError('draftConflict');
+  if (resolvedDraftId) {
+    // updated_at 을 조건에 걸어 비교와 쓰기를 한 번에 한다. 먼저 읽고 비교하면 그 사이에 다른 창이 끼어든다.
+    // 수정 시각은 트리거가 덮어쓰고 RETURNING 에는 그 값이 안 나와서, 같은 묶음에서 다시 읽는다
+    const [updatedRows, savedRow] = await db
+      .batch([
+        db
+          .update(drafts)
+          .set(draftPayload)
+          .where(
+            draftId && expectedUpdatedAt
+              ? and(
+                  eq(drafts.id, resolvedDraftId),
+                  eq(drafts.updatedAt, toStoredTimestamp(expectedUpdatedAt)),
+                )
+              : eq(drafts.id, resolvedDraftId),
+          )
+          .returning({ id: drafts.id }),
+        db
+          .select({ id: drafts.id, updatedAt: drafts.updatedAt })
+          .from(drafts)
+          .where(eq(drafts.id, resolvedDraftId)),
+      ])
+      .catch(() => {
+        throw createEditorError('draftSaveFailed');
+      });
+
+    if (updatedRows.length === 0 || !savedRow[0]) throw createEditorError('draftConflict');
 
     revalidatePath(buildAdminSubPath('/drafts'));
 
     return {
-      draftId: data.id,
-      savedAt: data.updated_at,
+      draftId: savedRow[0].id,
+      savedAt: savedRow[0].updatedAt,
     };
   }
 
-  const { data, error } = await supabase
-    .from('drafts')
-    .insert(draftPayload)
-    .select('id,updated_at')
-    .single<EditorDraftRow>();
-
-  if (error) throw createEditorError('draftSaveFailed');
+  const insertedRow = await db
+    .insert(drafts)
+    .values({ ...draftPayload, id: crypto.randomUUID() })
+    .returning({ id: drafts.id, updatedAt: drafts.updatedAt })
+    .get()
+    .catch(() => {
+      throw createEditorError('draftSaveFailed');
+    });
 
   revalidatePath(buildAdminSubPath('/drafts'));
 
   return {
-    draftId: data.id,
-    savedAt: data.updated_at,
+    draftId: insertedRow.id,
+    savedAt: insertedRow.updatedAt,
   };
 };
 
@@ -268,30 +277,14 @@ export const publishEditorContentAction = async ({
       ? normalizeProjectExternalUrl(parsedSettings.data.githubUrl, 'githubUrlInvalid')
       : null;
 
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) throw createEditorError('serviceRoleUnavailable');
   const targetContentId = contentId ?? crypto.randomUUID();
-  const config = getEditorContentTableConfig(contentType);
+  const db = getDb();
   // 확인 조회는 서로의 결과가 필요 없어 한 번에 보내고, 쓰기는 전부 통과한 뒤에만 시작한다.
-  // 태그 조회를 쓰기 뒤에 두면 조회가 실패했을 때 본문만 바뀐 채 태그가 지워진다.
   // 결과는 모두 받아 둔 뒤 차례로 판정한다. 먼저 실패한 조회가 초안 충돌 판정을 가리면 안 된다
   const [draftRead, publicationRead, duplicateRead, redirectLocaleRead, relationIdsRead] =
     await Promise.allSettled([
-      draftId && expectedUpdatedAt
-        ? supabase
-            .from('drafts')
-            .select('updated_at')
-            .eq('id', draftId)
-            .maybeSingle<{ updated_at: string }>()
-            .then(({ data }) => data)
-        : undefined,
-      contentId
-        ? getExistingContentPublication({
-            config,
-            contentId: targetContentId,
-            supabase,
-          })
-        : null,
+      draftId && expectedUpdatedAt ? readDraftUpdatedAt(draftId) : undefined,
+      contentId ? getExistingContentPublication({ contentId: targetContentId, contentType }) : null,
       checkSlugDuplicate(normalizedSlug, {
         excludeId: contentId ?? null,
         type: contentType,
@@ -310,12 +303,12 @@ export const publishEditorContentAction = async ({
   if (
     expectedUpdatedAt &&
     currentDraft !== undefined &&
-    (!currentDraft || Date.parse(currentDraft.updated_at) !== Date.parse(expectedUpdatedAt))
+    (!currentDraft || Date.parse(currentDraft.updatedAt) !== Date.parse(expectedUpdatedAt))
   )
     throw createEditorError('draftConflict');
   const existingContentPublication = unwrapSettled(publicationRead);
   const existingPublicationState = resolveEditorPublicationState(
-    existingContentPublication?.publish_at ?? null,
+    existingContentPublication?.publishAt ?? null,
     existingContentPublication?.visibility,
   );
   const nextPublishAtToValidate =
@@ -341,7 +334,7 @@ export const publishEditorContentAction = async ({
   const nowIso = new Date().toISOString();
   const effectivePublishAt =
     existingPublicationState === 'published'
-      ? (existingContentPublication?.publish_at ?? null)
+      ? (existingContentPublication?.publishAt ?? null)
       : (parsedSettings.data.publishAt ?? nowIso);
   const redirectPath = getPublishRedirectPath({
     contentId: targetContentId,
@@ -351,67 +344,73 @@ export const publishEditorContentAction = async ({
     visibility: parsedSettings.data.visibility,
     slug: normalizedSlug,
   });
-  const contentPayload =
+  const thumbnailUrl = parsedSettings.data.thumbnailUrl.trim() || null;
+  const visibility = parsedSettings.data.visibility;
+  const translationRows = buildEditorTranslationRows({
+    translations: parsedState.data.translations,
+  });
+  const writes =
     contentType === 'article'
-      ? {
-          allow_comments: parsedSettings.data.allowComments,
-          publish_at: effectivePublishAt,
-          slug: normalizedSlug,
-          thumbnail_url: parsedSettings.data.thumbnailUrl.trim() || null,
-          visibility: parsedSettings.data.visibility,
-        }
-      : {
-          github_url: normalizedGithubUrl,
-          publish_at: effectivePublishAt,
-          slug: normalizedSlug,
-          thumbnail_url: parsedSettings.data.thumbnailUrl.trim() || null,
-          visibility: parsedSettings.data.visibility,
-          website_url: normalizedWebsiteUrl,
-        };
+      ? buildArticleWrites({
+          contentId: targetContentId,
+          isNew: !contentId,
+          nowIso,
+          payload: {
+            allowComments: parsedSettings.data.allowComments,
+            publishAt: effectivePublishAt,
+            slug: normalizedSlug,
+            thumbnailUrl,
+            visibility,
+          },
+          relationIds,
+          translationRows,
+        })
+      : buildProjectWrites({
+          contentId: targetContentId,
+          isNew: !contentId,
+          nowIso,
+          payload: {
+            githubUrl: normalizedGithubUrl,
+            publishAt: effectivePublishAt,
+            slug: normalizedSlug,
+            thumbnailUrl,
+            visibility,
+            websiteUrl: normalizedWebsiteUrl,
+          },
+          relationIds,
+          translationRows,
+        });
+  const draftGuard = draftId && expectedUpdatedAt ? { draftId, expectedUpdatedAt } : null;
 
-  if (contentId) {
-    const { error } = await supabase
-      .from(config.table)
-      .update(contentPayload)
-      .eq('id', targetContentId);
-
-    if (error) throw createEditorError('publishFailed');
-  } else {
-    const { error } = await supabase.from(config.table).insert({
-      ...contentPayload,
-      created_at: nowIso,
-      id: targetContentId,
-    });
-
-    if (error) throw createEditorError('publishFailed');
-  }
-
+  // 본문, 번역, 태그, 초안 삭제를 D1 batch 하나로 보낸다. batch 는 한 트랜잭션이라 어느 문장이 실패하면 전부 되돌린다.
+  // 따로 보내면 번역 insert 가 실패했을 때 번역이 모두 지워진 글이 남고, 공개 목록이 그 글에서 멈춘다
   try {
-    // 번역과 태그는 서로 다른 테이블이고 둘 다 위에서 쓴 본문 행만 참조해서 함께 보낸다.
-    // 한쪽이 실패해도 다른 쪽이 끝난 뒤에 실패를 알린다. 먼저 알리면 재시도와 남은 쓰기가 겹쳐 옛 태그가 남는다
-    const syncResults = await Promise.allSettled([
-      syncEditorContentTranslations({
-        config,
-        contentId: targetContentId,
-        supabase,
-        translations: parsedState.data.translations,
-      }),
-      syncEditorContentRelations({
-        config,
-        contentId: targetContentId,
-        relationIds,
-        supabase,
-      }),
-    ]);
-    if (syncResults.some(({ status }) => status === 'rejected'))
-      throw createEditorError('publishFailed');
-    await deleteEditorDrafts({
-      contentId: targetContentId,
-      contentType,
-      draftId,
-      expectedUpdatedAt,
-    });
-  } catch {
+    await db.batch([
+      // 확인 조회 뒤 다른 창이 초안을 저장했으면 이 문장이 실패해 묶음 전체가 되돌아간다
+      ...(draftGuard ? [buildDraftGuard(draftGuard.draftId, draftGuard.expectedUpdatedAt)] : []),
+      ...writes,
+      db
+        .delete(drafts)
+        .where(
+          and(
+            eq(drafts.contentType, contentType),
+            draftId ? eq(drafts.id, draftId) : eq(drafts.contentId, targetContentId),
+          ),
+        ),
+    ] as unknown as Parameters<typeof db.batch>[0]);
+  } catch (error) {
+    // 실패 원인이 초안 충돌이면 재시도가 아니라 새로고침을 안내해야 해서, 초안을 다시 읽어 가른다
+    if (draftGuard) {
+      const latestDraft = await readDraftUpdatedAt(draftGuard.draftId).catch(() => undefined);
+      if (
+        latestDraft === null ||
+        (latestDraft &&
+          Date.parse(latestDraft.updatedAt) !== Date.parse(draftGuard.expectedUpdatedAt))
+      )
+        throw createEditorError('draftConflict');
+    }
+
+    console.error('[editor] 발행 쓰기 실패', error);
     throw createEditorError('publishFailed');
   }
 
@@ -498,27 +497,155 @@ const resolvePublishRedirectLocale = async (inputLocale?: string | null): Promis
 
 /**
  * 기존 콘텐츠의 등록/공개 메타데이터를 읽어 수정 발행 규칙 판단에 사용합니다.
+ *
+ * @returns 행이 없으면 null입니다.
  */
 const getExistingContentPublication = async ({
-  config,
   contentId,
-  supabase,
+  contentType,
 }: {
-  config: EditorContentTableConfig;
   contentId: string;
-  supabase: NonNullable<ReturnType<typeof createOptionalServiceRoleSupabaseClient>>;
+  contentType: 'article' | 'project';
 }) => {
-  const { data, error } = await supabase
-    .from(config.table)
-    .select('publish_at,visibility')
-    .eq('id', contentId)
-    .maybeSingle<EditorContentPublishRow>();
+  const table = contentType === 'article' ? articles : projects;
+  const row = await getDb()
+    .select({ publishAt: table.publishAt, visibility: table.visibility })
+    .from(table)
+    .where(eq(table.id, contentId))
+    .get()
+    .catch(() => {
+      throw createEditorError('publishFailed');
+    });
 
-  if (error) {
-    throw createEditorError('publishFailed');
-  }
+  return row ?? null;
+};
 
-  return data ?? null;
+/**
+ * 초안의 마지막 수정 시각을 읽습니다.
+ *
+ * @returns 초안이 없으면 null입니다. 다른 창이 먼저 발행했거나 지운 경우입니다.
+ */
+const readDraftUpdatedAt = async (draftId: string) =>
+  (await getDb()
+    .select({ updatedAt: drafts.updatedAt })
+    .from(drafts)
+    .where(eq(drafts.id, draftId))
+    .get()) ?? null;
+
+/**
+ * 화면이 들고 있던 수정 시각을 DB에 저장된 모양(`toISOString()`)으로 맞춥니다.
+ * 같은 시각이어도 글자 모양이 다르면 문자열 비교에서 충돌로 잘못 판정됩니다.
+ *
+ * @param value 화면이 보낸 수정 시각입니다.
+ * @returns 읽을 수 없는 값이면 그대로 돌려줘 어떤 행과도 맞지 않게 합니다.
+ */
+const toStoredTimestamp = (value: string) => {
+  const time = Date.parse(value);
+
+  return Number.isNaN(time) ? value : new Date(time).toISOString();
+};
+
+/**
+ * 초안이 확인 조회 때와 같은지 batch 안에서 다시 확인하는 문장입니다.
+ * SQLite에는 트리거 밖에서 쓸 수 있는 RAISE가 없어, 다르면 `json()`에 JSON이 아닌 글자를 넣어 오류를 냅니다.
+ * 앞에서 미리 확인하지만, 그 확인과 쓰기 사이에 다른 창이 저장할 수 있어 쓰기 묶음 안에서 한 번 더 봅니다.
+ */
+const buildDraftGuard = (draftId: string, expectedUpdatedAt: string) =>
+  // D1 batch는 `db.run(sql)` 같은 날 문장을 받지 못해 select 빌더로 만듭니다. 행 하나짜리 `(SELECT 1)`에서 골라야 식이 반드시 계산됩니다
+  getDb()
+    .select({
+      guard: sql`json(CASE WHEN EXISTS (SELECT 1 FROM ${drafts} WHERE ${drafts.id} = ${draftId} AND ${drafts.updatedAt} = ${toStoredTimestamp(expectedUpdatedAt)}) THEN '0' ELSE 'draft_conflict' END)`,
+    })
+    .from(sql`(SELECT 1)`);
+
+type TranslationRow = ReturnType<typeof buildEditorTranslationRows>[number];
+
+/**
+ * 글 발행에 필요한 쓰기 문장(본문, 번역, 태그)을 만듭니다. 실행은 호출부의 batch가 합니다.
+ */
+const buildArticleWrites = ({
+  contentId,
+  isNew,
+  nowIso,
+  payload,
+  relationIds,
+  translationRows,
+}: {
+  contentId: string;
+  isNew: boolean;
+  nowIso: string;
+  payload: Pick<
+    typeof articles.$inferInsert,
+    'allowComments' | 'publishAt' | 'slug' | 'thumbnailUrl' | 'visibility'
+  >;
+  relationIds: string[];
+  translationRows: TranslationRow[];
+}) => {
+  const db = getDb();
+
+  return [
+    isNew
+      ? db.insert(articles).values({ ...payload, createdAt: nowIso, id: contentId })
+      : db.update(articles).set(payload).where(eq(articles.id, contentId)),
+    db.delete(articleTranslations).where(eq(articleTranslations.articleId, contentId)),
+    ...(translationRows.length > 0
+      ? [
+          db
+            .insert(articleTranslations)
+            .values(translationRows.map(row => ({ ...row, articleId: contentId }))),
+        ]
+      : []),
+    db.delete(articleTags).where(eq(articleTags.articleId, contentId)),
+    ...(relationIds.length > 0
+      ? [db.insert(articleTags).values(relationIds.map(tagId => ({ articleId: contentId, tagId })))]
+      : []),
+  ];
+};
+
+/**
+ * 프로젝트 발행에 필요한 쓰기 문장(본문, 번역, 기술 스택)을 만듭니다. 실행은 호출부의 batch가 합니다.
+ */
+const buildProjectWrites = ({
+  contentId,
+  isNew,
+  nowIso,
+  payload,
+  relationIds,
+  translationRows,
+}: {
+  contentId: string;
+  isNew: boolean;
+  nowIso: string;
+  payload: Pick<
+    typeof projects.$inferInsert,
+    'githubUrl' | 'publishAt' | 'slug' | 'thumbnailUrl' | 'visibility' | 'websiteUrl'
+  >;
+  relationIds: string[];
+  translationRows: TranslationRow[];
+}) => {
+  const db = getDb();
+
+  return [
+    isNew
+      ? db.insert(projects).values({ ...payload, createdAt: nowIso, id: contentId })
+      : db.update(projects).set(payload).where(eq(projects.id, contentId)),
+    db.delete(projectTranslations).where(eq(projectTranslations.projectId, contentId)),
+    ...(translationRows.length > 0
+      ? [
+          db
+            .insert(projectTranslations)
+            .values(translationRows.map(row => ({ ...row, projectId: contentId }))),
+        ]
+      : []),
+    db.delete(projectTechStacks).where(eq(projectTechStacks.projectId, contentId)),
+    ...(relationIds.length > 0
+      ? [
+          db
+            .insert(projectTechStacks)
+            .values(relationIds.map(techStackId => ({ projectId: contentId, techStackId }))),
+        ]
+      : []),
+  ];
 };
 
 /**
@@ -545,27 +672,24 @@ export const deleteEditorDraftAction = async ({
 }: DeleteEditorDraftActionInput) => {
   await requireAdmin({ onUnauthorized: 'throw' });
 
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) throw createEditorError('serviceRoleUnavailable');
+  const db = getDb();
 
   if (contentType === 'resume') {
-    const { error } = await supabase.from('resume_drafts').delete().eq('id', draftId);
-
-    if (error) {
-      throw createEditorError('draftDeleteFailed');
-    }
+    await db
+      .delete(resumeDrafts)
+      .where(eq(resumeDrafts.id, draftId))
+      .catch(() => {
+        throw createEditorError('draftDeleteFailed');
+      });
 
     revalidatePath(buildAdminSubPath('/resume/edit'));
   } else {
-    const { error } = await supabase
-      .from('drafts')
-      .delete()
-      .eq('id', draftId)
-      .eq('content_type', contentType);
-
-    if (error) {
-      throw createEditorError('draftDeleteFailed');
-    }
+    await db
+      .delete(drafts)
+      .where(and(eq(drafts.id, draftId), eq(drafts.contentType, contentType)))
+      .catch(() => {
+        throw createEditorError('draftDeleteFailed');
+      });
   }
 
   revalidatePath(buildAdminSubPath('/drafts'));
@@ -583,65 +707,15 @@ const resolveEditorDraftId = async ({
 }) => {
   if (!contentId) return null;
 
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) throw createEditorError('serviceRoleUnavailable');
-  const { data, error } = await supabase
-    .from('drafts')
-    .select('id')
-    .eq('content_type', contentType)
-    .eq('content_id', contentId)
-    .order('updated_at', { ascending: false })
-    .limit(1);
+  const row = await getDb()
+    .select({ id: drafts.id })
+    .from(drafts)
+    .where(and(eq(drafts.contentType, contentType), eq(drafts.contentId, contentId)))
+    .orderBy(desc(drafts.updatedAt))
+    .limit(1)
+    .get();
 
-  if (error) throw new Error(`[editor] draft 탐색 실패: ${error.message}`);
-
-  return (data?.[0] as { id: string } | undefined)?.id ?? null;
-};
-
-/**
- * slug 배열을 drafts/content relation 저장용 id 배열로 변환합니다.
- */
-const getRelationIdsBySlugs = async ({
-  contentType,
-  slugs,
-}: {
-  contentType: 'article' | 'project';
-  slugs: string[];
-}) => {
-  if (slugs.length === 0) return [];
-
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) throw createEditorError('serviceRoleUnavailable');
-
-  if (contentType === 'project') {
-    return getTechStackIdsBySlugs({
-      slugs,
-      supabase,
-    });
-  }
-
-  const normalizedTagSlugs = Array.from(
-    new Set(
-      slugs.map(tagSlug => tagSlug.trim().toLowerCase()).filter(tagSlug => tagSlug.length > 0),
-    ),
-  );
-
-  if (normalizedTagSlugs.length === 0) return [];
-
-  const { data, error } = await supabase
-    .from('tags')
-    .select('id,slug')
-    .in('slug', normalizedTagSlugs);
-
-  if (error) throw new Error(`[editor] 태그 조회 실패: ${error.message}`);
-
-  const tagIdBySlug = new Map(
-    (data ?? []).map(row => [(row as { slug: string }).slug, (row as { id: string }).id]),
-  );
-
-  return normalizedTagSlugs
-    .map(tagSlug => tagIdBySlug.get(tagSlug))
-    .filter((tagId): tagId is string => typeof tagId === 'string');
+  return row?.id ?? null;
 };
 
 /**
@@ -662,101 +736,6 @@ const normalizeProjectExternalUrl = (
   }
 
   return normalized;
-};
-
-/**
- * 콘텐츠 본문 translation 테이블을 현재 editor 상태 기준으로 동기화합니다.
- */
-const syncEditorContentTranslations = async ({
-  config,
-  contentId,
-  supabase,
-  translations,
-}: {
-  config: EditorContentTableConfig;
-  contentId: string;
-  supabase: NonNullable<ReturnType<typeof createOptionalServiceRoleSupabaseClient>>;
-  translations: EditorState['translations'];
-}) => {
-  const { error: deleteError } = await supabase
-    .from(config.translationTable)
-    .delete()
-    .eq(config.translationForeignKey, contentId);
-
-  if (deleteError) throw new Error(`[editor] 번역 초기화 실패: ${deleteError.message}`);
-
-  const translationRows = buildEditorTranslationRows({
-    contentId,
-    foreignKey: config.translationForeignKey,
-    translations,
-  });
-  if (translationRows.length === 0) return;
-
-  const { error: insertError } = await supabase
-    .from(config.translationTable)
-    .insert(translationRows);
-
-  if (insertError) throw new Error(`[editor] 번역 저장 실패: ${insertError.message}`);
-};
-
-/**
- * 콘텐츠 relation table 연결을 현재 editor 상태 기준으로 동기화합니다.
- *
- * @param relationIds 발행 전 확인 단계에서 slug를 미리 바꿔 둔 tag/tech stack id 목록입니다.
- */
-const syncEditorContentRelations = async ({
-  config,
-  contentId,
-  relationIds,
-  supabase,
-}: {
-  config: EditorContentTableConfig;
-  contentId: string;
-  relationIds: string[];
-  supabase: NonNullable<ReturnType<typeof createOptionalServiceRoleSupabaseClient>>;
-}) => {
-  const { error: deleteError } = await supabase
-    .from(config.relationTable)
-    .delete()
-    .eq(config.relationForeignKey, contentId);
-
-  if (deleteError) throw new Error(`[editor] relation 초기화 실패: ${deleteError.message}`);
-
-  if (relationIds.length === 0) return;
-
-  const relationRows = relationIds.map(relationId => ({
-    [config.relationForeignKey]: contentId,
-    [config.relationIdColumn]: relationId,
-  }));
-  const { error: insertError } = await supabase.from(config.relationTable).insert(relationRows);
-  if (insertError) throw new Error(`[editor] relation 저장 실패: ${insertError.message}`);
-};
-
-/**
- * 발행 완료 후 연결된 draft를 제거합니다.
- */
-const deleteEditorDrafts = async ({
-  contentId,
-  contentType,
-  draftId,
-  expectedUpdatedAt,
-}: {
-  contentId: string;
-  contentType: 'article' | 'project';
-  draftId?: string | null;
-  /** 발행 검사 뒤 다른 창이 저장했으면 그 초안은 남겨 다시 발행할 수 있게 한다 */
-  expectedUpdatedAt?: string | null;
-}) => {
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) throw createEditorError('serviceRoleUnavailable');
-  let query = supabase.from('drafts').delete().eq('content_type', contentType);
-
-  if (draftId) query = query.eq('id', draftId);
-  else query = query.eq('content_id', contentId);
-  if (draftId && expectedUpdatedAt) query = query.eq('updated_at', expectedUpdatedAt);
-
-  const { error } = await query;
-  if (error) throw new Error(`[editor] draft 정리 실패: ${error.message}`);
 };
 
 /**

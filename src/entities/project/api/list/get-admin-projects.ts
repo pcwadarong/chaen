@@ -1,89 +1,72 @@
+import { asc, desc, inArray, sql } from 'drizzle-orm';
+
 import type { AdminProjectListItem } from '@/entities/project/model/types';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { getDb } from '@/shared/lib/db/client';
+import { projects, projectTranslations } from '@/shared/lib/db/schema';
 
 import 'server-only';
 
-type AdminProjectTranslationRow = { locale: string; title: string };
-
-type AdminProjectRow = Omit<AdminProjectListItem, 'title'> & {
-  project_translations: AdminProjectTranslationRow[];
-};
-
-type AdminProjectSupabaseClient = NonNullable<
-  ReturnType<typeof createOptionalServiceRoleSupabaseClient>
->;
-
 /**
- * 관리자 프로젝트 제목은 한국어를 우선으로 사용하고, 없으면 조회된 첫 번역을 사용합니다.
- */
-const pickAdminProjectTranslation = (rows: AdminProjectTranslationRow[]) =>
-  rows.find(row => row.locale === 'ko') ?? rows[0] ?? null;
-
-/**
- * 관리자 프로젝트 목록용 base row를 현재 공개 정렬 규칙과 동일한 우선순위로 조회합니다.
- */
-const fetchAdminProjectRows = async ({
-  limit,
-  supabase,
-}: {
-  limit: number;
-  supabase: AdminProjectSupabaseClient;
-}): Promise<AdminProjectRow[]> => {
-  const { data, error } = await supabase
-    .from('projects')
-    .select(
-      // 제목만 함께 받습니다. 본문도 같은 테이블에 있어 필요한 열을 적습니다.
-      'id,slug,visibility,publish_at,display_order,thumbnail_url,created_at,updated_at,project_translations(locale,title)',
-    )
-    .order('display_order', {
-      ascending: true,
-      nullsFirst: false,
-    })
-    .order('publish_at', {
-      ascending: false,
-      nullsFirst: false,
-    })
-    .order('created_at', { ascending: false })
-    .limit(limit);
-
-  if (error) {
-    throw new Error(`[admin-projects] base row 조회 실패: ${error.message}`);
-  }
-
-  return (data ?? []) as AdminProjectRow[];
-};
-
-/**
- * 함께 받은 번역에서 제목을 골라 목록 항목으로 만듭니다.
- */
-const toAdminProjectItem = ({
-  project_translations: translations,
-  ...row
-}: AdminProjectRow): AdminProjectListItem => {
-  const translation = pickAdminProjectTranslation(translations);
-
-  if (!translation) {
-    throw new Error(`[admin-projects] 조회 가능한 번역이 없습니다. projectId=${row.id}`);
-  }
-
-  return { ...row, title: translation.title };
-};
-
-/**
- * 관리자 콘텐츠 화면에 사용할 프로젝트 목록을 조회합니다.
+ * 관리자 콘텐츠 화면에 사용할 프로젝트 목록을 공개 목록과 같은 순서로 조회합니다.
+ * 제목은 한국어를 우선으로 쓰고, 없으면 조회된 첫 번역을 씁니다.
+ *
+ * @param limit 가져올 최대 개수입니다. 기본 50개입니다.
+ * @returns 제목이 붙은 프로젝트 목록입니다. 번역이 하나도 없는 프로젝트가 있으면 예외를 던집니다.
  */
 export const getAdminProjects = async ({
   limit = 50,
 }: {
   limit?: number;
 } = {}): Promise<AdminProjectListItem[]> => {
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) return [];
+  const db = getDb();
+  const rows = await db
+    .select({
+      created_at: projects.createdAt,
+      display_order: projects.displayOrder,
+      id: projects.id,
+      publish_at: projects.publishAt,
+      slug: projects.slug,
+      thumbnail_url: projects.thumbnailUrl,
+      updated_at: projects.updatedAt,
+      visibility: projects.visibility,
+    })
+    .from(projects)
+    .orderBy(
+      asc(projects.displayOrder),
+      // 발행일이 없는 프로젝트는 Postgres의 `nulls last`처럼 뒤로 보냅니다.
+      asc(sql`${projects.publishAt} IS NULL`),
+      desc(projects.publishAt),
+      desc(projects.createdAt),
+    )
+    .limit(limit);
 
-  const rows = await fetchAdminProjectRows({
-    limit,
-    supabase,
+  if (rows.length === 0) return [];
+
+  // 제목만 함께 받습니다. 본문도 같은 테이블에 있어 필요한 열을 적습니다.
+  const translations = await db
+    .select({
+      locale: projectTranslations.locale,
+      projectId: projectTranslations.projectId,
+      title: projectTranslations.title,
+    })
+    .from(projectTranslations)
+    .where(
+      inArray(
+        projectTranslations.projectId,
+        rows.map(row => row.id),
+      ),
+    );
+  const titleByProjectId = new Map<string, string>();
+  translations.forEach(({ locale, projectId, title }) => {
+    if (locale === 'ko' || !titleByProjectId.has(projectId)) titleByProjectId.set(projectId, title);
   });
 
-  return rows.map(toAdminProjectItem);
+  return rows.map(row => {
+    const title = titleByProjectId.get(row.id);
+    if (title === undefined) {
+      throw new Error(`[admin-projects] 조회 가능한 번역이 없습니다. projectId=${row.id}`);
+    }
+
+    return { ...row, title };
+  });
 };

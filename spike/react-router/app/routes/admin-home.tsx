@@ -1,19 +1,19 @@
-import { buildAdminPath } from '@/features/admin-session';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
-import { AdminConsoleFrame } from '@/widgets/admin-console';
+import { getDashboardPageData } from '@/views/admin-analytics/model/get-dashboard-page-data';
+import { AdminAnalyticsPage } from '@/views/admin-analytics/ui/admin-analytics-page';
 
-/** 관리자가 아니면 로그인 화면으로 보냅니다. */
+import type { Route } from './+types/admin-home';
+
+/**
+ * 관리자 대시보드입니다. 갤러리 코드, PDF 기록, Google 유입은 아직 옮기지 않아
+ * 각자 실패를 기록하고 빈 값으로 보입니다(get-dashboard-page-data의 loadOr).
+ */
 export const loader = async () => {
   await requireAdmin();
 
-  return null;
+  return getDashboardPageData();
 };
 
-/** 관리자 화면 자리입니다. 글·프로젝트 관리와 대시보드는 다음 단계에서 이 틀 안으로 옮깁니다. */
-const AdminHome = () => (
-  <AdminConsoleFrame signOutRedirectPath={buildAdminPath({ section: 'login' })}>
-    <p>관리자로 로그인했습니다.</p>
-  </AdminConsoleFrame>
-);
+const AdminHome = ({ loaderData }: Route.ComponentProps) => <AdminAnalyticsPage {...loaderData} />;
 
 export default AdminHome;

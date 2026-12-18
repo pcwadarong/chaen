@@ -1,117 +1,99 @@
+import { asc, desc, inArray, sql } from 'drizzle-orm';
+
 import type { AdminArticleListItem } from '@/entities/article/model/types';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { getDb } from '@/shared/lib/db/client';
+import { articles, articleTranslations } from '@/shared/lib/db/schema';
 
 import 'server-only';
 
-type AdminArticleTranslationRow = { locale: string; title: string };
-
-type AdminArticleRow = Omit<AdminArticleListItem, 'title'> & {
-  article_translations: AdminArticleTranslationRow[];
-};
-
-type AdminArticleSupabaseClient = NonNullable<
-  ReturnType<typeof createOptionalServiceRoleSupabaseClient>
->;
-
 /**
- * 관리자 아티클 목록/지표용 base row를 정렬 기준에 맞춰 조회합니다.
+ * 관리자 아티클 목록/지표용 행을 정렬 기준에 맞춰 조회하고 제목을 붙입니다.
+ * 제목은 한국어를 우선으로 쓰고, 없으면 조회된 첫 번역을 씁니다.
+ *
+ * @param limit 가져올 최대 개수입니다.
+ * @param sortBy 최근 발행 순(`publish_at`) 또는 조회수 순(`view_count`)입니다.
+ * @returns 제목이 붙은 목록입니다. 번역이 하나도 없는 글이 있으면 예외를 던집니다.
  */
-const fetchAdminArticleRows = async ({
+const fetchAdminArticles = async ({
   limit,
   sortBy,
-  supabase,
 }: {
   limit: number;
   sortBy: 'publish_at' | 'view_count';
-  supabase: AdminArticleSupabaseClient;
-}): Promise<AdminArticleRow[]> => {
-  const query = supabase
-    .from('articles')
-    .select(
-      // 제목만 함께 받습니다. 본문도 같은 테이블에 있어 필요한 열을 적습니다.
-      'id,slug,visibility,publish_at,thumbnail_url,created_at,updated_at,view_count,article_translations(locale,title)',
+}): Promise<AdminArticleListItem[]> => {
+  const db = getDb();
+  // 발행일이 없는 글은 Postgres의 `nulls last`처럼 뒤로 보냅니다. SQLite는 NULL을 가장 작은 값으로 칩니다.
+  const publishAtNullsLast = [asc(sql`${articles.publishAt} IS NULL`), desc(articles.publishAt)];
+  const rows = await db
+    .select({
+      created_at: articles.createdAt,
+      id: articles.id,
+      publish_at: articles.publishAt,
+      slug: articles.slug,
+      thumbnail_url: articles.thumbnailUrl,
+      updated_at: articles.updatedAt,
+      view_count: articles.viewCount,
+      visibility: articles.visibility,
+    })
+    .from(articles)
+    .orderBy(
+      ...(sortBy === 'publish_at'
+        ? [...publishAtNullsLast, desc(articles.createdAt)]
+        : [desc(articles.viewCount), ...publishAtNullsLast]),
     )
-    .order(sortBy, {
-      ascending: false,
-      nullsFirst: false,
-    });
+    .limit(limit);
 
-  if (sortBy === 'publish_at') {
-    query.order('created_at', { ascending: false });
-  } else {
-    query.order('publish_at', {
-      ascending: false,
-      nullsFirst: false,
-    });
-  }
+  if (rows.length === 0) return [];
 
-  const { data, error } = await query.limit(limit);
+  // 제목만 함께 받습니다. 본문도 같은 테이블에 있어 필요한 열을 적습니다.
+  const translations = await db
+    .select({
+      articleId: articleTranslations.articleId,
+      locale: articleTranslations.locale,
+      title: articleTranslations.title,
+    })
+    .from(articleTranslations)
+    .where(
+      inArray(
+        articleTranslations.articleId,
+        rows.map(row => row.id),
+      ),
+    );
+  const titleByArticleId = new Map<string, string>();
+  translations.forEach(({ articleId, locale, title }) => {
+    if (locale === 'ko' || !titleByArticleId.has(articleId)) titleByArticleId.set(articleId, title);
+  });
 
-  if (error) {
-    throw new Error(`[admin-articles] base row 조회 실패: ${error.message}`);
-  }
+  return rows.map(row => {
+    const title = titleByArticleId.get(row.id);
+    if (title === undefined) {
+      throw new Error(`[admin-articles] 조회 가능한 번역이 없습니다. articleId=${row.id}`);
+    }
 
-  return (data ?? []) as AdminArticleRow[];
-};
-
-/**
- * 관리자 제목은 한국어를 우선으로 사용하고, 없으면 조회된 첫 번역을 사용합니다.
- */
-const pickAdminArticleTranslation = (rows: AdminArticleTranslationRow[]) =>
-  rows.find(row => row.locale === 'ko') ?? rows[0] ?? null;
-
-/**
- * 함께 받은 번역에서 제목을 골라 목록 항목으로 만듭니다.
- */
-const toAdminArticleItem = ({
-  article_translations: translations,
-  ...row
-}: AdminArticleRow): AdminArticleListItem => {
-  const translation = pickAdminArticleTranslation(translations);
-
-  if (!translation) {
-    throw new Error(`[admin-articles] 조회 가능한 번역이 없습니다. articleId=${row.id}`);
-  }
-
-  return { ...row, title: translation.title };
+    return { ...row, title };
+  });
 };
 
 /**
  * 관리자 콘텐츠 화면에 사용할 아티클 목록을 최근 발행 순으로 조회합니다.
+ *
+ * @param limit 가져올 최대 개수입니다. 기본 50개입니다.
+ * @returns 제목이 붙은 아티클 목록입니다.
  */
 export const getAdminArticles = async ({
   limit = 50,
 }: {
   limit?: number;
-} = {}): Promise<AdminArticleListItem[]> => {
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) return [];
-
-  const rows = await fetchAdminArticleRows({
-    limit,
-    sortBy: 'publish_at',
-    supabase,
-  });
-
-  return rows.map(toAdminArticleItem);
-};
+} = {}): Promise<AdminArticleListItem[]> => fetchAdminArticles({ limit, sortBy: 'publish_at' });
 
 /**
  * 관리자 분석 화면에 사용할 인기 아티클 Top N을 조회합니다.
+ *
+ * @param limit 가져올 최대 개수입니다. 기본 5개입니다.
+ * @returns 조회수가 높은 순서의 아티클 목록입니다.
  */
 export const getAdminTopArticles = async ({
   limit = 5,
 }: {
   limit?: number;
-} = {}): Promise<AdminArticleListItem[]> => {
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) return [];
-
-  const rows = await fetchAdminArticleRows({
-    limit,
-    sortBy: 'view_count',
-    supabase,
-  });
-
-  return rows.map(toAdminArticleItem);
-};
+} = {}): Promise<AdminArticleListItem[]> => fetchAdminArticles({ limit, sortBy: 'view_count' });

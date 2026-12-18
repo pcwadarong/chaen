@@ -1,5 +1,6 @@
 'use server';
 
+import { and, eq } from 'drizzle-orm';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
@@ -9,8 +10,9 @@ import { ADMIN_LOCALE } from '@/features/admin-session/model/admin-path';
 import { locales } from '@/i18n/routing';
 import { validateActionInput } from '@/shared/lib/action/validate-action-input';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
+import { getDb } from '@/shared/lib/db/client';
+import { drafts, projects } from '@/shared/lib/db/schema';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
 
 const deleteProjectSchema = z.object({
   projectId: z.string().trim().min(1, '대상 프로젝트를 확인할 수 없습니다.'),
@@ -57,19 +59,21 @@ export const deleteProjectAction = async (input: { projectId: string; projectSlu
 
   await requireAdmin({ onUnauthorized: 'throw' });
 
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) {
-    throw new Error(PROJECT_DELETE_FAILED);
-  }
-
   const { projectId, projectSlug } = validation.data;
-  const { error: deleteError } = await supabase.rpc('delete_project_with_dependents', {
-    target_project_id: projectId,
-  });
+  const db = getDb();
 
-  if (deleteError) {
-    throw new Error(PROJECT_DELETE_FAILED);
-  }
+  // 번역, 기술 스택은 외래 키의 ON DELETE CASCADE가 함께 지웁니다.
+  // 초안은 아직 발행 전일 수 있어 외래 키가 없으므로 같은 batch에서 직접 지워, 본문만 지워지고 초안이 남는 일을 막습니다.
+  await db
+    .batch([
+      db
+        .delete(drafts)
+        .where(and(eq(drafts.contentType, 'project'), eq(drafts.contentId, projectId))),
+      db.delete(projects).where(eq(projects.id, projectId)),
+    ])
+    .catch(() => {
+      throw new Error(PROJECT_DELETE_FAILED);
+    });
 
   revalidateProjectPublicPaths(projectSlug);
   revalidateTag(PROJECTS_CACHE_TAG);
