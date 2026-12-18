@@ -4,3 +4,4 @@ export NEXT_PUBLIC_SUPABASE_ANON_KEY=fake-anon
 export SUPABASE_SERVICE_ROLE_KEY=fake-service-role
 export NEXT_PUBLIC_SITE_URL=https://chaen.work
 export NEXT_TELEMETRY_DISABLED=1
+export PASSWORD_PEPPER=local-pepper-not-a-real-secret

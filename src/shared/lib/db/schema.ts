@@ -8,7 +8,8 @@ import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
  * 시각은 `toISOString()` 모양의 UTC 글자, 참/거짓은 0과 1, JSON은 글자로 저장합니다.
  */
 
-const nowIso = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
+/** SQL 쪽 지금 시각(ISO 문자열)입니다. 기본값과 UPDATE의 SET에 함께 씁니다. */
+export const nowIso = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 const locale = () => text('locale', { enum: ['ko', 'en', 'ja', 'fr'] }).notNull();
 const visibility = () =>
   text('visibility', { enum: ['public', 'private'] })

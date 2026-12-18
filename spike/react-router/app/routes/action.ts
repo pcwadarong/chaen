@@ -1,4 +1,9 @@
-import { getArticleCommentsPageAction } from '@/features/article-comment/server/article-comment-actions';
+import {
+  deleteArticleCommentAction,
+  getArticleCommentsPageAction,
+  submitArticleComment,
+  updateArticleCommentAction,
+} from '@/features/article-comment/server/article-comment-actions';
 import { getArticleDetailArchivePageAction } from '@/features/browse-article-archive/api/get-article-archive-page';
 import { getProjectDetailArchivePageAction } from '@/features/browse-project-archive/api/get-project-archive-page';
 import {
@@ -8,31 +13,29 @@ import {
   updateGuestbookEntryAction,
   verifyGuestbookSecretAction,
 } from '@/features/guestbook-entry/server/guestbook-entry-actions';
-
-import { isLocalDatabase } from '../is-local-database.server';
+import { incrementArticleViewCountAction } from '@/features/track-article-view/api/increment-article-view-count-action';
 
 import type { Route } from './+types/action';
 
 type EncodedArg = { formData: [string, string][] } | { value: unknown };
 
-/** 조회수, 댓글 쓰기, 관리자 삭제는 목록에 없어서 실행되지 않습니다. */
-const readActions = {
+/**
+ * 브라우저가 부를 수 있는 서버 함수 목록입니다. 관리자 쓰기는 아직 Supabase를 써서 빠져 있습니다.
+ * 방문자 쓰기는 D1에만 기록합니다. 시험 앱의 D1은 이 컴퓨터에만 있어 운영 데이터에 닿지 않습니다.
+ */
+const actions: Record<string, (...args: never[]) => Promise<unknown>> = {
+  deleteArticleCommentAction,
+  deleteGuestbookEntryAction,
   getArticleCommentsPageAction,
   getArticleDetailArchivePageAction,
   getGuestbookThreadsPage,
   getProjectDetailArchivePageAction,
-  verifyGuestbookSecretAction,
-};
-const writeActions = {
-  deleteGuestbookEntryAction,
+  incrementArticleViewCountAction,
+  submitArticleComment,
   submitGuestbookEntry,
+  updateArticleCommentAction,
   updateGuestbookEntryAction,
-};
-
-/** 쓰기는 이 컴퓨터의 가짜 DB에만 허용합니다. 운영 DB 주소로 실행하면 목록에서 빠집니다. */
-const actions: Record<string, (...args: never[]) => Promise<unknown>> = {
-  ...readActions,
-  ...(isLocalDatabase && writeActions),
+  verifyGuestbookSecretAction,
 };
 
 const decode = (arg: EncodedArg) => {
