@@ -57,7 +57,12 @@ const handleDocument = async (request: Request, ctx: WorkerContext) => {
   if (cached) return toVisitor(request, cached, 'HIT');
 
   const { pageState, response } = await render(request);
-  if (response.status !== 200 || !response.headers.get('Cache-Control')?.includes('s-maxage')) {
+  // 쿠키를 심는 응답을 저장하면 다른 방문자에게 그 쿠키가 갑니다.
+  if (
+    response.status !== 200 ||
+    response.headers.has('Set-Cookie') ||
+    !response.headers.get('Cache-Control')?.includes('s-maxage')
+  ) {
     return toVisitor(request, response, 'BYPASS');
   }
 

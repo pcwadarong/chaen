@@ -47,7 +47,12 @@ export const enterGallery = async (
 
   if (!code || code.length > MAX_CODE_LENGTH) return createActionFailure(t('ticketInvalid'));
 
-  const visitorIp = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+  const requestHeaders = await headers();
+  // Cloudflare는 방문자 IP를 cf-connecting-ip에 담습니다. 없으면 모두 'unknown' 하나로 묶여 남의 실패에 막힙니다.
+  const visitorIp =
+    requestHeaders.get('cf-connecting-ip') ??
+    requestHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+    'unknown';
   if (attemptLimiter.isBlocked(visitorIp)) return createActionFailure(t('ticketLimited'));
 
   const state = await readGalleryState();
