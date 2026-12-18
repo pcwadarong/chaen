@@ -9,11 +9,18 @@ const TEST_SECRETS: Record<string, string> = {
   PASSWORD_PEPPER_ID: 'test',
 };
 
+/**
+ * 테스트가 직접 끼우는 바인딩입니다. R2 버킷이 필요한 테스트는
+ * `testBindings.FILES_PUBLIC = createTestFilesBucket()`처럼 넣고 끝나면 지웁니다.
+ */
+export const testBindings: Record<string, unknown> = {};
+
 export const env = new Proxy(
   {},
   {
     get: (_target, name) => {
       if (typeof name === 'string' && Object.hasOwn(TEST_SECRETS, name)) return TEST_SECRETS[name];
+      if (typeof name === 'string' && Object.hasOwn(testBindings, name)) return testBindings[name];
 
       throw new Error(
         `테스트에는 Worker 바인딩(${String(name)})이 없습니다. createTestDatabase()로 DB를 바꿔 끼우세요.`,

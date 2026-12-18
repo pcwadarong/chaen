@@ -1,10 +1,10 @@
 import { vi } from 'vitest';
 
 import { GET } from '@/app/api/(files)/pdf/[kind]/route';
-import { getPdfFileUrl } from '@/entities/pdf-file/api/get-pdf-file-url';
+import { readPdfFileResponse } from '@/entities/pdf-file/api/read-pdf-file';
 
-vi.mock('@/entities/pdf-file/api/get-pdf-file-url', () => ({
-  getPdfFileUrl: vi.fn(),
+vi.mock('@/entities/pdf-file/api/read-pdf-file', () => ({
+  readPdfFileResponse: vi.fn(),
 }));
 
 describe('api/pdf route', () => {
@@ -12,8 +12,8 @@ describe('api/pdf route', () => {
     vi.clearAllMocks();
   });
 
-  it('지원하는 PDF 종류면 signed URL로 리다이렉트한다', async () => {
-    vi.mocked(getPdfFileUrl).mockResolvedValue('https://example.com/resume-signed.pdf');
+  it('지원하는 PDF 종류면 파일을 내려보낸다', async () => {
+    vi.mocked(readPdfFileResponse).mockResolvedValue(new Response('pdf'));
 
     const response = await GET(new Request('https://chaen.dev/api/pdf/resume'), {
       params: Promise.resolve({
@@ -21,12 +21,8 @@ describe('api/pdf route', () => {
       }),
     });
 
-    expect(getPdfFileUrl).toHaveBeenCalledWith({
-      accessType: 'signed',
-      kind: 'resume',
-    });
-    expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('https://example.com/resume-signed.pdf');
+    expect(readPdfFileResponse).toHaveBeenCalledWith({ kind: 'resume' });
+    expect(response.status).toBe(200);
   });
 
   it('지원하지 않는 PDF 종류면 404를 반환한다', async () => {
@@ -43,7 +39,7 @@ describe('api/pdf route', () => {
   });
 
   it('파일이 없으면 404를 반환한다', async () => {
-    vi.mocked(getPdfFileUrl).mockResolvedValue(null);
+    vi.mocked(readPdfFileResponse).mockResolvedValue(null);
 
     const response = await GET(new Request('https://chaen.dev/api/pdf/portfolio'), {
       params: Promise.resolve({

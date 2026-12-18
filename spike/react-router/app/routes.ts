@@ -4,6 +4,7 @@ export default [
   route('robots.txt', 'routes/robots.ts'),
   route('sitemap.xml', 'routes/sitemap.ts'),
   route('_action', 'routes/action.ts'),
+  route('files/*', 'routes/files.ts'),
   route('api/articles', 'routes/api-articles.ts'),
   route('api/og', 'routes/api-og.ts'),
   route('api/attachments/download', 'routes/api-attachment-download.ts'),

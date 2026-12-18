@@ -5,49 +5,32 @@ import {
   parseAttachmentStoragePath,
   resolveAttachmentDownloadHref,
 } from '@/shared/lib/storage/attachment-download-path';
+import { PUBLIC_FILES_BASE_URL } from '@/shared/lib/storage/public-file-url';
 
 describe('attachment-download-path', () => {
-  const originalSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-
-  beforeEach(() => {
-    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://demo.supabase.co';
-  });
-
-  afterEach(() => {
-    process.env.NEXT_PUBLIC_SUPABASE_URL = originalSupabaseUrl;
-  });
-
-  it('유효한 article public URL이 주어질 때, parseAttachmentStoragePath는 bucketName과 filePath를 반환해야 한다', () => {
+  it('유효한 article 파일 주소가 주어질 때, parseAttachmentStoragePath는 bucketName과 filePath를 반환해야 한다', () => {
     expect(
-      parseAttachmentStoragePath(
-        'https://demo.supabase.co/storage/v1/object/public/article/attachments/demo%20resume.pdf',
-      ),
+      parseAttachmentStoragePath(`${PUBLIC_FILES_BASE_URL}/article/attachments/demo%20resume.pdf`),
     ).toEqual({
       bucketName: 'article',
       filePath: 'demo resume.pdf',
     });
   });
 
-  it('origin이 다르거나 attachments 경로가 아닌 storage URL이 주어질 때, parseAttachmentStoragePath는 null을 반환해야 한다', () => {
+  it('origin이 다르거나, 옛 Supabase 주소이거나, attachments 경로가 아닌 주소가 주어질 때, parseAttachmentStoragePath는 null을 반환해야 한다', () => {
     expect(
-      parseAttachmentStoragePath(
-        'https://other.example.com/storage/v1/object/public/article/attachments/demo.pdf',
-      ),
+      parseAttachmentStoragePath('https://other.example.com/article/attachments/demo.pdf'),
+    ).toBeNull();
+    expect(
+      parseAttachmentStoragePath(`${PUBLIC_FILES_BASE_URL}/unknown/article/attachments/demo.pdf`),
     ).toBeNull();
     expect(
       parseAttachmentStoragePath(
-        'https://demo.supabase.co/storage/v1/object/public/unknown/article/attachments/demo.pdf',
+        'https://demo.supabase.co/storage/v1/object/public/article/attachments/demo.pdf',
       ),
     ).toBeNull();
     expect(
-      parseAttachmentStoragePath(
-        'https://demo.supabase.co/storage/v1/object/public/file/article/attachments/demo.pdf',
-      ),
-    ).toBeNull();
-    expect(
-      parseAttachmentStoragePath(
-        'https://demo.supabase.co/storage/v1/object/public/article/images/demo.pdf',
-      ),
+      parseAttachmentStoragePath(`${PUBLIC_FILES_BASE_URL}/article/images/demo.pdf`),
     ).toBeNull();
   });
 
@@ -63,11 +46,11 @@ describe('attachment-download-path', () => {
     );
   });
 
-  it('콘텐츠 버킷 첨부 public URL이 주어지면 resolveAttachmentDownloadHref는 내부 다운로드 route로 변환해야 한다', () => {
+  it('이력서 첨부 파일 주소가 주어지면 resolveAttachmentDownloadHref는 내부 다운로드 route로 변환해야 한다', () => {
     expect(
       resolveAttachmentDownloadHref({
         fileName: 'resume.pdf',
-        href: 'https://demo.supabase.co/storage/v1/object/public/resume/attachments/demo.pdf',
+        href: `${PUBLIC_FILES_BASE_URL}/resume/attachments/demo.pdf`,
       }),
     ).toBe(
       '/api/attachments/download?bucket=resume&fileName=resume.pdf&path=attachments%2Fdemo.pdf',
