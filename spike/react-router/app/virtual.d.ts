@@ -23,6 +23,10 @@ declare module 'cloudflare:workers' {
 
   export const env: {
     DB: AnyD1Database;
+    /** 방문자 비밀번호 해시에 섞는 비밀 키입니다. DB와 따로 둡니다. */
+    PASSWORD_PEPPER: string;
+    /** 해시에 붙이는 비밀 키 이름입니다. 키를 바꿀 때 어떤 키로 만든 해시인지 가립니다. */
+    PASSWORD_PEPPER_ID?: string;
     ARTICLE_BODY: {
       get(key: string, options?: { cacheTtl?: number }): Promise<string | null>;
       put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;

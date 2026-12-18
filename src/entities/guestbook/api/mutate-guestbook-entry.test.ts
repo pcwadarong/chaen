@@ -79,7 +79,7 @@ describe('createGuestbookEntry', () => {
     expect(created).not.toHaveProperty('password_hash');
 
     const stored = await readEntry(created.id);
-    expect(stored?.passwordHash).toMatch(/^[0-9a-f]{32}:[0-9a-f]{128}$/);
+    expect(stored?.passwordHash).toMatch(/^v2:test:[0-9a-f]{32}:[0-9a-f]{128}$/);
   });
 
   it('관리자 비밀 답댓글은 원댓글의 비밀번호 해시를 물려받는다', async () => {
@@ -163,7 +163,7 @@ describe('createGuestbookEntry', () => {
 });
 
 describe('방명록 수정·삭제·비밀글 열람', () => {
-  it('Supabase에서 옮겨 온 형식의 해시도 그대로 검증한다', async () => {
+  it('Supabase 시절 해시를 확인하고, 성공하면 물려받은 답글까지 지금 방식으로 바꾼다', async () => {
     const salt = '00112233445566778899aabbccddeeff';
     const derivedKey = scryptSync('legacy-pass', salt, 64, {
       N: 2 ** 14,
@@ -171,11 +171,40 @@ describe('방명록 수정·삭제·비밀글 열람', () => {
       p: 1,
       r: 8,
     }).toString('hex');
-    await insertEntry({ id: 'legacy', isSecret: true, passwordHash: `${salt}:${derivedKey}` });
+    const legacyHash = `${salt}:${derivedKey}`;
+    await insertEntry({ id: 'legacy', isSecret: true, passwordHash: legacyHash });
+    await insertEntry({
+      id: 'admin-reply',
+      isAdminAuthor: true,
+      isSecret: true,
+      parentId: 'legacy',
+      passwordHash: legacyHash,
+    });
+
+    await expect(
+      verifyGuestbookSecret({ entryId: 'legacy', password: 'wrong' }),
+    ).rejects.toMatchObject({ code: GUESTBOOK_ERROR_CODE.invalidPassword });
+    expect((await readEntry('legacy'))?.passwordHash).toBe(legacyHash);
 
     await expect(
       verifyGuestbookSecret({ entryId: 'legacy', password: 'legacy-pass' }),
     ).resolves.toMatchObject({ content: 'content-legacy', is_content_masked: false });
+
+    const upgraded = (await readEntry('legacy'))?.passwordHash;
+    expect(upgraded).toMatch(/^v2:test:/);
+    expect((await readEntry('admin-reply'))?.passwordHash).toBe(upgraded);
+    await expect(
+      verifyGuestbookSecret({ entryId: 'admin-reply', password: 'legacy-pass' }),
+    ).resolves.toMatchObject({ content: 'content-admin-reply' });
+  });
+
+  it('다른 비밀 키로 만든 해시는 맞는 비밀번호여도 통과시키지 않는다', async () => {
+    const otherKeyHash = hashGuestbookPassword('1234').replace(/^v2:test:/, 'v2:old:');
+    await insertEntry({ id: 'other-key', isSecret: true, passwordHash: otherKeyHash });
+
+    await expect(
+      verifyGuestbookSecret({ entryId: 'other-key', password: '1234' }),
+    ).rejects.toMatchObject({ code: GUESTBOOK_ERROR_CODE.invalidPassword });
   });
 
   it('비밀번호가 맞으면 본문과 수정 시각을 바꾼 결과를 돌려준다', async () => {

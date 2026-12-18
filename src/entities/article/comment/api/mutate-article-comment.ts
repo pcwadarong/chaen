@@ -7,6 +7,7 @@ import {
 import type { ArticleComment, ArticleCommentRow } from '@/entities/article/comment/model';
 import {
   hashGuestbookPassword,
+  needsGuestbookPasswordRehash,
   verifyGuestbookPassword,
 } from '@/entities/guestbook/model/password';
 import { getDb } from '@/shared/lib/db/client';
@@ -70,9 +71,35 @@ const toPublicArticleComment = (comment: ArticleCommentRow): ArticleComment => {
 /**
  * 비밀번호 일치 여부를 검증합니다.
  */
-const assertPasswordMatches = (password: string, row: ArticleCommentRow) => {
-  const isValid = verifyGuestbookPassword(password.trim(), row.password_hash);
+const assertPasswordMatches = async (password: string, row: ArticleCommentRow) => {
+  const plainText = password.trim();
+  const isValid = verifyGuestbookPassword(plainText, row.password_hash);
   if (!isValid) throw createArticleCommentError(ARTICLE_COMMENT_ERROR_CODE.invalidPassword);
+
+  await upgradePasswordHash(row.id, plainText, row.password_hash);
+};
+
+/**
+ * Supabase 시절 해시를 확인에 성공한 김에 지금 방식으로 바꿉니다.
+ * 바꾸기에 실패해도 옛 해시로 계속 확인되므로 요청은 그대로 진행합니다.
+ */
+const upgradePasswordHash = async (
+  commentId: string,
+  plainText: string,
+  storedHash: string | null,
+) => {
+  if (!storedHash || !needsGuestbookPasswordRehash(storedHash)) return;
+
+  try {
+    await getDb()
+      .update(articleComments)
+      .set({ passwordHash: hashGuestbookPassword(plainText) })
+      .where(eq(articleComments.id, commentId));
+  } catch (error) {
+    console.error('[article-comments] 비밀번호 해시 교체 실패', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 };
 
 /**
@@ -224,7 +251,7 @@ export const updateArticleComment = async ({
   const currentRow = await readActiveComment(normalizedCommentId);
   if (currentRow.article_id !== normalizedArticleId)
     throw createArticleCommentError(ARTICLE_COMMENT_ERROR_CODE.commentArticleMismatch);
-  assertPasswordMatches(password, currentRow);
+  await assertPasswordMatches(password, currentRow);
 
   // RETURNING은 AFTER 트리거가 바꾼 값을 돌려주지 않아서 updated_at을 여기서 같이 씁니다.
   const updated = await getDb()
@@ -264,7 +291,7 @@ export const deleteArticleComment = async ({
   const currentRow = await readActiveComment(normalizedCommentId);
   if (currentRow.article_id !== normalizedArticleId)
     throw createArticleCommentError(ARTICLE_COMMENT_ERROR_CODE.commentArticleMismatch);
-  assertPasswordMatches(password, currentRow);
+  await assertPasswordMatches(password, currentRow);
 
   await getDb()
     .update(articleComments)

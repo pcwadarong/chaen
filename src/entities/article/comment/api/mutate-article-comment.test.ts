@@ -1,5 +1,7 @@
 // @vitest-environment node
 
+import { scryptSync } from 'node:crypto';
+
 import { eq } from 'drizzle-orm';
 import { vi } from 'vitest';
 
@@ -77,7 +79,9 @@ describe('createArticleComment', () => {
       reply_to_comment_id: null,
     });
     expect(created).not.toHaveProperty('password_hash');
-    expect((await readComment(created.id))?.passwordHash).toMatch(/^[0-9a-f]{32}:[0-9a-f]{128}$/);
+    expect((await readComment(created.id))?.passwordHash).toMatch(
+      /^v2:test:[0-9a-f]{32}:[0-9a-f]{128}$/,
+    );
   });
 
   it('답글의 답글은 루트 아래에 두고, 답한 사람 이름을 남긴다', async () => {
@@ -182,6 +186,30 @@ describe('댓글 수정·삭제', () => {
     const stored = await readComment('root-1');
     expect(stored?.content).toBe('content-root-1');
     expect(stored?.deletedAt).toBeNull();
+  });
+
+  it('Supabase 시절 해시로도 고칠 수 있고, 그때 해시를 지금 방식으로 바꾼다', async () => {
+    await insertComment({ id: 'root-1' });
+    const salt = '00112233445566778899aabbccddeeff';
+    const derivedKey = scryptSync('legacy-pass', salt, 64, {
+      N: 2 ** 14,
+      maxmem: 64 * 1024 * 1024,
+      p: 1,
+      r: 8,
+    }).toString('hex');
+    await testDatabase.database
+      .update(articleComments)
+      .set({ passwordHash: `${salt}:${derivedKey}` })
+      .where(eq(articleComments.id, 'root-1'));
+
+    await updateArticleComment({
+      articleId: ARTICLE_ID,
+      commentId: 'root-1',
+      content: 'edited',
+      password: 'legacy-pass',
+    });
+
+    expect((await readComment('root-1'))?.passwordHash).toMatch(/^v2:test:/);
   });
 
   it('다른 글 주소로는 고칠 수 없다', async () => {

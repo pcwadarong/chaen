@@ -6,6 +6,7 @@ import {
 } from '@/entities/guestbook/model/guestbook-error';
 import {
   hashGuestbookPassword,
+  needsGuestbookPasswordRehash,
   verifyGuestbookPassword,
 } from '@/entities/guestbook/model/password';
 import type { GuestbookEntry, GuestbookEntryRow } from '@/entities/guestbook/model/types';
@@ -109,9 +110,32 @@ const normalizeCreateInput = (input: CreateGuestbookEntryInput) => {
 /**
  * 입력 비밀번호와 DB에 저장된 비밀번호 해시를 검증합니다.
  */
-const assertPasswordMatches = (password: string, row: GuestbookEntryRow) => {
-  const isValid = verifyGuestbookPassword(password.trim(), row.password_hash);
+const assertPasswordMatches = async (password: string, row: GuestbookEntryRow) => {
+  const plainText = password.trim();
+  const isValid = verifyGuestbookPassword(plainText, row.password_hash);
   if (!isValid) throw createGuestbookError(GUESTBOOK_ERROR_CODE.invalidPassword);
+
+  await upgradePasswordHash(plainText, row.password_hash);
+};
+
+/**
+ * Supabase 시절 해시를 확인에 성공한 김에 지금 방식으로 바꿉니다.
+ * 관리자 비밀 답글은 원글 해시를 그대로 물려받아서, 같은 해시를 가진 행을 한 번에 바꿉니다.
+ * 바꾸기에 실패해도 옛 해시로 계속 확인되므로 요청은 그대로 진행합니다.
+ */
+const upgradePasswordHash = async (plainText: string, storedHash: string | null) => {
+  if (!storedHash || !needsGuestbookPasswordRehash(storedHash)) return;
+
+  try {
+    await getDb()
+      .update(guestbookEntries)
+      .set({ passwordHash: hashGuestbookPassword(plainText) })
+      .where(eq(guestbookEntries.passwordHash, storedHash));
+  } catch (error) {
+    console.error('[guestbook] 비밀번호 해시 교체 실패', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 };
 
 /**
@@ -149,7 +173,7 @@ export const updateGuestbookEntry = async ({
     throw createGuestbookError(GUESTBOOK_ERROR_CODE.adminAuthRequired);
   }
   if (!isAdminActor) {
-    assertPasswordMatches(password, currentRow);
+    await assertPasswordMatches(password, currentRow);
   }
 
   // RETURNING은 AFTER 트리거가 바꾼 값을 돌려주지 않아서 updated_at을 여기서 같이 씁니다.
@@ -183,7 +207,7 @@ export const deleteGuestbookEntry = async ({
     throw createGuestbookError(GUESTBOOK_ERROR_CODE.adminAuthRequired);
   }
   if (!isAdminActor) {
-    assertPasswordMatches(password, currentRow);
+    await assertPasswordMatches(password, currentRow);
   }
 
   await getDb()
@@ -206,7 +230,7 @@ export const verifyGuestbookSecret = async ({
 
   const row = await readActiveEntry(normalizedEntryId);
   if (!row) throw createGuestbookError(GUESTBOOK_ERROR_CODE.entryNotFound);
-  assertPasswordMatches(password, row);
+  await assertPasswordMatches(password, row);
 
   return toPublicEntry(row, true);
 };
