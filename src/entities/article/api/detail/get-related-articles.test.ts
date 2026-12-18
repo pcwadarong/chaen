@@ -83,7 +83,9 @@ describe('getRelatedArticles', () => {
       error: null,
     };
     const translationsQuery = {
+      eq: vi.fn().mockReturnThis(),
       in: vi.fn(),
+      lte: vi.fn().mockReturnThis(),
       not: vi.fn(),
       select: vi.fn().mockReturnThis(),
     };
@@ -134,6 +136,8 @@ describe('getRelatedArticles', () => {
       entityId: 'article-1',
       relationTable: 'article_tags',
     });
+    expect(translationsQuery.eq).toHaveBeenCalledWith('articles.visibility', 'public');
+    expect(translationsQuery.lte).toHaveBeenCalledWith('articles.publish_at', expect.any(String));
   });
 
   it('공통 태그 후보가 없으면 최근 글을 fallback으로 반환한다', async () => {
@@ -147,6 +151,7 @@ describe('getRelatedArticles', () => {
     };
     const recentTranslationsQuery = {
       eq: vi.fn().mockReturnThis(),
+      lte: vi.fn().mockReturnThis(),
       limit: vi.fn().mockResolvedValue({
         data: [
           {
@@ -204,6 +209,7 @@ describe('getRelatedArticles', () => {
   it('태그 schema가 없으면 최근 글 fallback만 사용한다', async () => {
     const recentTranslationsQuery = {
       eq: vi.fn().mockReturnThis(),
+      lte: vi.fn().mockReturnThis(),
       limit: vi.fn().mockResolvedValue({
         data: [],
         error: null,

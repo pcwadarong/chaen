@@ -23,6 +23,23 @@ vi.mock('@/shared/lib/supabase/public-server', () => ({
   createOptionalPublicServerSupabaseClient: vi.fn(),
 }));
 
+/**
+ * 공개·발행 필터 체인을 거쳐 마지막 `not`에서 결과를 돌려주는 article_tags 쿼리 목을 만듭니다.
+ */
+const createArticleTagsQuery = (result: unknown) => {
+  const query = {
+    eq: vi.fn(),
+    lte: vi.fn(),
+    not: vi.fn().mockResolvedValue(result),
+    select: vi.fn(),
+  };
+  query.select.mockReturnValue(query);
+  query.eq.mockReturnValue(query);
+  query.lte.mockReturnValue(query);
+
+  return query;
+};
+
 describe('getPopularArticleTags', () => {
   afterEach(() => {
     vi.clearAllMocks();
@@ -36,12 +53,10 @@ describe('getPopularArticleTags', () => {
   });
 
   it('relation table을 기준으로 인기 태그를 집계한다', async () => {
-    const articleTagsV2Query = {
-      select: vi.fn().mockResolvedValue({
-        data: [{ tag_id: 'tag-1' }, { tag_id: 'tag-1' }, { tag_id: 'tag-2' }],
-        error: null,
-      }),
-    };
+    const articleTagsV2Query = createArticleTagsQuery({
+      data: [{ tag_id: 'tag-1' }, { tag_id: 'tag-1' }, { tag_id: 'tag-2' }],
+      error: null,
+    });
     const tagsQuery = {
       in: vi.fn().mockResolvedValue({
         data: [
@@ -71,18 +86,18 @@ describe('getPopularArticleTags', () => {
       },
     ]);
     expect(supabaseClient.from).toHaveBeenCalledWith('article_tags');
+    expect(articleTagsV2Query.eq).toHaveBeenCalledWith('articles.visibility', 'public');
+    expect(articleTagsV2Query.lte).toHaveBeenCalledWith('articles.publish_at', expect.any(String));
     expect(tagsQuery.in).toHaveBeenCalledWith('id', ['tag-1', 'tag-2']);
     expect(supabaseClient.rpc).not.toHaveBeenCalled();
     expect(unstable_cacheTag).toHaveBeenCalledWith('articles');
   });
 
   it('집계할 태그가 없으면 slug 조회 없이 빈 배열을 반환한다', async () => {
-    const articleTagsV2Query = {
-      select: vi.fn().mockResolvedValue({
-        data: [],
-        error: null,
-      }),
-    };
+    const articleTagsV2Query = createArticleTagsQuery({
+      data: [],
+      error: null,
+    });
     const supabaseClient = {
       from: vi.fn().mockReturnValueOnce(articleTagsV2Query),
       rpc: vi.fn(),
@@ -96,14 +111,12 @@ describe('getPopularArticleTags', () => {
   });
 
   it('relation table이 없으면 명시적 에러를 던진다', async () => {
-    const articleTagsV2Query = {
-      select: vi.fn().mockResolvedValue({
-        data: null,
-        error: {
-          message: 'relation "public.article_tags" does not exist',
-        },
-      }),
-    };
+    const articleTagsV2Query = createArticleTagsQuery({
+      data: null,
+      error: {
+        message: 'relation "public.article_tags" does not exist',
+      },
+    });
     const supabaseClient = {
       from: vi.fn().mockReturnValueOnce(articleTagsV2Query),
     };
@@ -130,12 +143,10 @@ describe('getLocalizedPopularArticleTags', () => {
   });
 
   it('인기 태그 집계에 locale label을 결합해 반환한다', async () => {
-    const articleTagsQuery = {
-      select: vi.fn().mockResolvedValue({
-        data: [{ tag_id: 'tag-1' }, { tag_id: 'tag-1' }, { tag_id: 'tag-2' }],
-        error: null,
-      }),
-    };
+    const articleTagsQuery = createArticleTagsQuery({
+      data: [{ tag_id: 'tag-1' }, { tag_id: 'tag-1' }, { tag_id: 'tag-2' }],
+      error: null,
+    });
     const tagsSlugMapQuery = {
       in: vi.fn().mockResolvedValue({
         data: [
@@ -198,12 +209,10 @@ describe('getLocalizedPopularArticleTags', () => {
   });
 
   it('인기 태그가 없으면 label 조회 없이 빈 배열을 반환한다', async () => {
-    const articleTagsQuery = {
-      select: vi.fn().mockResolvedValue({
-        data: [],
-        error: null,
-      }),
-    };
+    const articleTagsQuery = createArticleTagsQuery({
+      data: [],
+      error: null,
+    });
     const supabaseClient = {
       from: vi.fn((table: string) => {
         if (table === 'article_tags') return articleTagsQuery;

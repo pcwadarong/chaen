@@ -21,7 +21,7 @@ type TagTranslationRow = {
   tag_id: string;
 };
 
-type RelationTableName = 'article_tags' | 'project_tags';
+type RelationTableName = 'article_tags';
 
 type EmbeddedTagRelation = {
   slug: string;
@@ -347,7 +347,13 @@ export const getAllRelatedTagIds = async (
   const supabase = createOptionalPublicServerSupabaseClient();
   if (!supabase) return { data: [], schemaMissing: false };
 
-  const { data, error } = await supabase.from(relationTable).select('tag_id');
+  const nowIsoString = new Date().toISOString();
+  const { data, error } = await supabase
+    .from(relationTable)
+    .select('tag_id,articles!inner(id)')
+    .eq('articles.visibility', 'public')
+    .lte('articles.publish_at', nowIsoString)
+    .not('articles.publish_at', 'is', null);
 
   if (error) {
     if (isMissingTagSchemaError(error.message)) {
