@@ -4,6 +4,7 @@
  * 만든 뒤 /admin/login에서 로그인하면 OTP 앱 등록 화면이 이어집니다.
  *
  * 사용: node scripts/create-admin.mjs --email=<이메일> [--remote]
+ * 원격이면 CHAEN_D1_ID에 원격 D1의 id를 넣어 실행합니다.
  *
  * PASSWORD_PEPPER는 환경 변수에서 읽고, 없으면 입력받습니다. Worker 비밀값과 같은 값이어야 로그인됩니다.
  * 해시 방식은 src/shared/lib/crypto/peppered-hash.ts와 같아야 하며, 테스트가 둘을 맞춰 봅니다.
@@ -14,6 +15,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+import { d1ConfigArgs } from './wrangler-d1.mjs';
 
 /**
  * peppered-hash.ts의 `hashSecret`과 같은 형식으로 해시를 만듭니다.
@@ -111,17 +114,7 @@ const main = async () => {
     );
     execFileSync(
       'npx',
-      [
-        'wrangler',
-        'd1',
-        'execute',
-        'chaen',
-        '--file',
-        file,
-        '-c',
-        'wrangler.d1.jsonc',
-        ...(isRemote ? ['--remote'] : ['--local', '--persist-to', '.cloudflare/state']),
-      ],
+      ['wrangler', 'd1', 'execute', 'chaen', '--file', file, ...d1ConfigArgs(isRemote)],
       { stdio: ['ignore', 'ignore', 'inherit'] },
     );
   } finally {
