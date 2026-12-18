@@ -19,13 +19,10 @@ describe('api/attachments/download route', () => {
     });
   });
 
-  it.each([
-    { bucket: 'article', files: { public: { 'article/attachments/demo.pdf': 'pdf' } } },
-    { bucket: 'resume', files: { private: { 'resume/attachments/demo.pdf': 'pdf' } } },
-  ])(
-    'bucket이 $bucket이고 파일이 있으면 GET은 요청한 이름으로 저장되게 파일을 보내야 한다',
-    async ({ bucket, files }) => {
-      setTestFilesBuckets(files);
+  it.each(['article', 'resume'])(
+    'bucket이 %s이고 공개 버킷에 파일이 있으면 GET은 요청한 이름으로 저장되게 파일을 보내야 한다',
+    async bucket => {
+      setTestFilesBuckets({ public: { [`${bucket}/attachments/demo.pdf`]: 'pdf' } });
 
       const response = await GET(
         new Request(
@@ -41,8 +38,8 @@ describe('api/attachments/download route', () => {
     },
   );
 
-  it('resume 첨부를 공개 버킷에서 찾지 않아야 한다', async () => {
-    setTestFilesBuckets({ public: { 'resume/attachments/demo.pdf': 'pdf' } });
+  it('resume 본문 첨부는 공개 버킷에 있어서, 비공개 버킷의 같은 경로는 찾지 않아야 한다', async () => {
+    setTestFilesBuckets({ private: { 'resume/attachments/demo.pdf': 'pdf' } });
 
     const response = await GET(
       new Request(

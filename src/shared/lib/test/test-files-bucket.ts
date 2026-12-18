@@ -4,7 +4,7 @@ import { testBindings } from '@/shared/lib/test/cloudflare-workers';
 type StoredFile = { body: Uint8Array<ArrayBuffer>; contentType?: string; uploaded: Date };
 
 /**
- * 테스트용 메모리 R2 버킷입니다. 코드가 쓰는 get, head, list만 흉내 냅니다.
+ * 테스트용 메모리 R2 버킷입니다. 코드가 쓰는 get, head, list, put, delete만 흉내 냅니다.
  * list는 실제 R2처럼 키 이름 순으로 돌려주고, `pageSize`보다 많으면 cursor로 나눕니다.
  *
  * @param files - 처음 넣어 둘 파일. 키 → 내용(문자열이면 UTF-8)
@@ -36,6 +36,9 @@ export const createTestFilesBucket = (
   });
 
   const bucket: FilesBucket = {
+    delete: async keys => {
+      (Array.isArray(keys) ? keys : [keys]).forEach(key => store.delete(key));
+    },
     get: async key => {
       const file = store.get(key);
       if (!file) return null;
@@ -65,9 +68,22 @@ export const createTestFilesBucket = (
         truncated,
       };
     },
+    put: async (key, value, options) => {
+      const bytes =
+        typeof value === 'string'
+          ? encoder.encode(value)
+          : new Uint8Array(await new Response(value).arrayBuffer());
+      store.set(key, {
+        body: bytes,
+        contentType: options?.httpMetadata?.contentType,
+        uploaded: new Date(),
+      });
+
+      return null;
+    },
   };
 
-  return { bucket, put };
+  return { bucket, put, read: (key: string) => store.get(key) };
 };
 
 type TestFiles = Parameters<typeof createTestFilesBucket>[0];
