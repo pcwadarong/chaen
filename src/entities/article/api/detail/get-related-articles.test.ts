@@ -48,7 +48,10 @@ describe('getRelatedArticles', () => {
         ],
         error: null,
       }),
+      eq: vi.fn().mockReturnThis(),
+      lte: vi.fn().mockReturnThis(),
       neq: vi.fn().mockReturnThis(),
+      not: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
     };
     const translationResult = {
@@ -136,6 +139,8 @@ describe('getRelatedArticles', () => {
       entityId: 'article-1',
       relationTable: 'article_tags',
     });
+    expect(articleTagsQuery.eq).toHaveBeenCalledWith('articles.visibility', 'public');
+    expect(articleTagsQuery.lte).toHaveBeenCalledWith('articles.publish_at', expect.any(String));
     expect(translationsQuery.eq).toHaveBeenCalledWith('articles.visibility', 'public');
     expect(translationsQuery.lte).toHaveBeenCalledWith('articles.publish_at', expect.any(String));
   });
@@ -146,7 +151,10 @@ describe('getRelatedArticles', () => {
         data: [],
         error: null,
       }),
+      eq: vi.fn().mockReturnThis(),
+      lte: vi.fn().mockReturnThis(),
       neq: vi.fn().mockReturnThis(),
+      not: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
     };
     const recentTranslationsQuery = {

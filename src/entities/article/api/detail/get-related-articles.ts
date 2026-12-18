@@ -112,8 +112,11 @@ const fetchCandidateArticleIdsBySharedTags = async ({
 
   const { data, error } = await supabase
     .from('article_tags')
-    .select('article_id,tag_id')
+    .select('article_id,tag_id,articles!inner(id)')
     .neq('article_id', articleId)
+    .eq('articles.visibility', 'public')
+    .lte('articles.publish_at', new Date().toISOString())
+    .not('articles.publish_at', 'is', null)
     .in('tag_id', relatedTagIds.data);
 
   if (error) {
