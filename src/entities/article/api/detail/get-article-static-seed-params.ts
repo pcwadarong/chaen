@@ -1,4 +1,7 @@
-import { createOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
+import { and, desc, eq, isNotNull, lte } from 'drizzle-orm';
+
+import { getDb } from '@/shared/lib/db/client';
+import { articles } from '@/shared/lib/db/schema';
 
 type ArticleStaticSeedParam = {
   id: string;
@@ -9,22 +12,21 @@ type ArticleStaticSeedParam = {
  * 빠진 글은 첫 방문자가 페이지를 만드는 동안 로딩 표시 없이 기다립니다.
  */
 export const getArticleStaticSeedParams = async (): Promise<ArticleStaticSeedParam[]> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return [];
-  const nowIsoString = new Date().toISOString();
+  const rows = await getDb()
+    .select({ slug: articles.slug })
+    .from(articles)
+    .where(
+      and(
+        eq(articles.visibility, 'public'),
+        isNotNull(articles.slug),
+        isNotNull(articles.publishAt),
+        lte(articles.publishAt, new Date().toISOString()),
+      ),
+    )
+    .orderBy(desc(articles.publishAt))
+    .catch(() => []);
 
-  const { data, error } = await supabase
-    .from('articles')
-    .select('slug')
-    .eq('visibility', 'public')
-    .not('slug', 'is', null)
-    .not('publish_at', 'is', null)
-    .lte('publish_at', nowIsoString)
-    .order('publish_at', { ascending: false });
-
-  if (error) return [];
-
-  return (data ?? [])
+  return rows
     .map(item => item.slug?.trim() ?? '')
     .filter(Boolean)
     .map(id => ({ id }));

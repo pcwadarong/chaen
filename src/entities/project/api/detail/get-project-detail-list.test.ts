@@ -1,5 +1,4 @@
 // @vitest-environment node
-
 import { unstable_cacheTag } from 'next/cache';
 import { vi } from 'vitest';
 
@@ -7,426 +6,217 @@ import {
   getProjectDetailList,
   getProjectDetailListWindow,
 } from '@/entities/project/api/detail/get-project-detail-list';
-import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
-import { createOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
+import { projects, projectTranslations } from '@/shared/lib/db/schema';
+import { createTestDatabase } from '@/shared/lib/test/test-database';
 
 vi.mock('next/cache', () => ({
   unstable_cacheLife: vi.fn(),
   unstable_cacheTag: vi.fn(),
 }));
 
-vi.mock('@/shared/lib/supabase/config', () => ({
-  hasSupabaseEnv: vi.fn(),
+let testDatabase = createTestDatabase();
+
+vi.mock('@/shared/lib/db/client', () => ({
+  getDb: () => testDatabase.database,
 }));
 
-vi.mock('@/shared/lib/supabase/public-server', () => ({
-  createOptionalPublicServerSupabaseClient: vi.fn(),
-}));
-
-type QueryResult = {
-  data: unknown;
-  error: { code?: string; message: string } | null;
-};
+const FUTURE = '2999-01-01T00:00:00.000Z';
 
 /**
- * Supabase query builder mock을 생성합니다.
+ * 아카이브에 나와야 하는 순서(display_order 오름차순 → publish_at 최신순 → id 내림차순)대로 적은 프로젝트입니다.
  */
-const createQueryMock = ({
-  result,
-  terminalCall = 1,
-  terminalMethod,
-}: {
-  result: QueryResult;
-  terminalCall?: number;
-  terminalMethod: 'in' | 'limit' | 'range';
-}) => {
-  const query = {
-    eq: vi.fn().mockReturnThis(),
-    in: vi.fn(() =>
-      terminalMethod === 'in' && query.in.mock.calls.length >= terminalCall
-        ? Promise.resolve(result)
-        : query,
-    ),
-    lte: vi.fn().mockReturnThis(),
-    limit: vi
-      .fn()
-      .mockResolvedValue(terminalMethod === 'limit' ? result : { data: null, error: null }),
-    not: vi.fn().mockReturnThis(),
-    or: vi.fn().mockReturnThis(),
-    order: vi.fn().mockReturnThis(),
-    range: vi
-      .fn()
-      .mockResolvedValue(terminalMethod === 'range' ? result : { data: null, error: null }),
-    select: vi.fn().mockReturnThis(),
-  };
+const VISIBLE_PROJECTS = [
+  { displayOrder: 0, id: 'p-1', publishAt: '2026-01-10T00:00:00.000Z' },
+  { displayOrder: 1, id: 'p-2', publishAt: '2026-03-05T00:00:00.000Z' },
+  { displayOrder: 1, id: 'p-3', publishAt: '2026-03-04T00:00:00.000Z' },
+  { displayOrder: 1, id: 'p-5', publishAt: '2026-03-02T00:00:00.000Z' },
+  { displayOrder: 1, id: 'p-4', publishAt: '2026-03-02T00:00:00.000Z' },
+  { displayOrder: 2, id: 'p-6', publishAt: '2026-03-09T00:00:00.000Z' },
+] as const;
 
-  return query;
+const VISIBLE_IDS = VISIBLE_PROJECTS.map(project => project.id);
+
+const createCurrentItem = (id: string) => ({
+  description: null,
+  id,
+  publish_at: '2026-03-02T00:00:00.000Z',
+  slug: id,
+  title: id,
+});
+
+const seed = async () => {
+  const db = testDatabase.database;
+
+  // 삽입 순서가 결과 순서에 묻어나지 않도록 거꾸로 넣습니다.
+  await db.insert(projects).values(
+    [...VISIBLE_PROJECTS].reverse().map(project => ({
+      ...project,
+      createdAt: project.publishAt,
+      slug: project.id,
+      visibility: 'public' as const,
+    })),
+  );
+  await db.insert(projects).values([
+    {
+      createdAt: '2026-01-01T00:00:00.000Z',
+      displayOrder: -1,
+      id: 'p-private',
+      publishAt: '2026-01-01T00:00:00.000Z',
+      slug: 'private',
+      visibility: 'private',
+    },
+    {
+      createdAt: '2026-01-01T00:00:00.000Z',
+      displayOrder: -1,
+      id: 'p-scheduled',
+      publishAt: FUTURE,
+      slug: 'scheduled',
+    },
+    {
+      createdAt: '2026-01-01T00:00:00.000Z',
+      displayOrder: -1,
+      id: 'p-unpublished',
+      publishAt: null,
+      slug: 'unpublished',
+    },
+  ]);
+  await db.insert(projectTranslations).values([
+    ...VISIBLE_IDS.map(id => ({
+      description: `${id} 설명`,
+      locale: 'ko' as const,
+      projectId: id,
+      title: `${id} 제목`,
+    })),
+    { description: 'p-1 desc', locale: 'en', projectId: 'p-1', title: 'p-1 title' },
+    { locale: 'ko', projectId: 'p-private', title: '비공개' },
+    { locale: 'ko', projectId: 'p-scheduled', title: '예약' },
+    { locale: 'ko', projectId: 'p-unpublished', title: '미발행' },
+  ]);
 };
 
 describe('getProjectDetailList', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-03-11T12:00:00.000Z'));
+  beforeEach(async () => {
+    testDatabase = createTestDatabase();
+    await seed();
   });
 
   afterEach(() => {
+    testDatabase.sqlite.close();
     vi.clearAllMocks();
-    vi.useRealTimers();
   });
 
-  it('content schema 기준으로 최신순 프로젝트 요약 목록을 반환한다', async () => {
-    const projectsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            id: 'funda',
-            publish_at: '2026-03-02T00:00:00.000Z',
-            slug: 'funda',
-          },
-        ],
-        error: null,
-      },
-      terminalMethod: 'range',
-    });
-    const translationsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            project_id: 'funda',
-            locale: 'ko',
-            title: 'FUNDA',
-            description: 'detail',
-          },
-        ],
-        error: null,
-      },
-      terminalCall: 2,
-      terminalMethod: 'in',
-    });
-    const supabaseClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'projects') return projectsQuery;
-        if (table === 'project_translations') return translationsQuery;
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    };
-
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
-
+  it('공개되고 발행된 프로젝트 요약을 display_order → publish_at 최신순 → id 순으로 돌려준다', async () => {
     const result = await getProjectDetailList({ locale: 'ko' });
 
-    expect(result).toEqual({
-      items: [
-        {
-          id: 'funda',
-          title: 'FUNDA',
-          description: 'detail',
-          publish_at: '2026-03-02T00:00:00.000Z',
-          slug: 'funda',
-        },
-      ],
-      nextCursor: null,
+    expect(result.items.map(item => item.id)).toEqual(VISIBLE_IDS);
+    expect(result.items[0]).toEqual({
+      description: 'p-1 설명',
+      id: 'p-1',
+      publish_at: '2026-01-10T00:00:00.000Z',
+      slug: 'p-1',
+      title: 'p-1 제목',
     });
-    expect(projectsQuery.lte).toHaveBeenCalledWith('publish_at', '2026-03-11T12:00:00.000Z');
-    expect(projectsQuery.range).toHaveBeenCalledWith(0, 12);
-    expect(translationsQuery.in).toHaveBeenNthCalledWith(2, 'locale', ['ko', 'en', 'ja', 'fr']);
+    expect(result.nextCursor).toBeNull();
     expect(unstable_cacheTag).toHaveBeenCalledWith('projects');
   });
 
-  it('limit보다 많은 결과가 있으면 offset 기반 다음 cursor를 반환한다', async () => {
-    const projectsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            id: 'project-2',
-            publish_at: '2026-03-02T00:00:00.000Z',
-            slug: 'project-2',
-          },
-          {
-            id: 'project-1',
-            publish_at: '2026-03-01T00:00:00.000Z',
-            slug: 'project-1',
-          },
-        ],
-        error: null,
-      },
-      terminalMethod: 'range',
-    });
-    const translationsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            project_id: 'project-2',
-            locale: 'fr',
-            title: 'Project Two',
-            description: 'detail',
-          },
-        ],
-        error: null,
-      },
-      terminalCall: 2,
-      terminalMethod: 'in',
-    });
-    const supabaseClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'projects') return projectsQuery;
-        if (table === 'project_translations') return translationsQuery;
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    };
+  it('비공개, 예약, 미발행 프로젝트는 아카이브에서 뺀다', async () => {
+    const result = await getProjectDetailList({ locale: 'ko' });
+    const ids = result.items.map(item => item.id);
 
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
-
-    const result = await getProjectDetailList({ locale: 'fr', limit: 1 });
-
-    expect(result.items).toHaveLength(1);
-    expect(result.nextCursor).toBe('1');
-    expect(projectsQuery.range).toHaveBeenCalledWith(0, 1);
+    expect(ids).not.toContain('p-private');
+    expect(ids).not.toContain('p-scheduled');
+    expect(ids).not.toContain('p-unpublished');
   });
 
-  it('요청 locale 번역이 없어도 fallback locale 아카이브 항목을 반환한다', async () => {
-    const projectsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            id: 'english-project',
-            publish_at: '2026-03-03T00:00:00.000Z',
-            slug: 'english-project',
-          },
-        ],
-        error: null,
-      },
-      terminalMethod: 'range',
-    });
-    const translationsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            project_id: 'english-project',
-            locale: 'en',
-            title: 'English Project',
-            description: 'detail en',
-          },
-        ],
-        error: null,
-      },
-      terminalCall: 2,
-      terminalMethod: 'in',
-    });
-    const supabaseClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'projects') return projectsQuery;
-        if (table === 'project_translations') return translationsQuery;
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    };
+  it('limit보다 많으면 offset cursor로 다음 페이지를 이어서 읽는다', async () => {
+    const firstPage = await getProjectDetailList({ limit: 4, locale: 'ko' });
 
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
+    expect(firstPage.items.map(item => item.id)).toEqual(VISIBLE_IDS.slice(0, 4));
+    expect(firstPage.nextCursor).toBe('4');
 
-    const result = await getProjectDetailList({ locale: 'fr' });
-
-    expect(result).toEqual({
-      items: [
-        {
-          id: 'english-project',
-          title: 'English Project',
-          description: 'detail en',
-          publish_at: '2026-03-03T00:00:00.000Z',
-          slug: 'english-project',
-        },
-      ],
-      nextCursor: null,
+    const secondPage = await getProjectDetailList({
+      cursor: firstPage.nextCursor,
+      limit: 4,
+      locale: 'ko',
     });
+
+    expect(secondPage.items.map(item => item.id)).toEqual(VISIBLE_IDS.slice(4));
+    expect(secondPage.nextCursor).toBeNull();
   });
 
-  it('content schema가 없으면 명시적 에러를 던진다', async () => {
-    const projectsQuery = createQueryMock({
-      result: {
-        data: null,
-        error: {
-          code: '42P01',
-          message: 'relation "public.projects" does not exist',
-        },
-      },
-      terminalMethod: 'range',
-    });
-    const supabaseClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'projects') return projectsQuery;
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    };
+  it('요청 언어 번역이 없는 항목은 대체 순서에 따라 다른 언어 번역을 쓴다', async () => {
+    const result = await getProjectDetailList({ limit: 2, locale: 'en' });
 
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
+    expect(result.items.map(item => item.title)).toEqual(['p-1 title', 'p-2 제목']);
+  });
+
+  it('대체 순서 어디에도 번역이 없는 공개 프로젝트가 있으면 에러를 던진다', async () => {
+    await testDatabase.database.insert(projects).values({
+      createdAt: '2026-01-01T00:00:00.000Z',
+      displayOrder: -1,
+      id: 'p-orphan',
+      publishAt: '2026-01-01T00:00:00.000Z',
+      slug: 'orphan',
+    });
 
     await expect(getProjectDetailList({ locale: 'ko' })).rejects.toThrow(
-      '[projects] content schema가 없습니다.',
-    );
-  });
-
-  it('권한 오류는 base row 조회 실패로 전파한다', async () => {
-    const projectsQuery = createQueryMock({
-      result: {
-        data: null,
-        error: {
-          code: '42501',
-          message: 'permission denied for table projects',
-        },
-      },
-      terminalMethod: 'range',
-    });
-    const supabaseClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'projects') return projectsQuery;
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    };
-
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
-
-    await expect(getProjectDetailList({ locale: 'ko' })).rejects.toThrow(
-      '[projects] 상세 목록 base row 조회 실패: permission denied for table projects',
+      '[projects] 조회 가능한 번역이 없습니다. projectId=p-orphan',
     );
   });
 });
 
 describe('getProjectDetailListWindow', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-03-11T12:00:00.000Z'));
+  beforeEach(async () => {
+    testDatabase = createTestDatabase();
+    await seed();
   });
 
   afterEach(() => {
-    vi.clearAllMocks();
-    vi.useRealTimers();
+    testDatabase.sqlite.close();
   });
 
-  it('현재 프로젝트 아래쪽을 우선 채우고 부족하면 위쪽 최근 프로젝트로 앞을 메운다', async () => {
-    const projectsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            id: 'newer-3',
-            publish_at: '2026-03-05T00:00:00.000Z',
-            slug: 'newer-3',
-            display_order: 0,
-          },
-          {
-            id: 'newer-2',
-            publish_at: '2026-03-04T00:00:00.000Z',
-            slug: 'newer-2',
-            display_order: 0,
-          },
-          {
-            id: 'current',
-            publish_at: '2026-03-02T00:00:00.000Z',
-            slug: 'current',
-            display_order: 0,
-          },
-          {
-            id: 'older-1',
-            publish_at: '2026-03-01T00:00:00.000Z',
-            slug: 'older-1',
-            display_order: 0,
-          },
-        ],
-        error: null,
-      },
-      terminalMethod: 'limit',
-    });
-    const translationsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            project_id: 'newer-3',
-            locale: 'ko',
-            title: 'Newer Three',
-            description: 'newer summary 3',
-          },
-          {
-            project_id: 'newer-2',
-            locale: 'ko',
-            title: 'Newer Two',
-            description: 'newer summary 2',
-          },
-          {
-            project_id: 'current',
-            locale: 'ko',
-            title: 'Current Project',
-            description: 'current summary',
-          },
-          {
-            project_id: 'older-1',
-            locale: 'ko',
-            title: 'Older One',
-            description: 'older summary',
-          },
-        ],
-        error: null,
-      },
-      terminalCall: 2,
-      terminalMethod: 'in',
-    });
-    const supabaseClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'projects') return projectsQuery;
-        if (table === 'project_translations') return translationsQuery;
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    };
-
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
-
+  it('현재 프로젝트를 창의 끝에 두고 앞쪽을 더 위의 프로젝트로 채운다', async () => {
     const result = await getProjectDetailListWindow({
-      currentItem: {
-        description: 'current summary',
-        id: 'current',
-        publish_at: '2026-03-02T00:00:00.000Z',
-        slug: 'current',
-        title: 'Current Project',
-      },
+      currentItem: createCurrentItem('p-4'),
+      limit: 3,
+      locale: 'ko',
+    });
+
+    expect(result.items.map(item => item.id)).toEqual(['p-3', 'p-5', 'p-4']);
+    expect(result.nextCursor).toBe('5');
+  });
+
+  it('현재 프로젝트 위에 항목이 모자라면 맨 위부터 limit개를 채운다', async () => {
+    const result = await getProjectDetailListWindow({
+      currentItem: createCurrentItem('p-2'),
       limit: 4,
       locale: 'ko',
     });
 
-    expect(result).toEqual({
-      items: [
-        {
-          id: 'newer-3',
-          title: 'Newer Three',
-          description: 'newer summary 3',
-          publish_at: '2026-03-05T00:00:00.000Z',
-          slug: 'newer-3',
-        },
-        {
-          id: 'newer-2',
-          title: 'Newer Two',
-          description: 'newer summary 2',
-          publish_at: '2026-03-04T00:00:00.000Z',
-          slug: 'newer-2',
-        },
-        {
-          id: 'current',
-          title: 'Current Project',
-          description: 'current summary',
-          publish_at: '2026-03-02T00:00:00.000Z',
-          slug: 'current',
-        },
-        {
-          id: 'older-1',
-          title: 'Older One',
-          description: 'older summary',
-          publish_at: '2026-03-01T00:00:00.000Z',
-          slug: 'older-1',
-        },
-      ],
-      nextCursor: null,
+    expect(result.items.map(item => item.id)).toEqual(VISIBLE_IDS.slice(0, 4));
+    expect(result.nextCursor).toBe('4');
+  });
+
+  it('창이 목록 끝까지 닿으면 다음 cursor를 주지 않는다', async () => {
+    const result = await getProjectDetailListWindow({
+      currentItem: createCurrentItem('p-6'),
+      limit: 2,
+      locale: 'ko',
     });
+
+    expect(result.items.map(item => item.id)).toEqual(['p-4', 'p-6']);
+    expect(result.nextCursor).toBeNull();
+  });
+
+  it('현재 프로젝트가 공개 목록에 없으면 맨 위부터 창을 만든다', async () => {
+    const result = await getProjectDetailListWindow({
+      currentItem: createCurrentItem('p-scheduled'),
+      limit: 2,
+      locale: 'ko',
+    });
+
+    expect(result.items.map(item => item.id)).toEqual(['p-1', 'p-2']);
+    expect(result.nextCursor).toBe('2');
   });
 });

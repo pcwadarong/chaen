@@ -1,18 +1,17 @@
+import { and, asc, eq, inArray, isNotNull, lte } from 'drizzle-orm';
 import { unstable_cache } from 'next/cache';
 
-import {
-  type ArticleTranslationFallbackRpcRow,
-  mapArticle,
-  mapArticleFallbackRpcRow,
-} from '@/entities/article/api/shared/map-article-translation';
+import { mapArticle } from '@/entities/article/api/shared/map-article-translation';
 import { ARTICLES_CACHE_TAG } from '@/entities/article/model/cache-tags';
 import type { Article } from '@/entities/article/model/types';
 import { getRelatedTagSlugs } from '@/entities/tag/api/query-tags';
 import type { AppLocale } from '@/i18n/routing';
 import { isValidLocale, locales } from '@/i18n/routing';
+import { getDb } from '@/shared/lib/db/client';
+import { asContentLocales } from '@/shared/lib/db/content-locale';
+import { localePriority } from '@/shared/lib/db/locale-priority';
+import { articles, articleTranslations } from '@/shared/lib/db/schema';
 import { buildContentLocaleFallbackChain } from '@/shared/lib/i18n/content-locale-fallback';
-import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
-import { getOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
 
 import 'server-only';
 
@@ -22,124 +21,78 @@ type ResolvedArticle = {
   resolvedLocale: string | null;
 };
 
-type ArticleLookup = {
-  id: string;
-};
-
-type ArticleContentSchemaError = {
-  code?: string | null;
-  message: string;
-};
-
-const isMissingArticleContentSchemaError = ({ code, message }: ArticleContentSchemaError) => {
-  if (code) return code === '42883' || code === '42P01' || code === 'PGRST202';
-
-  const normalizedMessage = message.toLowerCase();
-  const hasMissingObjectText = normalizedMessage.includes('does not exist');
-  const hasTargetName =
-    normalizedMessage.includes('get_article_translation_with_fallback') ||
-    normalizedMessage.includes('articles') ||
-    normalizedMessage.includes('article_translations');
-
-  return hasMissingObjectText && hasTargetName;
+const EMPTY_RESULT: ResolvedArticle = {
+  availableLocales: [],
+  item: null,
+  resolvedLocale: null,
 };
 
 /**
  * 공개 상세 경로로 들어온 slug를 내부 article id로 해석합니다.
  *
  * @param articleSlug - 주소창에 들어온 공개 slug
- * @returns 내부 article id와 slug 정보
+ * @returns 내부 article id, 없으면 null
  */
-const resolveArticleLookup = async (
-  articleSlug: string,
-): Promise<{ data: ArticleLookup | null; schemaMissing: boolean }> => {
-  const supabase = getOptionalPublicServerSupabaseClient();
-  if (!supabase) {
-    return {
-      data: null,
-      schemaMissing: false,
-    };
-  }
+const resolveArticleId = async (articleSlug: string): Promise<string | null> => {
+  const row = await getDb()
+    .select({ id: articles.id })
+    .from(articles)
+    .where(
+      and(
+        eq(articles.slug, articleSlug),
+        eq(articles.visibility, 'public'),
+        isNotNull(articles.publishAt),
+      ),
+    )
+    .get();
 
-  const articleSlugQuery = supabase
-    .from('articles')
-    .select('id')
-    .eq('slug', articleSlug)
-    .eq('visibility', 'public')
-    .not('publish_at', 'is', null)
-    .maybeSingle<ArticleLookup>();
-  const { data: articleBySlug, error: articleBySlugError } = await articleSlugQuery;
-
-  if (articleBySlugError) {
-    if (isMissingArticleContentSchemaError(articleBySlugError)) {
-      return {
-        data: null,
-        schemaMissing: true,
-      };
-    }
-
-    throw new Error(`[articles] slug 조회 실패: ${articleBySlugError.message}`);
-  }
-
-  return {
-    data: articleBySlug ?? null,
-    schemaMissing: false,
-  };
+  return row?.id ?? null;
 };
 
 /**
- * content schema RPC에서 fallback 우선순위가 반영된 단일 아티클 번역을 조회합니다.
+ * 언어 대체 순서를 반영해 공개된 아티클 번역 하나를 고릅니다.
+ * Supabase의 `get_article_translation_with_fallback` 함수와 같은 조건입니다.
  */
+const fetchArticleTranslation = async (articleId: string, localeFallbackChain: string[]) =>
+  getDb()
+    .select({
+      allow_comments: articles.allowComments,
+      article_id: articleTranslations.articleId,
+      content: articleTranslations.content,
+      created_at: articles.createdAt,
+      description: articleTranslations.description,
+      id: articles.id,
+      locale: articleTranslations.locale,
+      publish_at: articles.publishAt,
+      slug: articles.slug,
+      thumbnail_url: articles.thumbnailUrl,
+      title: articleTranslations.title,
+      updated_at: articles.updatedAt,
+      view_count: articles.viewCount,
+      visibility: articles.visibility,
+    })
+    .from(articleTranslations)
+    .innerJoin(articles, eq(articles.id, articleTranslations.articleId))
+    .where(
+      and(
+        eq(articleTranslations.articleId, articleId),
+        inArray(articleTranslations.locale, asContentLocales(localeFallbackChain)),
+        eq(articles.visibility, 'public'),
+        isNotNull(articles.publishAt),
+        isNotNull(articles.slug),
+        lte(articles.publishAt, new Date().toISOString()),
+      ),
+    )
+    .orderBy(asc(localePriority(articleTranslations.locale, localeFallbackChain)))
+    .limit(1)
+    .get();
+
 const fetchArticleFromContentSchema = async (
   articleId: string,
   localeFallbackChain: string[],
-): Promise<{ data: ResolvedArticle; schemaMissing: boolean }> => {
-  const supabase = getOptionalPublicServerSupabaseClient();
-  if (!supabase) {
-    return {
-      data: {
-        availableLocales: [],
-        item: null,
-        resolvedLocale: null,
-      },
-      schemaMissing: false,
-    };
-  }
-
-  const { data: translationRows, error: translationError } = await supabase.rpc(
-    'get_article_translation_with_fallback',
-    {
-      fallback_locales: localeFallbackChain,
-      target_article_id: articleId,
-    },
-  );
-
-  if (translationError) {
-    if (isMissingArticleContentSchemaError(translationError)) {
-      return {
-        data: {
-          availableLocales: [],
-          item: null,
-          resolvedLocale: null,
-        },
-        schemaMissing: true,
-      };
-    }
-
-    throw new Error(`[articles] 번역 조회 실패: ${translationError.message}`);
-  }
-
-  const translation = (translationRows ?? [])[0] as ArticleTranslationFallbackRpcRow | undefined;
-  if (!translation) {
-    return {
-      data: {
-        availableLocales: [],
-        item: null,
-        resolvedLocale: null,
-      },
-      schemaMissing: false,
-    };
-  }
+): Promise<ResolvedArticle> => {
+  const translation = await fetchArticleTranslation(articleId, localeFallbackChain);
+  if (!translation) return EMPTY_RESULT;
 
   const [availableLocales, relatedTags] = await Promise.all([
     fetchAvailableArticleLocales(articleId),
@@ -150,16 +103,21 @@ const fetchArticleFromContentSchema = async (
     }),
   ]);
 
+  const { allow_comments, content, description, title, ...base } = translation;
+
   return {
-    data: {
-      availableLocales,
-      item: mapArticle(
-        mapArticleFallbackRpcRow(translation),
-        relatedTags.schemaMissing ? [] : relatedTags.data,
-      ),
-      resolvedLocale: translation.locale.toLowerCase(),
-    },
-    schemaMissing: false,
+    availableLocales,
+    item: mapArticle(
+      {
+        article_id: translation.article_id,
+        articles: { ...base, allow_comments },
+        content,
+        description,
+        title,
+      },
+      relatedTags.data,
+    ),
+    resolvedLocale: translation.locale.toLowerCase(),
   };
 };
 
@@ -167,23 +125,10 @@ const fetchArticleByLocaleFallbackChain = async (
   articleSlug: string,
   localeFallbackChain: string[],
 ): Promise<ResolvedArticle> => {
-  const articleLookup = await resolveArticleLookup(articleSlug);
-  if (articleLookup.schemaMissing) throw new Error('[articles] content schema가 없습니다.');
-  if (!articleLookup.data) {
-    return {
-      availableLocales: [],
-      item: null,
-      resolvedLocale: null,
-    };
-  }
+  const articleId = await resolveArticleId(articleSlug);
+  if (!articleId) return EMPTY_RESULT;
 
-  const resolvedArticleResult = await fetchArticleFromContentSchema(
-    articleLookup.data.id,
-    localeFallbackChain,
-  );
-  if (resolvedArticleResult.schemaMissing) throw new Error('[articles] content schema가 없습니다.');
-
-  return resolvedArticleResult.data;
+  return fetchArticleFromContentSchema(articleId, localeFallbackChain);
 };
 
 /**
@@ -211,40 +156,23 @@ export const getResolvedArticle = async (
   articleSlug: string,
   targetLocale: string,
 ): Promise<ResolvedArticle> => {
-  if (!hasSupabaseEnv()) {
-    return {
-      availableLocales: [],
-      item: null,
-      resolvedLocale: null,
-    };
-  }
-
   const normalizedLocale = targetLocale.toLowerCase();
 
   return fetchCachedArticle(articleSlug, normalizedLocale);
 };
 
 const fetchAvailableArticleLocales = async (articleId: string): Promise<AppLocale[]> => {
-  const supabase = getOptionalPublicServerSupabaseClient();
-  if (!supabase) return [];
+  const rows = await getDb()
+    .select({ locale: articleTranslations.locale })
+    .from(articleTranslations)
+    .where(
+      and(
+        eq(articleTranslations.articleId, articleId),
+        inArray(articleTranslations.locale, [...locales]),
+      ),
+    );
 
-  const { data, error } = await supabase
-    .from('article_translations')
-    .select('locale')
-    .eq('article_id', articleId)
-    .in('locale', [...locales]);
-
-  if (error) {
-    if (isMissingArticleContentSchemaError(error)) {
-      return [];
-    }
-
-    throw new Error(`[articles] 사용 가능한 번역 locale 조회 실패: ${error.message}`);
-  }
-
-  return ((data ?? []) as { locale: string }[])
-    .map(row => row.locale.toLowerCase())
-    .filter(isValidLocale);
+  return rows.map(row => row.locale.toLowerCase()).filter(isValidLocale);
 };
 
 /**

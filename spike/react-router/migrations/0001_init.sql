@@ -195,7 +195,11 @@ CREATE INDEX resume_drafts_updated_at_idx ON resume_drafts (updated_at DESC);
 
 -- 수정 시각: 원본 handle_updated_at처럼 고칠 때마다 지금 시각으로 덮습니다.
 -- recursive_triggers가 꺼져 있어 안쪽 UPDATE가 이 트리거를 다시 부르지 않습니다.
-CREATE TRIGGER articles_updated_at AFTER UPDATE ON articles BEGIN
+-- articles는 조회수(view_count)만 바뀔 때는 덮지 않습니다. 이 값이 sitemap과 구조화 데이터의
+-- 수정일로 쓰여서, 원본처럼 덮으면 글을 열 때마다 수정된 글로 보입니다.
+CREATE TRIGGER articles_updated_at
+AFTER UPDATE OF thumbnail_url, created_at, slug, visibility, allow_comments, publish_at ON articles
+BEGIN
   UPDATE articles SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = NEW.id;
 END;
 CREATE TRIGGER article_translations_updated_at AFTER UPDATE ON article_translations BEGIN
