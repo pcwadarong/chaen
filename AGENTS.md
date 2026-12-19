@@ -15,7 +15,7 @@ The project follows FSD principles integrated with Next.js App Router best pract
 - **`src/features/`**: **User Interaction & Business Logic Units.**
   - **Grouping Rule**: Features sharing the same domain, state machine, or lifecycle must be unified into a single slice.
   - **BAD**: `features/play-character-blink`, `features/play-character-heart` (Fragmented)
-  - **GOOD**: `features/character-animation/model/useBlink.ts`, `features/character-animation/model/useHeart.ts`
+  - **GOOD**: `features/character-animation/model/use-blink-animation.ts`, `features/character-animation/model/use-heart-animation.ts`
 - **`src/entities/`**: Domain entities, data models, and domain-specific rendering logic.
   - _Technical utils_ (e.g., `apply-materials`) live here (e.g., `entities/character/lib`) or in `shared/lib`.
 - **`src/shared/`**: Reusable UI (Atomic), generic utilities, types, and assets.
