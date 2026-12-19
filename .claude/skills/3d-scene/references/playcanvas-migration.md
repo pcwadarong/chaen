@@ -16,16 +16,16 @@ three.js(R3F)에서 PlayCanvas로 옮기기 전에 읽는다. 엔진 사실은 P
 
 ## 그대로 쓰는 것과 다시 만드는 것
 
-| 무엇                           | 지금                                                        | 옮길 때                                                        |
-| ------------------------------ | ----------------------------------------------------------- | -------------------------------------------------------------- |
-| GLB                            | `public/models/*.glb`                                       | 파일은 그대로 시험한다. 아래 「GLB 열기」                      |
-| 빛 그림, 무늬                  | `public/textures/*.webp`, `*.ktx2`                          | 그대로. 빛 그림은 두 번째 UV를 쓴다                            |
-| 방 정보, 카메라 값, 자리 계산  | `model/rooms/*-room-spec.ts`, `room-layout.ts`, `spring.ts` | three 타입이 없는 순수 함수라 그대로 쓴다                      |
-| 화질 값                        | `scene-render-quality.ts`                                   | 그대로 쓰고 `graphicsDevice.maxPixelRatio`에 넘긴다            |
-| 구운 방 재질                   | `create-baked-room.ts`의 `onBeforeCompile`                  | 다시 만든다. 셰이더 조각 이름이 다르다                         |
-| 아웃라인                       | `outline-effect.tsx`(`postprocessing`)                      | 다시 만든다                                                    |
-| 캐릭터 상태와 표정             | `features/character-animation`                              | 상태 규칙은 남기고 `AnimationMixer`에 닿는 부분만 바꾼다       |
-| 카메라 조작, `Html`, `Preload` | drei                                                        | 대신할 것이 없다. 직접 만들거나 HTML을 화면 좌표에 맞춰 띄운다 |
+| 무엇                           | 지금                                                        | 옮길 때                                                                                                                                 |
+| ------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| GLB                            | `public/models/*.glb`                                       | 파일은 그대로 시험한다. 아래 「GLB 열기」                                                                                               |
+| 빛 그림, 무늬                  | `public/textures/*.webp`, `*.ktx2`                          | 그대로. 빛 그림은 두 번째 UV를 쓴다                                                                                                     |
+| 방 정보, 카메라 값, 자리 계산  | `model/rooms/*-room-spec.ts`, `room-layout.ts`, `spring.ts` | three 타입이 없는 순수 함수라 그대로 쓴다                                                                                               |
+| 화질 값                        | `scene-render-quality.ts`                                   | 범위의 상한만 쓴다. `maxPixelRatio`는 숫자 하나라 `Math.min(상한, devicePixelRatio)`를 넘긴다. 배열을 넘기면 캔버스 크기가 `NaN`이 된다 |
+| 구운 방 재질                   | `create-baked-room.ts`의 `onBeforeCompile`                  | 다시 만든다. 셰이더 조각 이름이 다르다                                                                                                  |
+| 아웃라인                       | `outline-effect.tsx`(`postprocessing`)                      | 다시 만든다                                                                                                                             |
+| 캐릭터 상태와 표정             | `features/character-animation`                              | 상태 규칙은 남기고 `AnimationMixer`에 닿는 부분만 바꾼다                                                                                |
+| 카메라 조작, `Html`, `Preload` | drei                                                        | 대신할 것이 없다. 직접 만들거나 HTML을 화면 좌표에 맞춰 띄운다                                                                          |
 
 새로 쓰는 코드에서 계산은 three 타입 없이 숫자 배열로 받는 순수 함수에 둔다. 그만큼 옮길 것이 준다.
 
@@ -51,7 +51,7 @@ chaen의 GLB는 전부 `EXT_meshopt_compression`과 `KHR_mesh_quantization`을 *
 ## 렌더 루프와 React
 
 - `app.autoRender = false`는 그리기만 멈춘다. R3F의 `never`와 달리 `update`는 계속 돈다. 화면 밖에서는 캐릭터 갱신과 소리도 따로 멈춘다
-- 구운 방의 demand는 `autoRender = false`와 `renderNextFrame = true`로 만든다. 지금 `invalidate()`를 부르는 자리가 그대로 그 자리다
+- 구운 방의 demand는 `autoRender = false`와 `renderNextFrame = true`로 만든다. `invalidate()`를 부르던 자리에서 요청하되, **캔버스와 탭이 보일 때만** 요청한다. `renderNextFrame`은 화면 밖에서도 한 프레임을 그린다. 안 보이는 동안의 변경은 돌아올 때 한 프레임으로 그린다
 - 앱은 effect에서 만들고 정리 함수에서 `app.destroy()`한다. 개발 모드의 Strict Mode는 effect를 두 번 돌려, 정리가 빠지면 앱이 둘 생긴다
 - 엔진은 `next/dynamic`의 `ssr: false`로 부른다. 지금 캔버스들과 같은 방식이다
 - 옮기는 동안 두 엔진이 같이 설치된다. 한 페이지가 둘을 다 받지 않는지 번들에서 확인한다
