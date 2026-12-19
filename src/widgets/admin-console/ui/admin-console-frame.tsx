@@ -119,7 +119,11 @@ export const AdminConsoleFrame = ({ children, signOutRedirectPath }: AdminConsol
       }) as CSSProperties,
     [mobileNavHeight],
   );
-  const mobileNavStyle = useMemo(() => ({ top: mobileNavTop }), [mobileNavTop]);
+  // 전역 내비가 숨으면 탭이 화면 맨 위로 오므로, 홈 화면 웹 앱에서는 상태 표시줄 아래에서 멈춥니다.
+  const mobileNavStyle = useMemo(
+    () => ({ top: `max(${mobileNavTop}, env(safe-area-inset-top))` }),
+    [mobileNavTop],
+  );
 
   return (
     <main className={shellClass} style={shellStyle}>
@@ -186,7 +190,8 @@ const shellClass = css({
     overflow: 'hidden',
   },
   _tabletDown: {
-    px: '4',
+    pl: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+    pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
     py: '0',
     gridTemplateColumns: '1fr',
     paddingBottom: '8',
@@ -218,7 +223,8 @@ const mobileNavClass = css({
   gridAutoColumns: '[minmax(4rem, 1fr)]',
   overflowX: 'auto',
   overscrollBehaviorX: 'contain',
-  px: '1',
+  pl: '[max(var(--spacing-1), env(safe-area-inset-left))]',
+  pr: '[max(var(--spacing-1), env(safe-area-inset-right))]',
   py: '1.5',
   scrollbarWidth: '[none]',
   '&::-webkit-scrollbar': {

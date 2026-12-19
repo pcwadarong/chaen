@@ -80,7 +80,14 @@ const roomBarClass = css({
   position: 'absolute',
   top: '0',
   insetInline: '0',
-  px: { base: '2', md: '4' },
+  pl: {
+    base: '[max(var(--spacing-2), env(safe-area-inset-left))]',
+    md: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+  },
+  pr: {
+    base: '[max(var(--spacing-2), env(safe-area-inset-right))]',
+    md: '[max(var(--spacing-4), env(safe-area-inset-right))]',
+  },
   pt: { base: '2', md: '3' },
   pb: '12',
   background:

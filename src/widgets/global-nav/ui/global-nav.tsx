@@ -383,6 +383,8 @@ const headerClass = css({
   position: 'sticky',
   top: '0',
   zIndex: '10',
+  // 홈 화면에서 연 웹 앱은 상태 표시줄까지 화면이 올라오므로, 바탕은 끝까지 칠하고 내용만 내립니다.
+  pt: '[env(safe-area-inset-top)]',
   backdropFilter: '[blur(18px) saturate(135%)]',
   backgroundColor: 'surfaceMuted',
   borderBottom: '[1px solid var(--colors-border)]',
@@ -426,7 +428,9 @@ const innerClass = css({
   maxWidth: 'contentWide',
   boxSizing: 'border-box',
   mx: 'auto',
-  px: '4',
+  // 가로로 든 폰에서는 노치가 한쪽 끝에 옵니다.
+  pl: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+  pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
   py: '4',
   display: 'flex',
   alignItems: 'center',
@@ -450,6 +454,8 @@ const mobileSearchOverlayClass = css({
   zIndex: '2',
   display: 'flex',
   alignItems: 'center',
+  // 헤더의 상단 여백까지 덮으므로, 검색창은 그 아래 남은 높이에서 가운데에 둡니다.
+  pt: '[env(safe-area-inset-top)]',
   backgroundColor: 'surface',
   backdropFilter: '[blur(18px) saturate(135%)]',
   _desktopUp: {
@@ -462,7 +468,8 @@ const mobileSearchOverlayInnerClass = css({
   maxWidth: 'contentWide',
   boxSizing: 'border-box',
   mx: 'auto',
-  px: '4',
+  pl: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+  pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
   display: 'grid',
   gridTemplateColumns: '[minmax(0, 1fr) auto]',
   alignItems: 'center',

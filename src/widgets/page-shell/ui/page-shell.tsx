@@ -74,7 +74,9 @@ const pageShellClass = cva({
     width: 'full',
     mx: 'auto',
     boxSizing: 'border-box',
-    px: '4',
+    // 가로로 든 폰은 폭이 최대 폭보다 좁아 이 여백이 화면 끝에 닿으므로, 노치 쪽은 노치 폭만큼 비킵니다.
+    pl: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+    pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
     pt: '12',
     pb: '20',
     display: 'grid',
