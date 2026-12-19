@@ -19,6 +19,8 @@ const eslintConfig = [
       '**/build',
       '**/node_modules',
       '**/.next',
+      '**/.cloudflare',
+      '**/.react-router',
       '**/coverage',
       '**/styled-system',
       '**/*.config.js',
