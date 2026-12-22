@@ -32,12 +32,14 @@ jobs:
       - name: Test
         run: pnpm run test:vitest
 
-      - name: Build
-        run: pnpm run build
-        env:
-          # 없으면 robots.txt 프리렌더에서 빌드가 실패한다. 결과물은 배포하지 않으므로 자리표시 값이면 된다.
-          NEXT_PUBLIC_SITE_URL: https://example.com
+      # 사이트는 Cloudflare Workers의 React Router 앱(spike/react-router)으로 옮겼습니다.
+      # Next 앱은 cloudflare:workers를 읽는 코드 때문에 더 빌드되지 않아, 그 앱의 타입과 빌드를 봅니다.
+      - name: Install site app dependencies
+        run: pnpm --dir spike/react-router install --frozen-lockfile
 
-      # 파일 위치가 틀려도 빌드는 경고 없이 성공하므로 결과물을 직접 확인한다.
-      - name: Check middleware build
-        run: pnpm run check:middleware
+      - name: Site app type check
+        run: pnpm --dir spike/react-router run check-types
+
+      - name: Site app build
+        working-directory: spike/react-router
+        run: . ./env.sh && pnpm run build
