@@ -6,7 +6,6 @@ import {
   STORAGE_DIRECTORY,
 } from '@/shared/lib/storage/storage-path';
 import { uploadStorageFile } from '@/shared/lib/storage/upload-storage-file';
-import { resolveStorageWriteSupabaseClient } from '@/shared/lib/supabase/storage-client';
 
 import 'server-only';
 
@@ -52,7 +51,6 @@ const resolveVideoContentType = (file: File) => {
  * @returns 업로드된 영상의 공개 URL을 반환합니다.
  */
 export const uploadEditorVideoFile = async ({ contentType, file }: UploadVideoFileOptions) => {
-  const supabase = await resolveStorageWriteSupabaseClient();
   const bucket = resolveEditorContentStorageBucket(contentType);
   const fileName = createUniqueStorageFileName(file.name);
   const filePath = createContentStoragePath(STORAGE_DIRECTORY.videos, fileName);
@@ -64,7 +62,6 @@ export const uploadEditorVideoFile = async ({ contentType, file }: UploadVideoFi
     file,
     filePath,
     includePublicUrl: true,
-    supabase,
   });
 
   return publicUrl;

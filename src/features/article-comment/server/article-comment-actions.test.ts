@@ -21,9 +21,11 @@ import {
   updateArticleCommentAction,
 } from '@/features/article-comment/server/article-comment-actions';
 import { getServerAuthState } from '@/shared/lib/auth/get-server-auth-state';
+import { articles } from '@/shared/lib/db/schema';
+import { createTestDatabase } from '@/shared/lib/test/test-database';
 
-const { createOptionalPublicServerSupabaseClient } = vi.hoisted(() => ({
-  createOptionalPublicServerSupabaseClient: vi.fn(),
+const { getDb } = vi.hoisted(() => ({
+  getDb: vi.fn(),
 }));
 
 vi.mock('next/cache', () => ({
@@ -35,8 +37,8 @@ vi.mock('@/shared/lib/auth/get-server-auth-state', () => ({
   getServerAuthState: vi.fn(),
 }));
 
-vi.mock('@/shared/lib/supabase/public-server', () => ({
-  createOptionalPublicServerSupabaseClient,
+vi.mock('@/shared/lib/db/client', () => ({
+  getDb,
 }));
 
 vi.mock('@/shared/lib/i18n/get-action-translations', () => ({
@@ -74,7 +76,7 @@ vi.mock('@/entities/article/comment/api/mutate-article-comment', () => ({
 describe('article-comment-actions', () => {
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(getServerAuthState).mockResolvedValue({
@@ -83,19 +85,14 @@ describe('article-comment-actions', () => {
       userEmail: null,
       userId: null,
     });
-    createOptionalPublicServerSupabaseClient.mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        not: vi.fn().mockReturnThis(),
-        maybeSingle: vi.fn().mockResolvedValue({
-          data: {
-            slug: 'article-1-slug',
-          },
-          error: null,
-        }),
-      }),
+    const testDatabase = createTestDatabase();
+    await testDatabase.database.insert(articles).values({
+      createdAt: '2026-03-08T00:00:00.000Z',
+      id: 'article-1',
+      publishAt: '2026-03-08T00:00:00.000Z',
+      slug: 'article-1-slug',
     });
+    getDb.mockReturnValue(testDatabase.database);
   });
 
   afterEach(() => {
@@ -251,18 +248,8 @@ describe('article-comment-actions', () => {
       reply_to_comment_id: null,
       updated_at: '2026-03-08T00:20:00.000Z',
     });
-    createOptionalPublicServerSupabaseClient.mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        not: vi.fn().mockReturnThis(),
-        maybeSingle: vi.fn().mockResolvedValue({
-          data: null,
-          error: {
-            message: 'db timeout',
-          },
-        }),
-      }),
+    getDb.mockImplementation(() => {
+      throw new Error('db timeout');
     });
 
     const formData = new FormData();

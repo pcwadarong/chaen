@@ -1,3 +1,5 @@
+import { and, eq, isNull } from 'drizzle-orm';
+
 import {
   ARTICLE_COMMENT_ERROR_CODE,
   createArticleCommentError,
@@ -5,14 +7,14 @@ import {
 import type { ArticleComment, ArticleCommentRow } from '@/entities/article/comment/model';
 import {
   hashGuestbookPassword,
+  needsGuestbookPasswordRehash,
   verifyGuestbookPassword,
 } from '@/entities/guestbook/model/password';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { getDb } from '@/shared/lib/db/client';
+import { articleComments, nowIso } from '@/shared/lib/db/schema';
 import { normalizeHttpUrl } from '@/shared/lib/url/normalize-http-url';
 
 import 'server-only';
-
-type ServiceRoleClient = NonNullable<ReturnType<typeof createOptionalServiceRoleSupabaseClient>>;
 
 type CreateArticleCommentInput = {
   articleId: string;
@@ -37,6 +39,26 @@ type DeleteArticleCommentInput = {
   password: string;
 };
 
+/** 비밀번호 검증에 해시가 필요해서, 쓰기 쪽은 해시까지 읽습니다. 응답에서는 `toPublicArticleComment`가 뺍니다. */
+const commentRowColumns = {
+  article_id: articleComments.articleId,
+  author_blog_url: articleComments.authorBlogUrl,
+  author_name: articleComments.authorName,
+  content: articleComments.content,
+  created_at: articleComments.createdAt,
+  deleted_at: articleComments.deletedAt,
+  id: articleComments.id,
+  parent_id: articleComments.parentId,
+  password_hash: articleComments.passwordHash,
+  reply_to_author_name: articleComments.replyToAuthorName,
+  reply_to_comment_id: articleComments.replyToCommentId,
+  updated_at: articleComments.updatedAt,
+} satisfies Record<keyof ArticleCommentRow, unknown>;
+
+/** 지우지 않은 댓글 한 건을 고르는 조건입니다. */
+const activeCommentWhere = (commentId: string) =>
+  and(eq(articleComments.id, commentId), isNull(articleComments.deletedAt));
+
 /**
  * API 응답용 공개 타입으로 변환합니다.
  */
@@ -49,35 +71,54 @@ const toPublicArticleComment = (comment: ArticleCommentRow): ArticleComment => {
 /**
  * 비밀번호 일치 여부를 검증합니다.
  */
-const assertPasswordMatches = (password: string, row: ArticleCommentRow) => {
-  const isValid = verifyGuestbookPassword(password.trim(), row.password_hash);
+const assertPasswordMatches = async (password: string, row: ArticleCommentRow) => {
+  const plainText = password.trim();
+  const isValid = verifyGuestbookPassword(plainText, row.password_hash);
   if (!isValid) throw createArticleCommentError(ARTICLE_COMMENT_ERROR_CODE.invalidPassword);
+
+  await upgradePasswordHash(row.id, plainText, row.password_hash);
 };
 
 /**
- * 삭제되지 않은 댓글 한 건을 읽습니다.
+ * Supabase 시절 해시를 확인에 성공한 김에 지금 방식으로 바꿉니다.
+ * 바꾸기에 실패해도 옛 해시로 계속 확인되므로 요청은 그대로 진행합니다.
  */
-const readActiveComment = async (
+const upgradePasswordHash = async (
   commentId: string,
-): Promise<{ row: ArticleCommentRow; supabase: ServiceRoleClient }> => {
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) {
-    throw createArticleCommentError(ARTICLE_COMMENT_ERROR_CODE.serviceRoleUnavailable);
+  plainText: string,
+  storedHash: string | null,
+) => {
+  if (!storedHash || !needsGuestbookPasswordRehash(storedHash)) return;
+
+  try {
+    await getDb()
+      .update(articleComments)
+      .set({ passwordHash: hashGuestbookPassword(plainText) })
+      .where(eq(articleComments.id, commentId));
+  } catch (error) {
+    console.error('[article-comments] 비밀번호 해시 교체 실패', {
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
+};
 
-  const { data, error } = await supabase
-    .from('article_comments')
-    .select('*')
-    .eq('id', commentId)
-    .is('deleted_at', null)
-    .single();
+/**
+ * 삭제되지 않은 댓글 한 건을 해시와 함께 읽습니다.
+ *
+ * @param commentId - 읽을 댓글 id
+ * @returns 댓글 행
+ * @throws 없거나 삭제된 댓글이면 commentNotFound
+ */
+const readActiveComment = async (commentId: string): Promise<ArticleCommentRow> => {
+  const row = await getDb()
+    .select(commentRowColumns)
+    .from(articleComments)
+    .where(activeCommentWhere(commentId))
+    .get();
 
-  if (error || !data) throw createArticleCommentError(ARTICLE_COMMENT_ERROR_CODE.commentNotFound);
+  if (!row) throw createArticleCommentError(ARTICLE_COMMENT_ERROR_CODE.commentNotFound);
 
-  return {
-    row: data as ArticleCommentRow,
-    supabase,
-  };
+  return row;
 };
 
 /**
@@ -127,17 +168,13 @@ export const createArticleComment = async (
   input: CreateArticleCommentInput,
 ): Promise<ArticleComment> => {
   const normalized = normalizeCreateInput(input);
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) {
-    throw createArticleCommentError(ARTICLE_COMMENT_ERROR_CODE.serviceRoleUnavailable);
-  }
 
   let parentId: string | null = null;
   let replyToCommentId: string | null = null;
   let replyToAuthorName: string | null = null;
 
   if (normalized.parentId) {
-    const { row: parentRow } = await readActiveComment(normalized.parentId);
+    const parentRow = await readActiveComment(normalized.parentId);
 
     if (parentRow.article_id !== normalized.articleId) {
       throw createArticleCommentError(ARTICLE_COMMENT_ERROR_CODE.parentCommentArticleMismatch);
@@ -147,7 +184,7 @@ export const createArticleComment = async (
     }
 
     const targetCommentId = normalized.replyToCommentId ?? normalized.parentId;
-    const { row: targetRow } = await readActiveComment(targetCommentId);
+    const targetRow = await readActiveComment(targetCommentId);
     const isTargetInThread = targetRow.id === parentRow.id || targetRow.parent_id === parentRow.id;
 
     if (targetRow.article_id !== normalized.articleId || !isTargetInThread) {
@@ -159,29 +196,30 @@ export const createArticleComment = async (
     replyToAuthorName = targetRow.author_name;
   }
 
-  const { data, error } = await supabase
-    .from('article_comments')
-    .insert({
-      article_id: normalized.articleId,
-      author_blog_url: normalized.authorBlogUrl,
-      author_name: normalized.authorName,
-      content: normalized.content,
-      parent_id: parentId,
-      password_hash: hashGuestbookPassword(normalized.password),
-      reply_to_author_name: replyToAuthorName,
-      reply_to_comment_id: replyToCommentId,
-    })
-    .select('*')
-    .single();
+  try {
+    const created = await getDb()
+      .insert(articleComments)
+      .values({
+        articleId: normalized.articleId,
+        authorBlogUrl: normalized.authorBlogUrl,
+        authorName: normalized.authorName,
+        content: normalized.content,
+        id: crypto.randomUUID(),
+        parentId,
+        passwordHash: hashGuestbookPassword(normalized.password),
+        replyToAuthorName,
+        replyToCommentId,
+      })
+      .returning(commentRowColumns)
+      .get();
 
-  if (error || !data) {
+    return toPublicArticleComment(created);
+  } catch (error) {
     throw createArticleCommentError(
       ARTICLE_COMMENT_ERROR_CODE.createFailed,
-      error?.message ?? 'unknown error',
+      error instanceof Error ? error.message : 'unknown error',
     );
   }
-
-  return toPublicArticleComment(data as ArticleCommentRow);
 };
 
 /**
@@ -210,28 +248,22 @@ export const updateArticleComment = async ({
     throw createArticleCommentError(ARTICLE_COMMENT_ERROR_CODE.contentTooLong);
   }
 
-  const { row: currentRow, supabase } = await readActiveComment(normalizedCommentId);
+  const currentRow = await readActiveComment(normalizedCommentId);
   if (currentRow.article_id !== normalizedArticleId)
     throw createArticleCommentError(ARTICLE_COMMENT_ERROR_CODE.commentArticleMismatch);
-  assertPasswordMatches(password, currentRow);
+  await assertPasswordMatches(password, currentRow);
 
-  const { data, error } = await supabase
-    .from('article_comments')
-    .update({
-      content: normalizedContent,
-    })
-    .eq('id', normalizedCommentId)
-    .select('*')
-    .single();
+  // RETURNING은 AFTER 트리거가 바꾼 값을 돌려주지 않아서 updated_at을 여기서 같이 씁니다.
+  const updated = await getDb()
+    .update(articleComments)
+    .set({ content: normalizedContent, updatedAt: nowIso })
+    .where(activeCommentWhere(normalizedCommentId))
+    .returning(commentRowColumns)
+    .get();
 
-  if (error || !data) {
-    throw createArticleCommentError(
-      ARTICLE_COMMENT_ERROR_CODE.updateFailed,
-      error?.message ?? 'unknown error',
-    );
-  }
+  if (!updated) throw createArticleCommentError(ARTICLE_COMMENT_ERROR_CODE.commentNotFound);
 
-  return toPublicArticleComment(data as ArticleCommentRow);
+  return toPublicArticleComment(updated);
 };
 
 /**
@@ -256,21 +288,15 @@ export const deleteArticleComment = async ({
     throw createArticleCommentError(ARTICLE_COMMENT_ERROR_CODE.commentIdRequired);
   }
 
-  const { row: currentRow, supabase } = await readActiveComment(normalizedCommentId);
+  const currentRow = await readActiveComment(normalizedCommentId);
   if (currentRow.article_id !== normalizedArticleId)
     throw createArticleCommentError(ARTICLE_COMMENT_ERROR_CODE.commentArticleMismatch);
-  assertPasswordMatches(password, currentRow);
+  await assertPasswordMatches(password, currentRow);
 
-  const { error } = await supabase
-    .from('article_comments')
-    .update({
-      deleted_at: new Date().toISOString(),
-    })
-    .eq('id', normalizedCommentId);
-
-  if (error) {
-    throw createArticleCommentError(ARTICLE_COMMENT_ERROR_CODE.deleteFailed, error.message);
-  }
+  await getDb()
+    .update(articleComments)
+    .set({ deletedAt: nowIso })
+    .where(activeCommentWhere(normalizedCommentId));
 
   return {
     articleId: normalizedArticleId,

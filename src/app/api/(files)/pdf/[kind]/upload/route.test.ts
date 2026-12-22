@@ -61,7 +61,7 @@ describe('api/pdf/[kind]/upload route', () => {
     expect(uploadPdfFile).not.toHaveBeenCalled();
   });
 
-  it('고정 경로에 upsert로 pdf를 업로드한다', async () => {
+  it('고정 경로에 pdf를 덮어써 업로드한다', async () => {
     vi.mocked(requireAdmin).mockResolvedValue({
       isAdmin: true,
       isAuthenticated: true,
@@ -93,7 +93,6 @@ describe('api/pdf/[kind]/upload route', () => {
         type: 'application/pdf',
       }),
       filePath: 'pdf/ParkChaewon-Resume-en.pdf',
-      upsert: true,
     });
     expect(await response.json()).toEqual({
       downloadFileName: 'ParkChaewon-Resume-en.pdf',
@@ -141,7 +140,6 @@ describe('api/pdf/[kind]/upload route', () => {
         type: '',
       }),
       filePath: 'pdf/ParkChaewon-Resume-en.pdf',
-      upsert: true,
     });
   });
 

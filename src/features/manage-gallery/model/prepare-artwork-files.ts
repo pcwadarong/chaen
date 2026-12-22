@@ -42,7 +42,7 @@ const encodeResized = async (image: ImageBitmap, maxEdge: number) => {
 /**
  * 원본을 감상용과 벽용 두 크기로 바꿉니다.
  */
-export const prepareArtworkFiles = async (file: File) => {
+export const prepareArtworkFiles = async (file: Blob) => {
   const image = await createImageBitmap(file, { imageOrientation: 'from-image' });
 
   try {

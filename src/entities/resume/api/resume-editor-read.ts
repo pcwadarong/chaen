@@ -1,6 +1,7 @@
+import { desc, eq } from 'drizzle-orm';
+
 import type { Locale } from '@/entities/editor/model/editor-types';
 import type { PdfFileContent } from '@/entities/pdf-file';
-import { getPdfFileContentConfig } from '@/entities/pdf-file';
 import type {
   ResumeDraftSeed,
   ResumeEditorContentMap,
@@ -12,16 +13,10 @@ import {
   mergeResumeEditorSeedWithDraft,
   toResumeEditorContent,
 } from '@/entities/resume/model/resume-editor.utils';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { getDb } from '@/shared/lib/db/client';
+import { resumeContents, resumeDrafts } from '@/shared/lib/db/schema';
 
 import 'server-only';
-
-type ResumeDraftRow = {
-  contents: Record<string, unknown> | null;
-  id: string;
-  pdf_file_path: string | null;
-  updated_at: string;
-};
 
 type ResumeDraftLocaleContent = {
   body?: string;
@@ -97,23 +92,25 @@ export const getResumeEditorSeed = async ({
 };
 
 /**
- * resume 편집 화면이 다루는 locale 레코드를 Supabase에서 조회합니다.
+ * resume 편집 화면이 다루는 locale 레코드를 D1에서 조회합니다.
  */
 const getResumeEditorRows = async (): Promise<PdfFileContent[]> => {
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) {
-    logResumeEditorReadFailure('contents', new Error('service role env is not configured'));
+  try {
+    const rows = await getDb()
+      .select({
+        body: resumeContents.body,
+        description: resumeContents.description,
+        locale: resumeContents.locale,
+        title: resumeContents.title,
+        updated_at: resumeContents.updatedAt,
+      })
+      .from(resumeContents);
+
+    return rows.filter(row => isResumeLocale(row.locale.toLowerCase()));
+  } catch (error) {
+    logResumeEditorReadFailure('contents', error);
     return [];
   }
-  const { tableName } = getPdfFileContentConfig('resume');
-  const { data, error } = await supabase.from(tableName).select('*');
-
-  if (error) {
-    logResumeEditorReadFailure('contents', new Error(error.message));
-    return [];
-  }
-
-  return ((data ?? []) as PdfFileContent[]).filter(row => isResumeLocale(row.locale.toLowerCase()));
 };
 
 /**
@@ -124,29 +121,24 @@ const getResumeDraftSeed = async ({
 }: {
   draftId?: string;
 }): Promise<ResumeDraftSeed | null> => {
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) {
-    logResumeEditorReadFailure('draft', new Error('service role env is not configured'));
+  let draftRow: { contents: Record<string, unknown>; id: string; updatedAt: string } | undefined;
+
+  try {
+    draftRow = await getDb()
+      .select({
+        contents: resumeDrafts.contents,
+        id: resumeDrafts.id,
+        updatedAt: resumeDrafts.updatedAt,
+      })
+      .from(resumeDrafts)
+      .where(draftId ? eq(resumeDrafts.id, draftId) : undefined)
+      .orderBy(desc(resumeDrafts.updatedAt))
+      .limit(1)
+      .get();
+  } catch (error) {
+    logResumeEditorReadFailure('draft', error);
     return null;
   }
-  let query = supabase
-    .from('resume_drafts')
-    .select('id,contents,pdf_file_path,updated_at')
-    .order('updated_at', { ascending: false })
-    .limit(1);
-
-  if (draftId) {
-    query = query.eq('id', draftId);
-  }
-
-  const { data, error } = await query;
-
-  if (error) {
-    logResumeEditorReadFailure('draft', new Error(error.message));
-    return null;
-  }
-
-  const draftRow = ((data ?? []) as ResumeDraftRow[])[0];
 
   if (!draftRow) {
     return null;
@@ -171,7 +163,7 @@ const getResumeDraftSeed = async ({
   return {
     contents,
     draftId: draftRow.id,
-    updatedAt: draftRow.updated_at,
+    updatedAt: draftRow.updatedAt,
   };
 };
 

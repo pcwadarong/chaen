@@ -5,9 +5,9 @@ import { revalidatePath } from 'next/cache';
 import {
   createArtworkUploadTargets,
   downloadGalleryArtworkFile,
+  hasUploadedArtworkFiles,
   readGalleryStateForAdmin,
   removeGalleryArtworkFiles,
-  storePhotoAsArtwork,
   updateGalleryState,
 } from '@/entities/gallery/api/gallery-store';
 import { createEmptyGalleryState } from '@/entities/gallery/lib/create-empty-gallery-state';
@@ -45,10 +45,10 @@ import { AdminAuthorizationError, requireAdmin } from '@/shared/lib/auth/require
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/entities/gallery/api/gallery-store', () => ({
   createArtworkUploadTargets: vi.fn(),
+  hasUploadedArtworkFiles: vi.fn(),
   downloadGalleryArtworkFile: vi.fn(),
   readGalleryStateForAdmin: vi.fn(),
   removeGalleryArtworkFiles: vi.fn(),
-  storePhotoAsArtwork: vi.fn(),
   updateGalleryState: vi.fn(),
 }));
 vi.mock('@/entities/hero-photo/api/list-photo-files', () => ({ listPhotoFiles: vi.fn() }));
@@ -104,7 +104,7 @@ describe('manage-gallery-actions', () => {
     ['deletePhotos', deletePhotos, { filePaths: ['a.jpg'] }],
     ['setPhotoHall', setPhotoHall, { enabled: true, isPublic: true }],
     ['savePlacement', savePlacement, { hallId: 'photo', placement: { left1: 'a.jpg' } }],
-    ['lockPhoto', lockPhoto, { filePath: 'a.jpg', id: ID, placement: {} }],
+    ['lockPhoto', lockPhoto, { filePath: 'a.jpg', height: 2, id: ID, placement: {}, width: 3 }],
     ['unlockPhoto', unlockPhoto, { id: ID, placement: {} }],
     ['deleteArtworks', deleteArtworks, { ids: [ID] }],
     ['moveArtworks', moveArtworks, { hallId: 'illustration', ids: [ID] }],
@@ -121,12 +121,13 @@ describe('manage-gallery-actions', () => {
     expect(listPhotoFiles).not.toHaveBeenCalled();
     expect(downloadPhotoFile).not.toHaveBeenCalled();
     expect(uploadPhotoFile).not.toHaveBeenCalled();
-    expect(storePhotoAsArtwork).not.toHaveBeenCalled();
     expect(downloadGalleryArtworkFile).not.toHaveBeenCalled();
   });
 
   describe('사진을 코드로만 보게 하면', () => {
     const file = new Blob(['photo']);
+    /** 브라우저가 줄여 올린 큰 이미지의 크기입니다. */
+    const SIZE = { height: 2, width: 3 };
     const photo = {
       description: '설명',
       filePath: 'a.jpg',
@@ -142,9 +143,7 @@ describe('manage-gallery-actions', () => {
       vi.mocked(readGalleryStateForAdmin).mockImplementation(async () => state);
       vi.mocked(uploadPhotoFile).mockReset();
       vi.mocked(downloadPhotoFile).mockReset().mockResolvedValue(file);
-      vi.mocked(storePhotoAsArtwork)
-        .mockReset()
-        .mockResolvedValue({ contentType: 'image/jpeg', height: 2, width: 3 });
+      vi.mocked(hasUploadedArtworkFiles).mockReset().mockResolvedValue(true);
       state = {
         ...state,
         // 설명을 쓴 적 없는 사진은 설정에 없습니다.
@@ -155,7 +154,7 @@ describe('manage-gallery-actions', () => {
 
     it('공개 파일을 지우고, 설명과 자리와 코드를 이어받아야 한다', async () => {
       await createTicket({ ...settings, grants: [{ artworkIds: ['a.jpg'], hallId: 'photo' }] });
-      const result = await lockPhoto({ filePath: 'a.jpg', id: ID, placement: PLACEMENT });
+      const result = await lockPhoto({ ...SIZE, filePath: 'a.jpg', id: ID, placement: PLACEMENT });
 
       expect(result.ok).toBe(true);
       expect(deletePhotoFiles).toHaveBeenCalledWith(['a.jpg']);
@@ -167,7 +166,7 @@ describe('manage-gallery-actions', () => {
 
     it('다른 탭에서 자리를 바꿨다면, 화면의 오래된 자리가 아니라 저장된 자리를 고쳐야 한다', async () => {
       state = { ...state, placements: { photo: { ...PLACEMENT, right1: 'last.jpg' } } };
-      await lockPhoto({ filePath: 'a.jpg', id: ID, placement: PLACEMENT });
+      await lockPhoto({ ...SIZE, filePath: 'a.jpg', id: ID, placement: PLACEMENT });
 
       expect(state.placements.photo).toEqual({ ...PLACEMENT, left2: ID, right1: 'last.jpg' });
     });
@@ -177,16 +176,28 @@ describe('manage-gallery-actions', () => {
       vi.mocked(uploadPhotoFile).mockRejectedValueOnce(new Error('storage'));
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
       vi.mocked(removeGalleryArtworkFiles).mockClear();
-      const result = await lockPhoto({ filePath: 'a.jpg', id: ID, placement: PLACEMENT });
+      const result = await lockPhoto({ ...SIZE, filePath: 'a.jpg', id: ID, placement: PLACEMENT });
 
       expect(result).toMatchObject({ errorMessage: expect.stringContaining(ID), ok: false });
       expect(removeGalleryArtworkFiles).not.toHaveBeenCalled();
     });
 
+    it('줄인 이미지가 올라오지 않았으면, 공개 파일을 지우지 않고 실패해야 한다', async () => {
+      vi.mocked(hasUploadedArtworkFiles).mockResolvedValue(false);
+
+      expect(
+        (await lockPhoto({ ...SIZE, filePath: 'a.jpg', id: ID, placement: PLACEMENT })).ok,
+      ).toBe(false);
+      expect(deletePhotoFiles).not.toHaveBeenCalled();
+      expect(state.photos.map(({ filePath }) => filePath)).toEqual(['a.jpg', 'last.jpg']);
+    });
+
     it('공개 파일을 지우지 못하면, 잠갔다고 저장하지 않고 실패해야 한다', async () => {
       vi.mocked(deletePhotoFiles).mockRejectedValueOnce(new Error('storage'));
 
-      expect((await lockPhoto({ filePath: 'a.jpg', id: ID, placement: PLACEMENT })).ok).toBe(false);
+      expect(
+        (await lockPhoto({ ...SIZE, filePath: 'a.jpg', id: ID, placement: PLACEMENT })).ok,
+      ).toBe(false);
       expect(removeGalleryArtworkFiles).toHaveBeenCalledWith([ID]);
       expect(state.artworks).toEqual([]);
     });
@@ -194,13 +205,15 @@ describe('manage-gallery-actions', () => {
     it('설정을 저장하지 못하면, 사진을 잃지 않게 공개 저장소로 되돌려야 한다', async () => {
       vi.mocked(updateGalleryState).mockRejectedValueOnce(new Error('storage'));
 
-      expect((await lockPhoto({ filePath: 'a.jpg', id: ID, placement: PLACEMENT })).ok).toBe(false);
+      expect(
+        (await lockPhoto({ ...SIZE, filePath: 'a.jpg', id: ID, placement: PLACEMENT })).ok,
+      ).toBe(false);
       expect(uploadPhotoFile).toHaveBeenCalledWith('a.jpg', file);
       expect(removeGalleryArtworkFiles).toHaveBeenCalledWith([ID]);
     });
 
     it('다시 누구나 보게 하면, 메인에는 걸지 않고 설명과 자리를 이어받아야 한다', async () => {
-      await lockPhoto({ filePath: 'a.jpg', id: ID, placement: PLACEMENT });
+      await lockPhoto({ ...SIZE, filePath: 'a.jpg', id: ID, placement: PLACEMENT });
       vi.mocked(downloadGalleryArtworkFile).mockReset().mockResolvedValue(file);
       const result = await unlockPhoto({ id: ID, placement: { ...PLACEMENT, left2: ID } });
       const filePath = `${ID}-photo.jpg`;

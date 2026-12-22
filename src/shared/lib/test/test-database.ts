@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 
 import { drizzle } from 'drizzle-orm/sqlite-proxy';
+import { DatabaseSync } from 'node:sqlite';
 
 import type { Database } from '@/shared/lib/db/client';
 import * as schema from '@/shared/lib/db/schema';
@@ -26,23 +26,37 @@ export const createTestDatabase = () => {
     .sort()
     .forEach(file => sqlite.exec(readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8')));
 
+  const execute = (query: string, params: unknown[], method: string) => {
+    const statement = sqlite.prepare(query);
+    // 조인한 표의 열 이름이 겹쳐도 값이 사라지지 않도록 행을 배열로 받습니다.
+    statement.setReturnArrays(true);
+    const values = params as Parameters<typeof statement.all>;
+
+    if (method === 'run') {
+      statement.run(...values);
+      return { rows: [] };
+    }
+    if (method === 'get') {
+      // 행이 없으면 undefined를 그대로 넘겨야 Drizzle이 `.get()` 결과를 undefined로 돌려줍니다.
+      return { rows: statement.get(...values) as unknown as unknown[] };
+    }
+
+    return { rows: statement.all(...values) as unknown as unknown[][] };
+  };
+
   const database = drizzle(
-    async (query, params, method) => {
-      const statement = sqlite.prepare(query);
-      // 조인한 표의 열 이름이 겹쳐도 값이 사라지지 않도록 행을 배열로 받습니다.
-      statement.setReturnArrays(true);
-      const values = params as Parameters<typeof statement.all>;
-
-      if (method === 'run') {
-        statement.run(...values);
-        return { rows: [] };
+    async (query, params, method) => execute(query, params, method),
+    // D1의 batch()처럼 묶은 문장을 한 트랜잭션으로 실행해, 하나라도 실패하면 전부 되돌립니다.
+    async queries => {
+      sqlite.exec('BEGIN');
+      try {
+        const results = queries.map(({ method, params, sql }) => execute(sql, params, method));
+        sqlite.exec('COMMIT');
+        return results;
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
       }
-      if (method === 'get') {
-        // 행이 없으면 undefined를 그대로 넘겨야 Drizzle이 `.get()` 결과를 undefined로 돌려줍니다.
-        return { rows: statement.get(...values) as unknown as unknown[] };
-      }
-
-      return { rows: statement.all(...values) as unknown as unknown[][] };
     },
     { schema },
   );

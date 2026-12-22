@@ -8,7 +8,8 @@ import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
  * 시각은 `toISOString()` 모양의 UTC 글자, 참/거짓은 0과 1, JSON은 글자로 저장합니다.
  */
 
-const nowIso = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
+/** SQL 쪽 지금 시각(ISO 문자열)입니다. 기본값과 UPDATE의 SET에 함께 씁니다. */
+export const nowIso = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 const locale = () => text('locale', { enum: ['ko', 'en', 'ja', 'fr'] }).notNull();
 const visibility = () =>
   text('visibility', { enum: ['public', 'private'] })
@@ -198,4 +199,79 @@ export const resumeDrafts = sqliteTable('resume_drafts', {
   id: text('id').primaryKey(),
   pdfFilePath: text('pdf_file_path'),
   updatedAt: text('updated_at').notNull().default(nowIso),
+});
+
+/*
+ * 관리자 로그인(Better Auth) 표입니다. 객체 키 이름이 Better Auth의 필드 이름과 같아야 합니다.
+ * 시각은 Better Auth가 Date로 다루므로 밀리초 정수로 저장합니다.
+ */
+const authTimestamp = (name: string) => integer(name, { mode: 'timestamp_ms' });
+
+export const authUsers = sqliteTable('auth_users', {
+  createdAt: authTimestamp('created_at').notNull(),
+  email: text('email').notNull().unique(),
+  emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
+  id: text('id').primaryKey(),
+  image: text('image'),
+  name: text('name').notNull(),
+  twoFactorEnabled: integer('two_factor_enabled', { mode: 'boolean' }).default(false),
+  updatedAt: authTimestamp('updated_at').notNull(),
+});
+
+export const authSessions = sqliteTable('auth_sessions', {
+  createdAt: authTimestamp('created_at').notNull(),
+  expiresAt: authTimestamp('expires_at').notNull(),
+  id: text('id').primaryKey(),
+  ipAddress: text('ip_address'),
+  token: text('token').notNull().unique(),
+  updatedAt: authTimestamp('updated_at').notNull(),
+  userAgent: text('user_agent'),
+  userId: text('user_id').notNull(),
+});
+
+export const authAccounts = sqliteTable('auth_accounts', {
+  accessToken: text('access_token'),
+  accessTokenExpiresAt: authTimestamp('access_token_expires_at'),
+  accountId: text('account_id').notNull(),
+  createdAt: authTimestamp('created_at').notNull(),
+  id: text('id').primaryKey(),
+  idToken: text('id_token'),
+  password: text('password'),
+  providerId: text('provider_id').notNull(),
+  refreshToken: text('refresh_token'),
+  refreshTokenExpiresAt: authTimestamp('refresh_token_expires_at'),
+  scope: text('scope'),
+  updatedAt: authTimestamp('updated_at').notNull(),
+  userId: text('user_id').notNull(),
+});
+
+export const authVerifications = sqliteTable('auth_verifications', {
+  createdAt: authTimestamp('created_at').notNull(),
+  expiresAt: authTimestamp('expires_at').notNull(),
+  id: text('id').primaryKey(),
+  identifier: text('identifier').notNull(),
+  updatedAt: authTimestamp('updated_at').notNull(),
+  value: text('value').notNull(),
+});
+
+export const authTwoFactors = sqliteTable('auth_two_factors', {
+  backupCodes: text('backup_codes').notNull(),
+  failedVerificationCount: integer('failed_verification_count').default(0),
+  id: text('id').primaryKey(),
+  lockedUntil: authTimestamp('locked_until'),
+  secret: text('secret').notNull(),
+  userId: text('user_id').notNull(),
+  verified: integer('verified', { mode: 'boolean' }).default(true),
+});
+
+export const authRateLimits = sqliteTable('auth_rate_limits', {
+  count: integer('count').notNull(),
+  id: text('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  lastRequest: integer('last_request').notNull(),
+});
+
+export const publicCacheVersion = sqliteTable('public_cache_version', {
+  id: integer('id').primaryKey(),
+  version: integer('version').notNull(),
 });
