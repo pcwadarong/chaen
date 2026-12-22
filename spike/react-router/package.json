@@ -5,6 +5,7 @@
   "scripts": {
     "build": "react-router build",
     "preview": "vite preview --host 127.0.0.1 --port 4310 --strictPort",
+    "e2e:serve": "sh scripts/e2e-serve.sh",
     "check-types": "react-router typegen && tsc --noEmit",
     "deploy": "sh scripts/deploy.sh"
   },
