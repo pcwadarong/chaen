@@ -1,20 +1,10 @@
 'use client';
 
-import React, {
-  createContext,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import React, { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 
+import { hasSignedInMarker } from '@/shared/lib/auth/auth-cookie';
 import type { AuthState } from '@/shared/lib/auth/get-server-auth-state';
-import { isAdminSupabaseUser } from '@/shared/lib/auth/is-admin-supabase-user';
-import { isAuthSessionMissingError } from '@/shared/lib/auth/is-auth-session-missing-error';
 import { useIsHydrated } from '@/shared/lib/react/use-is-hydrated';
-import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
-import { hasSupabaseSessionCookie } from '@/shared/lib/supabase/has-session-cookie';
 
 type AuthContextValue = AuthState & {
   isReady: boolean;
@@ -31,104 +21,42 @@ const EMPTY_AUTH_STATE: AuthContextValue = {
 };
 
 type AuthProviderProps = {
-  adminUserId?: string | null;
   children: ReactNode;
 };
 
 /**
- * 브라우저 세션을 구독해 전역 인증 상태를 제공하는 프로바이더입니다.
- * 로그인 쿠키가 없는 방문자는 Supabase 코드를 받지 않고 비로그인으로 확정합니다.
+ * 로그인 상태를 전역으로 제공하는 프로바이더입니다.
+ * 로그인 표시 쿠키가 없는 방문자는 로그인 코드를 받지 않고, 서버에도 묻지 않고 비로그인으로 확정합니다.
  */
-export const AuthProvider = ({ adminUserId = null, children }: AuthProviderProps) => {
+export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [authState, setAuthState] = useState<AuthContextValue>(EMPTY_AUTH_STATE);
-  const adminIdentity = useMemo(
-    () => ({
-      adminUserId,
-    }),
-    [adminUserId],
-  );
 
   useEffect(() => {
-    if (!hasSupabaseEnv()) {
-      setAuthState({
-        ...EMPTY_AUTH_STATE,
-        isReady: true,
-      });
-      return;
-    }
-
     let isMounted = true;
     let isStarted = false;
-    let unsubscribe = () => {};
 
     const startSession = async () => {
       isStarted = true;
 
-      const { createBrowserSupabaseClient } = await import('@/shared/lib/supabase/client');
+      const { authClient } = await import('@/shared/lib/auth/auth-client');
+      const { data, error } = await authClient.getSession();
       if (!isMounted) return;
 
-      const supabase = createBrowserSupabaseClient();
+      if (error) console.error('[auth] 세션을 읽지 못했습니다.', { status: error.status });
 
-      const syncAuthState = async () => {
-        const {
-          data: { user },
-          error,
-        } = await supabase.auth.getUser();
-        const isMissingSession = isAuthSessionMissingError(error?.message);
-
-        if (error && !isMissingSession) {
-          console.error('[auth] syncAuthState failed', {
-            adminIdentity,
-            errorCode: 'code' in error ? error.code : null,
-            errorMessage: error.message,
-            errorName: error.name,
-            errorStatus: 'status' in error ? error.status : null,
-          });
-        }
-
-        if (!isMounted) {
-          return;
-        }
-
-        if (error) {
-          setAuthState({
-            ...EMPTY_AUTH_STATE,
-            isReady: true,
-          });
-          return;
-        }
-
-        setAuthState({
-          isAdmin: isAdminSupabaseUser(user, adminIdentity),
-          isAuthenticated: Boolean(user),
-          isReady: true,
-          userEmail: user?.email ?? null,
-          userId: user?.id ?? null,
-        });
-      };
-
-      void syncAuthState();
-
-      const {
-        data: { subscription },
-      } = supabase.auth.onAuthStateChange((_event, session) => {
-        const user = session?.user ?? null;
-
-        setAuthState({
-          isAdmin: isAdminSupabaseUser(user, adminIdentity),
-          isAuthenticated: Boolean(user),
-          isReady: true,
-          userEmail: user?.email ?? null,
-          userId: user?.id ?? null,
-        });
+      const user = data?.user ?? null;
+      setAuthState({
+        isAdmin: user?.twoFactorEnabled === true,
+        isAuthenticated: Boolean(user),
+        isReady: true,
+        userEmail: user?.email ?? null,
+        userId: user?.id ?? null,
       });
-
-      unsubscribe = () => subscription.unsubscribe();
     };
 
     /** 다른 탭에서 로그인하고 돌아온 경우도 잡도록, 시작 전이면 쿠키를 다시 확인합니다. */
     const startIfSignedIn = () => {
-      if (isStarted || !hasSupabaseSessionCookie()) return;
+      if (isStarted || !hasSignedInMarker()) return;
 
       startSession().catch(error => {
         console.error('[auth] startSession failed', { error });
@@ -144,9 +72,8 @@ export const AuthProvider = ({ adminUserId = null, children }: AuthProviderProps
     return () => {
       isMounted = false;
       document.removeEventListener('visibilitychange', startIfSignedIn);
-      unsubscribe();
     };
-  }, [adminIdentity]);
+  }, []);
 
   return <AuthContext.Provider value={authState}>{children}</AuthContext.Provider>;
 };

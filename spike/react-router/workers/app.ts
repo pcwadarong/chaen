@@ -1,10 +1,12 @@
 import { createRequestHandler, RouterContextProvider } from 'react-router';
 
-import { hasSupabaseSessionCookie } from '@/shared/lib/supabase/has-session-cookie';
+import { hasAuthSessionCookie } from '@/shared/lib/auth/auth-cookie';
+import { readPublicCacheVersion } from '@/shared/lib/cache/public-cache-version';
 
 import { pageStateContext } from '../app/html-cache';
-import { redirectToLocale, rememberLocale } from '../app/locale-request';
+import { redirectLocalizedAdmin, redirectToLocale, rememberLocale } from '../app/locale-request';
 import { runWithRequestMemo } from '../app/shims/next-cache';
+import { runWithRequest } from '../app/shims/next-headers';
 
 type WorkerContext = { waitUntil(promise: Promise<unknown>): void };
 
@@ -15,7 +17,9 @@ const render = async (request: Request) => {
   const pageState = { isComplete: true };
   const context = new RouterContextProvider();
   context.set(pageStateContext, pageState);
-  const response = await runWithRequestMemo(() => handleRequest(request, context));
+  const response = await runWithRequest(request, () =>
+    runWithRequestMemo(() => handleRequest(request, context)),
+  );
 
   return { pageState, response };
 };
@@ -36,16 +40,29 @@ const toVisitor = (request: Request, response: Response, cacheStatus: string) =>
 const handleDocument = async (request: Request, ctx: WorkerContext) => {
   // 로그인한 사람에게 저장된 화면을 주거나, 그 사람의 화면을 저장하면 안 됩니다.
   const canUseCache =
-    !import.meta.env.DEV && !hasSupabaseSessionCookie(request.headers.get('Cookie') ?? '');
+    !import.meta.env.DEV && !hasAuthSessionCookie(request.headers.get('Cookie') ?? '');
   if (!canUseCache) return toVisitor(request, (await render(request)).response, 'BYPASS');
 
+  // 번호를 못 읽으면 옛 화면을 줄 수 있어 캐시를 쓰지 않습니다.
+  const version = await readPublicCacheVersion().catch(error => {
+    console.error('[html-cache] 세대 번호를 읽지 못했습니다.', error);
+    return null;
+  });
+  if (version === null) return toVisitor(request, (await render(request)).response, 'BYPASS');
+
   // 배포마다 캐시를 나눕니다. 나누지 않으면 옛 HTML이 사라진 JS를 찾고, 서버에서만 바뀐 문구도 늦게 보입니다.
-  const cache = await caches.open(`html-${__BUILD_ID__}`);
+  // 세대 번호로도 나눕니다. 글을 고치면 번호가 올라 모든 데이터센터가 새 이름의 빈 캐시를 보게 됩니다.
+  const cache = await caches.open(`html-${__BUILD_ID__}-${version}`);
   const cached = await cache.match(request);
   if (cached) return toVisitor(request, cached, 'HIT');
 
   const { pageState, response } = await render(request);
-  if (response.status !== 200 || !response.headers.get('Cache-Control')?.includes('s-maxage')) {
+  // 쿠키를 심는 응답을 저장하면 다른 방문자에게 그 쿠키가 갑니다.
+  if (
+    response.status !== 200 ||
+    response.headers.has('Set-Cookie') ||
+    !response.headers.get('Cache-Control')?.includes('s-maxage')
+  ) {
     return toVisitor(request, response, 'BYPASS');
   }
 
@@ -67,6 +84,12 @@ export default {
       ['GET', 'HEAD'].includes(request.method) &&
       !/^\/(api|_action|__manifest)(\/|$)/.test(new URL(request.url).pathname);
     if (!isPage) return (await render(request)).response;
+    const adminRedirect = redirectLocalizedAdmin(request);
+    if (adminRedirect) return adminRedirect;
+    // 관리자 화면은 언어 주소가 없고, 로그인한 사람의 화면이라 저장하지 않습니다.
+    if (/^\/admin(\/|$)/.test(new URL(request.url).pathname)) {
+      return toVisitor(request, (await render(request)).response, 'BYPASS');
+    }
 
     return (
       redirectToLocale(request) ??

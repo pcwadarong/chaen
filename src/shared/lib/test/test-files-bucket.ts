@@ -4,7 +4,7 @@ import { testBindings } from '@/shared/lib/test/cloudflare-workers';
 type StoredFile = { body: Uint8Array<ArrayBuffer>; contentType?: string; uploaded: Date };
 
 /**
- * 테스트용 메모리 R2 버킷입니다. 코드가 쓰는 get, head, list만 흉내 냅니다.
+ * 테스트용 메모리 R2 버킷입니다. 코드가 쓰는 get, head, list, put, delete만 흉내 냅니다.
  * list는 실제 R2처럼 키 이름 순으로 돌려주고, `pageSize`보다 많으면 cursor로 나눕니다.
  *
  * @param files - 처음 넣어 둘 파일. 키 → 내용(문자열이면 UTF-8)
@@ -18,8 +18,17 @@ export const createTestFilesBucket = (
   const store = new Map<string, StoredFile>();
   const encoder = new TextEncoder();
 
-  const put = (key: string, body: string, contentType?: string, uploaded = new Date(0)) => {
-    store.set(key, { body: encoder.encode(body), contentType, uploaded });
+  const put = (
+    key: string,
+    body: string | Uint8Array<ArrayBuffer>,
+    contentType?: string,
+    uploaded = new Date(0),
+  ) => {
+    store.set(key, {
+      body: typeof body === 'string' ? encoder.encode(body) : body,
+      contentType,
+      uploaded,
+    });
   };
 
   Object.entries(files).forEach(([key, value]) =>
@@ -36,10 +45,14 @@ export const createTestFilesBucket = (
   });
 
   const bucket: FilesBucket = {
-    get: async key => {
+    delete: async keys => {
+      (Array.isArray(keys) ? keys : [keys]).forEach(key => store.delete(key));
+    },
+    get: async (key, options) => {
       const file = store.get(key);
       if (!file) return null;
-      const bytes = file.body;
+      const range = options?.range;
+      const bytes = range ? file.body.slice(range.offset, range.offset + range.length) : file.body;
 
       return {
         ...toObject(key, file),
@@ -65,9 +78,22 @@ export const createTestFilesBucket = (
         truncated,
       };
     },
+    put: async (key, value, options) => {
+      const bytes =
+        typeof value === 'string'
+          ? encoder.encode(value)
+          : new Uint8Array(await new Response(value).arrayBuffer());
+      store.set(key, {
+        body: bytes,
+        contentType: options?.httpMetadata?.contentType,
+        uploaded: new Date(),
+      });
+
+      return null;
+    },
   };
 
-  return { bucket, put };
+  return { bucket, put, read: (key: string) => store.get(key) };
 };
 
 type TestFiles = Parameters<typeof createTestFilesBucket>[0];

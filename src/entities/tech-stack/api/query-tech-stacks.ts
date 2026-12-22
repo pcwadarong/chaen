@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { eq, inArray } from 'drizzle-orm';
 
 import type { TechStack } from '@/entities/tech-stack/model/types';
@@ -35,67 +34,6 @@ export const getAllTechStacks = async (): Promise<TechStack[]> => {
     .from(techStacks);
 
   return sortTechStacks(rows);
-};
-
-/**
- * slug 배열을 기술 스택 id 배열로 변환합니다.
- */
-export const getTechStackIdsBySlugs = async ({
-  slugs,
-  supabase,
-}: {
-  slugs: string[];
-  supabase: SupabaseClient;
-}): Promise<string[]> => {
-  const normalizedSlugs = Array.from(
-    new Set(slugs.map(slug => slug.trim().toLowerCase()).filter(slug => slug.length > 0)),
-  );
-
-  if (normalizedSlugs.length === 0) return [];
-
-  const { data, error } = await supabase
-    .from('tech_stacks')
-    .select('id,slug')
-    .in('slug', normalizedSlugs);
-
-  if (error) {
-    throw new Error(`[tech-stacks] slug 조회 실패: ${error.message}`);
-  }
-
-  const techStackIdBySlug = new Map(
-    (data ?? []).map(row => [(row as { slug: string }).slug, (row as { id: string }).id]),
-  );
-
-  return normalizedSlugs
-    .map(slug => techStackIdBySlug.get(slug))
-    .filter((id): id is string => typeof id === 'string');
-};
-
-/**
- * id 배열을 기술 스택 slug 배열로 복원합니다.
- */
-export const getTechStackSlugsByIds = async ({
-  ids,
-  supabase,
-}: {
-  ids: string[];
-  supabase: SupabaseClient;
-}): Promise<string[]> => {
-  if (ids.length === 0) return [];
-
-  const { data, error } = await supabase.from('tech_stacks').select('id,slug').in('id', ids);
-
-  if (error) {
-    throw new Error(`[tech-stacks] id 조회 실패: ${error.message}`);
-  }
-
-  const techStackSlugById = new Map(
-    (data ?? []).map(row => [(row as { id: string }).id, (row as { slug: string }).slug]),
-  );
-
-  return ids
-    .map(id => techStackSlugById.get(id))
-    .filter((slug): slug is string => typeof slug === 'string');
 };
 
 /**

@@ -1,5 +1,6 @@
 'use server';
 
+import { desc, eq, sql } from 'drizzle-orm';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 
@@ -14,7 +15,6 @@ import {
   PDF_FILE_CONTENT_CACHE_TAG,
   PDF_FILES_CACHE_TAG,
 } from '@/entities/pdf-file/model/cache-tags';
-import { getPdfFileContentConfig } from '@/entities/pdf-file/model/config';
 import type {
   ResumeEditorContentMap,
   ResumeEditorState,
@@ -29,8 +29,9 @@ import {
 } from '@/entities/resume/model/resume-editor-error';
 import { buildAdminSubPath } from '@/features/admin-session/model/admin-path';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
+import { getDb } from '@/shared/lib/db/client';
+import { resumeContents, resumeDrafts } from '@/shared/lib/db/schema';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
 
 const resumeContentSchema = z.object({
   body: z.string(),
@@ -48,11 +49,6 @@ const resumeEditorStateSchema = z.object({
   dirty: z.boolean(),
 });
 
-type ResumeDraftRow = {
-  id: string;
-  updated_at: string;
-};
-
 type SaveResumeDraftActionInput = {
   draftId?: string | null;
   locale?: string | null;
@@ -65,21 +61,17 @@ type PublishResumeContentActionInput = {
   state: ResumeEditorState;
 };
 
-type ResumeServiceRoleSupabase = NonNullable<
-  ReturnType<typeof createOptionalServiceRoleSupabaseClient>
->;
-
 /**
- * resume 관리자 저장/발행에서 Supabase 쓰기 오류를 서버 로그로 남깁니다.
+ * resume 관리자 저장/발행에서 D1 쓰기 오류를 서버 로그로 남깁니다.
  *
  * 사용자에게는 도메인 에러 코드만 노출하고, 실제 원인은 서버 로그에서 추적할 수 있게 합니다.
  *
  * @param scope 실패가 발생한 쓰기 단계 식별자
- * @param error 원본 Supabase 오류 또는 예외
+ * @param error 원본 D1 오류 또는 예외
  * @param context 디버깅에 필요한 최소 문맥 정보
  */
 const logResumeEditorActionFailure = (
-  scope: 'draft-insert' | 'draft-update' | 'draft-delete' | 'publish-upsert',
+  scope: 'draft-insert' | 'draft-update' | 'publish',
   error: unknown,
   context: Record<string, unknown>,
 ) => {
@@ -107,24 +99,24 @@ export const saveResumeDraftAction = async ({
     );
   }
 
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) {
-    throw createResumeEditorError('serviceRoleUnavailable');
-  }
-  const draftPayload = {
-    contents: buildResumeDraftContentRecord(parsedState.data.contents),
-  };
+  const db = getDb();
+  const contents = buildResumeDraftContentRecord(parsedState.data.contents);
   const resolvedDraftId = draftId ?? (await resolveLatestResumeDraftId());
 
   if (resolvedDraftId) {
-    const { data, error } = await supabase
-      .from('resume_drafts')
-      .update(draftPayload)
-      .eq('id', resolvedDraftId)
-      .select('id,updated_at')
-      .single<ResumeDraftRow>();
+    let saved: { id: string; updatedAt: string } | undefined;
 
-    if (error) {
+    try {
+      // 저장 시각은 UPDATE 트리거가 다시 쓰는데 RETURNING에는 그 값이 안 보여서, 같은 batch에서 다시 읽습니다.
+      const [, rows] = await db.batch([
+        db.update(resumeDrafts).set({ contents }).where(eq(resumeDrafts.id, resolvedDraftId)),
+        db
+          .select({ id: resumeDrafts.id, updatedAt: resumeDrafts.updatedAt })
+          .from(resumeDrafts)
+          .where(eq(resumeDrafts.id, resolvedDraftId)),
+      ]);
+      saved = rows[0];
+    } catch (error) {
       logResumeEditorActionFailure('draft-update', error, {
         draftId: resolvedDraftId,
         route: buildAdminSubPath('/resume/edit'),
@@ -132,33 +124,30 @@ export const saveResumeDraftAction = async ({
       throw createResumeEditorError('draftSaveFailed');
     }
 
+    // 다른 창에서 발행해 초안이 지워졌으면 고칠 행이 없습니다.
+    if (!saved) throw createResumeEditorError('draftSaveFailed');
+
     revalidateResumeEditorPaths();
 
-    return {
-      draftId: data.id,
-      savedAt: data.updated_at,
-    };
+    return { draftId: saved.id, savedAt: saved.updatedAt };
   }
 
-  const { data, error } = await supabase
-    .from('resume_drafts')
-    .insert(draftPayload)
-    .select('id,updated_at')
-    .single<ResumeDraftRow>();
+  try {
+    const inserted = await db
+      .insert(resumeDrafts)
+      .values({ contents, id: crypto.randomUUID() })
+      .returning({ id: resumeDrafts.id, updatedAt: resumeDrafts.updatedAt })
+      .get();
 
-  if (error) {
+    revalidateResumeEditorPaths();
+
+    return { draftId: inserted.id, savedAt: inserted.updatedAt };
+  } catch (error) {
     logResumeEditorActionFailure('draft-insert', error, {
       route: buildAdminSubPath('/resume/edit'),
     });
     throw createResumeEditorError('draftSaveFailed');
   }
-
-  revalidateResumeEditorPaths();
-
-  return {
-    draftId: data.id,
-    savedAt: data.updated_at,
-  };
 };
 
 /**
@@ -190,30 +179,32 @@ export const publishResumeContentAction = async ({
     throw createResumeEditorError('missingKoBody', validation.koBody);
   }
 
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) {
-    throw createResumeEditorError('serviceRoleUnavailable');
-  }
-  const { tableName } = getPdfFileContentConfig('resume');
-  const nowIso = new Date().toISOString();
-  const contentRows = buildResumeContentRows({
-    contents: parsedState.data.contents,
-    updatedAt: nowIso,
-  });
-  const { error } = await supabase.from(tableName).upsert(contentRows, {
-    onConflict: 'locale',
-  });
+  const db = getDb();
+  const contentRows = buildResumeContentRows({ contents: parsedState.data.contents });
 
-  if (error) {
-    logResumeEditorActionFailure('publish-upsert', error, {
+  try {
+    // 네 언어 내용과 초안 지우기를 한 트랜잭션으로 묶어, 중간에 실패하면 반쯤 바뀐 이력서가 나가지 않게 합니다.
+    await db.batch([
+      db
+        .insert(resumeContents)
+        .values(contentRows)
+        .onConflictDoUpdate({
+          set: {
+            body: sql`excluded.body`,
+            description: sql`excluded.description`,
+            title: sql`excluded.title`,
+          },
+          target: resumeContents.locale,
+        }),
+      ...(draftId ? [db.delete(resumeDrafts).where(eq(resumeDrafts.id, draftId))] : []),
+    ] as unknown as Parameters<typeof db.batch>[0]);
+  } catch (error) {
+    logResumeEditorActionFailure('publish', error, {
       draftId: draftId ?? null,
       route: buildAdminSubPath('/resume/edit'),
-      tableName,
     });
     throw createResumeEditorError('publishFailed');
   }
-
-  await deleteResumeDrafts(supabase, draftId);
 
   revalidateResumeEditorPaths();
   revalidatePdfReadCaches();
@@ -227,70 +218,34 @@ export const publishResumeContentAction = async ({
 /**
  * locale별 resume row를 DB upsert 형태로 구성합니다.
  */
-const buildResumeContentRows = ({
-  contents,
-  updatedAt,
-}: {
-  contents: ResumeEditorContentMap;
-  updatedAt: string;
-}) =>
+const buildResumeContentRows = ({ contents }: { contents: ResumeEditorContentMap }) =>
   EDITOR_LOCALES.map(locale => ({
     body: contents[locale].body.trim(),
     description: contents[locale].description.trim(),
     locale,
     title: contents[locale].title.trim(),
-    updated_at: updatedAt,
   }));
 
 /**
- * 현재 편집 세션에서 실제로 참조한 resume draft만 정리합니다.
- *
- * resume는 article/project처럼 콘텐츠 id와 draft를 안전하게 매핑할 기준이 없으므로,
- * draftId가 없는 발행에서는 전역 draft 정리를 시도하지 않습니다.
- *
- * @param supabase service-role 기반 Supabase 클라이언트
- * @param draftId 현재 편집 세션이 참조 중인 resume draft id
+ * 가장 최근에 저장한 이력서 초안의 id를 찾습니다. 이력서 초안은 하나만 이어 씁니다.
  */
-const deleteResumeDrafts = async (supabase: ResumeServiceRoleSupabase, draftId?: string | null) => {
-  if (!draftId) {
-    return;
-  }
+const resolveLatestResumeDraftId = async (): Promise<string | null> => {
+  try {
+    const row = await getDb()
+      .select({ id: resumeDrafts.id })
+      .from(resumeDrafts)
+      .orderBy(desc(resumeDrafts.updatedAt))
+      .limit(1)
+      .get();
 
-  const query = supabase.from('resume_drafts').delete().eq('id', draftId);
-
-  const { error } = await query;
-
-  if (error) {
-    logResumeEditorActionFailure('draft-delete', error, {
-      draftId: draftId ?? null,
-    });
-    throw createResumeEditorError('publishFailed');
-  }
-};
-
-/**
- * 가장 최근 resume draft id를 반환합니다.
- */
-const resolveLatestResumeDraftId = async () => {
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) {
-    throw createResumeEditorError('serviceRoleUnavailable');
-  }
-  const { data, error } = await supabase
-    .from('resume_drafts')
-    .select('id')
-    .order('updated_at', { ascending: false })
-    .limit(1);
-
-  if (error) {
+    return row?.id ?? null;
+  } catch {
     throw createResumeEditorError('draftSaveFailed');
   }
-
-  return (data?.[0] as { id: string } | undefined)?.id ?? null;
 };
 
 /**
- * admin resume 편집/임시저장 경로를 다시 검증하게 만듭니다.
+ * 이력서 편집과 초안 목록 화면을 다시 그리게 합니다. 관리자 화면이라 공개 HTML 캐시 번호는 올리지 않습니다.
  */
 const revalidateResumeEditorPaths = () => {
   revalidatePath(buildAdminSubPath('/drafts'));
