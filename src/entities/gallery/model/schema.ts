@@ -122,12 +122,12 @@ export type GalleryRoomItem = Omit<GalleryArtworkText, 'translations'> & {
   wallSrc: string;
 };
 
-/** 공개 URL이 없는 전용 버킷입니다. 다른 버킷과 섞으면 공개 버킷 설정이 그대로 적용됩니다. */
+/** 공개 주소가 없는 비공개 R2 버킷(`chaen-private`)의 `gallery/` 폴더를 가리키는 이름입니다. */
 export const GALLERY_BUCKET = 'gallery-private';
 
 /**
  * 작품 이미지 크기입니다. `thumb`은 멀리 걸린 그림, `wall`은 가까이 본 그림, `full`은 감상 화면에서 씁니다.
- * `thumb`은 올릴 때 없고, 처음 요청받을 때 서버가 만들어 둡니다.
+ * `thumb`은 옮겨 온 작품에만 있고, 없으면 `wall`을 대신 씁니다.
  */
 export type GalleryImageSize = 'full' | 'thumb' | 'wall';
 
@@ -140,8 +140,8 @@ export const buildGalleryImageUrl = (artworkId: string, size: GalleryImageSize) 
 /** 한 번에 올릴 수 있는 작품 수입니다. 업로드 주소와 목록 추가를 요청 하나로 처리합니다. */
 export const GALLERY_UPLOAD_LIMIT = 50;
 
-/** 작품 하나의 업로드 자리입니다. 토큰은 해당 경로에 한 번만 올릴 수 있습니다. */
+/** 작품 하나의 업로드 자리입니다. 브라우저는 이 경로로 `/api/gallery/uploads`에 올립니다. */
 export type GalleryUploadTarget = { id: string } & Record<
   Exclude<GalleryImageSize, 'thumb'>,
-  { path: string; token: string }
+  { path: string }
 >;

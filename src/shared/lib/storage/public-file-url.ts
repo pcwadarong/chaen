@@ -1,4 +1,4 @@
-import { STORAGE_BUCKET } from '@/shared/lib/storage/storage-path';
+import { STORAGE_BUCKET, type StorageBucket } from '@/shared/lib/storage/storage-path';
 
 /**
  * 공개 파일을 내보내는 주소입니다. 운영은 R2 공개 버킷에 붙인 `files.chaen.work`이고,
@@ -24,11 +24,11 @@ export const isPublicFileBucket = (value: string): value is PublicFileBucket =>
 /**
  * 공개 파일의 주소를 만듭니다. 경로의 각 조각은 주소에 쓸 수 있게 인코딩합니다.
  *
- * @param bucket - 옛 Supabase 버킷 이름(공개 버킷 안의 맨 앞 폴더)
+ * @param bucket - 옛 Supabase 버킷 이름(공개 버킷 안의 맨 앞 폴더). 공개 버킷에 있는지는 `isPublicFileLocation`으로 먼저 확인합니다
  * @param filePath - 버킷 안 경로. 예: `images/abc.webp`
  * @returns `{PUBLIC_FILES_BASE_URL}/{bucket}/{filePath}`
  */
-export const buildPublicFileUrl = (bucket: PublicFileBucket, filePath: string): string =>
+export const buildPublicFileUrl = (bucket: StorageBucket, filePath: string): string =>
   `${PUBLIC_FILES_BASE_URL}/${bucket}/${filePath.split('/').map(encodeURIComponent).join('/')}`;
 
 /**

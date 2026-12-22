@@ -39,6 +39,7 @@ import {
   unlockPhoto,
   updateTicket,
 } from '@/features/manage-gallery/api/manage-gallery-actions';
+import { prepareLockedPhoto } from '@/features/manage-gallery/model/prepare-locked-photo';
 import { setWorkAccess } from '@/features/manage-gallery/model/ticket-access';
 import { getKoreanDate } from '@/features/manage-gallery/model/ticket-status';
 import { useAdminGallery } from '@/features/manage-gallery/model/use-admin-gallery';
@@ -54,6 +55,7 @@ import {
   WORK_HALL_LABELS,
   type WorkHallId,
 } from '@/features/manage-gallery/model/works';
+import { createActionFailure } from '@/shared/lib/action/action-result';
 import { useIsHydrated } from '@/shared/lib/react/use-is-hydrated';
 import { ActionButton, actionButtonClass } from '@/shared/ui/action-button/action-button';
 import { IconButton } from '@/shared/ui/icon-button/icon-button';
@@ -299,12 +301,21 @@ export const AdminGalleryPage = ({
     let doneCount = 0;
     let isListStale = false;
     for (const work of moved) {
-      const nextId = isLocked ? crypto.randomUUID() : buildUnlockedPhotoPath(work.id);
-      const isDone = await run('photo-lock', () =>
-        isLocked
-          ? lockPhoto({ filePath: work.id, id: nextId, placement })
-          : unlockPhoto({ id: work.id, placement }),
-      );
+      let nextId = buildUnlockedPhotoPath(work.id);
+      const isDone = await run('photo-lock', async () => {
+        if (!isLocked) return unlockPhoto({ id: work.id, placement });
+
+        try {
+          const prepared = await prepareLockedPhoto(work.id);
+          nextId = prepared.id;
+
+          return await lockPhoto({ ...prepared, filePath: work.id, placement });
+        } catch (error) {
+          return createActionFailure(
+            error instanceof Error ? error.message : '사진을 옮기지 못했어요',
+          );
+        }
+      });
       if (!isDone) break;
 
       doneCount += 1;

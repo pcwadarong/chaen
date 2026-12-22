@@ -175,7 +175,6 @@ export default defineConfig({
     ...publicEnv,
     __BODY_VERSION__: JSON.stringify(bodyVersion()),
     __BUILD_ID__: JSON.stringify(randomUUID()),
-    'process.env.SUPABASE_ADMIN_USER_ID': 'undefined',
   },
   plugins: [
     serverActions(),

@@ -4,6 +4,10 @@ import {
   saveEditorDraftAction,
 } from '@/entities/editor/api/editor-actions';
 import {
+  publishResumeContentAction,
+  saveResumeDraftAction,
+} from '@/entities/resume/api/resume-editor-actions';
+import {
   deleteArticleCommentAction,
   getArticleCommentsPageAction,
   submitArticleComment,
@@ -11,6 +15,7 @@ import {
 } from '@/features/article-comment/server/article-comment-actions';
 import { getArticleDetailArchivePageAction } from '@/features/browse-article-archive/api/get-article-archive-page';
 import { getProjectDetailArchivePageAction } from '@/features/browse-project-archive/api/get-project-archive-page';
+import { enterGallery } from '@/features/gallery-ticket/api/enter-gallery';
 import {
   deleteGuestbookEntryAction,
   getGuestbookThreadsPage,
@@ -20,6 +25,27 @@ import {
 } from '@/features/guestbook-entry/server/guestbook-entry-actions';
 import { deleteArticleAction } from '@/features/manage-article/api/delete-article';
 import { updateArticleVisibilityAction } from '@/features/manage-article/api/update-article-visibility';
+import {
+  addArtworks,
+  createTicket,
+  deleteArtworks,
+  deletePhotos,
+  deleteTicket,
+  loadPhotos,
+  lockPhoto,
+  moveArtworks,
+  reissueTicket,
+  reorderArtworks,
+  requestArtworkUploads,
+  requestPhotoUploads,
+  savePhotos,
+  savePlacement,
+  setHallEnabled,
+  setPhotoHall,
+  unlockPhoto,
+  updateArtworks,
+  updateTicket,
+} from '@/features/manage-gallery/api/manage-gallery-actions';
 import { deleteProjectAction } from '@/features/manage-project/api/delete-project';
 import { updateProjectDisplayOrderAction } from '@/features/manage-project/api/update-project-display-order';
 import { updateProjectVisibilityAction } from '@/features/manage-project/api/update-project-visibility';
@@ -33,36 +59,59 @@ type EncodedArg = { formData: [string, string][] } | { value: unknown };
 
 /**
  * 브라우저가 부를 수 있는 서버 함수 목록입니다. 시험 앱의 D1은 이 컴퓨터에만 있어 운영 데이터에 닿지 않습니다.
- * 관리자 함수는 각자 첫 줄에서 관리자인지 확인합니다. 파일 올리기와 갤러리, 이력서 쓰기는 아직 Supabase를 써서 빠져 있습니다.
+ * 관리자 함수는 각자 첫 줄에서 관리자인지 확인합니다. 파일 올리기(갤러리 그림과 사진 포함)는 `api/*` 주소가 받습니다.
  */
 const actions: Record<string, (...args: never[]) => Promise<unknown>> = {
+  addArtworks,
+  createTicket,
   deleteArticleAction,
   deleteArticleCommentAction,
+  deleteArtworks,
   deleteEditorDraftAction,
   deleteGuestbookEntryAction,
+  deletePhotos,
   deleteProjectAction,
+  deleteTicket,
+  enterGallery,
   getArticleCommentsPageAction,
   getArticleDetailArchivePageAction,
   getGuestbookThreadsPage,
   getProjectDetailArchivePageAction,
   incrementArticleViewCountAction,
+  loadPhotos,
+  lockPhoto,
+  moveArtworks,
   publishEditorContentAction,
+  publishResumeContentAction,
+  reissueTicket,
+  reorderArtworks,
+  requestArtworkUploads,
+  requestPhotoUploads,
   saveEditorDraftAction,
+  savePhotos,
+  savePlacement,
+  saveResumeDraftAction,
+  setHallEnabled,
+  setPhotoHall,
   submitArticleComment,
   submitGuestbookEntry,
+  unlockPhoto,
   updateArticleCommentAction,
   updateArticleVisibilityAction,
+  updateArtworks,
   updateGuestbookEntryAction,
   updateProjectDisplayOrderAction,
   updateProjectVisibilityAction,
+  updateTicket,
   verifyGuestbookSecretAction,
 };
 
 /**
- * 관리자 함수가 화면에 알리려고 던지는 오류 모양입니다. 편집기 오류(`__EDITOR_ERROR__:코드:문구`)와
+ * 관리자 함수가 화면에 알리려고 던지는 오류 모양입니다. 편집기 오류(`__EDITOR_ERROR__:코드:문구`, 이력서는 `__RESUME_EDITOR_ERROR__:`)와
  * `article.deleteFailed` 같은 코드만 그대로 넘기고, 그 밖의 오류(DB 오류 문구 등)는 감춥니다.
  */
-const SHAREABLE_ERROR = /^(__EDITOR_ERROR__:|[a-z]+\.[A-Za-z]+$|Forbidden$)/;
+const SHAREABLE_ERROR =
+  /^(__EDITOR_ERROR__:|__RESUME_EDITOR_ERROR__:|[a-z]+\.[A-Za-z]+$|Forbidden$)/;
 
 const decode = (arg: EncodedArg) => {
   if (!('formData' in arg)) return arg.value;

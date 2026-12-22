@@ -4,7 +4,7 @@ import { hasAuthSessionCookie } from '@/shared/lib/auth/auth-cookie';
 import { readPublicCacheVersion } from '@/shared/lib/cache/public-cache-version';
 
 import { pageStateContext } from '../app/html-cache';
-import { redirectToLocale, rememberLocale } from '../app/locale-request';
+import { redirectLocalizedAdmin, redirectToLocale, rememberLocale } from '../app/locale-request';
 import { runWithRequestMemo } from '../app/shims/next-cache';
 import { runWithRequest } from '../app/shims/next-headers';
 
@@ -57,7 +57,12 @@ const handleDocument = async (request: Request, ctx: WorkerContext) => {
   if (cached) return toVisitor(request, cached, 'HIT');
 
   const { pageState, response } = await render(request);
-  if (response.status !== 200 || !response.headers.get('Cache-Control')?.includes('s-maxage')) {
+  // 쿠키를 심는 응답을 저장하면 다른 방문자에게 그 쿠키가 갑니다.
+  if (
+    response.status !== 200 ||
+    response.headers.has('Set-Cookie') ||
+    !response.headers.get('Cache-Control')?.includes('s-maxage')
+  ) {
     return toVisitor(request, response, 'BYPASS');
   }
 
@@ -79,6 +84,8 @@ export default {
       ['GET', 'HEAD'].includes(request.method) &&
       !/^\/(api|_action|__manifest)(\/|$)/.test(new URL(request.url).pathname);
     if (!isPage) return (await render(request)).response;
+    const adminRedirect = redirectLocalizedAdmin(request);
+    if (adminRedirect) return adminRedirect;
     // 관리자 화면은 언어 주소가 없고, 로그인한 사람의 화면이라 저장하지 않습니다.
     if (/^\/admin(\/|$)/.test(new URL(request.url).pathname)) {
       return toVisitor(request, (await render(request)).response, 'BYPASS');

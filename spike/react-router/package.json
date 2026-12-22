@@ -1,11 +1,12 @@
 {
-  "name": "chaen-spike-react-router",
+  "name": "chaen",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "react-router build",
     "preview": "vite preview --host 127.0.0.1 --port 4310 --strictPort",
-    "check-types": "react-router typegen && tsc --noEmit"
+    "check-types": "react-router typegen && tsc --noEmit",
+    "deploy": "sh scripts/deploy.sh"
   },
   "dependencies": {
     "@react-router/cloudflare": "8.5.5",
@@ -24,6 +25,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "autoprefixer": "^10.4.27",
+    "cf": "1.2.0",
     "typescript": "^5.9.2",
     "vite": "^8.4.4",
     "vite-plugin-svgr": "^5.2.0",
