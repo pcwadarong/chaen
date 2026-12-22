@@ -11,7 +11,6 @@ export const GUESTBOOK_ERROR_CODE = {
   parentEntryNotFound: 'guestbook.parentEntryNotFound',
   parentPasswordMissing: 'guestbook.parentPasswordMissing',
   passwordRequired: 'guestbook.passwordRequired',
-  serviceRoleUnavailable: 'guestbook.serviceRoleUnavailable',
   updateFailed: 'guestbook.updateFailed',
 } as const;
 
@@ -30,7 +29,6 @@ const GUESTBOOK_ERROR_MESSAGE: Record<GuestbookErrorCode, string> = {
   [GUESTBOOK_ERROR_CODE.parentEntryNotFound]: 'parent entry not found',
   [GUESTBOOK_ERROR_CODE.parentPasswordMissing]: 'parent password is missing',
   [GUESTBOOK_ERROR_CODE.passwordRequired]: 'password is required',
-  [GUESTBOOK_ERROR_CODE.serviceRoleUnavailable]: 'service role env is not configured',
   [GUESTBOOK_ERROR_CODE.updateFailed]: 'failed to update entry',
 };
 

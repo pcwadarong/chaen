@@ -1,78 +1,76 @@
-/* @vitest-environment node */
+// @vitest-environment node
+
+import { vi } from 'vitest';
 
 import { getAdminPdfDownloadLogs } from '@/entities/pdf-file/api/get-admin-pdf-download-logs';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { pdfDownloadLogs } from '@/shared/lib/db/schema';
+import { createTestDatabase } from '@/shared/lib/test/test-database';
 
-vi.mock('@/shared/lib/supabase/service-role', () => ({
-  createOptionalServiceRoleSupabaseClient: vi.fn(),
+let testDatabase = createTestDatabase();
+
+vi.mock('@/shared/lib/db/client', () => ({
+  getDb: () => testDatabase.database,
 }));
 
+const log = (id: string, createdAt: string) => ({
+  assetKey: 'resume-ko' as const,
+  countryCode: 'KR',
+  createdAt,
+  deviceType: 'desktop' as const,
+  fileLocale: 'ko' as const,
+  id,
+  ip: null,
+  kind: 'resume' as const,
+  referer: 'https://chaen.dev',
+  refererPath: '/ko/resume',
+  source: 'resume-page' as const,
+  utmSource: 'linkedin',
+});
+
 describe('getAdminPdfDownloadLogs', () => {
-  afterEach(() => {
-    vi.clearAllMocks();
+  beforeEach(() => {
+    testDatabase = createTestDatabase();
   });
 
-  it('limit이 주어졌을 때, getAdminPdfDownloadLogs는 최근 PDF 로그를 최신순으로 제한 조회해야 한다', async () => {
-    const limit = vi.fn().mockResolvedValue({
-      data: [
-        {
-          id: 'log-1',
-          asset_key: 'resume-ko',
-          kind: 'resume',
-          file_locale: 'ko',
-          source: 'resume-page',
-          utm_source: 'linkedin',
-          referer: 'https://chaen.dev',
-          referer_path: '/ko/resume',
-          device_type: 'desktop',
-          country_code: 'KR',
-          ip: null,
-          created_at: '2026-03-30T10:00:00.000Z',
-        },
-      ],
-      error: null,
+  it('returns the latest logs first, limited, in the snake_case shape the dashboard reads', async () => {
+    await testDatabase.database
+      .insert(pdfDownloadLogs)
+      .values([
+        log('old', '2026-03-29T10:00:00.000Z'),
+        log('new', '2026-03-30T10:00:00.000Z'),
+        log('mid', '2026-03-29T12:00:00.000Z'),
+      ]);
+
+    const result = await getAdminPdfDownloadLogs({ limit: 2 });
+
+    expect(result.map(item => item.id)).toEqual(['new', 'mid']);
+    expect(result[0]).toEqual({
+      asset_key: 'resume-ko',
+      country_code: 'KR',
+      created_at: '2026-03-30T10:00:00.000Z',
+      device_type: 'desktop',
+      file_locale: 'ko',
+      id: 'new',
+      ip: null,
+      kind: 'resume',
+      referer: 'https://chaen.dev',
+      referer_path: '/ko/resume',
+      source: 'resume-page',
+      utm_source: 'linkedin',
     });
-    const order = vi.fn().mockReturnValue({ limit });
-
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
-      from: vi.fn(() => ({
-        order,
-        select: vi.fn().mockReturnThis(),
-      })),
-    } as never);
-
-    const result = await getAdminPdfDownloadLogs({ limit: 20 });
-
-    expect(order).toHaveBeenCalledWith('created_at', {
-      ascending: false,
-    });
-    expect(limit).toHaveBeenCalledWith(20);
-    expect(result).toHaveLength(1);
-    expect(result[0]?.utm_source).toBe('linkedin');
   });
 
-  it('서비스 롤 클라이언트를 만들 수 없을 때, getAdminPdfDownloadLogs는 빈 배열을 반환해야 한다', async () => {
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue(null);
+  it('clamps the limit to 1..100', async () => {
+    await testDatabase.database
+      .insert(pdfDownloadLogs)
+      .values([log('a', '2026-03-29T10:00:00.000Z'), log('b', '2026-03-30T10:00:00.000Z')]);
 
-    await expect(getAdminPdfDownloadLogs({ limit: 10 })).resolves.toEqual([]);
+    expect(await getAdminPdfDownloadLogs({ limit: 0 })).toHaveLength(1);
   });
 
-  it('데이터베이스 조회가 실패할 때, getAdminPdfDownloadLogs는 예외를 던져야 한다', async () => {
-    const limit = vi.fn().mockResolvedValue({
-      data: null,
-      error: new Error('some'),
-    });
-    const order = vi.fn().mockReturnValue({ limit });
+  it('throws when the read fails', async () => {
+    testDatabase.sqlite.exec('DROP TABLE pdf_download_logs');
 
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
-      from: vi.fn(() => ({
-        order,
-        select: vi.fn().mockReturnThis(),
-      })),
-    } as never);
-
-    await expect(getAdminPdfDownloadLogs({ limit: 10 })).rejects.toThrow(
-      '[admin-pdf-logs] 로그 조회 실패: some',
-    );
+    await expect(getAdminPdfDownloadLogs({})).rejects.toThrow('[admin-pdf-logs] 로그 조회 실패');
   });
 });

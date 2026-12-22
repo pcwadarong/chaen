@@ -5,10 +5,6 @@ import {
   STORAGE_DIRECTORY,
 } from '@/shared/lib/storage/storage-path';
 import { uploadStorageFile } from '@/shared/lib/storage/upload-storage-file';
-import {
-  resolveStorageWriteSupabaseClient,
-  type StorageWriteSupabaseClient,
-} from '@/shared/lib/supabase/storage-client';
 
 import 'server-only';
 
@@ -17,14 +13,12 @@ type UploadPdfFileOptions = {
   directory?: string;
   file: File;
   filePath?: string;
-  supabase?: StorageWriteSupabaseClient;
-  upsert?: boolean;
 };
 
 const DEFAULT_PDF_FILE_DIRECTORY = `${STORAGE_DIRECTORY.pdf}/`;
 
 /**
- * Supabase Storage의 대상 버킷 경로에 PDF 파일을 업로드합니다.
+ * PDF 파일을 R2에 올립니다. 이력서 PDF는 비공개 버킷, 포트폴리오 PDF는 공개 버킷에 놓입니다.
  * 업로드 파일명은 UUID 기반으로 난수화되어 덮어쓰기 위험을 줄입니다.
  */
 export const uploadPdfFile = async ({
@@ -32,10 +26,7 @@ export const uploadPdfFile = async ({
   directory = DEFAULT_PDF_FILE_DIRECTORY,
   file,
   filePath,
-  supabase,
-  upsert = false,
 }: UploadPdfFileOptions): Promise<string> => {
-  const storageSupabase = supabase ?? (await resolveStorageWriteSupabaseClient());
   const resolvedDirectory = directory?.trim() || DEFAULT_PDF_FILE_DIRECTORY;
   const resolvedFilePath =
     filePath ?? createStoragePath(resolvedDirectory, createUniqueStorageFileName(file.name));
@@ -45,8 +36,6 @@ export const uploadPdfFile = async ({
     errorPrefix: 'pdf-file',
     file,
     filePath: resolvedFilePath,
-    supabase: storageSupabase,
-    upsert,
   });
 
   return uploadedFilePath;

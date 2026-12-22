@@ -270,3 +270,8 @@ export const authRateLimits = sqliteTable('auth_rate_limits', {
   key: text('key').notNull().unique(),
   lastRequest: integer('last_request').notNull(),
 });
+
+export const publicCacheVersion = sqliteTable('public_cache_version', {
+  id: integer('id').primaryKey(),
+  version: integer('version').notNull(),
+});

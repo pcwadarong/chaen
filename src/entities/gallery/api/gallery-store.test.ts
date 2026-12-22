@@ -1,103 +1,171 @@
 /* @vitest-environment node */
 
-import type { updateGalleryState as UpdateGalleryState } from '@/entities/gallery/api/gallery-store';
+import { after } from 'next/server';
+
 import { createEmptyGalleryState } from '@/entities/gallery/lib/create-empty-gallery-state';
-import { createServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/server', () => ({ after: vi.fn() }));
-vi.mock('@/shared/lib/supabase/service-role', () => ({
-  createServiceRoleSupabaseClient: vi.fn(),
-}));
 
-const createStorage = () => {
-  const bucket = {
-    download: vi.fn(),
-    list: vi.fn().mockResolvedValue({ data: [], error: null }),
-    remove: vi.fn().mockResolvedValue({ error: null }),
-    upload: vi.fn().mockResolvedValue({ error: null }),
-  };
-  const storage = {
-    createBucket: vi.fn().mockResolvedValue({ error: null }),
-    from: () => bucket,
-    listBuckets: vi
-      .fn()
-      .mockResolvedValue({ data: [{ name: 'gallery-private', public: false }], error: null }),
-  };
-  vi.mocked(createServiceRoleSupabaseClient).mockReturnValue({ storage } as never);
-
-  return { bucket, storage };
-};
+const STATE_JSON = JSON.stringify(createEmptyGalleryState());
 
 describe('updateGalleryState', () => {
-  let updateGalleryState: typeof UpdateGalleryState;
-
-  // 버킷 확인 결과를 모듈이 기억하므로, 테스트마다 모듈을 새로 불러옵니다.
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.resetModules();
-    ({ updateGalleryState } = await import('@/entities/gallery/api/gallery-store'));
+    vi.mocked(after).mockReset();
   });
 
-  it('버킷이 없으면, 비공개 버킷을 만들고 저장해야 한다', async () => {
-    const { bucket, storage } = createStorage();
-    storage.listBuckets.mockResolvedValue({ data: [], error: null });
+  /**
+   * 비공개 버킷에 상태 파일을 넣고 저장 함수를 같은 모듈 판에서 불러옵니다.
+   */
+  const load = async (files: Record<string, string>) => {
+    const { setTestFilesBuckets } = await import('@/shared/lib/test/test-files-bucket');
+    const { filesPrivate, filesPublic } = setTestFilesBuckets({ private: files });
+    const store = await import('@/entities/gallery/api/gallery-store');
 
-    await updateGalleryState(state => state);
+    return { filesPrivate, filesPublic, ...store };
+  };
 
-    expect(storage.createBucket).toHaveBeenCalledWith('gallery-private', { public: false });
-    expect(bucket.upload).toHaveBeenCalledTimes(1);
-  });
-
-  it('같은 이름의 버킷이 공개 상태이면, 저장을 거부해야 한다', async () => {
-    const { bucket, storage } = createStorage();
-    storage.listBuckets.mockResolvedValue({
-      data: [{ name: 'gallery-private', public: true }],
-      error: null,
-    });
-
-    await expect(updateGalleryState(state => state)).rejects.toThrow('공개 버킷');
-    expect(bucket.upload).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['목록 조회가 실패하면', { data: null, error: { message: 'timeout' } }, null],
-    [
-      '내용 조회가 실패하면',
-      { data: [{ name: '1.json' }], error: null },
-      { data: null, error: { message: 'timeout' } },
-    ],
-    [
-      '내용이 깨져 있으면',
-      { data: [{ name: '1.json' }], error: null },
-      { data: new Blob(['{"version":1}']), error: null },
-    ],
-  ])('%s, 빈 상태로 덮어쓰지 않아야 한다', async (_label, listResult, downloadResult) => {
-    const { bucket } = createStorage();
-    bucket.list.mockResolvedValue(listResult);
-    bucket.download.mockResolvedValue(downloadResult);
-
-    await expect(updateGalleryState(state => state)).rejects.toThrow();
-    expect(bucket.upload).not.toHaveBeenCalled();
-  });
+  /** 비공개 버킷의 상태 파일 키를 이름 순으로 돌려줍니다. */
+  const listStateKeys = async (bucket: Awaited<ReturnType<typeof load>>['filesPrivate']) =>
+    (await bucket.bucket.list({ prefix: 'gallery/state/' })).objects.map(({ key }) => key);
 
   it('저장된 상태가 있으면, 그 상태를 바꿔 새 파일로 저장해야 한다', async () => {
-    const { bucket } = createStorage();
-    const state = createEmptyGalleryState();
-    bucket.list.mockResolvedValue({ data: [{ name: '1.json' }], error: null });
-    bucket.download.mockResolvedValue({ data: new Blob([JSON.stringify(state)]), error: null });
+    const { filesPrivate, filesPublic, updateGalleryState } = await load({
+      'gallery/state/000000000000001-a.json': STATE_JSON,
+    });
 
     const nextState = await updateGalleryState(current => ({
       ...current,
       halls: { ...current.halls, portfolio: { enabled: false } },
     }));
+    const keys = await listStateKeys(filesPrivate);
+    const saved = filesPrivate.read(keys.at(-1)!);
 
     expect(nextState.halls.portfolio.enabled).toBe(false);
-    expect(bucket.upload.mock.calls[0][0]).not.toBe('state/1.json');
+    expect(keys).toHaveLength(2);
+    expect(saved?.contentType).toBe('application/json');
+    expect(JSON.parse(new TextDecoder().decode(saved?.body)).halls.portfolio.enabled).toBe(false);
+    expect((await filesPublic.bucket.list({ prefix: '' })).objects).toEqual([]);
+  });
+
+  it.each([
+    ['내용이 깨져 있으면', '{"version":1}'],
+    ['JSON이 아니면', 'not json'],
+  ])('%s, 빈 상태로 덮어쓰지 않아야 한다', async (_label, body) => {
+    const { filesPrivate, updateGalleryState } = await load({ 'gallery/state/1.json': body });
+
+    await expect(updateGalleryState(state => state)).rejects.toThrow();
+    expect(await listStateKeys(filesPrivate)).toEqual(['gallery/state/1.json']);
+  });
+
+  it('목록을 읽지 못하면, 저장하지 않아야 한다', async () => {
+    const { filesPrivate, updateGalleryState } = await load({});
+    vi.spyOn(filesPrivate.bucket, 'list').mockRejectedValue(new Error('timeout'));
+    const put = vi.spyOn(filesPrivate.bucket, 'put');
+
+    await expect(updateGalleryState(state => state)).rejects.toThrow();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('상태 파일이 다섯 개를 넘으면, 응답 뒤에 오래된 것부터 지워 다섯 개만 남겨야 한다', async () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 6 }, (_, index) => [
+        `gallery/state/00000000000000${index}-x.json`,
+        STATE_JSON,
+      ]),
+    );
+    const { filesPrivate, updateGalleryState } = await load(files);
+
+    await updateGalleryState(state => state);
+    expect(await listStateKeys(filesPrivate)).toHaveLength(7);
+
+    await (vi.mocked(after).mock.calls[0][0] as () => Promise<unknown>)();
+    const keys = await listStateKeys(filesPrivate);
+
+    expect(keys).toHaveLength(5);
+    expect(keys[0]).toBe('gallery/state/000000000000002-x.json');
+  });
+});
+
+describe('작품 이미지 올리기', () => {
+  beforeEach(() => vi.resetModules());
+
+  it('올릴 자리는 작품마다 새 id의 full, wall 경로여야 한다', async () => {
+    const { createArtworkUploadTargets, isUploadableArtworkPath } =
+      await import('@/entities/gallery/api/gallery-store');
+    const [first, second] = createArtworkUploadTargets(2);
+
+    expect(first.full.path).toBe(`artworks/${first.id}/full`);
+    expect(first.wall.path).toBe(`artworks/${first.id}/wall`);
+    expect(first.id).not.toBe(second.id);
+    expect(isUploadableArtworkPath(first.full.path)).toBe(true);
+  });
+
+  it.each([
+    'artworks/../state/x.json',
+    'state/1.json',
+    'artworks/not-a-uuid/full',
+    'artworks/00000000-0000-0000-0000-000000000000/thumb',
+  ])('%s는 브라우저가 올릴 수 없어야 한다', async path => {
+    const { isUploadableArtworkPath } = await import('@/entities/gallery/api/gallery-store');
+
+    expect(isUploadableArtworkPath(path)).toBe(false);
+  });
+
+  it('올린 이미지는 비공개 버킷에 두고, 두 크기가 모두 있어야 올렸다고 봐야 한다', async () => {
+    const { setTestFilesBuckets } = await import('@/shared/lib/test/test-files-bucket');
+    const { filesPrivate, filesPublic } = setTestFilesBuckets();
+    const { hasUploadedArtworkFiles, storeGalleryArtworkFile } =
+      await import('@/entities/gallery/api/gallery-store');
+    const image = new Blob(['jpg'], { type: 'image/jpeg' });
+
+    await storeGalleryArtworkFile('artworks/a/wall', image);
+    expect(await hasUploadedArtworkFiles('a')).toBe(false);
+
+    await storeGalleryArtworkFile('artworks/a/full', image);
+    expect(await hasUploadedArtworkFiles('a')).toBe(true);
+    expect(filesPrivate.read('gallery/artworks/a/full')?.contentType).toBe('image/jpeg');
+    expect(filesPublic.read('gallery/artworks/a/full')).toBeUndefined();
+  });
+
+  it('작품 파일을 지우면, 세 크기를 모두 지우고 다른 작품은 남겨야 한다', async () => {
+    const { setTestFilesBuckets } = await import('@/shared/lib/test/test-files-bucket');
+    const { filesPrivate } = setTestFilesBuckets({
+      private: {
+        'gallery/artworks/a/full': 'f',
+        'gallery/artworks/a/thumb': 't',
+        'gallery/artworks/a/wall': 'w',
+        'gallery/artworks/b/full': 'f',
+      },
+    });
+    const { removeGalleryArtworkFiles } = await import('@/entities/gallery/api/gallery-store');
+
+    await removeGalleryArtworkFiles(['a']);
+
+    expect(
+      (await filesPrivate.bucket.list({ prefix: 'gallery/' })).objects.map(({ key }) => key),
+    ).toEqual(['gallery/artworks/b/full']);
+  });
+});
+
+describe('readGalleryStateForAdmin', () => {
+  beforeEach(() => vi.resetModules());
+
+  it('저장된 적이 없으면 빈 상태를, 파일이 깨져 있으면 예외를 돌려줘야 한다', async () => {
+    const { setTestFilesBuckets } = await import('@/shared/lib/test/test-files-bucket');
+    const { readGalleryStateForAdmin } = await import('@/entities/gallery/api/gallery-store');
+
+    setTestFilesBuckets();
+    expect(await readGalleryStateForAdmin()).toEqual(createEmptyGalleryState());
+
+    setTestFilesBuckets({ private: { 'gallery/state/1.json': '{}' } });
+    await expect(readGalleryStateForAdmin()).rejects.toThrow();
   });
 });
 
 describe('readGalleryState', () => {
-  const STATE = JSON.stringify(createEmptyGalleryState());
+  const STATE = STATE_JSON;
 
   beforeEach(() => vi.resetModules());
 

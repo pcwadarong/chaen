@@ -1,51 +1,16 @@
+import { buildPublicFileUrl } from '@/shared/lib/storage/public-file-url';
+import { isPublicFileLocation, resolveFileLocation } from '@/shared/lib/storage/r2-files';
 import type { StorageBucket } from '@/shared/lib/storage/storage-path';
 
 import 'server-only';
-
-type StorageUploadFileResult = {
-  filePath: string;
-  uploadData: unknown;
-};
-
-type StorageUploadFileResultWithPublicUrl = StorageUploadFileResult & {
-  publicUrl: string;
-};
-
-type StorageUploadClient = {
-  storage: {
-    from: (bucketName: string) => {
-      getPublicUrl: (filePath: string) => {
-        data: {
-          publicUrl: string;
-        };
-      };
-      upload: (
-        filePath: string,
-        file: File,
-        options: {
-          contentType: string;
-          upsert: boolean;
-        },
-      ) => Promise<{
-        data?: unknown;
-        error: {
-          message: string;
-        } | null;
-      }>;
-    };
-  };
-};
 
 type UploadStorageFileOptions = {
   bucketName: StorageBucket;
   contentType: string;
   errorPrefix: string;
   errorSubject?: string;
-  file: File;
+  file: Blob;
   filePath: string;
-  includePublicUrl?: boolean;
-  supabase: StorageUploadClient;
-  upsert?: boolean;
 };
 
 type UploadStorageFileOptionsWithPublicUrl = UploadStorageFileOptions & {
@@ -53,19 +18,22 @@ type UploadStorageFileOptionsWithPublicUrl = UploadStorageFileOptions & {
 };
 
 /**
- * 공통 Storage 업로드 플로우를 수행하고 필요 시 public URL까지 함께 반환합니다.
+ * 파일을 R2에 저장하고, 필요하면 공개 주소도 함께 돌려줍니다.
+ * 같은 경로가 있으면 덮어씁니다. 새 파일은 호출하는 쪽이 겹치지 않는 이름을 만들어 넘깁니다.
  *
- * @param options 업로드에 필요한 bucket, 경로, contentType, Supabase 클라이언트 정보입니다.
- * @returns 업로드된 filePath와 optional publicUrl, 원본 uploadData를 반환합니다.
- * @throws Storage 업로드가 실패하면 errorPrefix를 포함한 예외를 던집니다.
+ * @param options.bucketName - 옛 Supabase 버킷 이름. 어느 R2 버킷에 둘지는 `resolveFileLocation`이 정합니다
+ * @param options.filePath - 버킷 안 경로
+ * @param options.includePublicUrl - 공개 주소가 필요하면 true. 비공개 위치면 저장하기 전에 오류를 던집니다
+ * @returns 저장한 경로와, 요청했으면 공개 주소
+ * @throws 저장에 실패하면 `[errorPrefix] {errorSubject} 업로드 실패` 오류
  */
 export function uploadStorageFile(
   options: UploadStorageFileOptionsWithPublicUrl,
-): Promise<StorageUploadFileResultWithPublicUrl>;
+): Promise<{ filePath: string; publicUrl: string }>;
 
 export function uploadStorageFile(
-  options: UploadStorageFileOptions,
-): Promise<StorageUploadFileResult>;
+  options: UploadStorageFileOptions & { includePublicUrl?: false },
+): Promise<{ filePath: string }>;
 
 export async function uploadStorageFile({
   bucketName,
@@ -75,33 +43,25 @@ export async function uploadStorageFile({
   file,
   filePath,
   includePublicUrl = false,
-  supabase,
-  upsert = false,
-}: UploadStorageFileOptions): Promise<
-  StorageUploadFileResult | StorageUploadFileResultWithPublicUrl
-> {
-  const storage = supabase.storage.from(bucketName);
-  const { data: uploadData, error } = await storage.upload(filePath, file, {
-    contentType,
-    upsert,
-  });
-
-  if (error) {
-    throw new Error(`[${errorPrefix}] ${errorSubject} 업로드 실패: ${error.message}`);
+}: UploadStorageFileOptions & { includePublicUrl?: boolean }): Promise<{
+  filePath: string;
+  publicUrl?: string;
+}> {
+  const isPublic = isPublicFileLocation(bucketName, filePath);
+  // 공개 주소를 돌려주겠다고 하고 비공개 버킷에 두면 주소가 열리지 않습니다. 저장 전에 막습니다.
+  if (includePublicUrl && !isPublic) {
+    throw new Error(`[${errorPrefix}] ${bucketName}/${filePath}는 공개 주소가 없는 위치입니다.`);
   }
 
-  if (!includePublicUrl) {
-    return {
-      filePath,
-      uploadData,
-    };
+  const { bucket, key } = resolveFileLocation(bucketName, filePath);
+  try {
+    await bucket.put(key, file, { httpMetadata: { contentType } });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`[${errorPrefix}] ${errorSubject} 업로드 실패: ${message}`);
   }
 
-  const { data } = storage.getPublicUrl(filePath);
-
-  return {
-    filePath,
-    publicUrl: data.publicUrl,
-    uploadData,
-  };
+  return includePublicUrl
+    ? { filePath, publicUrl: buildPublicFileUrl(bucketName, filePath) }
+    : { filePath };
 }
