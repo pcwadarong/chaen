@@ -22,7 +22,9 @@ export const Layout = ({ children }: { children: ReactNode }) => {
     <html lang={locale ?? 'ko'} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
-        <meta content="width=device-width, initial-scale=1" name="viewport" />
+        {/* 노치와 홈 인디케이터 영역까지 채우고, 가장자리는 각 요소가 env(safe-area-inset-*)로 비킵니다.
+            cover가 없으면 inset 값이 모두 0이 됩니다. */}
+        <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport" />
         <meta
           content="3UTJWRAv_ZKFjyxdzQSTJ0E4twrRsQ-IBJc86xfFHwQ"
           name="google-site-verification"
