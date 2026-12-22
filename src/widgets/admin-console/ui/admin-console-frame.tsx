@@ -14,7 +14,6 @@ import { css, cva } from 'styled-system/css';
 
 import { AdminSignOutButton } from '@/features/admin-session';
 import {
-  buildGlobalNavDockedPaddingTopValue,
   buildGlobalNavHeightVar,
   GLOBAL_NAV_DOCKED_TOP_CSS_VAR,
   GLOBAL_NAV_HEIGHT_CSS_VAR,
@@ -190,11 +189,7 @@ const shellClass = css({
     px: '4',
     py: '0',
     gridTemplateColumns: '1fr',
-    paddingTop: `[${buildGlobalNavDockedPaddingTopValue('0.1rem')}]`,
     paddingBottom: '8',
-    transitionProperty: '[padding-top]',
-    transitionDuration: '[240ms]',
-    transitionTimingFunction: '[ease]',
   },
 });
 

@@ -7,6 +7,7 @@ description: chaen에서 새 UI 컴포넌트·화면을 구현할 때의 절차 
 
 컴포넌트를 만들 때의 레이어 배치·구조·스타일·접근성 절차. 데이터 패칭이 필요하면 **`data-flow` 스킬**과 함께 쓴다.
 `/admin` 화면이면 [references/admin-ui.md](./references/admin-ui.md)를 먼저 읽는다.
+`<Canvas>` 안에서 그리는 것이면 이 스킬이 아니라 `3d-scene`을 쓴다. 캔버스를 감싸는 HTML은 둘 다 본다.
 
 > 규칙 기준: `AGENTS.md` §1(FSD 아키텍처), §2(프론트엔드·스타일링 규칙), §5(접근성). 여기선 **구현 순서와 패턴**만 다룬다.
 
@@ -22,7 +23,7 @@ description: chaen에서 새 UI 컴포넌트·화면을 구현할 때의 절차 
 | 도메인 데이터를 렌더링하는 엔티티 UI           | `src/entities/{domain}/ui/*`                    |
 | 페이지 컨테이너(화면 전체 조립)                | `src/views/{page-name}/ui/{PageName}.tsx`       |
 
-- **기능 그룹핑 규칙**: 같은 도메인·상태 머신·라이프사이클을 공유하는 기능은 하나의 `features/` 슬라이스로 묶는다. 애니메이션 종류별로 슬라이스를 쪼개지 말고(나쁜 예: `play-character-blink`/`play-character-heart`), 상태를 공유하면 `character-animation/model/useBlink.ts`+`useHeart.ts`처럼 한 슬라이스 안에 모은다.
+- **기능 그룹핑 규칙**: 같은 도메인·상태 머신·라이프사이클을 공유하는 기능은 하나의 `features/` 슬라이스로 묶는다. 애니메이션 종류별로 슬라이스를 쪼개지 말고(나쁜 예: `play-character-blink`/`play-character-heart`), 상태를 공유하면 `character-animation/model/use-blink-animation.ts`+`use-heart-animation.ts`처럼 한 슬라이스 안에 모은다.
 - **`app/`은 라우팅/레이아웃/메타데이터만** — 실제 화면 UI는 위 레이어에 두고 `app/[locale]/{route}/page.tsx`는 해당 `views` 컨테이너를 렌더하는 얇은 진입점으로 유지한다.
 - **추출 시점**: 같은 패턴이 3회 이상/거의 동일할 때만 공통화. 그 전엔 인라인(이른 추상화 금지).
 

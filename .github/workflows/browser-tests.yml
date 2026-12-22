@@ -30,7 +30,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
 
       - name: Install dependencies
@@ -47,6 +47,9 @@ jobs:
 
       - name: Run browser smoke suite
         run: pnpm run test:browser:smoke
+        env:
+          # 테스트 서버가 먼저 앱을 빌드한다. 없으면 robots.txt 프리렌더에서 실패한다. 배포하지 않으므로 자리표시 값이면 된다.
+          NEXT_PUBLIC_SITE_URL: https://example.com
 
       - name: Upload browser-smoke test artifacts
         if: failure()
@@ -74,7 +77,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
 
       - name: Install dependencies
@@ -91,6 +94,9 @@ jobs:
 
       - name: Run full browser suite
         run: pnpm run test:browser
+        env:
+          # 테스트 서버가 먼저 앱을 빌드한다. 없으면 robots.txt 프리렌더에서 실패한다. 배포하지 않으므로 자리표시 값이면 된다.
+          NEXT_PUBLIC_SITE_URL: https://example.com
 
       - name: Upload browser-full test artifacts
         if: failure()

@@ -1,11 +1,6 @@
 import React, { type ReactNode } from 'react';
 import { css, cva } from 'styled-system/css';
 
-import {
-  buildAdminMobileNavDockedTopValue,
-  buildAdminMobileWorkspacePaddingTopValue,
-} from '@/widgets/admin-console/model/mobile-nav-height';
-
 export type AdminConsolePageProps = {
   action?: ReactNode;
   children: ReactNode;
@@ -64,7 +59,8 @@ const workspaceClass = cva({
       overflowY: 'visible',
       overscrollBehaviorY: 'auto',
       scrollbarGutter: 'auto',
-      paddingTop: `[${buildAdminMobileWorkspacePaddingTopValue('1rem')}]`,
+      // Panda는 함수 호출로 만든 값을 CSS로 뽑지 못해서 변수 이름을 문자열로 씁니다.
+      paddingTop: '[calc(var(--admin-mobile-nav-height, 0px) + 1rem)]',
     },
   },
   variants: {
@@ -79,7 +75,7 @@ const workspaceClass = cva({
         pr: '4',
         _tabletDown: {
           px: '0',
-          paddingTop: `[${buildAdminMobileWorkspacePaddingTopValue('1rem')}]`,
+          paddingTop: '[calc(var(--admin-mobile-nav-height, 0px) + 1rem)]',
         },
       },
     },
@@ -108,7 +104,7 @@ const workspaceHeaderClass = css({
   transitionDuration: '[240ms]',
   transitionTimingFunction: '[ease]',
   _tabletDown: {
-    top: `[${buildAdminMobileNavDockedTopValue()}]`,
+    top: '[calc(var(--global-nav-docked-top, 0px) + var(--admin-mobile-nav-height, 0px))]',
     paddingTop: '6',
     paddingBottom: '6',
   },

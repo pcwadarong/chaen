@@ -2,7 +2,7 @@
 
 이 파일은 이 저장소에서 일하는 모든 모델(및 에이전트)의 진입점이다. **단일 출처는 `AGENTS.md`다** — 아키텍처(FSD), 스타일링(Panda CSS), 개발 표준, 테스트 버킷, PR/커밋 규칙, 접근성 기준은 전부 그 문서에 있다. 여기서는 그 규칙을 반복하지 않는다.
 
-먼저 `AGENTS.md`를 전체 읽는다. 그다음 이 문서를 읽고, 작업 유형에 맞는 `.claude/skills/*/SKILL.md`를 트리거 문구로 찾아 함께 따른다(`component`, `data-flow`, `code-quality`, `test-strategy`, `3d-gltf-pipeline`, `pr-workflow`, `skill-creator`). 블로그 글쓰기 기준은 이 레포가 아니라 전역 `writing` 스킬(개인 설정 레포)에 있다.
+먼저 `AGENTS.md`를 전체 읽는다. 그다음 이 문서를 읽고, 작업 유형에 맞는 `.claude/skills/*/SKILL.md`를 트리거 문구로 찾아 함께 따른다(`component`, `data-flow`, `code-quality`, `test-strategy`, `3d-scene`, `3d-gltf-pipeline`, `3d-baked-room`, `pr-workflow`, `skill-creator`). 어느 레포에서나 같은 기준은 이 레포가 아니라 전역 스킬(개인 설정 레포)에 있다: 글쓰기 `writing`, 3D 일반 `3d-build`, 스킬 쓰는 형식 `skill-care`. 겹치면 이 레포의 스킬이 이긴다.
 
 ## 1. 컨벤션 — 지키는 것과 새로 더하는 것
 
@@ -61,6 +61,11 @@
 - [ ] `pnpm test:node`(키 정규화/안정성 테스트가 있다면)와 `pnpm test:dom:model`이 통과한다.
 - [ ] 뮤테이션 성공 경로와 실패(재조회 실패) 경로 둘 다 캐시를 최종적으로 서버 상태와 일치시킨다 — 수동으로 뮤테이션 실행 후 새로고침 없이 화면이 갱신되는지 확인했다.
 - [ ] 소비 컴포넌트의 훅 반환 필드명이 마이그레이션 전후로 하나도 바뀌지 않았다(diff에서 소비처 파일이 무변경이거나, 바뀌었다면 그 이유가 PR에 명시돼 있다).
+
+**3D 장면 변경**
+
+- [ ] 새 캔버스가 `dpr`과 `frameloop`을 둘 다 정하고, 화면 밖에서 멈춘다.
+- [ ] `3d-scene` 스킬의 「확인」을 했다. 안 본 기기는 "미실행"으로 적었다.
 
 **3D 에셋 변경**
 

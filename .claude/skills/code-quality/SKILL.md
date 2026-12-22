@@ -25,7 +25,7 @@ git diff --name-only HEAD
 - [ ] `app/`은 라우팅·레이아웃·메타데이터·루트 프로바이더만 담당하는가(로직 없음)?
 - [ ] 페이지 컨테이너는 `src/views/{page}/ui/`에 있는가?
 - [ ] 여러 화면이 공유하는 독립 UI 블록은 `src/widgets/`에 있는가?
-- [ ] 사용자 상호작용/비즈니스 로직 단위는 `src/features/`에 있는가? **같은 도메인·상태 머신·라이프사이클을 공유하는 기능이 여러 슬라이스로 쪼개져 있지 않은가?** (나쁜 예: `features/play-character-blink` + `features/play-character-heart` 분리 / 좋은 예: `features/character-animation/model/useBlink.ts` + `useHeart.ts` 통합)
+- [ ] 사용자 상호작용/비즈니스 로직 단위는 `src/features/`에 있는가? **같은 도메인·상태 머신·라이프사이클을 공유하는 기능이 여러 슬라이스로 쪼개져 있지 않은가?** (나쁜 예: `features/play-character-blink` + `features/play-character-heart` 분리 / 좋은 예: `features/character-animation/model/use-blink-animation.ts` + `use-heart-animation.ts` 통합)
 - [ ] 도메인 엔티티·데이터 모델은 `src/entities/`에 있는가? 기술적 유틸(예: `apply-materials`)은 `entities/{domain}/lib` 또는 `shared/lib`에 있는가?
 - [ ] 재사용 가능한 원자 UI·범용 유틸·타입은 `src/shared/`에 있는가?
 

@@ -35,6 +35,11 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     maxWorkers: 1,
+    // Node 25부터 켜진 내장 localStorage가 jsdom의 window.localStorage를 가립니다(파일 경로 없이 쓰면 undefined).
+    poolOptions: {
+      forks: { execArgv: ['--no-experimental-webstorage'] },
+      threads: { execArgv: ['--no-experimental-webstorage'] },
+    },
     clearMocks: true,
     unstubGlobals: true,
     unstubEnvs: true,
