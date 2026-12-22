@@ -22,6 +22,7 @@ chaen.work를 Vercel에서 Cloudflare로 옮기는 순서입니다. 위에서부
   npx wrangler login
   ```
 - [ ] **서버 코드 크기 확인.** `pnpm run deploy --dry-run`의 `Total Upload`가 압축 후 3MB(3,072KiB) 아래여야 무료 플랜에 올라갑니다. 지금은 2,199KiB입니다. 큰 패키지를 더하면 여기서 다시 봅니다
+- [ ] **회사 VPN을 끕니다.** VPN이 R2 업로드 주소(`*.r2.cloudflarestorage.com`)의 인증서를 바꿔 끼워 `wrangler d1 execute --file`과 파일 올리기가 `fetch failed`로 멈춥니다. 끌 수 없으면 명령 앞에 `NODE_OPTIONS=--use-system-ca`를 붙여 맥에 설치된 회사 인증서를 쓰게 합니다
 - [ ] 이 셸에서 `source env.sh`를 했어도 괜찮습니다. `pnpm run deploy`가 로컬 주소(`127.0.0.1:4310`)를 배포용 주소로 덮어쓰고, 로컬용 가짜 비밀값을 지운 채 빌드합니다
 
 ## 2. chaen.work DNS를 Cloudflare로 옮기기
@@ -95,13 +96,16 @@ KV(`ARTICLE_BODY`, 본문 HTML 캐시)는 만들지 않습니다. 첫 배포 때
     --files-base=https://files.chaen.work --files-dir=<Storage 백업 폴더>
   ```
 - [ ] 원격 D1에 넣기: `node scripts/wrangler-d1.mjs execute chaen --file ~/chaen-backup/<폴더>/d1-seed.sql`
+
+  > 원격 D1은 SQL 한 문장을 100KB까지 받습니다. 긴 글이 있으면 `statement too long: SQLITE_TOOBIG`으로 멈추고, 그 파일의 내용은 하나도 들어가지 않습니다. 그 문장의 `content`(JSON)에서 가장 긴 언어 값을 반으로 나눠 `INSERT`에 앞부분을 넣고, 이어서 `UPDATE … SET content = json_set(content, '$.<언어>', json_extract(content, '$.<언어>') || '<뒷부분>')`로 붙입니다. 문자열을 그냥 반으로 자르면 `json_valid` 검사에 걸립니다. 넣은 뒤 그 행을 읽어 원본 JSON과 같은지 비교합니다
+
 - [ ] 파일 올리기: `node scripts/upload-files-to-r2.mjs <Storage 백업 폴더> --remote`
       | 백업 폴더 | 버킷 |
       | ------------------------------------------------ | --------------- |
       | article, project, photo | `chaen-public` |
       | resume의 attachments, images, thumbnails, videos | `chaen-public` |
       | resume의 나머지(pdf), gallery-private | `chaen-private` |
-- [ ] 관리자 계정 만들기. 비밀번호(12자 이상)와 `PASSWORD_PEPPER`를 터미널에서 직접 입력합니다. 비밀번호는 비밀번호 관리자에 저장합니다
+- [ ] 관리자 계정 만들기. 비밀번호(11자 이상)와 `PASSWORD_PEPPER`를 터미널에서 직접 입력합니다. 비밀번호는 비밀번호 관리자에 저장합니다
   ```bash
   node scripts/create-admin.mjs --email=<이메일> --remote
   ```
@@ -131,8 +135,9 @@ KV(`ARTICLE_BODY`, 본문 HTML 캐시)는 만들지 않습니다. 첫 배포 때
 여기서 방문자가 Vercel에서 Cloudflare로 넘어갑니다.
 
 - [ ] 시험 배포로 설정 확인: `pnpm run deploy --dry-run`. 바인딩 네 개(`ARTICLE_BODY`, `DB (chaen)`, `FILES_PRIVATE`, `FILES_PUBLIC`)가 보여야 합니다
-- [ ] Cloudflare DNS에서 Vercel을 가리키는 `chaen.work` 레코드(A 또는 CNAME)를 지웁니다. 남아 있으면 Worker에 도메인을 붙이지 못합니다
+- [ ] Cloudflare DNS에서 Vercel을 가리키는 `chaen.work` 레코드(A 또는 CNAME)를 지웁니다. 남아 있으면 Worker에 도메인을 붙이지 못합니다. **지우기 전에 값을 적어 둡니다.** 10번에서 되돌릴 때 그 값으로 다시 만듭니다(2026-12 기준 A `216.198.79.1`)
 - [ ] 배포: `pnpm run deploy`. 도메인 `chaen.work`가 Worker에 붙습니다
+- [ ] 지운 뒤 배포가 끝날 때까지 1~2분 동안 사이트가 열리지 않습니다
 - [ ] `www.chaen.work`를 쓰고 있었다면 Cloudflare Redirect Rules로 `https://chaen.work`로 넘깁니다. 로그인을 받는 주소가 `chaen.work`와 `127.0.0.1:4310`뿐이라(`src/shared/lib/auth/auth.ts`의 `ALLOWED_HOSTS`) www에서 열면 관리자 로그인이 거절됩니다
 
 ## 9. 배포 후 확인
@@ -144,6 +149,7 @@ KV(`ARTICLE_BODY`, 본문 HTML 캐시)는 만들지 않습니다. 첫 배포 때
 
 **검색 유입 그래프**
 
+- [ ] Search Console에 `https://chaen.work/sitemap.xml`을 제출합니다. Vercel 시절 사이트맵은 `chaen.vercel.app` 주소였습니다
 - [ ] 관리자 대시보드(`/admin`)의 검색 유입 그래프가 Vercel 사이트와 같은 숫자인지. "설정 안 됨"이면 Search Console 값이 빠진 것이고, 에러 문구가 보이면 Google이 준 메시지입니다(키 형식, 서비스 계정 권한 등)
 
 **비밀 키와 CPU 시간**
@@ -154,7 +160,7 @@ KV(`ARTICLE_BODY`, 본문 HTML 캐시)는 만들지 않습니다. 첫 배포 때
 
 **파일**
 
-- [ ] 홈 사진 순서가 Vercel 사이트와 같은지
+- [ ] 홈 사진 순서가 Vercel 사이트와 같은지. 지금 시험 앱의 홈(`app/routes/home.tsx`)은 3D 장면을 옮기기 전 임시 화면이라, 홈을 옮긴 뒤에 봅니다
 - [ ] 이력서 PDF가 내려받아지고, `https://files.chaen.work/resume/pdf/...`는 404인지
 - [ ] 글·프로젝트 본문 이미지가 `files.chaen.work`에서 오는지
 
@@ -175,7 +181,7 @@ KV(`ARTICLE_BODY`, 본문 HTML 캐시)는 만들지 않습니다. 첫 배포 때
 Vercel 프로젝트를 남겨 두었다면 DNS만 바꾸면 됩니다.
 
 1. Workers → chaen → Settings → Domains에서 `chaen.work`를 뗍니다
-2. Cloudflare DNS에 2번에서 맞춰 둔 Vercel 레코드를 DNS only로 다시 만듭니다
+2. Cloudflare DNS에 8번에서 적어 둔 Vercel 레코드를 DNS only로 다시 만듭니다
 
 되돌린 뒤에는 Cloudflare에 쓰인 글·방명록·댓글이 Vercel 쪽에 없습니다. 일주일쯤 문제가 없으면 Vercel 프로젝트에서 도메인을 뗍니다.
 
