@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 import { drizzle } from 'drizzle-orm/sqlite-proxy';
-import { DatabaseSync } from 'node:sqlite';
 
 import type { Database } from '@/shared/lib/db/client';
 import * as schema from '@/shared/lib/db/schema';
