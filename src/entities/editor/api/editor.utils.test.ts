@@ -61,8 +61,6 @@ describe('editor.utils', () => {
 
   it('비어 있는 locale은 translation upsert 대상에서 제외한다', () => {
     const rows = buildEditorTranslationRows({
-      contentId: 'article-1',
-      foreignKey: 'article_id',
       translations: {
         ...createEmptyTranslations(),
         en: { content: '', description: '', title: 'English title' },
@@ -72,14 +70,12 @@ describe('editor.utils', () => {
 
     expect(rows).toEqual([
       {
-        article_id: 'article-1',
         content: null,
         description: null,
         locale: 'en',
         title: 'English title',
       },
       {
-        article_id: 'article-1',
         content: '본문',
         description: '설명',
         locale: 'ko',

@@ -2,11 +2,6 @@
 
 import { uploadPdfFile } from '@/entities/pdf-file/api/upload-pdf-file';
 import { uploadStorageFile } from '@/shared/lib/storage/upload-storage-file';
-import { resolveStorageWriteSupabaseClient } from '@/shared/lib/supabase/storage-client';
-
-vi.mock('@/shared/lib/supabase/storage-client', () => ({
-  resolveStorageWriteSupabaseClient: vi.fn(),
-}));
 
 vi.mock('@/shared/lib/storage/upload-storage-file', () => ({
   uploadStorageFile: vi.fn(),
@@ -16,14 +11,7 @@ describe('uploadPdfFile', () => {
   beforeEach(() => {
     vi.mocked(uploadStorageFile).mockResolvedValue({
       filePath: 'pdf/ParkChaewon-Resume-en.pdf',
-      uploadData: {},
     });
-
-    vi.mocked(resolveStorageWriteSupabaseClient).mockResolvedValue({
-      storage: {
-        from: vi.fn(),
-      },
-    } as never);
   });
 
   afterEach(() => {

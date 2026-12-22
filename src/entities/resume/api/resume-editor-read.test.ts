@@ -1,68 +1,67 @@
-/** @vitest-environment node */
+// @vitest-environment node
+
+import { vi } from 'vitest';
 
 import { getResumeEditorSeed } from '@/entities/resume/api/resume-editor-read';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { resumeContents, resumeDrafts } from '@/shared/lib/db/schema';
+import { createTestDatabase } from '@/shared/lib/test/test-database';
 
-vi.mock('@/shared/lib/supabase/service-role', () => ({
-  createOptionalServiceRoleSupabaseClient: vi.fn(),
+let testDatabase = createTestDatabase();
+
+vi.mock('@/shared/lib/db/client', () => ({
+  getDb: () => testDatabase.database,
 }));
 
-describe('resume-editor-read', () => {
-  afterEach(() => {
-    vi.clearAllMocks();
+const seedContent = () =>
+  testDatabase.database.insert(resumeContents).values({
+    body: '한국어 본문',
+    description: '한국어 설명',
+    locale: 'ko',
+    title: '이력서',
+    updatedAt: '2026-03-30T00:00:00.000Z',
   });
 
-  it('service role이 없을 때, getResumeEditorSeed는 기본 seed를 반환해야 한다', async () => {
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+describe('resume-editor-read', () => {
+  beforeEach(() => {
+    testDatabase = createTestDatabase();
+  });
 
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue(null);
-
+  it('returns the default seed when nothing is published yet', async () => {
     const result = await getResumeEditorSeed();
 
     expect(result.initialDraftId).toBeNull();
     expect(result.initialSavedAt).toBeNull();
     expect(result.initialContents.ko.title).toBe('박채원 (Park Chaewon)');
-    expect(consoleErrorSpy).toHaveBeenCalled();
-
-    consoleErrorSpy.mockRestore();
   });
 
-  it('draft 조회가 실패할 때, getResumeEditorSeed는 기본 콘텐츠만 유지해야 한다', async () => {
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const contentQuery = {
-      select: vi.fn().mockResolvedValue({
-        data: [
-          {
-            body: '한국어 본문',
-            description: '한국어 설명',
-            locale: 'ko',
-            title: '이력서',
-            updated_at: '2026-03-30T00:00:00.000Z',
-          },
-        ],
-        error: null,
-      }),
-    };
-    const draftQuery = {
-      limit: vi.fn().mockReturnThis(),
-      order: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-    };
-
-    draftQuery.limit.mockResolvedValue({
-      data: null,
-      error: {
-        message: 'draft query failed',
+  it('opens the latest draft over the published content', async () => {
+    await seedContent();
+    await testDatabase.database.insert(resumeDrafts).values([
+      {
+        contents: { ko: { body: '옛 초안', description: '', title: '옛 초안' } },
+        id: 'old',
+        updatedAt: '2026-04-01T00:00:00.000Z',
       },
-    });
+      {
+        contents: { ko: { body: '새 초안', description: '', title: '새 초안' } },
+        id: 'new',
+        updatedAt: '2026-04-02T00:00:00.000Z',
+      },
+    ]);
 
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
-      from: vi
-        .fn()
-        .mockImplementation((table: string) =>
-          table === 'resume_contents' ? contentQuery : draftQuery,
-        ),
-    } as never);
+    const latest = await getResumeEditorSeed();
+    const chosen = await getResumeEditorSeed({ draftId: 'old' });
+
+    expect(latest.initialDraftId).toBe('new');
+    expect(latest.initialContents.ko.title).toBe('새 초안');
+    expect(chosen.initialDraftId).toBe('old');
+    expect(chosen.initialContents.ko.title).toBe('옛 초안');
+  });
+
+  it('keeps the published content when reading drafts fails', async () => {
+    await seedContent();
+    testDatabase.sqlite.exec('DROP TABLE resume_drafts');
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const result = await getResumeEditorSeed();
 
@@ -70,7 +69,6 @@ describe('resume-editor-read', () => {
     expect(result.initialContents.ko.title).toBe('이력서');
     expect(result.initialSavedAt).toBe('2026-03-30T00:00:00.000Z');
     expect(consoleErrorSpy).toHaveBeenCalled();
-
     consoleErrorSpy.mockRestore();
   });
 });

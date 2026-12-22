@@ -1,5 +1,6 @@
 'use server';
 
+import { eq } from 'drizzle-orm';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 
@@ -8,8 +9,9 @@ import { buildAdminSubPath } from '@/features/admin-session/model/admin-path';
 import { locales } from '@/i18n/routing';
 import { validateActionInput } from '@/shared/lib/action/validate-action-input';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
+import { getDb } from '@/shared/lib/db/client';
+import { projects } from '@/shared/lib/db/schema';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
 
 const projectSlugSchema = z
   .string()
@@ -74,12 +76,13 @@ export const updateProjectVisibilityAction = async (input: {
 
   await requireAdmin({ onUnauthorized: 'throw' });
 
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) throw new Error(PROJECT_VISIBILITY_UPDATE_FAILED);
-
-  const { error } = await supabase.from('projects').update({ visibility }).eq('id', projectId);
-
-  if (error) throw new Error(PROJECT_VISIBILITY_UPDATE_FAILED);
+  await getDb()
+    .update(projects)
+    .set({ visibility })
+    .where(eq(projects.id, projectId))
+    .catch(() => {
+      throw new Error(PROJECT_VISIBILITY_UPDATE_FAILED);
+    });
 
   revalidateTag(PROJECTS_CACHE_TAG);
   revalidateTag(createProjectCacheTag(projectId));

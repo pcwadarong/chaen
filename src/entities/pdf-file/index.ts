@@ -10,7 +10,6 @@ export {
   createDefaultPdfFileContent,
   getDefaultPdfFileAssetKey,
   getPdfFileAssetStorageConfig,
-  getPdfFileContentConfig,
   getPdfFileStorageConfig,
   listPdfFileAssetStorageConfigs,
   listPdfFileAssetStorageConfigsByKind,

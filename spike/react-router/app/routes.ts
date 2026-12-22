@@ -1,4 +1,4 @@
-import { index, route, type RouteConfig } from '@react-router/dev/routes';
+import { index, layout, route, type RouteConfig } from '@react-router/dev/routes';
 
 export default [
   route('robots.txt', 'routes/robots.ts'),
@@ -6,9 +6,23 @@ export default [
   route('_action', 'routes/action.ts'),
   route('files/*', 'routes/files.ts'),
   route('api/auth/*', 'routes/api-auth.ts'),
+  route('api/editor/slug-check', 'routes/api-editor-slug-check.ts'),
   route('admin', 'routes/admin-layout.tsx', [
-    index('routes/admin-home.tsx'),
+    layout('routes/admin-console-layout.tsx', [
+      index('routes/admin-home.tsx'),
+      route('content', 'routes/admin-content.tsx'),
+      route('drafts', 'routes/admin-drafts.tsx'),
+      route('resume', 'routes/admin-resume.tsx'),
+      route('gallery', 'routes/admin-gallery.tsx'),
+    ]),
+    route('photo', 'routes/admin-photo.ts'),
+    route('analytics', 'routes/admin-analytics.ts'),
     route('login', 'routes/admin-login.tsx'),
+    route('articles/new', 'routes/admin-editor.tsx', { id: 'admin-article-new' }),
+    route('articles/:id/edit', 'routes/admin-editor.tsx', { id: 'admin-article-edit' }),
+    route('projects/new', 'routes/admin-editor.tsx', { id: 'admin-project-new' }),
+    route('projects/:id/edit', 'routes/admin-editor.tsx', { id: 'admin-project-edit' }),
+    route('resume/edit', 'routes/admin-resume-edit.tsx'),
   ]),
   route('api/articles', 'routes/api-articles.ts'),
   route('api/og', 'routes/api-og.ts'),
@@ -16,6 +30,17 @@ export default [
   route('api/projects', 'routes/api-projects.ts'),
   route('api/pdf/options/:kind', 'routes/api-pdf-options.ts'),
   route('api/pdf/file/:assetKey', 'routes/api-pdf-file.ts'),
+  route('api/pdf/file/:assetKey/upload', 'routes/api-pdf-file-upload.ts'),
+  route('api/pdf/admin/availability', 'routes/api-pdf-admin-availability.ts'),
+  route('api/pdf/availability/:kind', 'routes/api-pdf-availability.ts'),
+  route('api/pdf/:kind', 'routes/api-pdf-kind.ts'),
+  route('api/pdf/:kind/upload', 'routes/api-pdf-kind-upload.ts'),
+  route('api/images', 'routes/api-images.ts'),
+  route('api/attachments', 'routes/api-attachments.ts'),
+  route('api/videos', 'routes/api-videos.ts'),
+  route('api/gallery/images/:artworkId', 'routes/api-gallery-image.ts'),
+  route('api/gallery/uploads', 'routes/api-gallery-uploads.ts'),
+  route('api/gallery/photo-source', 'routes/api-gallery-photo-source.ts'),
   route('api/article-popular-tags', 'routes/api-popular-tags.ts'),
   route('api/tags', 'routes/api-tags.ts'),
   route(':locale', 'routes/locale-layout.tsx', [
@@ -27,5 +52,8 @@ export default [
     route('project/:id', 'routes/project-detail.tsx'),
     route('resume', 'routes/resume.tsx'),
     route('guest', 'routes/guest.tsx'),
+    route('gallery', 'routes/gallery.tsx'),
+    route('gallery/invite/:code', 'routes/gallery-invite.ts'),
+    route('gallery/:hall', 'routes/gallery-hall.tsx'),
   ]),
 ] satisfies RouteConfig;

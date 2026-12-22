@@ -12,10 +12,6 @@ import {
   STORAGE_DIRECTORY,
 } from '@/shared/lib/storage/storage-path';
 
-type PdfFileContentConfig = {
-  tableName: string;
-};
-
 type PdfFileAssetDefinition = {
   envFileName?: string;
   kind: PdfFileKind;
@@ -89,8 +85,6 @@ const getPdfFileStorageBucket = (assetKey: PdfFileAssetKey): ContentStorageBucke
 const getPdfFileStoragePath = (fileName: string) =>
   createContentStoragePath(STORAGE_DIRECTORY.pdf, fileName);
 
-const SHARED_PDF_FILE_CONTENT_TABLE_NAME = 'resume_contents';
-
 /**
  * 특정 PDF 자산 키의 Supabase Storage 설정을 반환합니다.
  */
@@ -134,14 +128,6 @@ export const listPdfFileAssetStorageConfigsByKind = (kind: PdfFileKind): PdfFile
  */
 export const getPdfFileStorageConfig = (kind: PdfFileKind): PdfFileStorageConfig =>
   getPdfFileAssetStorageConfig(getDefaultPdfFileAssetKey(kind));
-
-/**
- * PDF 소개 콘텐츠 조회 설정을 반환합니다.
- * 현재 소개 콘텐츠는 `resume_contents` 테이블을 공용으로 사용합니다.
- */
-export const getPdfFileContentConfig = (_kind: PdfFileKind): PdfFileContentConfig => ({
-  tableName: SHARED_PDF_FILE_CONTENT_TABLE_NAME,
-});
 
 const DEFAULT_PDF_FILE_CONTENT_UPDATED_AT = '1970-01-01T00:00:00.000Z';
 const DEFAULT_PDF_FILE_CONTENT_TEXT = {

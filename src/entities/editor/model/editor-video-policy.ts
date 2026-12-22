@@ -1,6 +1,10 @@
 const MB = 1024 * 1024;
 
-export const EDITOR_VIDEO_MAX_FILE_SIZE = 500 * MB;
+/**
+ * 영상은 Worker가 받아 R2에 저장해서, Worker 요청 크기 한도(무료·Pro 100MB)를 넘을 수 없습니다.
+ * multipart 경계와 다른 필드가 붙는 몫을 남겨 90MB로 둡니다.
+ */
+export const EDITOR_VIDEO_MAX_FILE_SIZE = 90 * MB;
 
 export const EDITOR_VIDEO_ALLOWED_EXTENSIONS = ['m4v', 'mov', 'mp4', 'webm'] as const;
 

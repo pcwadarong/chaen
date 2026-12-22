@@ -1,5 +1,6 @@
 'use server';
 
+import { eq, inArray } from 'drizzle-orm';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 
@@ -8,8 +9,9 @@ import { buildAdminSubPath } from '@/features/admin-session/model/admin-path';
 import { locales } from '@/i18n/routing';
 import { validateActionInput } from '@/shared/lib/action/validate-action-input';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
+import { getDb } from '@/shared/lib/db/client';
+import { projects } from '@/shared/lib/db/schema';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
 
 const updateProjectDisplayOrderSchema = z.object({
   orderedProjectIds: z.array(z.string().trim().min(1)).min(1, '대상 프로젝트가 없습니다.'),
@@ -49,21 +51,20 @@ export const updateProjectDisplayOrderAction = async (input: { orderedProjectIds
 
   await requireAdmin({ onUnauthorized: 'throw' });
 
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) throw new Error('project.orderUpdateFailed');
-
   if (new Set(orderedProjectIds).size !== orderedProjectIds.length) {
     throw new Error('project.invalidOrderRequest');
   }
 
-  const { data: existingProjects, error: fetchError } = await supabase
-    .from('projects')
-    .select('id')
-    .in('id', orderedProjectIds);
+  const db = getDb();
+  const existingProjects = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(inArray(projects.id, orderedProjectIds))
+    .catch(() => {
+      throw new Error('project.orderUpdateFailed');
+    });
 
-  if (fetchError) throw new Error('project.orderUpdateFailed');
-
-  const existingProjectIdSet = new Set((existingProjects ?? []).map(project => project.id));
+  const existingProjectIdSet = new Set(existingProjects.map(project => project.id));
   const validatedProjectIds = orderedProjectIds.filter(projectId =>
     existingProjectIdSet.has(projectId),
   );
@@ -72,15 +73,16 @@ export const updateProjectDisplayOrderAction = async (input: { orderedProjectIds
     throw new Error('project.invalidOrderRequest');
   }
 
-  const { error } = await supabase.from('projects').upsert(
-    validatedProjectIds.map((id, index) => ({
-      id,
-      display_order: index + 1,
-    })),
-    { onConflict: 'id' },
+  // 순서는 한꺼번에 바뀌어야 해서 batch 하나로 보냅니다. 중간에 실패하면 두 프로젝트가 같은 순서를 갖게 됩니다
+  const [firstUpdate, ...restUpdates] = validatedProjectIds.map((id, index) =>
+    db
+      .update(projects)
+      .set({ displayOrder: index + 1 })
+      .where(eq(projects.id, id)),
   );
-
-  if (error) throw new Error('project.orderUpdateFailed');
+  await db.batch([firstUpdate, ...restUpdates]).catch(() => {
+    throw new Error('project.orderUpdateFailed');
+  });
 
   revalidateTag(PROJECTS_CACHE_TAG);
   validatedProjectIds.forEach(projectId => {
