@@ -3,3 +3,4 @@ build/
 .react-router/
 .wrangler/
 .cloudflare/
+.dev.vars*

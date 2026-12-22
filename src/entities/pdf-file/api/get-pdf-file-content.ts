@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
 
 import {
@@ -5,10 +6,10 @@ import {
   PDF_FILE_CONTENT_CACHE_TAG,
   PDF_FILES_CACHE_TAG,
 } from '@/entities/pdf-file/model/cache-tags';
-import { getPdfFileContentConfig } from '@/entities/pdf-file/model/config';
 import type { PdfFileContent, PdfFileKind } from '@/entities/pdf-file/model/types';
+import { getDb } from '@/shared/lib/db/client';
+import { resumeContents } from '@/shared/lib/db/schema';
 import { buildContentLocaleFallbackChain } from '@/shared/lib/i18n/content-locale-fallback';
-import { createOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
 
 import 'server-only';
 
@@ -22,7 +23,7 @@ type GetPdfFileContentOptions = {
 };
 
 /**
- * 종류(`resume`, `portfolio`)에 맞는 Supabase 콘텐츠 테이블에서 locale fallback 체인 순서대로 소개 텍스트를 조회합니다.
+ * D1 `resume_contents`에서 locale fallback 체인 순서대로 소개 텍스트를 조회합니다. 두 종류(`resume`, `portfolio`)가 같은 표를 씁니다.
  */
 const readCachedPdfFileContent = async ({
   kind,
@@ -34,26 +35,29 @@ const readCachedPdfFileContent = async ({
   // 스토리지 조회 부하를 줄이고 놓친 태그 무효화를 보완하기 위한 TTL 캐시입니다.
   cacheLife({ expire: 86400, revalidate: 3600, stale: 300 });
 
-  const { tableName } = getPdfFileContentConfig(kind);
-  const supabase = createOptionalPublicServerSupabaseClient();
-
-  if (!supabase) return null;
-
   const localeFallbackChain = buildContentLocaleFallbackChain(locale);
 
   for (const targetLocale of localeFallbackChain) {
-    const { data, error } = await supabase
-      .from(tableName)
-      .select('*')
-      .eq('locale', targetLocale)
-      .maybeSingle<PdfFileContent>();
+    let row: PdfFileContent | undefined;
 
-    if (error) {
+    try {
+      row = await getDb()
+        .select({
+          body: resumeContents.body,
+          description: resumeContents.description,
+          locale: resumeContents.locale,
+          title: resumeContents.title,
+          updated_at: resumeContents.updatedAt,
+        })
+        .from(resumeContents)
+        .where(eq(resumeContents.locale, targetLocale))
+        .get();
+    } catch {
       return null;
     }
 
-    if (data) {
-      return data;
+    if (row) {
+      return row;
     }
   }
 
@@ -61,7 +65,7 @@ const readCachedPdfFileContent = async ({
 };
 
 /**
- * 종류(`resume`, `portfolio`)에 맞는 Supabase 콘텐츠 테이블에서 locale별 소개 텍스트를 조회합니다.
+ * 종류(`resume`, `portfolio`)에 맞는 소개 텍스트를 locale별로 조회합니다.
  * locale 데이터가 없으면 fallback locale(`ko`)을 한 번 더 조회합니다.
  */
 export const getPdfFileContent = async ({

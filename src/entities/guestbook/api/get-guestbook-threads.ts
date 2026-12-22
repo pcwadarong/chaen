@@ -1,3 +1,4 @@
+import { and, asc, desc, inArray, isNull } from 'drizzle-orm';
 import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
 
 import {
@@ -11,13 +12,29 @@ import type {
   GuestbookThreadItem,
   GuestbookThreadPage,
 } from '@/entities/guestbook/model/types';
+import { getDb } from '@/shared/lib/db/client';
+import { guestbookEntries } from '@/shared/lib/db/schema';
 import { parseOffsetCursor, parseOffsetLimit } from '@/shared/lib/pagination/offset-pagination';
-import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
-import { createOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
 
 import 'server-only';
 
-const toDerivedAdminFlags = (entry: GuestbookEntryRow) => ({
+/** 비밀번호 해시를 뺀 방명록 행입니다. 해시는 처음부터 읽지 않습니다. */
+type GuestbookEntryPublicRow = Omit<GuestbookEntryRow, 'password_hash'>;
+
+const publicEntryColumns = {
+  author_blog_url: guestbookEntries.authorBlogUrl,
+  author_name: guestbookEntries.authorName,
+  content: guestbookEntries.content,
+  created_at: guestbookEntries.createdAt,
+  deleted_at: guestbookEntries.deletedAt,
+  id: guestbookEntries.id,
+  is_admin_author: guestbookEntries.isAdminAuthor,
+  is_secret: guestbookEntries.isSecret,
+  parent_id: guestbookEntries.parentId,
+  updated_at: guestbookEntries.updatedAt,
+} satisfies Record<keyof GuestbookEntryPublicRow, unknown>;
+
+const toDerivedAdminFlags = (entry: GuestbookEntryPublicRow) => ({
   is_admin_author: Boolean(entry.is_admin_author),
 });
 
@@ -33,52 +50,39 @@ type GetGuestbookThreadsOptions = {
 const fetchGuestbookParents = async (
   offset: number,
   limit: number,
-): Promise<GuestbookEntryRow[]> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return [];
-
-  const { data, error } = await supabase
-    .from('guestbook_entries')
-    .select('*')
-    .is('parent_id', null)
-    .order('created_at', { ascending: false })
-    .range(offset, offset + limit - 1);
-
-  if (error) throw new Error(`[guestbook] 원댓글 조회 실패: ${error.message}`);
-  return (data ?? []) as GuestbookEntryRow[];
-};
+): Promise<GuestbookEntryPublicRow[]> =>
+  getDb()
+    .select(publicEntryColumns)
+    .from(guestbookEntries)
+    .where(isNull(guestbookEntries.parentId))
+    .orderBy(desc(guestbookEntries.createdAt))
+    .limit(limit)
+    .offset(offset);
 
 /**
- * 전달된 원댓글 id 목록에 대한 대댓글을 단일 `.in()` 쿼리로 조회해 parent별로 그룹핑합니다.
+ * 전달된 원댓글 id 목록에 대한 대댓글을 한 번에 조회해 parent별로 그룹핑합니다.
  *
  * parent별 개별 조회(N+1) 대신 한 번의 쿼리로 읽고, 모든 parentId를 빈 배열로 초기화한 뒤
  * `created_at` 오름차순 정렬 결과를 순서대로 담아 parent 내부 순서를 보존합니다.
  */
 const fetchRepliesByParentIds = async (
   parentIds: string[],
-): Promise<Record<string, GuestbookEntryRow[]>> => {
+): Promise<Record<string, GuestbookEntryPublicRow[]>> => {
   if (parentIds.length === 0) return {};
 
-  const repliesByParent: Record<string, GuestbookEntryRow[]> = Object.fromEntries(
+  const repliesByParent: Record<string, GuestbookEntryPublicRow[]> = Object.fromEntries(
     parentIds.map(parentId => [parentId, []]),
   );
 
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return repliesByParent;
+  const replies = await getDb()
+    .select(publicEntryColumns)
+    .from(guestbookEntries)
+    .where(and(inArray(guestbookEntries.parentId, parentIds), isNull(guestbookEntries.deletedAt)))
+    .orderBy(asc(guestbookEntries.createdAt));
 
-  const { data, error } = await supabase
-    .from('guestbook_entries')
-    .select('*')
-    .in('parent_id', parentIds)
-    .is('deleted_at', null)
-    .order('created_at', { ascending: true });
-
-  if (error) throw new Error(`[guestbook] 대댓글 조회 실패: ${error.message}`);
-
-  (data ?? []).forEach(reply => {
-    const typedReply = reply as GuestbookEntryRow;
-    if (typedReply.parent_id && repliesByParent[typedReply.parent_id]) {
-      repliesByParent[typedReply.parent_id].push(typedReply);
+  replies.forEach(reply => {
+    if (reply.parent_id && repliesByParent[reply.parent_id]) {
+      repliesByParent[reply.parent_id].push(reply);
     }
   });
 
@@ -89,20 +93,19 @@ const fetchRepliesByParentIds = async (
  * 비밀글 노출 정책에 맞춰 공개 가능한 형태로 항목을 변환합니다.
  */
 const toPublicGuestbookEntry = (
-  entry: GuestbookEntryRow,
+  entry: GuestbookEntryPublicRow,
   includeSecret: boolean,
 ): GuestbookEntry => {
-  const { password_hash: _passwordHash, ...publicEntry } = entry;
   if (!entry.is_secret || includeSecret) {
     return {
-      ...publicEntry,
+      ...entry,
       ...toDerivedAdminFlags(entry),
       is_content_masked: false,
     };
   }
 
   return {
-    ...publicEntry,
+    ...entry,
     content: '',
     ...toDerivedAdminFlags(entry),
     is_content_masked: true,
@@ -162,13 +165,6 @@ export const getGuestbookThreads = async ({
   includeSecret = false,
   limit,
 }: GetGuestbookThreadsOptions): Promise<GuestbookThreadPage> => {
-  if (!hasSupabaseEnv()) {
-    return {
-      items: [],
-      nextCursor: null,
-    };
-  }
-
   const normalizedLimit = parseOffsetLimit(limit);
   const offset = parseOffsetCursor(cursor);
   const readThreads = async (shouldIncludeSecret: boolean) => {

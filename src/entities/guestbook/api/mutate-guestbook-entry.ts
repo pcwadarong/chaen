@@ -1,13 +1,17 @@
+import { and, eq, isNull } from 'drizzle-orm';
+
 import {
   createGuestbookError,
   GUESTBOOK_ERROR_CODE,
 } from '@/entities/guestbook/model/guestbook-error';
 import {
   hashGuestbookPassword,
+  needsGuestbookPasswordRehash,
   verifyGuestbookPassword,
 } from '@/entities/guestbook/model/password';
 import type { GuestbookEntry, GuestbookEntryRow } from '@/entities/guestbook/model/types';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { getDb } from '@/shared/lib/db/client';
+import { guestbookEntries, nowIso } from '@/shared/lib/db/schema';
 
 import 'server-only';
 
@@ -39,6 +43,21 @@ type VerifyGuestbookSecretInput = {
   entryId: string;
   password: string;
 };
+
+/** 비밀번호 검증에 해시가 필요해서, 쓰기 쪽은 해시까지 읽습니다. 응답에서는 `toPublicEntry`가 뺍니다. */
+const entryRowColumns = {
+  author_blog_url: guestbookEntries.authorBlogUrl,
+  author_name: guestbookEntries.authorName,
+  content: guestbookEntries.content,
+  created_at: guestbookEntries.createdAt,
+  deleted_at: guestbookEntries.deletedAt,
+  id: guestbookEntries.id,
+  is_admin_author: guestbookEntries.isAdminAuthor,
+  is_secret: guestbookEntries.isSecret,
+  parent_id: guestbookEntries.parentId,
+  password_hash: guestbookEntries.passwordHash,
+  updated_at: guestbookEntries.updatedAt,
+} satisfies Record<keyof GuestbookEntryRow, unknown>;
 
 /**
  * API 응답에 노출 가능한 공개 타입으로 변환합니다.
@@ -91,10 +110,46 @@ const normalizeCreateInput = (input: CreateGuestbookEntryInput) => {
 /**
  * 입력 비밀번호와 DB에 저장된 비밀번호 해시를 검증합니다.
  */
-const assertPasswordMatches = (password: string, row: GuestbookEntryRow) => {
-  const isValid = verifyGuestbookPassword(password.trim(), row.password_hash);
+const assertPasswordMatches = async (password: string, row: GuestbookEntryRow) => {
+  const plainText = password.trim();
+  const isValid = verifyGuestbookPassword(plainText, row.password_hash);
   if (!isValid) throw createGuestbookError(GUESTBOOK_ERROR_CODE.invalidPassword);
+
+  await upgradePasswordHash(plainText, row.password_hash);
 };
+
+/**
+ * Supabase 시절 해시를 확인에 성공한 김에 지금 방식으로 바꿉니다.
+ * 관리자 비밀 답글은 원글 해시를 그대로 물려받아서, 같은 해시를 가진 행을 한 번에 바꿉니다.
+ * 바꾸기에 실패해도 옛 해시로 계속 확인되므로 요청은 그대로 진행합니다.
+ */
+const upgradePasswordHash = async (plainText: string, storedHash: string | null) => {
+  if (!storedHash || !needsGuestbookPasswordRehash(storedHash)) return;
+
+  try {
+    await getDb()
+      .update(guestbookEntries)
+      .set({ passwordHash: hashGuestbookPassword(plainText) })
+      .where(eq(guestbookEntries.passwordHash, storedHash));
+  } catch (error) {
+    console.error('[guestbook] 비밀번호 해시 교체 실패', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+};
+
+/**
+ * 삭제되지 않은 글 한 건을 해시와 함께 읽습니다.
+ *
+ * @param entryId - 읽을 글 id
+ * @returns 글 행, 없거나 삭제됐으면 undefined
+ */
+const readActiveEntry = (entryId: string): Promise<GuestbookEntryRow | undefined> =>
+  getDb()
+    .select(entryRowColumns)
+    .from(guestbookEntries)
+    .where(and(eq(guestbookEntries.id, entryId), isNull(guestbookEntries.deletedAt)))
+    .get();
 
 /**
  * 비밀번호 기반으로 단일 글을 수정합니다.
@@ -105,9 +160,6 @@ export const updateGuestbookEntry = async ({
   isAdminActor = false,
   password,
 }: UpdateGuestbookEntryInput): Promise<GuestbookEntry> => {
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) throw createGuestbookError(GUESTBOOK_ERROR_CODE.serviceRoleUnavailable);
-
   const normalizedEntryId = entryId.trim();
   const normalizedContent = content.trim();
   if (!normalizedEntryId) throw createGuestbookError(GUESTBOOK_ERROR_CODE.entryIdRequired);
@@ -115,39 +167,27 @@ export const updateGuestbookEntry = async ({
   if (normalizedContent.length > 3000)
     throw createGuestbookError(GUESTBOOK_ERROR_CODE.contentTooLong);
 
-  const { data: current, error: currentError } = await supabase
-    .from('guestbook_entries')
-    .select('*')
-    .eq('id', normalizedEntryId)
-    .is('deleted_at', null)
-    .single();
-
-  if (currentError || !current) throw createGuestbookError(GUESTBOOK_ERROR_CODE.entryNotFound);
-  const currentRow = current as GuestbookEntryRow;
+  const currentRow = await readActiveEntry(normalizedEntryId);
+  if (!currentRow) throw createGuestbookError(GUESTBOOK_ERROR_CODE.entryNotFound);
   if (isAdminAuthoredEntry(currentRow) && !isAdminActor) {
     throw createGuestbookError(GUESTBOOK_ERROR_CODE.adminAuthRequired);
   }
   if (!isAdminActor) {
-    assertPasswordMatches(password, currentRow);
+    await assertPasswordMatches(password, currentRow);
   }
 
-  const { data, error } = await supabase
-    .from('guestbook_entries')
-    .update({
-      content: normalizedContent,
-    })
-    .eq('id', normalizedEntryId)
-    .select('*')
-    .single();
+  // RETURNING은 AFTER 트리거가 바꾼 값을 돌려주지 않아서 updated_at을 여기서 같이 씁니다.
+  // 검증과 수정 사이에 지워진 글은 deleted_at 조건으로 건너뛰고 없는 글로 처리합니다.
+  const updated = await getDb()
+    .update(guestbookEntries)
+    .set({ content: normalizedContent, updatedAt: nowIso })
+    .where(and(eq(guestbookEntries.id, normalizedEntryId), isNull(guestbookEntries.deletedAt)))
+    .returning(entryRowColumns)
+    .get();
 
-  if (error || !data) {
-    throw createGuestbookError(
-      GUESTBOOK_ERROR_CODE.updateFailed,
-      error?.message ?? 'unknown error',
-    );
-  }
+  if (!updated) throw createGuestbookError(GUESTBOOK_ERROR_CODE.entryNotFound);
 
-  return toPublicEntry(data as GuestbookEntryRow, true);
+  return toPublicEntry(updated, true);
 };
 
 /**
@@ -158,36 +198,22 @@ export const deleteGuestbookEntry = async ({
   isAdminActor = false,
   password,
 }: DeleteGuestbookEntryInput): Promise<{ id: string; parentId: string | null }> => {
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) throw createGuestbookError(GUESTBOOK_ERROR_CODE.serviceRoleUnavailable);
-
   const normalizedEntryId = entryId.trim();
   if (!normalizedEntryId) throw createGuestbookError(GUESTBOOK_ERROR_CODE.entryIdRequired);
 
-  const { data: current, error: currentError } = await supabase
-    .from('guestbook_entries')
-    .select('*')
-    .eq('id', normalizedEntryId)
-    .is('deleted_at', null)
-    .single();
-
-  if (currentError || !current) throw createGuestbookError(GUESTBOOK_ERROR_CODE.entryNotFound);
-  const currentRow = current as GuestbookEntryRow;
+  const currentRow = await readActiveEntry(normalizedEntryId);
+  if (!currentRow) throw createGuestbookError(GUESTBOOK_ERROR_CODE.entryNotFound);
   if (isAdminAuthoredEntry(currentRow) && !isAdminActor) {
     throw createGuestbookError(GUESTBOOK_ERROR_CODE.adminAuthRequired);
   }
   if (!isAdminActor) {
-    assertPasswordMatches(password, currentRow);
+    await assertPasswordMatches(password, currentRow);
   }
 
-  const { error } = await supabase
-    .from('guestbook_entries')
-    .update({
-      deleted_at: new Date().toISOString(),
-    })
-    .eq('id', normalizedEntryId);
-
-  if (error) throw createGuestbookError(GUESTBOOK_ERROR_CODE.deleteFailed, error.message);
+  await getDb()
+    .update(guestbookEntries)
+    .set({ deletedAt: nowIso })
+    .where(and(eq(guestbookEntries.id, normalizedEntryId), isNull(guestbookEntries.deletedAt)));
 
   return { id: normalizedEntryId, parentId: currentRow.parent_id };
 };
@@ -199,22 +225,12 @@ export const verifyGuestbookSecret = async ({
   entryId,
   password,
 }: VerifyGuestbookSecretInput): Promise<GuestbookEntry> => {
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) throw createGuestbookError(GUESTBOOK_ERROR_CODE.serviceRoleUnavailable);
-
   const normalizedEntryId = entryId.trim();
   if (!normalizedEntryId) throw createGuestbookError(GUESTBOOK_ERROR_CODE.entryIdRequired);
 
-  const { data, error } = await supabase
-    .from('guestbook_entries')
-    .select('*')
-    .eq('id', normalizedEntryId)
-    .is('deleted_at', null)
-    .single();
-
-  if (error || !data) throw createGuestbookError(GUESTBOOK_ERROR_CODE.entryNotFound);
-  const row = data as GuestbookEntryRow;
-  assertPasswordMatches(password, row);
+  const row = await readActiveEntry(normalizedEntryId);
+  if (!row) throw createGuestbookError(GUESTBOOK_ERROR_CODE.entryNotFound);
+  await assertPasswordMatches(password, row);
 
   return toPublicEntry(row, true);
 };
@@ -225,9 +241,6 @@ export const verifyGuestbookSecret = async ({
 export const createGuestbookEntry = async (
   input: CreateGuestbookEntryInput,
 ): Promise<GuestbookEntry> => {
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) throw createGuestbookError(GUESTBOOK_ERROR_CODE.serviceRoleUnavailable);
-
   const normalized = normalizeCreateInput(input);
   let passwordHash: string | null = null;
 
@@ -236,17 +249,8 @@ export const createGuestbookEntry = async (
   }
 
   if (normalized.parentId && normalized.isAdminAuthor && normalized.isSecret) {
-    const { data: parent, error: parentError } = await supabase
-      .from('guestbook_entries')
-      .select('*')
-      .eq('id', normalized.parentId)
-      .is('deleted_at', null)
-      .single();
-
-    if (parentError || !parent)
-      throw createGuestbookError(GUESTBOOK_ERROR_CODE.parentEntryNotFound);
-
-    const parentRow = parent as GuestbookEntryRow;
+    const parentRow = await readActiveEntry(normalized.parentId);
+    if (!parentRow) throw createGuestbookError(GUESTBOOK_ERROR_CODE.parentEntryNotFound);
     if (!parentRow.password_hash) {
       throw createGuestbookError(GUESTBOOK_ERROR_CODE.parentPasswordMissing);
     }
@@ -254,26 +258,27 @@ export const createGuestbookEntry = async (
     passwordHash = parentRow.password_hash;
   }
 
-  const { data, error } = await supabase
-    .from('guestbook_entries')
-    .insert({
-      author_blog_url: normalized.authorBlogUrl,
-      author_name: normalized.authorName,
-      content: normalized.content,
-      is_admin_author: normalized.isAdminAuthor,
-      is_secret: normalized.isSecret,
-      parent_id: normalized.parentId,
-      password_hash: passwordHash,
-    })
-    .select('*')
-    .single();
+  try {
+    const created = await getDb()
+      .insert(guestbookEntries)
+      .values({
+        authorBlogUrl: normalized.authorBlogUrl,
+        authorName: normalized.authorName,
+        content: normalized.content,
+        id: crypto.randomUUID(),
+        isAdminAuthor: normalized.isAdminAuthor,
+        isSecret: normalized.isSecret,
+        parentId: normalized.parentId,
+        passwordHash,
+      })
+      .returning(entryRowColumns)
+      .get();
 
-  if (error || !data) {
+    return toPublicEntry(created, normalized.isAdminAuthor);
+  } catch (error) {
     throw createGuestbookError(
       GUESTBOOK_ERROR_CODE.createFailed,
-      error?.message ?? 'unknown error',
+      error instanceof Error ? error.message : 'unknown error',
     );
   }
-
-  return toPublicEntry(data as GuestbookEntryRow, normalized.isAdminAuthor);
 };

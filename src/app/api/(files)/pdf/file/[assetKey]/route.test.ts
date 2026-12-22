@@ -2,14 +2,14 @@ import { vi } from 'vitest';
 
 import { GET } from '@/app/api/(files)/pdf/file/[assetKey]/route';
 import { createPdfDownloadLog } from '@/entities/pdf-file/api/create-pdf-download-log';
-import { getPdfFileUrl } from '@/entities/pdf-file/api/get-pdf-file-url';
+import { readPdfFileResponse } from '@/entities/pdf-file/api/read-pdf-file';
 
 vi.mock('@/entities/pdf-file/api/create-pdf-download-log', () => ({
   createPdfDownloadLog: vi.fn(),
 }));
 
-vi.mock('@/entities/pdf-file/api/get-pdf-file-url', () => ({
-  getPdfFileUrl: vi.fn(),
+vi.mock('@/entities/pdf-file/api/read-pdf-file', () => ({
+  readPdfFileResponse: vi.fn(),
 }));
 
 describe('api/pdf/file/[assetKey] route', () => {
@@ -23,8 +23,8 @@ describe('api/pdf/file/[assetKey] route', () => {
     vi.restoreAllMocks();
   });
 
-  it('지원하는 자산 키면 signed URL로 리다이렉트한다', async () => {
-    vi.mocked(getPdfFileUrl).mockResolvedValue('https://example.com/resume-ko-signed.pdf');
+  it('지원하는 자산 키면 파일을 내려보낸다', async () => {
+    vi.mocked(readPdfFileResponse).mockResolvedValue(new Response('pdf'));
 
     const response = await GET(new Request('https://chaen.dev/api/pdf/file/resume-ko'), {
       params: Promise.resolve({
@@ -32,12 +32,8 @@ describe('api/pdf/file/[assetKey] route', () => {
       }),
     });
 
-    expect(getPdfFileUrl).toHaveBeenCalledWith({
-      accessType: 'signed',
-      assetKey: 'resume-ko',
-    });
-    expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('https://example.com/resume-ko-signed.pdf');
+    expect(readPdfFileResponse).toHaveBeenCalledWith({ assetKey: 'resume-ko' });
+    expect(response.status).toBe(200);
     expect(createPdfDownloadLog).not.toHaveBeenCalled();
   });
 
@@ -54,8 +50,8 @@ describe('api/pdf/file/[assetKey] route', () => {
     });
   });
 
-  it('유효한 자산 키여도 signed URL이 없으면 404를 반환한다', async () => {
-    vi.mocked(getPdfFileUrl).mockResolvedValue(null);
+  it('유효한 자산 키여도 파일이 없으면 404를 반환한다', async () => {
+    vi.mocked(readPdfFileResponse).mockResolvedValue(null);
 
     const response = await GET(new Request('https://chaen.dev/api/pdf/file/resume-en'), {
       params: Promise.resolve({
@@ -70,9 +66,8 @@ describe('api/pdf/file/[assetKey] route', () => {
     expect(createPdfDownloadLog).not.toHaveBeenCalled();
   });
 
-  it('공개 resume 다운로드 요청이면 로그를 저장한 뒤 리다이렉트한다', async () => {
-    const expectedUrl = 'https://example.com/resume-ko-signed.pdf';
-    vi.mocked(getPdfFileUrl).mockResolvedValue(expectedUrl);
+  it('공개 resume 다운로드 요청이면 로그를 남기고 파일을 내려보낸다', async () => {
+    vi.mocked(readPdfFileResponse).mockResolvedValue(new Response('pdf'));
     vi.mocked(createPdfDownloadLog).mockResolvedValue(true);
 
     const response = await GET(
@@ -104,12 +99,11 @@ describe('api/pdf/file/[assetKey] route', () => {
       source: 'resume-page',
       utmSource: 'linkedin',
     });
-    expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe(expectedUrl);
+    expect(response.status).toBe(200);
   });
 
-  it('로그 저장이 실패해도 signed URL 다운로드 리다이렉트를 반환하고 에러를 기록한다', async () => {
-    vi.mocked(getPdfFileUrl).mockResolvedValue('https://example.com/portfolio-en-signed.pdf');
+  it('로그 저장이 실패해도 파일을 내려보내고 에러를 기록한다', async () => {
+    vi.mocked(readPdfFileResponse).mockResolvedValue(new Response('pdf'));
     vi.mocked(createPdfDownloadLog).mockRejectedValue(new Error('temporary failure'));
 
     const response = await GET(
@@ -126,8 +120,7 @@ describe('api/pdf/file/[assetKey] route', () => {
     );
 
     expect(createPdfDownloadLog).toHaveBeenCalledTimes(1);
-    expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('https://example.com/portfolio-en-signed.pdf');
+    expect(response.status).toBe(200);
     await Promise.resolve();
     expect(consoleErrorSpy).toHaveBeenCalledWith('[api/pdf/file] createPdfDownloadLog crashed', {
       assetKey: 'portfolio-en',
@@ -137,7 +130,7 @@ describe('api/pdf/file/[assetKey] route', () => {
   });
 
   it('source와 asset kind가 맞지 않으면 로그를 남기지 않는다', async () => {
-    vi.mocked(getPdfFileUrl).mockResolvedValue('https://example.com/resume-ko-signed.pdf');
+    vi.mocked(readPdfFileResponse).mockResolvedValue(new Response('pdf'));
 
     const response = await GET(
       new Request('https://chaen.dev/api/pdf/file/resume-ko?source=project-page'),
@@ -149,13 +142,12 @@ describe('api/pdf/file/[assetKey] route', () => {
     );
 
     expect(createPdfDownloadLog).not.toHaveBeenCalled();
-    expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('https://example.com/resume-ko-signed.pdf');
+    expect(response.status).toBe(200);
   });
 
-  it('로그 Promise가 끝나기 전에 redirect 응답을 반환한다', async () => {
+  it('로그 Promise가 끝나기 전에 파일 응답을 반환한다', async () => {
     let resolveLog: ((value: boolean) => void) | undefined;
-    vi.mocked(getPdfFileUrl).mockResolvedValue('https://example.com/resume-ko-signed.pdf');
+    vi.mocked(readPdfFileResponse).mockResolvedValue(new Response('pdf'));
     vi.mocked(createPdfDownloadLog).mockImplementation(
       () =>
         new Promise(resolve => {
@@ -176,8 +168,7 @@ describe('api/pdf/file/[assetKey] route', () => {
       },
     );
 
-    expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('https://example.com/resume-ko-signed.pdf');
+    expect(response.status).toBe(200);
     expect(resolveLog).toBeTypeOf('function');
 
     if (resolveLog) {

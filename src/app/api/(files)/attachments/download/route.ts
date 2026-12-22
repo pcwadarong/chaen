@@ -1,12 +1,9 @@
-import { NextResponse } from 'next/server';
-
 import { createApiErrorResponse } from '@/shared/lib/http/api-response';
+import { createFileResponse, resolveFileLocation } from '@/shared/lib/storage/r2-files';
 import { isEditorContentStorageBucket } from '@/shared/lib/storage/storage-path';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
 
 const ATTACHMENT_DOWNLOAD_NOT_FOUND_MESSAGE = 'Not Found';
 const ATTACHMENT_DOWNLOAD_INVALID_REQUEST_MESSAGE = 'Invalid attachment download request';
-const ATTACHMENT_SIGNED_URL_EXPIRES_IN_SECONDS = 60 * 10;
 
 /**
  * 다운로드 요청 path가 editor attachment 경로 규칙을 따르는지 검증합니다.
@@ -28,7 +25,7 @@ const isAllowedAttachmentPath = (filePath: string) => {
 };
 
 /**
- * 내부 첨부 파일 다운로드 경로를 signed URL 생성 플로우로 위임합니다.
+ * 첨부 파일을 R2에서 읽어, 요청한 파일 이름으로 저장 창이 뜨게 보냅니다.
  */
 export const GET = async (request: Request) => {
   const requestUrl = new URL(request.url);
@@ -46,20 +43,11 @@ export const GET = async (request: Request) => {
     return createApiErrorResponse(ATTACHMENT_DOWNLOAD_INVALID_REQUEST_MESSAGE, 400);
   }
 
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) {
+  const { bucket, key } = resolveFileLocation(bucketName, filePath);
+  const object = await bucket.get(key);
+  if (!object) {
     return createApiErrorResponse(ATTACHMENT_DOWNLOAD_NOT_FOUND_MESSAGE, 404);
   }
 
-  const { data, error } = await supabase.storage
-    .from(bucketName)
-    .createSignedUrl(filePath, ATTACHMENT_SIGNED_URL_EXPIRES_IN_SECONDS, {
-      download: fileName,
-    });
-
-  if (error || !data?.signedUrl) {
-    return createApiErrorResponse(ATTACHMENT_DOWNLOAD_NOT_FOUND_MESSAGE, 404);
-  }
-
-  return NextResponse.redirect(data.signedUrl);
+  return createFileResponse(object, { downloadFileName: fileName });
 };

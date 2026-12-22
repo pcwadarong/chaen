@@ -1,84 +1,38 @@
 // @vitest-environment node
 
 import { uploadEditorAttachmentFile } from '@/entities/editor/api/upload-editor-attachment-file';
-import { resolveStorageWriteSupabaseClient } from '@/shared/lib/supabase/storage-client';
-
-vi.mock('@/shared/lib/supabase/storage-client', () => ({
-  resolveStorageWriteSupabaseClient: vi.fn(),
-}));
+import { clearTestFilesBuckets, setTestFilesBuckets } from '@/shared/lib/test/test-files-bucket';
 
 describe('uploadEditorAttachmentFile', () => {
-  const upload = vi.fn();
-  const getPublicUrl = vi.fn();
-  const from = vi.fn();
-
-  beforeEach(() => {
-    upload.mockReset();
-    getPublicUrl.mockReset();
-    from.mockReset();
-
-    upload.mockResolvedValue({ error: null });
-    getPublicUrl.mockReturnValue({
-      data: {
-        publicUrl: 'https://example.com/article/attachments/uploaded-resume.pdf',
-      },
-    });
-    from.mockReturnValue({
-      getPublicUrl,
-      upload,
-    });
-
-    vi.mocked(resolveStorageWriteSupabaseClient).mockResolvedValue({
-      storage: {
-        from,
-      },
-    } as never);
+  afterEach(() => {
+    clearTestFilesBuckets();
   });
 
-  it("Under contentType 'article', uploadEditorAttachmentFile must upload the file to the content bucket's attachments path", async () => {
-    const file = new File(['binary'], 'resume.pdf', { type: 'application/pdf' });
+  it.each(['article', 'resume'] as const)(
+    'stores a %s attachment under attachments/ in the public bucket and returns its metadata',
+    async contentType => {
+      const { filesPublic } = setTestFilesBuckets();
+      const file = new File(['binary'], 'resume.pdf', { type: 'application/pdf' });
 
-    await uploadEditorAttachmentFile({
-      contentType: 'article',
-      file,
-    });
+      const result = await uploadEditorAttachmentFile({ contentType, file });
 
-    expect(from).toHaveBeenCalledWith('article');
-    expect(upload).toHaveBeenCalledWith(
-      expect.stringMatching(/^attachments\//),
-      file,
-      expect.objectContaining({
+      const [key] = (await filesPublic.bucket.list({ prefix: '' })).objects.map(({ key }) => key);
+      expect(key).toMatch(new RegExp(`^${contentType}/attachments/.+\\.pdf$`));
+      expect(filesPublic.read(key!)?.contentType).toBe('application/pdf');
+      expect(result).toEqual({
         contentType: 'application/pdf',
-        upsert: false,
-      }),
-    );
-  });
+        fileName: 'resume.pdf',
+        fileSize: 6,
+        url: `https://files.chaen.work/${key}`,
+      });
+    },
+  );
 
-  it("Under contentType 'resume', uploadEditorAttachmentFile must upload the file to the resume bucket's attachments path", async () => {
-    const file = new File(['binary'], 'resume.pdf', { type: 'application/pdf' });
-
-    await uploadEditorAttachmentFile({
-      contentType: 'resume',
-      file,
-    });
-
-    expect(from).toHaveBeenCalledWith('resume');
-    expect(upload).toHaveBeenCalledWith(
-      expect.stringMatching(/^attachments\//),
-      file,
-      expect.objectContaining({
-        contentType: 'application/pdf',
-        upsert: false,
-      }),
-    );
-  });
-
-  it('storage 업로드가 실패하면 uploadEditorAttachmentFile은 원인 메시지를 포함한 예외를 던져야 한다', async () => {
-    upload.mockResolvedValue({
-      error: {
-        message: 'Storage quota exceeded',
-      },
-    });
+  it('includes the cause when storing fails', async () => {
+    const { filesPublic } = setTestFilesBuckets();
+    filesPublic.bucket.put = async () => {
+      throw new Error('Storage quota exceeded');
+    };
 
     await expect(
       uploadEditorAttachmentFile({

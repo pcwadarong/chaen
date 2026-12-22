@@ -1,141 +1,89 @@
-/* @vitest-environment node */
+// @vitest-environment node
+
+import { vi } from 'vitest';
 
 import {
   getAdminArticles,
   getAdminTopArticles,
 } from '@/entities/article/api/list/get-admin-articles';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { articles, articleTranslations } from '@/shared/lib/db/schema';
+import { createTestDatabase } from '@/shared/lib/test/test-database';
 
-vi.mock('@/shared/lib/supabase/service-role', () => ({
-  createOptionalServiceRoleSupabaseClient: vi.fn(),
+let testDatabase = createTestDatabase();
+
+vi.mock('@/shared/lib/db/client', () => ({
+  getDb: () => testDatabase.database,
 }));
 
-type QueryResult = {
-  data: unknown;
-  error: { message: string } | null;
-};
-
-/**
- * 관리자 아티클 목록 조회용 Supabase query mock을 생성합니다.
- */
-const createQueryMock = ({
-  result,
-  terminalMethod,
-  terminalCall = 1,
+const insertArticle = async ({
+  createdAt = '2026-03-01T00:00:00.000Z',
+  id,
+  publishAt,
+  titles,
+  viewCount = 0,
 }: {
-  result: QueryResult;
-  terminalCall?: number;
-  terminalMethod: 'in' | 'limit';
+  createdAt?: string;
+  id: string;
+  publishAt: string | null;
+  titles: Partial<Record<'en' | 'ko', string>>;
+  viewCount?: number;
 }) => {
-  const query = {
-    in: vi.fn(() =>
-      terminalMethod === 'in' && query.in.mock.calls.length >= terminalCall
-        ? Promise.resolve(result)
-        : query,
-    ),
-    limit: vi
-      .fn()
-      .mockResolvedValue(terminalMethod === 'limit' ? result : { data: null, error: null }),
-    order: vi.fn().mockReturnThis(),
-    select: vi.fn().mockReturnThis(),
-  };
-
-  return query;
+  await testDatabase.database.insert(articles).values({ createdAt, id, publishAt, viewCount });
+  await testDatabase.database.insert(articleTranslations).values(
+    Object.entries(titles).map(([locale, title]) => ({
+      articleId: id,
+      locale: locale as 'en' | 'ko',
+      title,
+    })),
+  );
 };
+
+beforeEach(async () => {
+  testDatabase = createTestDatabase();
+  await insertArticle({
+    id: 'old',
+    publishAt: '2026-01-01T00:00:00.000Z',
+    titles: { en: 'Old', ko: '옛 글' },
+    viewCount: 50,
+  });
+  await insertArticle({
+    id: 'new',
+    publishAt: '2026-03-01T00:00:00.000Z',
+    titles: { en: 'English only' },
+    viewCount: 5,
+  });
+  await insertArticle({ id: 'draft', publishAt: null, titles: { ko: '발행 전' }, viewCount: 50 });
+});
+
+afterEach(() => testDatabase.sqlite.close());
 
 describe('getAdminArticles', () => {
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
+  it('최근 발행 순으로, 발행일 없는 글은 뒤에, 제목은 한국어를 먼저 쓴다', async () => {
+    const items = await getAdminArticles();
 
-  it('관리자 목록 조회 시, getAdminArticles는 한국어 우선 제목과 조회수가 결합된 목록을 반환해야 한다', async () => {
-    const articlesQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            id: 'article-1',
-            article_translations: [{ locale: 'ko', title: '글 1' }],
-            slug: 'article-1',
-            visibility: 'public',
-            publish_at: '2026-03-20T09:00:00.000Z',
-            thumbnail_url: null,
-            created_at: '2026-03-18T09:00:00.000Z',
-            updated_at: '2026-03-21T09:00:00.000Z',
-            view_count: 42,
-          },
-        ],
-        error: null,
-      },
-      terminalMethod: 'limit',
-    });
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
-      from: vi.fn((table: string) => {
-        if (table === 'articles') return articlesQuery;
-
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    } as never);
-
-    const result = await getAdminArticles();
-
-    expect(result).toEqual([
-      {
-        id: 'article-1',
-        title: '글 1',
-        slug: 'article-1',
-        visibility: 'public',
-        publish_at: '2026-03-20T09:00:00.000Z',
-        thumbnail_url: null,
-        created_at: '2026-03-18T09:00:00.000Z',
-        updated_at: '2026-03-21T09:00:00.000Z',
-        view_count: 42,
-      },
+    expect(items.map(item => [item.id, item.title])).toEqual([
+      ['new', 'English only'],
+      ['old', '옛 글'],
+      ['draft', '발행 전'],
     ]);
-    expect(articlesQuery.order).toHaveBeenNthCalledWith(1, 'publish_at', {
-      ascending: false,
-      nullsFirst: false,
-    });
-    expect(articlesQuery.order).toHaveBeenNthCalledWith(2, 'created_at', { ascending: false });
+    expect(items[0]).toMatchObject({ view_count: 5, visibility: 'public' });
   });
 
-  it('인기 아티클 조회 시, getAdminTopArticles는 조회수 내림차순으로 제한 조회해야 한다', async () => {
-    const articlesQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            id: 'article-1',
-            article_translations: [{ locale: 'ko', title: '글 1' }],
-            slug: 'article-1',
-            visibility: 'public',
-            publish_at: '2026-03-20T09:00:00.000Z',
-            thumbnail_url: null,
-            created_at: '2026-03-18T09:00:00.000Z',
-            updated_at: '2026-03-21T09:00:00.000Z',
-            view_count: 42,
-          },
-        ],
-        error: null,
-      },
-      terminalMethod: 'limit',
+  it('번역이 하나도 없는 글이 있으면 빈 제목으로 넘기지 않고 알린다', async () => {
+    await testDatabase.database.insert(articles).values({
+      createdAt: '2026-03-01T00:00:00.000Z',
+      id: 'empty',
+      publishAt: '2026-04-01T00:00:00.000Z',
     });
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
-      from: vi.fn((table: string) => {
-        if (table === 'articles') return articlesQuery;
 
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    } as never);
+    await expect(getAdminArticles()).rejects.toThrow('articleId=empty');
+  });
+});
 
-    await getAdminTopArticles();
+describe('getAdminTopArticles', () => {
+  it('조회수 순으로, 같으면 발행일이 있는 최근 글부터 개수만큼 돌려준다', async () => {
+    const items = await getAdminTopArticles({ limit: 2 });
 
-    expect(articlesQuery.order).toHaveBeenNthCalledWith(1, 'view_count', {
-      ascending: false,
-      nullsFirst: false,
-    });
-    expect(articlesQuery.order).toHaveBeenNthCalledWith(2, 'publish_at', {
-      ascending: false,
-      nullsFirst: false,
-    });
-    expect(articlesQuery.limit).toHaveBeenCalledWith(5);
+    expect(items.map(item => item.id)).toEqual(['old', 'draft']);
   });
 });

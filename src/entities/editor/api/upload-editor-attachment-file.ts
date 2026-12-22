@@ -6,7 +6,6 @@ import {
   STORAGE_DIRECTORY,
 } from '@/shared/lib/storage/storage-path';
 import { uploadStorageFile } from '@/shared/lib/storage/upload-storage-file';
-import { resolveStorageWriteSupabaseClient } from '@/shared/lib/supabase/storage-client';
 
 import 'server-only';
 
@@ -22,7 +21,6 @@ export const uploadEditorAttachmentFile = async ({
   contentType,
   file,
 }: UploadAttachmentFileOptions) => {
-  const supabase = await resolveStorageWriteSupabaseClient();
   const bucket = resolveEditorContentStorageBucket(contentType);
   const fileName = createUniqueStorageFileName(file.name);
   const filePath = createContentStoragePath(STORAGE_DIRECTORY.attachments, fileName);
@@ -33,7 +31,6 @@ export const uploadEditorAttachmentFile = async ({
     file,
     filePath,
     includePublicUrl: true,
-    supabase,
   });
 
   return {

@@ -7,15 +7,6 @@ import type {
   TranslationField,
 } from '@/entities/editor/model/editor-types';
 
-export type EditorContentTableConfig = {
-  relationForeignKey: 'article_id' | 'project_id';
-  relationIdColumn: 'tag_id' | 'tech_stack_id';
-  relationTable: 'article_tags' | 'project_tech_stacks';
-  table: 'articles' | 'projects';
-  translationForeignKey: 'article_id' | 'project_id';
-  translationTable: 'article_translations' | 'project_translations';
-};
-
 export type EditorDraftSeed = {
   allowComments: boolean;
   contentId: string | null;
@@ -35,34 +26,8 @@ type DraftFieldKey = 'content' | 'description' | 'title';
 
 type DraftFieldRecord = Record<string, unknown> | null;
 
-const EDITOR_CONTENT_TABLE_CONFIG_BY_TYPE: Record<'article' | 'project', EditorContentTableConfig> =
-  {
-    article: {
-      relationForeignKey: 'article_id',
-      relationIdColumn: 'tag_id',
-      relationTable: 'article_tags',
-      table: 'articles',
-      translationForeignKey: 'article_id',
-      translationTable: 'article_translations',
-    },
-    project: {
-      relationForeignKey: 'project_id',
-      relationIdColumn: 'tech_stack_id',
-      relationTable: 'project_tech_stacks',
-      table: 'projects',
-      translationForeignKey: 'project_id',
-      translationTable: 'project_translations',
-    },
-  };
-
 /**
- * article/project 타입별 editor content 테이블 설정을 반환합니다.
- */
-export const getEditorContentTableConfig = (contentType: 'article' | 'project') =>
-  EDITOR_CONTENT_TABLE_CONFIG_BY_TYPE[contentType];
-
-/**
- * draft jsonb 저장용 locale 필드 레코드를 생성합니다.
+ * draft JSON 저장용 locale 필드 레코드를 생성합니다.
  */
 export const buildDraftFieldRecord = (
   translations: Record<Locale, TranslationField>,
@@ -74,21 +39,17 @@ export const buildDraftFieldRecord = (
 
 /**
  * content translation table에 저장할 locale별 행 목록을 구성합니다.
+ * 본문 id 열 이름은 글과 프로젝트가 달라서 호출부가 붙입니다.
  */
 export const buildEditorTranslationRows = ({
-  contentId,
-  foreignKey,
   translations,
 }: {
-  contentId: string;
-  foreignKey: 'article_id' | 'project_id';
   translations: Record<Locale, TranslationField>;
 }) =>
   (Object.keys(translations) as Locale[])
     .map(locale => ({
       content: translations[locale].content.trim() || null,
       description: translations[locale].description.trim() || null,
-      [foreignKey]: contentId,
       locale,
       title: translations[locale].title.trim(),
     }))
@@ -98,7 +59,7 @@ export const buildEditorTranslationRows = ({
     );
 
 /**
- * drafts jsonb title/content 레코드를 editor translations shape로 복원합니다.
+ * drafts JSON title/content 레코드를 editor translations shape로 복원합니다.
  */
 export const buildDraftTranslations = ({
   contentRecord,
@@ -188,7 +149,7 @@ export const resolveEditorPublicationState = (
 };
 
 /**
- * draft jsonb 레코드에서 locale 문자열 값을 안전하게 추출합니다.
+ * draft JSON 레코드에서 locale 문자열 값을 안전하게 추출합니다.
  */
 const getDraftFieldValue = (record: DraftFieldRecord, locale: Locale) => {
   const value = record?.[locale];

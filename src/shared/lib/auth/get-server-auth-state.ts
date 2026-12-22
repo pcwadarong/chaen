@@ -1,7 +1,7 @@
-import { isAdminSupabaseUser } from '@/shared/lib/auth/is-admin-supabase-user';
-import { isAuthSessionMissingError } from '@/shared/lib/auth/is-auth-session-missing-error';
-import { getSupabaseAdminEnvOptional, hasSupabaseEnv } from '@/shared/lib/supabase/config';
-import { createServerSupabaseClient } from '@/shared/lib/supabase/server';
+import { headers } from 'next/headers';
+
+import { getAuth } from '@/shared/lib/auth/auth';
+import { hasAuthSessionCookie } from '@/shared/lib/auth/auth-cookie';
 
 import 'server-only';
 
@@ -20,28 +20,24 @@ const EMPTY_AUTH_STATE: AuthState = {
 };
 
 /**
- * 현재 요청의 Supabase 세션을 읽어 관리자 여부를 포함한 인증 상태를 반환합니다.
+ * 현재 요청의 로그인 상태를 읽습니다.
+ *
+ * 관리자는 OTP 앱 등록까지 마친 계정만입니다. 비밀번호만 맞힌 상태로는 OTP 등록 화면 말고는
+ * 쓸 수 없게 해서, 비밀번호가 새도 관리자 기능이 열리지 않습니다. 회원가입을 막아 계정은 관리자 하나뿐입니다.
+ *
+ * @returns 로그인 상태. 세션 쿠키가 없으면 DB를 묻지 않고 비로그인입니다
  */
 export const getServerAuthState = async (): Promise<AuthState> => {
-  if (!hasSupabaseEnv()) return EMPTY_AUTH_STATE;
+  const requestHeaders = await headers();
+  if (!hasAuthSessionCookie(requestHeaders.get('cookie') ?? '')) return EMPTY_AUTH_STATE;
 
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error && !isAuthSessionMissingError(error.message)) {
-    throw new Error(`[auth] 사용자 조회 실패: ${error.message}`);
-  }
-  if (!user) return EMPTY_AUTH_STATE;
-
-  const adminIdentity = getSupabaseAdminEnvOptional();
+  const session = await getAuth().api.getSession({ headers: requestHeaders });
+  if (!session) return EMPTY_AUTH_STATE;
 
   return {
-    isAdmin: isAdminSupabaseUser(user, adminIdentity),
+    isAdmin: session.user.twoFactorEnabled === true,
     isAuthenticated: true,
-    userEmail: user.email ?? null,
-    userId: user.id,
+    userEmail: session.user.email,
+    userId: session.user.id,
   };
 };
