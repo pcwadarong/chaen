@@ -1,15 +1,17 @@
+import { and, asc, desc, eq, inArray, isNotNull, lte } from 'drizzle-orm';
 import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
 
 import { PROJECTS_CACHE_TAG } from '@/entities/project/model/cache-tags';
 import type { ProjectListItem, ProjectListPage } from '@/entities/project/model/types';
 import { dedupeById } from '@/shared/lib/array/dedupe-by-id';
+import { getDb } from '@/shared/lib/db/client';
+import { asContentLocales } from '@/shared/lib/db/content-locale';
+import { projects, projectTranslations } from '@/shared/lib/db/schema';
 import {
   buildContentLocaleFallbackChain,
   pickPreferredLocaleValue,
 } from '@/shared/lib/i18n/content-locale-fallback';
 import { parseOffsetCursor, parseOffsetLimit } from '@/shared/lib/pagination/offset-pagination';
-import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
-import { createOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
 
 import 'server-only';
 
@@ -17,17 +19,6 @@ import 'server-only';
  * 다음 페이지 존재 여부를 판별하기 위해 pageSize보다 1개 더 조회합니다.
  */
 const PROJECTS_PAGE_FETCH_EXTRA = 1;
-
-const isMissingProjectsContentSchemaError = (message: string) => {
-  const normalizedMessage = message.toLowerCase();
-  const hasMissingRelationText =
-    normalizedMessage.includes('relation') && normalizedMessage.includes('does not exist');
-
-  return (
-    hasMissingRelationText &&
-    (normalizedMessage.includes('projects') || normalizedMessage.includes('project_translations'))
-  );
-};
 
 type GetProjectsOptions = {
   cursor?: string | null;
@@ -56,54 +47,29 @@ const fetchPublicProjectBaseRows = async ({
 }: {
   offset: number;
   pageSize: number;
-}): Promise<{
-  data: ProjectPublicBaseRow[];
-  schemaMissing: boolean;
-}> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) {
-    return {
-      data: [],
-      schemaMissing: false,
-    };
-  }
-
-  const nowIsoString = new Date().toISOString();
-  const rangeEnd = offset + pageSize + PROJECTS_PAGE_FETCH_EXTRA - 1;
-  const { data: baseRows, error: baseRowsError } = await supabase
-    .from('projects')
-    .select('id,thumbnail_url,slug,visibility,publish_at,display_order,period_start,period_end')
-    .not('publish_at', 'is', null)
-    .not('slug', 'is', null)
-    .eq('visibility', 'public')
-    .lte('publish_at', nowIsoString)
-    .order('display_order', {
-      ascending: true,
-      nullsFirst: false,
+}): Promise<ProjectPublicBaseRow[]> =>
+  getDb()
+    .select({
+      display_order: projects.displayOrder,
+      id: projects.id,
+      period_end: projects.periodEnd,
+      period_start: projects.periodStart,
+      publish_at: projects.publishAt,
+      slug: projects.slug,
+      thumbnail_url: projects.thumbnailUrl,
     })
-    .order('publish_at', {
-      ascending: false,
-      nullsFirst: false,
-    })
-    .order('id', { ascending: false })
-    .range(offset, rangeEnd);
-
-  if (baseRowsError) {
-    if (isMissingProjectsContentSchemaError(baseRowsError.message)) {
-      return {
-        data: [],
-        schemaMissing: true,
-      };
-    }
-
-    throw new Error(`[projects] 공개 프로젝트 base row 조회 실패: ${baseRowsError.message}`);
-  }
-
-  return {
-    data: (baseRows ?? []) as ProjectPublicBaseRow[],
-    schemaMissing: false,
-  };
-};
+    .from(projects)
+    .where(
+      and(
+        isNotNull(projects.publishAt),
+        isNotNull(projects.slug),
+        eq(projects.visibility, 'public'),
+        lte(projects.publishAt, new Date().toISOString()),
+      ),
+    )
+    .orderBy(asc(projects.displayOrder), desc(projects.publishAt), desc(projects.id))
+    .limit(pageSize + PROJECTS_PAGE_FETCH_EXTRA)
+    .offset(offset) as Promise<ProjectPublicBaseRow[]>;
 
 /**
  * 공개 프로젝트 id 집합에 대해 locale fallback 후보 번역을 한 번에 조회합니다.
@@ -111,43 +77,23 @@ const fetchPublicProjectBaseRows = async ({
 const fetchProjectTranslationsByIds = async (
   projectIds: string[],
   localeFallbackChain: string[],
-): Promise<{ data: ProjectListTranslationSummaryRow[]; schemaMissing: boolean }> => {
-  if (projectIds.length === 0) {
-    return {
-      data: [],
-      schemaMissing: false,
-    };
-  }
+): Promise<ProjectListTranslationSummaryRow[]> => {
+  if (projectIds.length === 0) return [];
 
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) {
-    return {
-      data: [],
-      schemaMissing: false,
-    };
-  }
-
-  const { data, error } = await supabase
-    .from('project_translations')
-    .select('project_id,locale,title,description')
-    .in('project_id', projectIds)
-    .in('locale', localeFallbackChain);
-
-  if (error) {
-    if (isMissingProjectsContentSchemaError(error.message)) {
-      return {
-        data: [],
-        schemaMissing: true,
-      };
-    }
-
-    throw new Error(`[projects] 번역 목록 조회 실패: ${error.message}`);
-  }
-
-  return {
-    data: (data ?? []) as ProjectListTranslationSummaryRow[],
-    schemaMissing: false,
-  };
+  return getDb()
+    .select({
+      description: projectTranslations.description,
+      locale: projectTranslations.locale,
+      project_id: projectTranslations.projectId,
+      title: projectTranslations.title,
+    })
+    .from(projectTranslations)
+    .where(
+      and(
+        inArray(projectTranslations.projectId, projectIds),
+        inArray(projectTranslations.locale, asContentLocales(localeFallbackChain)),
+      ),
+    );
 };
 
 /**
@@ -160,14 +106,13 @@ const resolveProjectItemsWithLocaleFallback = async (
   if (baseRows.length === 0) return [];
 
   const localeFallbackChain = buildContentLocaleFallbackChain(locale);
-  const translationsResult = await fetchProjectTranslationsByIds(
+  const translations = await fetchProjectTranslationsByIds(
     baseRows.map(row => row.id),
     localeFallbackChain,
   );
-  if (translationsResult.schemaMissing) throw new Error('[projects] content schema가 없습니다.');
   const translationsByProjectId = new Map<string, ProjectListTranslationSummaryRow[]>();
 
-  translationsResult.data.forEach(row => {
+  translations.forEach(row => {
     const rows = translationsByProjectId.get(row.project_id) ?? [];
     rows.push(row);
     translationsByProjectId.set(row.project_id, rows);
@@ -209,14 +154,13 @@ const fetchProjectsByLocaleFallback = async (
   pageSize: number,
 ): Promise<ProjectListPage> => {
   const offset = parseOffsetCursor(cursor);
-  const baseRowsResult = await fetchPublicProjectBaseRows({
+  const baseRows = await fetchPublicProjectBaseRows({
     offset,
     pageSize,
   });
-  if (baseRowsResult.schemaMissing) throw new Error('[projects] content schema가 없습니다.');
 
-  const hasNextPage = baseRowsResult.data.length > pageSize;
-  const pageRows = hasNextPage ? baseRowsResult.data.slice(0, pageSize) : baseRowsResult.data;
+  const hasNextPage = baseRows.length > pageSize;
+  const pageRows = hasNextPage ? baseRows.slice(0, pageSize) : baseRows;
 
   return {
     items: dedupeById(await resolveProjectItemsWithLocaleFallback(pageRows, locale)),
@@ -249,8 +193,6 @@ export const getProjects = async ({
   limit,
   locale,
 }: GetProjectsOptions): Promise<ProjectListPage> => {
-  if (!hasSupabaseEnv()) return { items: [], nextCursor: null };
-
   const normalizedLocale = locale.toLowerCase();
   const pageSize = parseOffsetLimit(limit);
 

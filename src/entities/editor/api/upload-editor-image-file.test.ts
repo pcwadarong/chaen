@@ -1,88 +1,33 @@
 // @vitest-environment node
 
 import { uploadEditorImageFile } from '@/entities/editor/api/upload-editor-image-file';
-import { createServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { clearTestFilesBuckets, setTestFilesBuckets } from '@/shared/lib/test/test-files-bucket';
 
-vi.mock('@/shared/lib/supabase/service-role', () => ({
-  createServiceRoleSupabaseClient: vi.fn(),
-}));
+const storedKeys = async (bucket: ReturnType<typeof setTestFilesBuckets>['filesPublic']) =>
+  (await bucket.bucket.list({ prefix: '' })).objects.map(({ key }) => key);
 
 describe('uploadEditorImageFile', () => {
-  const upload = vi.fn();
-  const getPublicUrl = vi.fn();
-  const from = vi.fn();
-
-  beforeEach(() => {
-    upload.mockReset();
-    getPublicUrl.mockReset();
-    from.mockReset();
-
-    upload.mockResolvedValue({ error: null });
-    getPublicUrl.mockReturnValue({
-      data: {
-        publicUrl: 'https://example.com/thumbnails/uploaded-thumb.webp',
-      },
-    });
-    from.mockReturnValue({
-      getPublicUrl,
-      upload,
-    });
-
-    vi.mocked(createServiceRoleSupabaseClient).mockReturnValue({
-      storage: {
-        from,
-      },
-    } as never);
+  afterEach(() => {
+    clearTestFilesBuckets();
   });
 
-  it('contentType이 project일 때, uploadEditorImageFile은 project 버킷에 업로드해야 한다', async () => {
-    const file = new File(['binary'], 'thumb.png', { type: 'image/png' });
+  it.each([
+    { contentType: 'project', directory: 'thumbnails', imageKind: 'thumbnail' },
+    { contentType: 'article', directory: 'images', imageKind: 'content' },
+    { contentType: 'resume', directory: 'images', imageKind: 'content' },
+  ] as const)(
+    'stores a $contentType $imageKind image in the public bucket and returns its public URL',
+    async ({ contentType, directory, imageKind }) => {
+      const { filesPrivate, filesPublic } = setTestFilesBuckets();
+      const file = new File(['binary'], 'thumb.png', { type: 'image/png' });
 
-    await uploadEditorImageFile({
-      contentType: 'project',
-      file,
-      imageKind: 'thumbnail',
-    });
+      const url = await uploadEditorImageFile({ contentType, file, imageKind });
 
-    expect(from).toHaveBeenCalledWith('project');
-    expect(upload).toHaveBeenCalledWith(
-      expect.stringMatching(/^thumbnails\//),
-      file,
-      expect.any(Object),
-    );
-  });
-
-  it('contentType이 article일 때, uploadEditorImageFile은 article 버킷에 업로드해야 한다', async () => {
-    const file = new File(['binary'], 'thumb.png', { type: 'image/png' });
-
-    await uploadEditorImageFile({
-      contentType: 'article',
-      file,
-      imageKind: 'content',
-    });
-
-    expect(from).toHaveBeenCalledWith('article');
-    expect(upload).toHaveBeenCalledWith(
-      expect.stringMatching(/^images\//),
-      file,
-      expect.any(Object),
-    );
-  });
-
-  it('contentType이 resume일 때, uploadEditorImageFile은 resume 버킷에 업로드해야 한다', async () => {
-    const file = new File(['binary'], 'resume-image.png', { type: 'image/png' });
-
-    await uploadEditorImageFile({
-      contentType: 'resume',
-      file,
-      imageKind: 'content',
-    });
-
-    expect(from).toHaveBeenCalledWith('resume');
-    expect(upload).toHaveBeenCalledWith(
-      expect.stringMatching(/^images\//),
-      file,
-      expect.any(Object),
-    );
-  });
+      const [key] = await storedKeys(filesPublic);
+      expect(key).toMatch(new RegExp(`^${contentType}/${directory}/.+\\.png$`));
+      expect(url).toBe(`https://files.chaen.work/${key}`);
+      expect(filesPublic.read(key!)?.contentType).toBe('image/png');
+      expect(await storedKeys(filesPrivate)).toEqual([]);
+    },
+  );
 });

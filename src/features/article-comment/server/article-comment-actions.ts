@@ -1,5 +1,6 @@
 'use server';
 
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 
@@ -29,11 +30,12 @@ import {
 import { validateActionInput } from '@/shared/lib/action/validate-action-input';
 import { getServerAuthState } from '@/shared/lib/auth/get-server-auth-state';
 import { normalizeCommentComposePassword } from '@/shared/lib/comment-compose';
+import { getDb } from '@/shared/lib/db/client';
+import { articles } from '@/shared/lib/db/schema';
 import {
   getActionTranslations,
   resolveActionLocale,
 } from '@/shared/lib/i18n/get-action-translations';
-import { createOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
 import { normalizeHttpUrl } from '@/shared/lib/url/normalize-http-url';
 
 type ArticleCommentActionMessages = ReturnType<typeof createArticleCommentActionMessages>;
@@ -189,21 +191,13 @@ const logArticleCommentRevalidationError = (
  * 댓글 캐시 무효화에 필요한 공개 article slug를 조회합니다.
  */
 const getArticleSlugById = async (articleId: string): Promise<string | null> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return null;
+  const row = await getDb()
+    .select({ slug: articles.slug })
+    .from(articles)
+    .where(and(eq(articles.id, articleId), isNotNull(articles.slug)))
+    .get();
 
-  const { data, error } = await supabase
-    .from('articles')
-    .select('slug')
-    .eq('id', articleId)
-    .not('slug', 'is', null)
-    .maybeSingle<{ slug: string | null }>();
-
-  if (error) {
-    throw new Error(`[article-comments] article slug 조회 실패: ${error.message}`);
-  }
-
-  return data?.slug?.trim() || null;
+  return row?.slug?.trim() || null;
 };
 
 /**

@@ -1,229 +1,162 @@
 // @vitest-environment node
-
-import { unstable_cacheTag } from 'next/cache';
 import { vi } from 'vitest';
 
 import {
   getLocalizedPopularArticleTags,
   getPopularArticleTags,
 } from '@/entities/article/api/list/get-popular-article-tags';
-import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
-import { createOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
+import { articles, articleTags, tags, tagTranslations } from '@/shared/lib/db/schema';
+import { createTestDatabase } from '@/shared/lib/test/test-database';
 
 vi.mock('next/cache', () => ({
   unstable_cacheLife: vi.fn(),
   unstable_cacheTag: vi.fn(),
 }));
 
-vi.mock('@/shared/lib/supabase/config', () => ({
-  hasSupabaseEnv: vi.fn(),
+let testDatabase = createTestDatabase();
+
+vi.mock('@/shared/lib/db/client', () => ({
+  getDb: () => testDatabase.database,
 }));
 
-vi.mock('@/shared/lib/supabase/public-server', () => ({
-  createOptionalPublicServerSupabaseClient: vi.fn(),
-}));
+const PAST = '2026-01-01T00:00:00.000Z';
 
 /**
- * 공개·발행 필터 체인을 거쳐 마지막 `not`에서 결과를 돌려주는 article_tags 쿼리 목을 만듭니다.
+ * 공개 글 세 개에 단 태그 사용 횟수: nextjs 3, react 2, astro 1, vue 1. unused는 어느 글에도 없습니다.
  */
-const createArticleTagsQuery = (result: unknown) => {
-  const query = {
-    eq: vi.fn(),
-    lte: vi.fn(),
-    not: vi.fn().mockResolvedValue(result),
-    select: vi.fn(),
-  };
-  query.select.mockReturnValue(query);
-  query.eq.mockReturnValue(query);
-  query.lte.mockReturnValue(query);
+const seed = async () => {
+  const db = testDatabase.database;
 
-  return query;
+  await db.insert(tags).values([
+    { id: 'tag-next', slug: 'nextjs' },
+    { id: 'tag-react', slug: 'react' },
+    { id: 'tag-vue', slug: 'vue' },
+    { id: 'tag-astro', slug: 'astro' },
+    { id: 'tag-unused', slug: 'unused' },
+  ]);
+  await db.insert(tagTranslations).values([
+    { label: '넥스트', locale: 'ko', tagId: 'tag-next' },
+    { label: 'Next.js', locale: 'en', tagId: 'tag-next' },
+    { label: '리액트', locale: 'ko', tagId: 'tag-react' },
+  ]);
+  await db.insert(articles).values([
+    { createdAt: PAST, id: 'a1', publishAt: PAST, slug: 'a1', visibility: 'public' },
+    { createdAt: PAST, id: 'a2', publishAt: PAST, slug: 'a2', visibility: 'public' },
+    { createdAt: PAST, id: 'a3', publishAt: PAST, slug: 'a3', visibility: 'public' },
+  ]);
+  await db.insert(articleTags).values([
+    { articleId: 'a1', tagId: 'tag-next' },
+    { articleId: 'a2', tagId: 'tag-next' },
+    { articleId: 'a3', tagId: 'tag-next' },
+    { articleId: 'a1', tagId: 'tag-react' },
+    { articleId: 'a2', tagId: 'tag-react' },
+    { articleId: 'a1', tagId: 'tag-vue' },
+    { articleId: 'a2', tagId: 'tag-astro' },
+  ]);
 };
 
 describe('getPopularArticleTags', () => {
+  beforeEach(() => {
+    testDatabase = createTestDatabase();
+  });
+
   afterEach(() => {
-    vi.clearAllMocks();
+    testDatabase.sqlite.close();
   });
 
-  it('Supabase env가 없으면 빈 배열을 반환한다', async () => {
-    vi.mocked(hasSupabaseEnv).mockReturnValue(false);
+  it('글에 많이 달린 태그부터 글 수와 함께 돌려주고, 수가 같으면 slug 순으로 둔다', async () => {
+    await seed();
 
-    await expect(getPopularArticleTags({ locale: 'ko' })).resolves.toEqual([]);
-    expect(unstable_cacheTag).not.toHaveBeenCalled();
+    const result = await getPopularArticleTags({ locale: 'ko' });
+
+    expect(result).toEqual([
+      { article_count: 3, tag: 'nextjs' },
+      { article_count: 2, tag: 'react' },
+      { article_count: 1, tag: 'astro' },
+      { article_count: 1, tag: 'vue' },
+    ]);
   });
 
-  it('relation table을 기준으로 인기 태그를 집계한다', async () => {
-    const articleTagsV2Query = createArticleTagsQuery({
-      data: [{ tag_id: 'tag-1' }, { tag_id: 'tag-1' }, { tag_id: 'tag-2' }],
-      error: null,
-    });
-    const tagsQuery = {
-      in: vi.fn().mockResolvedValue({
-        data: [
-          { id: 'tag-1', slug: 'nextjs' },
-          { id: 'tag-2', slug: 'react' },
-        ],
-        error: null,
-      }),
-      select: vi.fn().mockReturnThis(),
-    };
-    const supabaseClient = {
-      from: vi.fn().mockReturnValueOnce(articleTagsV2Query).mockReturnValueOnce(tagsQuery),
-      rpc: vi.fn(),
-    };
+  it('limit만큼만 돌려준다', async () => {
+    await seed();
 
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
+    const result = await getPopularArticleTags({ limit: 2, locale: 'ko' });
 
-    await expect(getPopularArticleTags({ limit: 8, locale: 'ko' })).resolves.toEqual([
+    expect(result).toEqual([
+      { article_count: 3, tag: 'nextjs' },
+      { article_count: 2, tag: 'react' },
+    ]);
+  });
+
+  it('비공개 글과 예약 글에 달린 태그는 인기 태그와 글 수에서 뺀다', async () => {
+    await seed();
+    await testDatabase.database.insert(articles).values([
+      { createdAt: PAST, id: 'private', publishAt: PAST, slug: 'private', visibility: 'private' },
       {
-        article_count: 2,
-        tag: 'nextjs',
-      },
-      {
-        article_count: 1,
-        tag: 'react',
+        createdAt: PAST,
+        id: 'scheduled',
+        publishAt: '2999-01-01T00:00:00.000Z',
+        slug: 'scheduled',
+        visibility: 'public',
       },
     ]);
-    expect(supabaseClient.from).toHaveBeenCalledWith('article_tags');
-    expect(articleTagsV2Query.eq).toHaveBeenCalledWith('articles.visibility', 'public');
-    expect(articleTagsV2Query.lte).toHaveBeenCalledWith('articles.publish_at', expect.any(String));
-    expect(tagsQuery.in).toHaveBeenCalledWith('id', ['tag-1', 'tag-2']);
-    expect(supabaseClient.rpc).not.toHaveBeenCalled();
-    expect(unstable_cacheTag).toHaveBeenCalledWith('articles');
+    await testDatabase.database.insert(articleTags).values([
+      { articleId: 'private', tagId: 'tag-unused' },
+      { articleId: 'scheduled', tagId: 'tag-unused' },
+      { articleId: 'private', tagId: 'tag-vue' },
+    ]);
+
+    const result = await getPopularArticleTags({ locale: 'ko' });
+
+    expect(result).toEqual([
+      { article_count: 3, tag: 'nextjs' },
+      { article_count: 2, tag: 'react' },
+      { article_count: 1, tag: 'astro' },
+      { article_count: 1, tag: 'vue' },
+    ]);
   });
 
-  it('집계할 태그가 없으면 slug 조회 없이 빈 배열을 반환한다', async () => {
-    const articleTagsV2Query = createArticleTagsQuery({
-      data: [],
-      error: null,
-    });
-    const supabaseClient = {
-      from: vi.fn().mockReturnValueOnce(articleTagsV2Query),
-      rpc: vi.fn(),
-    };
-
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
+  it('태그가 달린 글이 없으면 빈 배열을 돌려준다', async () => {
+    await testDatabase.database.insert(tags).values({ id: 'tag-unused', slug: 'unused' });
 
     await expect(getPopularArticleTags({ locale: 'ko' })).resolves.toEqual([]);
-    expect(supabaseClient.from).toHaveBeenCalledTimes(1);
-  });
-
-  it('relation table이 없으면 명시적 에러를 던진다', async () => {
-    const articleTagsV2Query = createArticleTagsQuery({
-      data: null,
-      error: {
-        message: 'relation "public.article_tags" does not exist',
-      },
-    });
-    const supabaseClient = {
-      from: vi.fn().mockReturnValueOnce(articleTagsV2Query),
-    };
-
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
-
-    await expect(getPopularArticleTags({ locale: 'ko' })).rejects.toThrow(
-      '[articles] 인기 태그 relation schema가 없습니다.',
-    );
   });
 });
 
 describe('getLocalizedPopularArticleTags', () => {
+  beforeEach(() => {
+    testDatabase = createTestDatabase();
+  });
+
   afterEach(() => {
-    vi.clearAllMocks();
+    testDatabase.sqlite.close();
   });
 
-  it('Supabase env가 없으면 빈 배열을 반환한다', async () => {
-    vi.mocked(hasSupabaseEnv).mockReturnValue(false);
+  it('인기 태그에 요청 언어 라벨을 붙이고, 라벨이 없으면 slug를 그대로 쓴다', async () => {
+    await seed();
 
-    await expect(getLocalizedPopularArticleTags({ locale: 'ko' })).resolves.toEqual([]);
-    expect(unstable_cacheTag).not.toHaveBeenCalled();
-  });
+    const result = await getLocalizedPopularArticleTags({ locale: 'KO' });
 
-  it('인기 태그 집계에 locale label을 결합해 반환한다', async () => {
-    const articleTagsQuery = createArticleTagsQuery({
-      data: [{ tag_id: 'tag-1' }, { tag_id: 'tag-1' }, { tag_id: 'tag-2' }],
-      error: null,
-    });
-    const tagsSlugMapQuery = {
-      in: vi.fn().mockResolvedValue({
-        data: [
-          { id: 'tag-1', slug: 'nextjs' },
-          { id: 'tag-2', slug: 'react' },
-        ],
-        error: null,
-      }),
-      select: vi.fn().mockReturnThis(),
-    };
-    const tagsBySlugQuery = {
-      in: vi.fn().mockResolvedValue({
-        data: [
-          { id: 'tag-1', slug: 'nextjs' },
-          { id: 'tag-2', slug: 'react' },
-        ],
-        error: null,
-      }),
-      select: vi.fn().mockReturnThis(),
-    };
-    const tagTranslationsQuery = {
-      eq: vi.fn().mockReturnThis(),
-      in: vi.fn().mockResolvedValue({
-        data: [
-          { label: 'Next.js', tag_id: 'tag-1' },
-          { label: 'React', tag_id: 'tag-2' },
-        ],
-        error: null,
-      }),
-      select: vi.fn().mockReturnThis(),
-    };
-    const tagsQueue = [tagsSlugMapQuery, tagsBySlugQuery];
-    const supabaseClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'article_tags') return articleTagsQuery;
-        if (table === 'tags') return tagsQueue.shift();
-        if (table === 'tag_translations') return tagTranslationsQuery;
-        throw new Error(`unexpected table: ${table}`);
-      }),
-      rpc: vi.fn(),
-    };
-
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
-
-    await expect(getLocalizedPopularArticleTags({ locale: 'ko' })).resolves.toEqual([
-      {
-        article_count: 2,
-        label: 'Next.js',
-        tag: 'nextjs',
-      },
-      {
-        article_count: 1,
-        label: 'React',
-        tag: 'react',
-      },
+    expect(result).toEqual([
+      { article_count: 3, label: '넥스트', tag: 'nextjs' },
+      { article_count: 2, label: '리액트', tag: 'react' },
+      { article_count: 1, label: 'astro', tag: 'astro' },
+      { article_count: 1, label: 'vue', tag: 'vue' },
     ]);
-    expect(vi.mocked(unstable_cacheTag).mock.calls.flat()).toContain('articles');
-    expect(vi.mocked(unstable_cacheTag).mock.calls.flat()).toContain('tags');
   });
 
-  it('인기 태그가 없으면 label 조회 없이 빈 배열을 반환한다', async () => {
-    const articleTagsQuery = createArticleTagsQuery({
-      data: [],
-      error: null,
-    });
-    const supabaseClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'article_tags') return articleTagsQuery;
-        throw new Error(`unexpected table: ${table}`);
-      }),
-      rpc: vi.fn(),
-    };
+  it('다른 언어 라벨은 섞지 않는다', async () => {
+    await seed();
 
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
+    const result = await getLocalizedPopularArticleTags({ locale: 'en' });
 
+    expect(result.slice(0, 2)).toEqual([
+      { article_count: 3, label: 'Next.js', tag: 'nextjs' },
+      { article_count: 2, label: 'react', tag: 'react' },
+    ]);
+  });
+
+  it('인기 태그가 없으면 빈 배열을 돌려준다', async () => {
     await expect(getLocalizedPopularArticleTags({ locale: 'ko' })).resolves.toEqual([]);
   });
 });

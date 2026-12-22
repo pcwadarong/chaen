@@ -14,6 +14,10 @@ export default defineConfig({
         replacement: path.resolve(__dirname, './styled-system/$1'),
       },
       {
+        find: 'cloudflare:workers',
+        replacement: path.resolve(__dirname, './src/shared/lib/test/cloudflare-workers.ts'),
+      },
+      {
         find: 'server-only',
         replacement: path.resolve(__dirname, './src/shared/lib/test/server-only.ts'),
       },

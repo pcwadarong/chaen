@@ -7,7 +7,6 @@ import {
   STORAGE_DIRECTORY,
 } from '@/shared/lib/storage/storage-path';
 import { uploadStorageFile } from '@/shared/lib/storage/upload-storage-file';
-import { createServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
 
 import 'server-only';
 
@@ -27,14 +26,13 @@ const resolveImageDirectory = (imageKind: EditorImageUploadKind) =>
   imageKind === 'thumbnail' ? STORAGE_DIRECTORY.thumbnails : STORAGE_DIRECTORY.images;
 
 /**
- * 관리자 편집 화면에서 업로드한 썸네일/본문 이미지를 Supabase Storage에 저장합니다.
+ * 관리자 편집 화면에서 업로드한 썸네일/본문 이미지를 R2 공개 버킷에 저장합니다.
  */
 export const uploadEditorImageFile = async ({
   contentType,
   file,
   imageKind,
 }: UploadImageFileOptions) => {
-  const supabase = createServiceRoleSupabaseClient();
   const bucket = resolveEditorContentStorageBucket(contentType);
   const fileName = createUniqueStorageFileName(file.name);
   const filePath = createContentStoragePath(resolveImageDirectory(imageKind), fileName);
@@ -45,7 +43,6 @@ export const uploadEditorImageFile = async ({
     file,
     filePath,
     includePublicUrl: true,
-    supabase,
   });
 
   return publicUrl;

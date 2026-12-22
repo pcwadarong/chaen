@@ -8,7 +8,6 @@ import {
   getTagSlugMap,
 } from '@/entities/tag/api/query-tags';
 import { TAGS_CACHE_TAG } from '@/entities/tag/model/cache-tags';
-import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
 
 import 'server-only';
 
@@ -42,9 +41,6 @@ const readCachedPopularArticleTags = async (
   cacheLife({ expire: 86400, revalidate: 3600, stale: 300 });
 
   const relationTagIds = await getAllRelatedTagIds('article_tags');
-  if (relationTagIds.schemaMissing) {
-    throw new Error('[articles] 인기 태그 relation schema가 없습니다.');
-  }
 
   const tagCounts = new Map<string, number>();
 
@@ -57,9 +53,6 @@ const readCachedPopularArticleTags = async (
   }
 
   const tagSlugMap = await getTagSlugMap(Array.from(tagCounts.keys()));
-  if (tagSlugMap.schemaMissing) {
-    throw new Error('[articles] 인기 태그 slug schema가 없습니다.');
-  }
 
   return Array.from(tagCounts.entries())
     .map(([tagId, articleCount]) => ({
@@ -84,8 +77,6 @@ export const getPopularArticleTags = async ({
   limit,
   locale,
 }: GetPopularArticleTagsOptions): Promise<ArticleTagStat[]> => {
-  if (!hasSupabaseEnv()) return [];
-
   const normalizedLimit = normalizeTagLimit(limit);
   const normalizedLocale = locale.toLowerCase();
 
@@ -115,9 +106,6 @@ const readCachedLocalizedPopularArticleTags = async (
     locale: normalizedLocale,
     slugs: popularTags.map(item => item.tag),
   });
-  if (localizedTagLabels.schemaMissing) {
-    throw new Error('[articles] 태그 label schema가 없습니다.');
-  }
 
   return popularTags.map(item => ({
     ...item,
@@ -133,8 +121,6 @@ export const getLocalizedPopularArticleTags = async ({
 }: {
   locale: string;
 }): Promise<LocalizedArticleTagStat[]> => {
-  if (!hasSupabaseEnv()) return [];
-
   const normalizedLocale = locale.toLowerCase();
 
   return readCachedLocalizedPopularArticleTags(normalizedLocale);

@@ -1,8 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const port = 3100;
+// 사이트는 Cloudflare Workers의 React Router 앱(spike/react-router)으로 옮겼습니다.
+// 그 앱의 미리보기 서버가 4310 포트를 씁니다.
+const port = 4310;
 const baseURL = `http://127.0.0.1:${port}`;
-const useDevServer = process.env.PLAYWRIGHT_USE_DEV_SERVER === '1';
 
 export default defineConfig({
   testDir: './tests/browser',
@@ -16,14 +17,12 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   webServer: {
-    command: useDevServer
-      ? `pnpm exec next dev --hostname 127.0.0.1 --port ${port}`
-      : `pnpm build && pnpm exec next start --hostname 127.0.0.1 --port ${port}`,
+    command: 'pnpm --dir spike/react-router run e2e:serve',
     url: baseURL,
     reuseExistingServer: false,
     stdout: 'ignore',
     stderr: 'pipe',
-    timeout: useDevServer ? 120 * 1000 : 300 * 1000,
+    timeout: 300 * 1000,
   },
   projects: [
     {

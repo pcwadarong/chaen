@@ -1,3 +1,4 @@
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
 
 import { ARTICLES_CACHE_TAG } from '@/entities/article/model/cache-tags';
@@ -5,6 +6,10 @@ import type { ArticleListItem, ArticleListPage } from '@/entities/article/model/
 import { getRelatedEntityIdsByTagId, getTagIdBySlug } from '@/entities/tag/api/query-tags';
 import { dedupeById } from '@/shared/lib/array/dedupe-by-id';
 import { resolvePublicContentPublishedAt } from '@/shared/lib/content/public-content';
+import { getDb } from '@/shared/lib/db/client';
+import { asContentLocales } from '@/shared/lib/db/content-locale';
+import { publishedBeforeCursor } from '@/shared/lib/db/public-content';
+import { articles, articleTranslations } from '@/shared/lib/db/schema';
 import {
   buildContentLocaleFallbackChain,
   pickPreferredLocaleValue,
@@ -14,36 +19,8 @@ import {
   parseKeysetLimit,
   parsePublishedAtIdCursor,
 } from '@/shared/lib/pagination/keyset-pagination';
-import { buildReferencedPublicContentFilter } from '@/shared/lib/supabase/build-public-content-filter';
-import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
-import { createOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
 
 import 'server-only';
-
-const isMissingArticlesShadowSchemaError = (message: string) => {
-  const normalizedMessage = message.toLowerCase();
-  const hasMissingRelationText =
-    normalizedMessage.includes('relation') && normalizedMessage.includes('does not exist');
-  const hasTargetRelationName =
-    normalizedMessage.includes('articles') || normalizedMessage.includes('article_translations');
-
-  return hasMissingRelationText && hasTargetRelationName;
-};
-
-/**
- * 아티클 검색 RPC가 아직 배포되지 않았거나 접근 불가능한 상태인지 판별합니다.
- */
-const isMissingArticleSearchRpcError = (message: string) => {
-  const normalizedMessage = message.toLowerCase();
-
-  return (
-    (normalizedMessage.includes('function') &&
-      normalizedMessage.includes('search_article_translations') &&
-      normalizedMessage.includes('does not exist')) ||
-    (normalizedMessage.includes('could not find the function') &&
-      normalizedMessage.includes('search_article_translations'))
-  );
-};
 
 type GetArticlesOptions = {
   cursor?: string | null;
@@ -78,12 +55,10 @@ type ArticleListTranslationSummaryRow = Pick<ArticleListItem, 'description' | 't
   locale: string;
 };
 
-type ArticleSearchTranslationRow = ArticleListTranslationSummaryRow;
-
 /**
- * 아티클 검색어를 RPC 전달용으로 정규화합니다.
+ * 아티클 검색어를 정규화합니다.
  *
- * 캐시 키와 RPC 파라미터가 같은 문자열을 바라보도록 trim만 수행합니다.
+ * 캐시 키와 검색 조건이 같은 문자열을 바라보도록 trim만 수행합니다.
  */
 const normalizeSearchQuery = (query?: string | null) => query?.trim() ?? '';
 
@@ -93,9 +68,18 @@ const normalizeSearchQuery = (query?: string | null) => query?.trim() ?? '';
 const normalizeArticleTag = (tag?: string | null) => (tag?.trim() ? tag.trim().toLowerCase() : '');
 
 /**
- * ILIKE 패턴에서 와일드카드로 해석되는 문자를 이스케이프합니다.
+ * LIKE 패턴에서 와일드카드로 해석되는 문자를 이스케이프합니다. `ESCAPE '\\'`와 함께 씁니다.
  */
-const escapeIlikePattern = (value: string) => value.replaceAll('%', '\\%').replaceAll('_', '\\_');
+const escapeLikePattern = (value: string) =>
+  value.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
+
+/**
+ * 검색어를 FTS5 구문 하나로 감쌉니다. 따옴표 안에서는 연산자가 글자로 취급됩니다.
+ */
+const toFtsPhrase = (value: string) => `"${value.replaceAll('"', '""')}"`;
+
+/** trigram 색인은 세 글자보다 짧은 검색어를 찾지 못합니다. 이보다 짧으면 LIKE로 찾습니다. */
+const FTS_MIN_QUERY_LENGTH = 3;
 
 /**
  * 검색 결과용 rank + publish_at + id cursor를 URL에 안전한 문자열로 직렬화합니다.
@@ -142,49 +126,30 @@ const fetchPublicArticleBaseRows = async ({
   articleIds?: string[];
   cursor: string | null | undefined;
   pageSize: number;
-}): Promise<{ data: ArticlePublicBaseRow[]; schemaMissing: boolean }> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) {
-    return {
-      data: [],
-      schemaMissing: false,
-    };
-  }
-
-  const parsedCursor = parsePublishedAtIdCursor(cursor);
-  const nowIsoString = new Date().toISOString();
-  const baseQuery = supabase
-    .from('articles')
-    .select('id,thumbnail_url,slug,visibility,publish_at')
-    .not('publish_at', 'is', null)
-    .not('slug', 'is', null)
-    .eq('visibility', 'public')
-    .or(buildReferencedPublicContentFilter({ cursor: parsedCursor, nowIsoString }))
-    .order('publish_at', {
-      ascending: false,
-      nullsFirst: false,
+}): Promise<ArticlePublicBaseRow[]> =>
+  getDb()
+    .select({
+      id: articles.id,
+      publish_at: articles.publishAt,
+      slug: articles.slug,
+      thumbnail_url: articles.thumbnailUrl,
     })
-    .order('id', { ascending: false });
-
-  const targetQuery = articleIds?.length ? baseQuery.in('id', articleIds) : baseQuery;
-  const { data: baseRows, error: baseRowsError } = await targetQuery.limit(pageSize + 1);
-
-  if (baseRowsError) {
-    if (isMissingArticlesShadowSchemaError(baseRowsError.message)) {
-      return {
-        data: [],
-        schemaMissing: true,
-      };
-    }
-
-    throw new Error(`[articles] 공개 아티클 base row 조회 실패: ${baseRowsError.message}`);
-  }
-
-  return {
-    data: (baseRows ?? []) as ArticlePublicBaseRow[],
-    schemaMissing: false,
-  };
-};
+    .from(articles)
+    .where(
+      and(
+        isNotNull(articles.publishAt),
+        isNotNull(articles.slug),
+        eq(articles.visibility, 'public'),
+        publishedBeforeCursor(
+          { id: articles.id, publishAt: articles.publishAt },
+          parsePublishedAtIdCursor(cursor),
+          new Date().toISOString(),
+        ),
+        articleIds?.length ? inArray(articles.id, articleIds) : undefined,
+      ),
+    )
+    .orderBy(desc(articles.publishAt), desc(articles.id))
+    .limit(pageSize + 1) as Promise<ArticlePublicBaseRow[]>;
 
 /**
  * 공개 아티클 id 집합에 대해 locale fallback 후보 번역을 한 번에 조회합니다.
@@ -192,43 +157,23 @@ const fetchPublicArticleBaseRows = async ({
 const fetchArticleTranslationsByIds = async (
   articleIds: string[],
   localeFallbackChain: string[],
-): Promise<{ data: ArticleListTranslationSummaryRow[]; schemaMissing: boolean }> => {
-  if (articleIds.length === 0) {
-    return {
-      data: [],
-      schemaMissing: false,
-    };
-  }
+): Promise<ArticleListTranslationSummaryRow[]> => {
+  if (articleIds.length === 0) return [];
 
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) {
-    return {
-      data: [],
-      schemaMissing: false,
-    };
-  }
-
-  const { data, error } = await supabase
-    .from('article_translations')
-    .select('article_id,locale,title,description')
-    .in('article_id', articleIds)
-    .in('locale', localeFallbackChain);
-
-  if (error) {
-    if (isMissingArticlesShadowSchemaError(error.message)) {
-      return {
-        data: [],
-        schemaMissing: true,
-      };
-    }
-
-    throw new Error(`[articles] 번역 목록 조회 실패: ${error.message}`);
-  }
-
-  return {
-    data: (data ?? []) as ArticleListTranslationSummaryRow[],
-    schemaMissing: false,
-  };
+  return getDb()
+    .select({
+      article_id: articleTranslations.articleId,
+      description: articleTranslations.description,
+      locale: articleTranslations.locale,
+      title: articleTranslations.title,
+    })
+    .from(articleTranslations)
+    .where(
+      and(
+        inArray(articleTranslations.articleId, articleIds),
+        inArray(articleTranslations.locale, asContentLocales(localeFallbackChain)),
+      ),
+    );
 };
 
 /**
@@ -241,14 +186,13 @@ const resolveArticleItemsWithLocaleFallback = async (
   if (baseRows.length === 0) return [];
 
   const localeFallbackChain = buildContentLocaleFallbackChain(locale);
-  const translationsResult = await fetchArticleTranslationsByIds(
+  const translations = await fetchArticleTranslationsByIds(
     baseRows.map(row => row.id),
     localeFallbackChain,
   );
-  if (translationsResult.schemaMissing) throw new Error('[articles] content schema가 없습니다.');
 
   const translationsByArticleId = new Map<string, ArticleListTranslationSummaryRow[]>();
-  translationsResult.data.forEach(row => {
+  translations.forEach(row => {
     const rows = translationsByArticleId.get(row.article_id) ?? [];
     rows.push(row);
     translationsByArticleId.set(row.article_id, rows);
@@ -301,16 +245,15 @@ const fetchArticlesByLocaleFallback = async (
   pageSize: number,
   articleIds?: string[],
 ): Promise<ArticleListPage> => {
-  const baseRowsResult = await fetchPublicArticleBaseRows({
+  const baseRows = await fetchPublicArticleBaseRows({
     articleIds,
     cursor,
     pageSize,
   });
-  if (baseRowsResult.schemaMissing) throw new Error('[articles] content schema가 없습니다.');
 
   const page = buildPublishedAtIdPage({
     limit: pageSize,
-    rows: toPublishedArticlePageRows(baseRowsResult.data),
+    rows: toPublishedArticlePageRows(baseRows),
   });
 
   return {
@@ -333,7 +276,7 @@ const fetchArticlesByLocaleFallback = async (
 /**
  * 태그 relation table을 기준으로 현재 locale 번역 목록을 조회합니다.
  *
- * 태그 필터는 검색 RPC를 거치지 않고, relation 조회 후 content 목록을 조합합니다.
+ * 태그 필터는 검색을 거치지 않고, relation 조회 후 content 목록을 조합합니다.
  */
 const fetchArticlesByTagAndLocale = async (
   locale: string,
@@ -341,11 +284,7 @@ const fetchArticlesByTagAndLocale = async (
   cursor: string | null | undefined,
   pageSize: number,
 ): Promise<ArticleListPage> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return { items: [], nextCursor: null, totalCount: null };
-
   const resolvedTagId = await getTagIdBySlug(tag);
-  if (resolvedTagId.schemaMissing) throw new Error('[articles] 태그 schema가 없습니다.');
 
   if (!resolvedTagId.data) return { items: [], nextCursor: null, totalCount: null };
 
@@ -354,7 +293,6 @@ const fetchArticlesByTagAndLocale = async (
     relationTable: 'article_tags',
     tagId: resolvedTagId.data,
   });
-  if (articleIdsByTag.schemaMissing) throw new Error('[articles] 태그 relation schema가 없습니다.');
 
   if (articleIdsByTag.data.length === 0) return { items: [], nextCursor: null, totalCount: null };
 
@@ -362,82 +300,9 @@ const fetchArticlesByTagAndLocale = async (
 };
 
 /**
- * locale fallback 번역 테이블을 직접 조회해 검색 대상 article id를 수집합니다.
- */
-const fetchSearchArticleIdsByLocaleFallback = async (
-  query: string,
-  locale: string,
-): Promise<{ data: string[]; schemaMissing: boolean }> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return { data: [], schemaMissing: false };
-
-  const localeFallbackChain = buildContentLocaleFallbackChain(locale);
-  const escapedQuery = escapeIlikePattern(query);
-  const { data, error } = await supabase
-    .from('article_translations')
-    .select('article_id,locale,title,description')
-    .in('locale', localeFallbackChain)
-    .or(`title.ilike.%${escapedQuery}%,description.ilike.%${escapedQuery}%`);
-
-  if (error) {
-    if (isMissingArticlesShadowSchemaError(error.message)) {
-      return {
-        data: [],
-        schemaMissing: true,
-      };
-    }
-
-    throw new Error(`[articles] fallback 검색 번역 조회 실패: ${error.message}`);
-  }
-
-  const articleIds = dedupeById(
-    ((data ?? []) as ArticleSearchTranslationRow[]).map(row => ({
-      id: row.article_id,
-    })),
-  ).map(row => row.id);
-
-  return {
-    data: articleIds,
-    schemaMissing: false,
-  };
-};
-
-/**
- * 검색 RPC가 없을 때 title/description substring 검색으로 대체합니다.
- */
-const fetchSearchArticlesByLocaleFallback = async (
-  query: string,
-  locale: string,
-  cursor: string | null | undefined,
-  pageSize: number,
-): Promise<ArticleListPage> => {
-  const matchedArticleIds = await fetchSearchArticleIdsByLocaleFallback(query, locale);
-  if (matchedArticleIds.schemaMissing) throw new Error('[articles] content schema가 없습니다.');
-  if (matchedArticleIds.data.length === 0) {
-    return {
-      items: [],
-      nextCursor: null,
-      totalCount: 0,
-    };
-  }
-
-  const page = await fetchArticlesByLocaleFallback(
-    locale,
-    cursor,
-    pageSize,
-    matchedArticleIds.data,
-  );
-
-  return {
-    ...page,
-    totalCount: matchedArticleIds.data.length,
-  };
-};
-
-/**
- * RPC 검색 결과를 rank + publish_at + id keyset 페이지 형태로 변환합니다.
+ * 검색 결과를 rank + publish_at + id keyset 페이지 형태로 변환합니다.
  *
- * RPC는 각 행마다 동일한 `total_count`를 포함하므로 첫 행의 메타데이터를 사용합니다.
+ * 각 행에 같은 `total_count`가 들어 있어 첫 행의 값을 씁니다.
  */
 const toSearchArticlesPage = (rows: ArticleSearchRow[], pageSize: number): ArticleListPage => {
   const totalCount = rows[0]?.total_count ?? 0;
@@ -460,7 +325,12 @@ const toSearchArticlesPage = (rows: ArticleSearchRow[], pageSize: number): Artic
 };
 
 /**
- * `article_translations` 기반 `search_article_translations` RPC로 아티클을 검색합니다.
+ * 공개 아티클 번역을 검색합니다. Supabase의 `search_article_translations` 함수를 옮긴 것입니다.
+ *
+ * - 본문 색인(FTS5 trigram)에 맞거나 제목에 검색어가 들어 있으면 후보가 됩니다.
+ *   두 글자 이하는 색인을 못 써서 제목, 설명, 본문을 부분 일치로 찾습니다.
+ * - 한 글에서 여러 번역이 맞으면 언어 대체 순서가 가장 앞선 번역 하나만 남깁니다.
+ * - 점수는 제목 10, 설명 5, 본문 1 가중치의 bm25를 뒤집은 값이라 클수록 잘 맞습니다. 제목만 맞으면 0입니다.
  */
 const fetchSearchArticles = async (
   query: string,
@@ -468,29 +338,65 @@ const fetchSearchArticles = async (
   cursor: string | null | undefined,
   pageSize: number,
 ): Promise<ArticleListPage> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return { items: [], nextCursor: null, totalCount: null };
-
   const parsedCursor = parseArticleSearchCursor(cursor);
-  const localeFallbackChain = buildContentLocaleFallbackChain(locale);
-  const { data, error } = await supabase.rpc('search_article_translations', {
-    cursor_id: parsedCursor?.id ?? null,
-    cursor_publish_at: parsedCursor?.publishedAt ?? null,
-    cursor_rank: parsedCursor?.rank ?? null,
-    fallback_locales: localeFallbackChain,
-    page_limit: pageSize,
-    search_query: query,
-  });
+  const localeChain = buildContentLocaleFallbackChain(locale);
+  const nowIsoString = new Date().toISOString();
+  const useFts = [...query].length >= FTS_MIN_QUERY_LENGTH;
 
-  if (error) {
-    if (isMissingArticleSearchRpcError(error.message)) {
-      return fetchSearchArticlesByLocaleFallback(query, locale, cursor, pageSize);
-    }
+  const localeOrder = sql.join(
+    localeChain.map((chainLocale, index) => sql`when ${chainLocale} then ${index}`),
+    sql` `,
+  );
+  const ftsMatches = useFts
+    ? sql`select article_id, locale, -bm25(article_translations_fts, 0, 0, 10, 5, 1) as rank
+        from article_translations_fts where article_translations_fts match ${toFtsPhrase(query)}`
+    : sql`select null as article_id, null as locale, 0 as rank where 0`;
+  const likePattern = `%${escapeLikePattern(query)}%`;
+  // 짧은 검색어는 색인을 못 쓰니 설명과 본문까지 부분 일치로 찾습니다. 글이 수십 개라 전체를 훑어도 가볍습니다.
+  const textMatch = useFts
+    ? sql`t.title like ${likePattern} escape '\\'`
+    : sql`(t.title like ${likePattern} escape '\\'
+        or t.description like ${likePattern} escape '\\'
+        or t.content like ${likePattern} escape '\\')`;
+  const cursorCondition = parsedCursor
+    ? sql`and (rank < ${parsedCursor.rank}
+        or (rank = ${parsedCursor.rank} and publish_at < ${parsedCursor.publishedAt})
+        or (rank = ${parsedCursor.rank} and publish_at = ${parsedCursor.publishedAt} and id < ${parsedCursor.id}))`
+    : sql``;
 
-    throw new Error(`[articles] 검색 조회 실패: ${error.message}`);
-  }
+  const rows = await getDb().all<ArticleSearchRow>(sql`
+    with fts as (${ftsMatches}),
+    candidates as (
+      select
+        t.article_id as id, t.title, t.description, a.thumbnail_url, a.publish_at, a.slug,
+        coalesce(fts.rank, 0) as rank,
+        row_number() over (
+          partition by t.article_id
+          order by case t.locale ${localeOrder} else ${localeChain.length} end
+        ) as locale_rank
+      from article_translations t
+      join articles a on a.id = t.article_id
+      left join fts on fts.article_id = t.article_id and fts.locale = t.locale
+      where t.locale in (${sql.join(
+        localeChain.map(chainLocale => sql`${chainLocale}`),
+        sql`, `,
+      )})
+        and a.visibility = 'public'
+        and a.publish_at is not null
+        and a.slug is not null
+        and a.publish_at <= ${nowIsoString}
+        and (fts.article_id is not null or ${textMatch})
+    ),
+    ranked as (select * from candidates where locale_rank = 1)
+    select id, title, description, thumbnail_url, publish_at, slug,
+      rank as search_rank, count(*) over () as total_count
+    from ranked
+    where 1 ${cursorCondition}
+    order by rank desc, publish_at desc, id desc
+    limit ${pageSize + 1}
+  `);
 
-  return toSearchArticlesPage((data ?? []) as ArticleSearchRow[], pageSize);
+  return toSearchArticlesPage(rows, pageSize);
 };
 
 /**
@@ -585,13 +491,6 @@ export const getResolvedArticlesFirstPage = async ({
   query,
   tag,
 }: GetResolvedArticlesFirstPageOptions): Promise<ResolvedArticleListPage> => {
-  if (!hasSupabaseEnv()) {
-    return {
-      page: { items: [], nextCursor: null, totalCount: null },
-      resolvedLocale: locale.toLowerCase(),
-    };
-  }
-
   const normalizedLocale = locale.toLowerCase();
   const normalizedQuery = normalizeSearchQuery(query);
   const normalizedTag = normalizedQuery ? '' : normalizeArticleTag(tag);
@@ -620,8 +519,6 @@ export const getArticles = async ({
   query,
   tag,
 }: GetArticlesOptions): Promise<ArticleListPage> => {
-  if (!hasSupabaseEnv()) return { items: [], nextCursor: null, totalCount: null };
-
   const normalizedLocale = locale.toLowerCase();
   const normalizedQuery = normalizeSearchQuery(query);
   const normalizedTag = normalizedQuery ? '' : normalizeArticleTag(tag);

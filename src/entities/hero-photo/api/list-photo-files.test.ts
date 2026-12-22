@@ -1,110 +1,89 @@
 /* @vitest-environment node */
 
 import { listPhotoFiles } from '@/entities/hero-photo/api/list-photo-files';
-import { createServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { PUBLIC_FILES_BASE_URL } from '@/shared/lib/storage/public-file-url';
+import { clearTestFilesBuckets, setTestFilesBuckets } from '@/shared/lib/test/test-files-bucket';
 
-vi.mock('@/shared/lib/supabase/service-role', () => ({
-  createServiceRoleSupabaseClient: vi.fn(),
-}));
+vi.mock('server-only', () => ({}));
+
+const photo = (uploaded: string, body = 'jpg') => ({
+  body,
+  contentType: 'image/jpeg',
+  uploaded: new Date(uploaded),
+});
 
 describe('listPhotoFiles', () => {
-  const getPublicUrl = vi.fn();
-  const list = vi.fn();
-  const from = vi.fn();
-
-  beforeEach(() => {
-    getPublicUrl.mockReset();
-    list.mockReset();
-    from.mockReset();
-
-    getPublicUrl.mockImplementation((filePath: string) => ({
-      data: {
-        publicUrl: `https://example.com/${filePath}`,
-      },
-    }));
-    from.mockReturnValue({
-      getPublicUrl,
-      list,
-    });
-    vi.mocked(createServiceRoleSupabaseClient).mockReturnValue({
-      storage: {
-        from,
-      },
-    } as never);
-  });
-
   afterEach(() => {
-    vi.clearAllMocks();
+    clearTestFilesBuckets();
   });
 
-  it('단일 storage 페이지가 created_at 오름차순으로 반환될 때, listPhotoFiles는 같은 순서의 공개 URL 목록을 반환해야 한다', async () => {
-    list.mockResolvedValueOnce({
-      data: [
-        {
-          created_at: '2026-03-26T10:00:00.000Z',
-          id: 'photo-1',
-          metadata: {
-            mimetype: 'image/jpeg',
-            size: 120_000,
-          },
-          name: 'first.jpg',
-          updated_at: '2026-03-26T10:00:00.000Z',
-        },
-        {
-          created_at: '2026-03-26T10:01:00.000Z',
-          id: 'photo-2',
-          metadata: {
-            mimetype: 'image/png',
-            size: 98_000,
-          },
-          name: 'second.png',
-          updated_at: '2026-03-26T10:01:00.000Z',
-        },
-      ],
-      error: null,
+  it('사진이 이름과 다른 순서로 올라갔으면, 먼저 올린 사진부터 돌려줘야 한다', async () => {
+    setTestFilesBuckets({
+      public: {
+        'photo/a.jpg': photo('2025-03-03T00:00:00.000Z'),
+        'photo/b.jpg': photo('2025-03-01T00:00:00.000Z'),
+        'photo/c.jpg': photo('2025-03-02T00:00:00.000Z'),
+      },
     });
 
-    await expect(listPhotoFiles()).resolves.toEqual([
+    const files = await listPhotoFiles();
+
+    expect(files.map(({ fileName }) => fileName)).toEqual(['b.jpg', 'c.jpg', 'a.jpg']);
+    expect(files[0]).toEqual({
+      createdAt: '2025-03-01T00:00:00.000Z',
+      fileName: 'b.jpg',
+      filePath: 'b.jpg',
+      mimeType: 'image/jpeg',
+      publicUrl: `${PUBLIC_FILES_BASE_URL}/photo/b.jpg`,
+      size: 3,
+    });
+  });
+
+  it('목록이 여러 쪽으로 나뉘면, 모든 쪽을 모아 돌려줘야 한다', async () => {
+    setTestFilesBuckets(
       {
-        createdAt: '2026-03-26T10:00:00.000Z',
-        fileName: 'first.jpg',
-        filePath: 'first.jpg',
-        mimeType: 'image/jpeg',
-        publicUrl: 'https://example.com/first.jpg',
-        size: 120_000,
+        public: Object.fromEntries(
+          Array.from({ length: 5 }, (_, index) => [
+            `photo/${index}.jpg`,
+            photo(`2025-03-0${index + 1}T00:00:00.000Z`),
+          ]),
+        ),
       },
-      {
-        createdAt: '2026-03-26T10:01:00.000Z',
-        fileName: 'second.png',
-        filePath: 'second.png',
-        mimeType: 'image/png',
-        publicUrl: 'https://example.com/second.png',
-        size: 98_000,
-      },
+      { pageSize: 2 },
+    );
+
+    const files = await listPhotoFiles();
+
+    expect(files.map(({ fileName }) => fileName)).toEqual([
+      '0.jpg',
+      '1.jpg',
+      '2.jpg',
+      '3.jpg',
+      '4.jpg',
     ]);
-
-    expect(from).toHaveBeenCalledWith('photo');
-    expect(list).toHaveBeenNthCalledWith(1, '', {
-      limit: 1000,
-      offset: 0,
-      sortBy: {
-        column: 'created_at',
-        order: 'asc',
-      },
-    });
-    expect(list).toHaveBeenCalledTimes(1);
   });
 
-  it('Storage 목록 조회가 실패할 때, listPhotoFiles는 photo 목록 조회 실패 에러를 던져야 한다', async () => {
-    list.mockResolvedValue({
-      data: null,
-      error: {
-        message: 'permission denied',
+  it('다른 버킷의 파일과 하위 폴더의 파일은, 메인 사진에 넣지 않아야 한다', async () => {
+    setTestFilesBuckets({
+      public: {
+        'article/images/x.webp': photo('2025-03-01T00:00:00.000Z'),
+        'photo/nested/y.jpg': photo('2025-03-01T00:00:00.000Z'),
+        'photo/z.jpg': photo('2025-03-01T00:00:00.000Z'),
       },
     });
 
-    await expect(listPhotoFiles()).rejects.toThrow(
-      '[photo-file] 사진 목록 조회 실패: permission denied',
+    const files = await listPhotoFiles();
+
+    expect(files.map(({ fileName }) => fileName)).toEqual(['z.jpg']);
+  });
+
+  it('파일 이름에 공백이나 한글이 있으면, 경로 조각을 인코딩한 공개 주소를 만들어야 한다', async () => {
+    setTestFilesBuckets({ public: { 'photo/여름 바다.jpg': photo('2025-03-01T00:00:00.000Z') } });
+
+    const [file] = await listPhotoFiles();
+
+    expect(file?.publicUrl).toBe(
+      `${PUBLIC_FILES_BASE_URL}/photo/${encodeURIComponent('여름 바다.jpg')}`,
     );
   });
 });

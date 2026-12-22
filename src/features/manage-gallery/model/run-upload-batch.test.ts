@@ -33,9 +33,9 @@ const createDependencies = () => {
       }),
       requestTargets: vi.fn(async (count: number) =>
         Array.from({ length: count }, (_, index) => ({
-          full: { path: '', token: '' },
+          full: { path: '' },
           id: `id-${index}`,
-          wall: { path: '', token: '' },
+          wall: { path: '' },
         })),
       ),
       upload: vi.fn(async (target: { id: string }) => {

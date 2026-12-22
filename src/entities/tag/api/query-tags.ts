@@ -1,11 +1,17 @@
+import { and, asc, eq, inArray, isNotNull, lte } from 'drizzle-orm';
 import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
 
 import type { TagOption } from '@/entities/tag/api/tag.types';
 import { TAGS_CACHE_TAG } from '@/entities/tag/model/cache-tags';
-import { createOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
+import { getDb } from '@/shared/lib/db/client';
+import { asContentLocales } from '@/shared/lib/db/content-locale';
+import { articles, articleTags, tags, tagTranslations } from '@/shared/lib/db/schema';
 
 import 'server-only';
 
+/**
+ * 호출부 계약을 유지하려고 남긴 모양입니다. D1 구조는 이 앱이 직접 만들어 `schemaMissing`은 항상 false입니다.
+ */
 type TagSchemaResult<T> = {
   data: T;
   schemaMissing: boolean;
@@ -16,29 +22,17 @@ type TagRow = {
   slug: string;
 };
 
-type TagTranslationRow = {
-  label: string;
-  tag_id: string;
-};
-
+// 프로젝트 태그 표는 없습니다. 프로젝트는 기술 스택(project_tech_stacks)으로 묶습니다.
 type RelationTableName = 'article_tags';
 
-type EmbeddedTagRelation = {
-  slug: string;
-};
-
-type PublicArticleTagRow = {
-  tags: EmbeddedTagRelation | EmbeddedTagRelation[] | null;
-};
-
 type GetRelatedEntityIdsOptions = {
-  entityColumn: 'article_id' | 'project_id';
+  entityColumn: 'article_id';
   relationTable: RelationTableName;
   tagId: string;
 };
 
 type GetRelatedTagIdsOptions = {
-  entityColumn: 'article_id' | 'project_id';
+  entityColumn: 'article_id';
   entityId: string;
   relationTable: RelationTableName;
 };
@@ -47,33 +41,12 @@ type GetRelatedTagIdsOptions = {
  * 전체 태그 목록을 slug 기준 오름차순으로 조회합니다.
  */
 export const getAllTags = async (): Promise<TagSchemaResult<TagRow[]>> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return { data: [], schemaMissing: false };
+  const data = await getDb()
+    .select({ id: tags.id, slug: tags.slug })
+    .from(tags)
+    .orderBy(asc(tags.slug));
 
-  const { data, error } = await supabase.from('tags').select('id,slug').order('slug', {
-    ascending: true,
-  });
-
-  if (error) {
-    if (isMissingTagSchemaError(error.message)) {
-      return { data: [], schemaMissing: true };
-    }
-
-    throw new Error(`[tags] 전체 목록 조회 실패: ${error.message}`);
-  }
-
-  return {
-    data: (data ?? []) as TagRow[],
-    schemaMissing: false,
-  };
-};
-
-const isMissingTagSchemaError = (message: string) => {
-  const normalizedMessage = message.toLowerCase();
-  const missingRelationOrFunctionPattern =
-    /(relation|function)\s+"?[^"]*(article_tags|project_tags|tags|tag_translations)[^"]*"?\s+does\s+not\s+exist/iu;
-
-  return missingRelationOrFunctionPattern.test(normalizedMessage);
+  return { data, schemaMissing: false };
 };
 
 /**
@@ -83,84 +56,37 @@ const isMissingTagSchemaError = (message: string) => {
  * 태그 테이블이 없으면 `schemaMissing`으로 상위 호출부에 전달합니다.
  */
 export const getTagIdBySlug = async (slug: string): Promise<TagSchemaResult<string | null>> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return { data: null, schemaMissing: false };
+  const row = await getDb().select({ id: tags.id }).from(tags).where(eq(tags.slug, slug)).get();
 
-  const { data, error } = await supabase.from('tags').select('id').eq('slug', slug).maybeSingle<{
-    id: string;
-  }>();
-
-  if (error) {
-    if (isMissingTagSchemaError(error.message)) {
-      return { data: null, schemaMissing: true };
-    }
-
-    throw new Error(`[tags] slug 조회 실패: ${error.message}`);
-  }
-
-  return { data: data?.id ?? null, schemaMissing: false };
+  return { data: row?.id ?? null, schemaMissing: false };
 };
 
 /**
  * relation table에서 특정 엔터티에 연결된 tag_id 목록을 가져옵니다.
  */
 export const getRelatedTagIds = async ({
-  entityColumn,
   entityId,
-  relationTable,
 }: GetRelatedTagIdsOptions): Promise<TagSchemaResult<string[]>> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return { data: [], schemaMissing: false };
+  const rows = await getDb()
+    .select({ tagId: articleTags.tagId })
+    .from(articleTags)
+    .where(eq(articleTags.articleId, entityId));
 
-  const { data, error } = await supabase
-    .from(relationTable)
-    .select('tag_id')
-    .eq(entityColumn, entityId);
-
-  if (error) {
-    if (isMissingTagSchemaError(error.message)) {
-      return { data: [], schemaMissing: true };
-    }
-
-    throw new Error(`[tags] relation tag id 조회 실패: ${error.message}`);
-  }
-
-  return {
-    data: Array.from(new Set((data ?? []).map(row => (row as { tag_id: string }).tag_id))),
-    schemaMissing: false,
-  };
+  return { data: Array.from(new Set(rows.map(row => row.tagId))), schemaMissing: false };
 };
 
 /**
  * relation table에서 특정 태그에 연결된 엔터티 id 목록을 가져옵니다.
  */
 export const getRelatedEntityIdsByTagId = async ({
-  entityColumn,
-  relationTable,
   tagId,
 }: GetRelatedEntityIdsOptions): Promise<TagSchemaResult<string[]>> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return { data: [], schemaMissing: false };
+  const rows = await getDb()
+    .select({ articleId: articleTags.articleId })
+    .from(articleTags)
+    .where(eq(articleTags.tagId, tagId));
 
-  const { data, error } = await supabase
-    .from(relationTable)
-    .select(entityColumn)
-    .eq('tag_id', tagId);
-
-  if (error) {
-    if (isMissingTagSchemaError(error.message)) {
-      return { data: [], schemaMissing: true };
-    }
-
-    throw new Error(`[tags] relation entity id 조회 실패: ${error.message}`);
-  }
-
-  return {
-    data: Array.from(
-      new Set((data ?? []).map(row => (row as Record<string, string>)[entityColumn])),
-    ),
-    schemaMissing: false,
-  };
+  return { data: Array.from(new Set(rows.map(row => row.articleId))), schemaMissing: false };
 };
 
 /**
@@ -171,23 +97,12 @@ export const getTagSlugMap = async (
 ): Promise<TagSchemaResult<Map<string, string>>> => {
   if (tagIds.length === 0) return { data: new Map(), schemaMissing: false };
 
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return { data: new Map(), schemaMissing: false };
+  const rows = await getDb()
+    .select({ id: tags.id, slug: tags.slug })
+    .from(tags)
+    .where(inArray(tags.id, tagIds));
 
-  const { data, error } = await supabase.from('tags').select('id,slug').in('id', tagIds);
-
-  if (error) {
-    if (isMissingTagSchemaError(error.message)) {
-      return { data: new Map(), schemaMissing: true };
-    }
-
-    throw new Error(`[tags] slug 맵 조회 실패: ${error.message}`);
-  }
-
-  return {
-    data: new Map((data ?? []).map(row => [row.id, row.slug])),
-    schemaMissing: false,
-  };
+  return { data: new Map(rows.map(row => [row.id, row.slug])), schemaMissing: false };
 };
 
 /**
@@ -206,59 +121,18 @@ const readCachedTagLabelMapBySlugs = async ({
   // 예약 발행(publish_at) 글이 태그 무효화 없이도 TTL로 노출되도록 함.
   cacheLife({ expire: 86400, revalidate: 3600, stale: 300 });
 
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return { data: new Map(), schemaMissing: false };
-
-  const { data: tagRows, error: tagError } = await supabase
-    .from('tags')
-    .select('id,slug')
-    .in('slug', normalizedSlugs);
-
-  if (tagError) {
-    if (isMissingTagSchemaError(tagError.message)) {
-      return { data: new Map(), schemaMissing: true };
-    }
-
-    throw new Error(`[tags] slug 목록 조회 실패: ${tagError.message}`);
-  }
-
-  const typedTagRows = (tagRows ?? []) as TagRow[];
-  if (typedTagRows.length === 0) {
-    return { data: new Map(), schemaMissing: false };
-  }
-
-  const { data: translationRows, error: translationError } = await supabase
-    .from('tag_translations')
-    .select('tag_id,label')
-    .eq('locale', locale.toLowerCase())
-    .in(
-      'tag_id',
-      typedTagRows.map(row => row.id),
+  const rows = await getDb()
+    .select({ label: tagTranslations.label, slug: tags.slug })
+    .from(tags)
+    .innerJoin(tagTranslations, eq(tagTranslations.tagId, tags.id))
+    .where(
+      and(
+        inArray(tags.slug, normalizedSlugs),
+        eq(tagTranslations.locale, asContentLocales([locale.toLowerCase()])[0]),
+      ),
     );
 
-  if (translationError) {
-    if (isMissingTagSchemaError(translationError.message)) {
-      return { data: new Map(), schemaMissing: true };
-    }
-
-    throw new Error(`[tags] label 목록 조회 실패: ${translationError.message}`);
-  }
-
-  const slugById = new Map(typedTagRows.map(row => [row.id, row.slug]));
-
-  return {
-    data: new Map(
-      ((translationRows ?? []) as TagTranslationRow[])
-        .map(row => {
-          const slug = slugById.get(row.tag_id);
-          if (!slug) return null;
-
-          return [slug, row.label] as const;
-        })
-        .filter((entry): entry is readonly [string, string] => entry !== null),
-    ),
-    schemaMissing: false,
-  };
+  return { data: new Map(rows.map(row => [row.slug, row.label])), schemaMissing: false };
 };
 
 /**
@@ -337,79 +211,51 @@ export const getRelatedTagSlugs = async ({
 };
 
 /**
- * relation table 전체에서 연결된 tag id를 가져옵니다.
+ * 지금 공개된 글에 연결된 tag id를 글 하나당 한 번씩 모두 가져옵니다. 인기 태그 집계에 씁니다.
  *
- * locale 없는 relation 집계를 계산할 때 사용합니다.
+ * Supabase 시절에는 표 전체를 세어 비공개 글이나 예약 글에만 달린 태그도 인기 태그에 들어갔고,
+ * 누르면 빈 태그 페이지가 나왔습니다.
  */
 export const getAllRelatedTagIds = async (
-  relationTable: RelationTableName,
+  _relationTable: RelationTableName,
 ): Promise<TagSchemaResult<string[]>> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return { data: [], schemaMissing: false };
+  const rows = await getDb()
+    .select({ tagId: articleTags.tagId })
+    .from(articleTags)
+    .innerJoin(articles, eq(articles.id, articleTags.articleId))
+    .where(
+      and(
+        eq(articles.visibility, 'public'),
+        isNotNull(articles.publishAt),
+        lte(articles.publishAt, new Date().toISOString()),
+      ),
+    );
 
-  const nowIsoString = new Date().toISOString();
-  const { data, error } = await supabase
-    .from(relationTable)
-    .select('tag_id,articles!inner(id)')
-    .eq('articles.visibility', 'public')
-    .lte('articles.publish_at', nowIsoString)
-    .not('articles.publish_at', 'is', null);
-
-  if (error) {
-    if (isMissingTagSchemaError(error.message)) {
-      return { data: [], schemaMissing: true };
-    }
-
-    throw new Error(`[tags] 전체 relation tag id 조회 실패: ${error.message}`);
-  }
-
-  return {
-    data: (data ?? []).map(row => (row as { tag_id: string }).tag_id),
-    schemaMissing: false,
-  };
-};
-
-/**
- * PostgREST embed 응답을 단일 relation row로 정규화합니다.
- */
-const getEmbeddedTagRelation = <TRow extends object>(
-  relation: TRow | TRow[] | null,
-): TRow | null => {
-  if (Array.isArray(relation)) {
-    return relation[0] ?? null;
-  }
-
-  return relation;
+  return { data: rows.map(row => row.tagId), schemaMissing: false };
 };
 
 /**
  * 공개 아티클에 실제 연결된 태그 slug 목록만 반환합니다.
  */
 export const getPublicArticleTagSlugs = async (): Promise<TagSchemaResult<string[]>> => {
-  const supabase = createOptionalPublicServerSupabaseClient();
-  if (!supabase) return { data: [], schemaMissing: false };
-
-  const nowIsoString = new Date().toISOString();
-  const { data, error } = await supabase
-    .from('article_tags')
-    .select('tags!inner(slug),articles!inner(id,publish_at,visibility)')
-    .eq('articles.visibility', 'public')
-    .lte('articles.publish_at', nowIsoString)
-    .not('articles.publish_at', 'is', null);
-
-  if (error) {
-    if (isMissingTagSchemaError(error.message)) {
-      return { data: [], schemaMissing: true };
-    }
-
-    throw new Error(`[tags] 공개 아티클 태그 slug 조회 실패: ${error.message}`);
-  }
+  const rows = await getDb()
+    .selectDistinct({ slug: tags.slug })
+    .from(articleTags)
+    .innerJoin(tags, eq(tags.id, articleTags.tagId))
+    .innerJoin(articles, eq(articles.id, articleTags.articleId))
+    .where(
+      and(
+        eq(articles.visibility, 'public'),
+        isNotNull(articles.publishAt),
+        lte(articles.publishAt, new Date().toISOString()),
+      ),
+    );
 
   return {
     data: Array.from(
       new Set(
-        ((data ?? []) as PublicArticleTagRow[])
-          .map(row => getEmbeddedTagRelation(row.tags)?.slug?.trim().toLowerCase() ?? '')
+        rows
+          .map(row => row.slug.trim().toLowerCase())
           .filter((slug): slug is string => slug.length > 0),
       ),
     ).sort((left, right) => left.localeCompare(right)),

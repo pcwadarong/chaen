@@ -9,7 +9,7 @@ import {
   getPdfFileStorageConfig,
 } from '@/entities/pdf-file/model/config';
 import type { PdfFileAssetKey, PdfFileKind } from '@/entities/pdf-file/model/types';
-import { resolveOptionalStorageReadSupabaseClient } from '@/shared/lib/supabase/storage-client';
+import { resolveFileLocation } from '@/shared/lib/storage/r2-files';
 
 import 'server-only';
 
@@ -22,21 +22,7 @@ type GetPdfFileAvailabilityOptions = {
 };
 
 /**
- * Storage 파일 경로를 디렉터리와 파일명으로 분리합니다.
- */
-const splitStorageFilePath = (filePath: string) => {
-  const normalizedPath = filePath.trim().replace(/^\/+|\/+$/g, '');
-  const segments = normalizedPath.split('/').filter(Boolean);
-  const fileName = segments.pop() ?? '';
-
-  return {
-    directoryPath: segments.join('/'),
-    fileName,
-  };
-};
-
-/**
- * Supabase Storage에 PDF 파일이 실제로 존재하는지 확인하는 cached read입니다.
+ * R2에 PDF 파일이 실제로 있는지 확인하는 cached read입니다. 내용은 읽지 않고 head로 확인합니다.
  */
 const readCachedPdfFileAvailability = async ({
   assetKey,
@@ -53,23 +39,17 @@ const readCachedPdfFileAvailability = async ({
   const storageConfig = assetKey
     ? getPdfFileAssetStorageConfig(assetKey)
     : getPdfFileStorageConfig(kind ?? 'resume');
-  const supabase = resolveOptionalStorageReadSupabaseClient();
-  if (!supabase) return false;
+  const { bucket, key } = resolveFileLocation(storageConfig.bucket, storageConfig.filePath);
 
-  const { directoryPath, fileName } = splitStorageFilePath(storageConfig.filePath);
-  const storage = supabase.storage.from(storageConfig.bucket);
-  const { data, error } = await storage.list(directoryPath, {
-    limit: 100,
-    search: fileName,
-  });
-
-  if (error) return false;
-
-  return (data ?? []).some(item => item.name === fileName);
+  return (await bucket.head(key)) !== null;
 };
 
 /**
- * Supabase Storage에 PDF 파일이 실제로 존재하는지 확인합니다.
+ * R2에 PDF 파일이 실제로 있는지 확인합니다.
+ *
+ * @param options.assetKey - 파일 하나를 고를 때
+ * @param options.kind - 종류의 기본 파일을 고를 때
+ * @returns 있으면 true
  */
 export const getPdfFileAvailability = async ({
   assetKey,

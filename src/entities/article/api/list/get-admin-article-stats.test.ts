@@ -1,66 +1,39 @@
-/* @vitest-environment node */
+// @vitest-environment node
+
+import { vi } from 'vitest';
 
 import { getAdminArticleStats } from '@/entities/article/api/list/get-admin-article-stats';
-import { createServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { articles } from '@/shared/lib/db/schema';
+import { createTestDatabase } from '@/shared/lib/test/test-database';
 
-vi.mock('@/shared/lib/supabase/service-role', () => ({
-  createServiceRoleSupabaseClient: vi.fn(),
+let testDatabase = createTestDatabase();
+
+vi.mock('@/shared/lib/db/client', () => ({
+  getDb: () => testDatabase.database,
 }));
 
-/**
- * 한 번에 `maxRows`개까지만 돌려주는 저장소를 흉내 냅니다.
- */
-const mockArticles = (count: number, maxRows = 1000) => {
-  const rows = Array.from({ length: count }, (_, index) => ({
-    publish_at: '2026-11-30T00:00:00.000Z',
-    view_count: index,
-    visibility: 'public',
-  }));
-  const range = vi.fn((from: number, to: number) =>
-    Promise.resolve({ data: rows.slice(from, Math.min(to + 1, from + maxRows)), error: null }),
-  );
+beforeEach(() => {
+  testDatabase = createTestDatabase();
+});
 
-  vi.mocked(createServiceRoleSupabaseClient).mockReturnValue({
-    from: () => ({ order: vi.fn().mockReturnThis(), range, select: vi.fn().mockReturnThis() }),
-  } as never);
-
-  return rows;
-};
+afterEach(() => testDatabase.sqlite.close());
 
 describe('getAdminArticleStats', () => {
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
+  it('목록 상한과 상관없이 모든 글의 조회수, 공개 여부, 게시 시점을 돌려준다', async () => {
+    await testDatabase.database.insert(articles).values(
+      Array.from({ length: 120 }, (_, index) => ({
+        createdAt: '2026-03-01T00:00:00.000Z',
+        id: `article-${index}`,
+        publishAt: index % 2 ? '2026-03-02T00:00:00.000Z' : null,
+        viewCount: index,
+        visibility: index % 3 ? ('public' as const) : ('private' as const),
+      })),
+    );
 
-  it('글이 한 번에 읽을 수 있는 수보다 많을 때, 결과는 빠지거나 겹치는 글 없이 모든 글이어야 한다', async () => {
-    const rows = mockArticles(2300);
+    const stats = await getAdminArticleStats();
 
-    await expect(getAdminArticleStats()).resolves.toEqual(rows);
-  });
-
-  it('서버의 상한이 요청한 수보다 작을 때, 결과는 모든 글이어야 한다', async () => {
-    const rows = mockArticles(250, 100);
-
-    await expect(getAdminArticleStats()).resolves.toEqual(rows);
-  });
-
-  it('Supabase 설정이 없을 때, 글이 없는 것과 구분되도록 예외를 던져야 한다', async () => {
-    vi.mocked(createServiceRoleSupabaseClient).mockImplementation(() => {
-      throw new Error('Missing environment variable');
-    });
-
-    await expect(getAdminArticleStats()).rejects.toThrow('Missing environment variable');
-  });
-
-  it('조회가 실패하면, 일부만 더한 합계를 돌려주지 않고 예외를 던져야 한다', async () => {
-    vi.mocked(createServiceRoleSupabaseClient).mockReturnValue({
-      from: () => ({
-        order: vi.fn().mockReturnThis(),
-        range: vi.fn().mockResolvedValue({ data: null, error: { message: 'boom' } }),
-        select: vi.fn().mockReturnThis(),
-      }),
-    } as never);
-
-    await expect(getAdminArticleStats()).rejects.toThrow('boom');
+    expect(stats).toHaveLength(120);
+    expect(stats.reduce((sum, stat) => sum + (stat.view_count ?? 0), 0)).toBe(7140);
+    expect(stats[0]).toEqual({ publish_at: null, view_count: 0, visibility: 'private' });
   });
 });

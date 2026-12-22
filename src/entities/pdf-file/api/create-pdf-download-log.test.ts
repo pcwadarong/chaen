@@ -1,103 +1,66 @@
+// @vitest-environment node
+
 import { vi } from 'vitest';
 
 import { createPdfDownloadLog } from '@/entities/pdf-file/api/create-pdf-download-log';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import type { CreatePdfDownloadLogInput } from '@/entities/pdf-file/model/types';
+import { pdfDownloadLogs } from '@/shared/lib/db/schema';
+import { createTestDatabase } from '@/shared/lib/test/test-database';
 
-vi.mock('@/shared/lib/supabase/service-role', () => ({
-  createOptionalServiceRoleSupabaseClient: vi.fn(),
+let testDatabase = createTestDatabase();
+
+vi.mock('@/shared/lib/db/client', () => ({
+  getDb: () => testDatabase.database,
 }));
 
-describe('createPdfDownloadLog', () => {
-  let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
+const input: CreatePdfDownloadLogInput = {
+  assetKey: 'portfolio-en',
+  countryCode: 'US',
+  deviceType: 'desktop',
+  fileLocale: 'en',
+  ip: '198.51.100.7',
+  kind: 'portfolio',
+  referer: 'https://chaen.dev',
+  refererPath: '/ko/project',
+  source: 'project-page',
+  utmSource: 'github',
+};
 
+describe('createPdfDownloadLog', () => {
   beforeEach(() => {
-    consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    testDatabase.sqlite.close();
+    testDatabase = createTestDatabase();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    consoleErrorSpy.mockRestore();
   });
 
-  it('service role client가 없으면 false를 반환한다', async () => {
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue(null);
+  it('로그를 새 id와 저장 시각으로 남기고 true를 반환한다', async () => {
+    await expect(createPdfDownloadLog(input)).resolves.toBe(true);
 
-    await expect(
-      createPdfDownloadLog({
-        assetKey: 'resume-ko',
-        countryCode: 'KR',
-        deviceType: 'mobile',
-        fileLocale: 'ko',
-        ip: '203.0.113.10',
-        kind: 'resume',
-        referer: 'https://chaen.dev',
-        refererPath: '/ko/resume',
-        source: 'resume-page',
-        utmSource: 'linkedin',
-      }),
-    ).resolves.toBe(false);
-  });
-
-  it('로그 저장이 성공하면 true를 반환한다', async () => {
-    const insert = vi.fn().mockResolvedValue({ error: null });
-    const from = vi.fn(() => ({ insert }));
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({ from } as never);
-
-    await expect(
-      createPdfDownloadLog({
-        assetKey: 'portfolio-en',
-        countryCode: 'US',
-        deviceType: 'desktop',
-        fileLocale: 'en',
-        ip: '198.51.100.7',
-        kind: 'portfolio',
-        referer: 'https://chaen.dev',
-        refererPath: '/ko/project',
-        source: 'project-page',
-        utmSource: 'github',
-      }),
-    ).resolves.toBe(true);
-
-    expect(from).toHaveBeenCalledWith('pdf_download_logs');
-    expect(insert).toHaveBeenCalledWith({
-      asset_key: 'portfolio-en',
-      country_code: 'US',
-      device_type: 'desktop',
-      file_locale: 'en',
+    const rows = await testDatabase.database.select().from(pdfDownloadLogs);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      assetKey: 'portfolio-en',
+      countryCode: 'US',
       ip: '198.51.100.7',
-      kind: 'portfolio',
-      referer: 'https://chaen.dev',
-      referer_path: '/ko/project',
-      source: 'project-page',
-      utm_source: 'github',
+      refererPath: '/ko/project',
+      utmSource: 'github',
     });
+    expect(rows[0].id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(rows[0].createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
   });
 
-  it('로그 저장 실패 시 false를 반환하고 에러를 기록한다', async () => {
-    const insert = vi.fn().mockResolvedValue({
-      error: {
-        message: 'insert failed',
-      },
-    });
-    const from = vi.fn(() => ({ insert }));
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({ from } as never);
+  it('저장에 실패해도 던지지 않고 false를 반환하며 에러를 기록한다', async () => {
+    // 표의 허용 값에 없는 나라 코드라 CHECK 조건에 걸립니다.
+    await expect(createPdfDownloadLog({ ...input, countryCode: 'USA' })).resolves.toBe(false);
 
-    await expect(
-      createPdfDownloadLog({
-        assetKey: 'resume-en',
-        countryCode: null,
-        deviceType: 'unknown',
-        fileLocale: 'en',
-        ip: null,
-        kind: 'resume',
-        referer: null,
-        refererPath: null,
-        source: 'resume-page',
-        utmSource: null,
-      }),
-    ).resolves.toBe(false);
-    expect(consoleErrorSpy).toHaveBeenCalledWith('[pdf-file:resume-en] download log 저장 실패', {
-      error: 'insert failed',
-    });
+    expect(console.error).toHaveBeenCalledWith(
+      '[pdf-file:portfolio-en] download log 저장 실패',
+      expect.objectContaining({ error: expect.any(String) }),
+    );
+    expect(await testDatabase.database.select().from(pdfDownloadLogs)).toHaveLength(0);
   });
 });

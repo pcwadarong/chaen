@@ -1,248 +1,183 @@
 // @vitest-environment node
+import { vi } from 'vitest';
 
 import { getRelatedArticles } from '@/entities/article/api/detail/get-related-articles';
-import { getRelatedTagIds } from '@/entities/tag/api/query-tags';
-import { hasSupabaseEnv } from '@/shared/lib/supabase/config';
-import { createOptionalPublicServerSupabaseClient } from '@/shared/lib/supabase/public-server';
+import { articles, articleTags, articleTranslations, tags } from '@/shared/lib/db/schema';
+import { createTestDatabase } from '@/shared/lib/test/test-database';
 
 vi.mock('next/cache', () => ({
   unstable_cacheLife: vi.fn(),
   unstable_cacheTag: vi.fn(),
 }));
 
-vi.mock('@/entities/tag/api/query-tags', () => ({
-  getRelatedTagIds: vi.fn(),
+let testDatabase = createTestDatabase();
+
+vi.mock('@/shared/lib/db/client', () => ({
+  getDb: () => testDatabase.database,
 }));
 
-vi.mock('@/shared/lib/supabase/config', () => ({
-  hasSupabaseEnv: vi.fn(),
-}));
+const FUTURE = '2999-01-01T00:00:00.000Z';
 
-vi.mock('@/shared/lib/supabase/public-server', () => ({
-  createOptionalPublicServerSupabaseClient: vi.fn(),
-}));
+type ArticleLocale = 'en' | 'fr' | 'ja' | 'ko';
+
+const day = (date: number) => `2026-03-${String(date).padStart(2, '0')}T00:00:00.000Z`;
+
+/**
+ * 글 한 건과 번역, 태그 연결을 넣습니다. 번역 제목은 `{id} {locale}`입니다.
+ */
+const insertArticle = async ({
+  id,
+  locales = ['ko'],
+  publishAt,
+  tagIds = [],
+  visibility = 'public',
+}: {
+  id: string;
+  locales?: ArticleLocale[];
+  publishAt: string;
+  tagIds?: string[];
+  visibility?: 'private' | 'public';
+}) => {
+  const db = testDatabase.database;
+
+  await db
+    .insert(articles)
+    .values({ createdAt: publishAt, id, publishAt, slug: `${id}-slug`, visibility });
+  await db.insert(articleTranslations).values(
+    locales.map(locale => ({
+      articleId: id,
+      description: `${id} ${locale} 요약`,
+      locale,
+      title: `${id} ${locale}`,
+    })),
+  );
+  if (tagIds.length > 0) {
+    await db.insert(articleTags).values(tagIds.map(tagId => ({ articleId: id, tagId })));
+  }
+};
 
 describe('getRelatedArticles', () => {
+  beforeEach(async () => {
+    testDatabase = createTestDatabase();
+    await testDatabase.database.insert(tags).values([
+      { id: 'tag-a', slug: 'a' },
+      { id: 'tag-b', slug: 'b' },
+      { id: 'tag-c', slug: 'c' },
+    ]);
+  });
+
   afterEach(() => {
-    vi.clearAllMocks();
+    testDatabase.sqlite.close();
   });
 
-  it('Supabase env가 없으면 빈 목록을 반환한다', async () => {
-    vi.mocked(hasSupabaseEnv).mockReturnValue(false);
-
-    await expect(
-      getRelatedArticles({
-        articleId: 'article-1',
-        locale: 'ko',
-      }),
-    ).resolves.toEqual([]);
-  });
-
-  it('공통 태그 수 기준 후보를 locale fallback 번역과 함께 반환한다', async () => {
-    const articleTagsQuery = {
-      in: vi.fn().mockResolvedValue({
-        data: [
-          { article_id: 'article-2', tag_id: 'tag-a' },
-          { article_id: 'article-2', tag_id: 'tag-b' },
-          { article_id: 'article-3', tag_id: 'tag-a' },
-        ],
-        error: null,
-      }),
-      eq: vi.fn().mockReturnThis(),
-      lte: vi.fn().mockReturnThis(),
-      neq: vi.fn().mockReturnThis(),
-      not: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-    };
-    const translationResult = {
-      data: [
-        {
-          article_id: 'article-2',
-          locale: 'ko',
-          title: 'Shared Two',
-          description: 'two tags',
-          articles: {
-            created_at: '2026-03-02T00:00:00.000Z',
-            id: 'article-2',
-            publish_at: '2026-03-02T00:00:00.000Z',
-            slug: 'article-2-slug',
-            thumbnail_url: null,
-          },
-        },
-        {
-          article_id: 'article-3',
-          locale: 'en',
-          title: 'Shared Three',
-          description: 'fallback locale',
-          articles: {
-            created_at: '2026-03-01T00:00:00.000Z',
-            id: 'article-3',
-            publish_at: '2026-03-01T00:00:00.000Z',
-            slug: 'article-3-slug',
-            thumbnail_url: null,
-          },
-        },
-      ],
-      error: null,
-    };
-    const translationsQuery = {
-      eq: vi.fn().mockReturnThis(),
-      in: vi.fn(),
-      lte: vi.fn().mockReturnThis(),
-      not: vi.fn(),
-      select: vi.fn().mockReturnThis(),
-    };
-    translationsQuery.in
-      .mockImplementationOnce(() => translationsQuery)
-      .mockImplementationOnce(() => translationsQuery);
-    translationsQuery.not
-      .mockImplementationOnce(() => translationsQuery)
-      .mockImplementationOnce(() => Promise.resolve(translationResult));
-    const supabaseClient = {
-      from: vi.fn().mockReturnValueOnce(articleTagsQuery).mockReturnValueOnce(translationsQuery),
-    };
-
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(getRelatedTagIds).mockResolvedValue({
-      data: ['tag-a', 'tag-b'],
-      schemaMissing: false,
+  it('공통 태그가 많은 글부터, 요청 언어가 없으면 대체 언어 번역으로 돌려준다', async () => {
+    await insertArticle({ id: 'source', publishAt: day(1), tagIds: ['tag-a', 'tag-b'] });
+    await insertArticle({
+      id: 'one-shared',
+      locales: ['en'],
+      publishAt: day(5),
+      tagIds: ['tag-a'],
     });
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
+    await insertArticle({
+      id: 'two-shared',
+      locales: ['ko', 'en'],
+      publishAt: day(2),
+      tagIds: ['tag-a', 'tag-b'],
+    });
+    await insertArticle({ id: 'unrelated', publishAt: day(6), tagIds: ['tag-c'] });
 
-    await expect(
-      getRelatedArticles({
-        articleId: 'article-1',
-        limit: 2,
-        locale: 'fr',
-      }),
-    ).resolves.toEqual([
+    await expect(getRelatedArticles({ articleId: 'source', locale: 'fr' })).resolves.toEqual([
       {
-        id: 'article-2',
-        publish_at: '2026-03-02T00:00:00.000Z',
-        slug: 'article-2-slug',
-        title: 'Shared Two',
-        description: 'two tags',
+        description: 'two-shared ko 요약',
+        id: 'two-shared',
+        publish_at: day(2),
+        slug: 'two-shared-slug',
         thumbnail_url: null,
+        title: 'two-shared ko',
       },
       {
-        id: 'article-3',
-        publish_at: '2026-03-01T00:00:00.000Z',
-        slug: 'article-3-slug',
-        title: 'Shared Three',
-        description: 'fallback locale',
+        description: 'one-shared en 요약',
+        id: 'one-shared',
+        publish_at: day(5),
+        slug: 'one-shared-slug',
         thumbnail_url: null,
-      },
-    ]);
-
-    expect(getRelatedTagIds).toHaveBeenCalledWith({
-      entityColumn: 'article_id',
-      entityId: 'article-1',
-      relationTable: 'article_tags',
-    });
-    expect(articleTagsQuery.eq).toHaveBeenCalledWith('articles.visibility', 'public');
-    expect(articleTagsQuery.lte).toHaveBeenCalledWith('articles.publish_at', expect.any(String));
-    expect(translationsQuery.eq).toHaveBeenCalledWith('articles.visibility', 'public');
-    expect(translationsQuery.lte).toHaveBeenCalledWith('articles.publish_at', expect.any(String));
-  });
-
-  it('공통 태그 후보가 없으면 최근 글을 fallback으로 반환한다', async () => {
-    const articleTagsQuery = {
-      in: vi.fn().mockResolvedValue({
-        data: [],
-        error: null,
-      }),
-      eq: vi.fn().mockReturnThis(),
-      lte: vi.fn().mockReturnThis(),
-      neq: vi.fn().mockReturnThis(),
-      not: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-    };
-    const recentTranslationsQuery = {
-      eq: vi.fn().mockReturnThis(),
-      lte: vi.fn().mockReturnThis(),
-      limit: vi.fn().mockResolvedValue({
-        data: [
-          {
-            article_id: 'article-9',
-            locale: 'ko',
-            title: 'Recent Article',
-            description: 'latest fallback',
-            articles: {
-              created_at: '2026-03-03T00:00:00.000Z',
-              id: 'article-9',
-              publish_at: '2026-03-03T00:00:00.000Z',
-              slug: 'article-9-slug',
-              thumbnail_url: null,
-            },
-          },
-        ],
-        error: null,
-      }),
-      neq: vi.fn().mockReturnThis(),
-      not: vi.fn().mockReturnThis(),
-      order: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-    };
-    const supabaseClient = {
-      from: vi
-        .fn()
-        .mockReturnValueOnce(articleTagsQuery)
-        .mockReturnValueOnce(recentTranslationsQuery),
-    };
-
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(getRelatedTagIds).mockResolvedValue({
-      data: ['tag-a'],
-      schemaMissing: false,
-    });
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
-
-    await expect(
-      getRelatedArticles({
-        articleId: 'article-1',
-        locale: 'ko',
-      }),
-    ).resolves.toEqual([
-      {
-        id: 'article-9',
-        publish_at: '2026-03-03T00:00:00.000Z',
-        slug: 'article-9-slug',
-        title: 'Recent Article',
-        description: 'latest fallback',
-        thumbnail_url: null,
+        title: 'one-shared en',
       },
     ]);
   });
 
-  it('태그 schema가 없으면 최근 글 fallback만 사용한다', async () => {
-    const recentTranslationsQuery = {
-      eq: vi.fn().mockReturnThis(),
-      lte: vi.fn().mockReturnThis(),
-      limit: vi.fn().mockResolvedValue({
-        data: [],
-        error: null,
-      }),
-      neq: vi.fn().mockReturnThis(),
-      not: vi.fn().mockReturnThis(),
-      order: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-    };
-    const supabaseClient = {
-      from: vi.fn().mockReturnValue(recentTranslationsQuery),
-    };
-
-    vi.mocked(hasSupabaseEnv).mockReturnValue(true);
-    vi.mocked(getRelatedTagIds).mockResolvedValue({
-      data: [],
-      schemaMissing: true,
-    });
-    vi.mocked(createOptionalPublicServerSupabaseClient).mockReturnValue(supabaseClient as never);
+  it('limit만큼만 돌려주고, 없으면 3개, 6개를 넘게 요청해도 6개까지만 돌려준다', async () => {
+    await insertArticle({ id: 'source', publishAt: day(1), tagIds: ['tag-a'] });
+    for (let index = 1; index <= 8; index += 1) {
+      await insertArticle({ id: `related-${index}`, publishAt: day(index + 1), tagIds: ['tag-a'] });
+    }
 
     await expect(
-      getRelatedArticles({
-        articleId: 'article-1',
-        locale: 'ko',
-      }),
-    ).resolves.toEqual([]);
+      getRelatedArticles({ articleId: 'source', limit: 2, locale: 'ko' }),
+    ).resolves.toHaveLength(2);
+    await expect(getRelatedArticles({ articleId: 'source', locale: 'ko' })).resolves.toHaveLength(
+      3,
+    );
+    await expect(
+      getRelatedArticles({ articleId: 'source', limit: 20, locale: 'ko' }),
+    ).resolves.toHaveLength(6);
+  });
+
+  it('공통 태그가 있는 비공개 글과 예약 글은 관련 글에서 뺀다', async () => {
+    await insertArticle({ id: 'source', publishAt: day(1), tagIds: ['tag-a', 'tag-b'] });
+    await insertArticle({
+      id: 'private',
+      publishAt: day(2),
+      tagIds: ['tag-a', 'tag-b'],
+      visibility: 'private',
+    });
+    await insertArticle({ id: 'scheduled', publishAt: FUTURE, tagIds: ['tag-a', 'tag-b'] });
+    await insertArticle({ id: 'public', publishAt: day(3), tagIds: ['tag-a'] });
+
+    const result = await getRelatedArticles({ articleId: 'source', locale: 'ko' });
+
+    expect(result.map(item => item.id)).toEqual(['public']);
+  });
+
+  it('공통 태그 글이 없으면 자기 자신을 뺀 최근 공개 글을 최신순으로 돌려준다', async () => {
+    await insertArticle({ id: 'source', publishAt: day(9), tagIds: ['tag-a'] });
+    await insertArticle({ id: 'recent-old', publishAt: day(1), tagIds: ['tag-c'] });
+    await insertArticle({ id: 'recent-new', publishAt: day(3) });
+    await insertArticle({ id: 'recent-private', publishAt: day(4), visibility: 'private' });
+    await insertArticle({ id: 'recent-scheduled', publishAt: FUTURE });
+
+    const result = await getRelatedArticles({ articleId: 'source', locale: 'ko' });
+
+    expect(result.map(item => item.id)).toEqual(['recent-new', 'recent-old']);
+  });
+
+  it('공통 태그 글이 모두 비공개면 최근 공개 글로 대신 채운다', async () => {
+    await insertArticle({ id: 'source', publishAt: day(1), tagIds: ['tag-a'] });
+    await insertArticle({
+      id: 'private',
+      publishAt: day(2),
+      tagIds: ['tag-a'],
+      visibility: 'private',
+    });
+    await insertArticle({ id: 'recent', publishAt: day(3) });
+
+    const result = await getRelatedArticles({ articleId: 'source', locale: 'ko' });
+
+    expect(result.map(item => item.id)).toEqual(['recent']);
+  });
+
+  it('최근 글은 요청 언어 번역이 하나도 없으면 다음 대체 언어 번역으로 돌려준다', async () => {
+    await insertArticle({ id: 'source', publishAt: day(1) });
+    await insertArticle({ id: 'recent', locales: ['ja', 'en'], publishAt: day(2) });
+
+    const result = await getRelatedArticles({ articleId: 'source', locale: 'fr' });
+
+    expect(result.map(item => item.title)).toEqual(['recent en']);
+  });
+
+  it('보여줄 다른 공개 글이 없으면 빈 목록을 돌려준다', async () => {
+    await insertArticle({ id: 'source', publishAt: day(1), tagIds: ['tag-a'] });
+
+    await expect(getRelatedArticles({ articleId: 'source', locale: 'ko' })).resolves.toEqual([]);
   });
 });

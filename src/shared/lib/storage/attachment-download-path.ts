@@ -1,9 +1,8 @@
+import { parsePublicFileUrl } from '@/shared/lib/storage/public-file-url';
 import {
   type EditorContentStorageBucket,
   isEditorContentStorageBucket,
 } from '@/shared/lib/storage/storage-path';
-
-const SUPABASE_PUBLIC_STORAGE_PREFIX = '/storage/v1/object/public/';
 
 type AttachmentStorageLocation = {
   bucketName: EditorContentStorageBucket;
@@ -34,44 +33,23 @@ export const buildAttachmentDownloadPath = ({
 };
 
 /**
- * Supabase public storage URL에서 콘텐츠 버킷 첨부 파일의 실제 storage 위치를 추출합니다.
+ * 공개 파일 주소(`files.chaen.work/{버킷}/attachments/...`)에서 첨부 파일의 버킷과 경로를 꺼냅니다.
+ *
+ * @param href - 마크다운 본문의 링크 주소
+ * @returns 콘텐츠 버킷의 첨부 파일 주소가 아니면 null
  */
 export const parseAttachmentStoragePath = (href: string): AttachmentStorageLocation | null => {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  if (!supabaseUrl) return null;
+  const location = parsePublicFileUrl(href);
+  if (!location || !isEditorContentStorageBucket(location.bucket)) return null;
+  if (!location.filePath.startsWith(ATTACHMENT_PATH_PREFIX)) return null;
 
-  try {
-    const parsedHref = new URL(href);
-    const parsedSupabaseUrl = new URL(supabaseUrl);
+  const filePath = location.filePath.slice(ATTACHMENT_PATH_PREFIX.length);
 
-    if (parsedHref.origin !== parsedSupabaseUrl.origin) return null;
-
-    const storagePrefix = `${SUPABASE_PUBLIC_STORAGE_PREFIX}`;
-    if (!parsedHref.pathname.startsWith(storagePrefix)) return null;
-
-    const encodedStoragePath = parsedHref.pathname.slice(storagePrefix.length);
-    const [bucketName, ...encodedFilePathSegments] = encodedStoragePath.split('/');
-    const encodedFilePath = encodedFilePathSegments.join('/');
-
-    if (!bucketName || !encodedFilePath) return null;
-
-    if (!isEditorContentStorageBucket(bucketName)) return null;
-    if (!encodedFilePath.startsWith(ATTACHMENT_PATH_PREFIX)) return null;
-
-    const encodedAttachmentPath = encodedFilePath.slice(ATTACHMENT_PATH_PREFIX.length);
-    if (!encodedAttachmentPath) return null;
-
-    return {
-      bucketName,
-      filePath: decodeURIComponent(encodedAttachmentPath),
-    };
-  } catch {
-    return null;
-  }
+  return filePath ? { bucketName: location.bucket, filePath } : null;
 };
 
 /**
- * 첨부 파일 href가 Supabase public URL이면 내부 다운로드 route로 변환합니다.
+ * 첨부 파일 href가 공개 파일 주소면 파일 이름을 붙여 내려받는 내부 경로로 바꿉니다.
  */
 export const resolveAttachmentDownloadHref = ({
   fileName,

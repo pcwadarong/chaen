@@ -59,7 +59,7 @@ describe('api/pdf/file/[assetKey]/upload route', () => {
     expect(uploadPdfFile).not.toHaveBeenCalled();
   });
 
-  it('자산 키 고정 경로에 upsert로 pdf를 업로드한다', async () => {
+  it('자산 키 고정 경로에 pdf를 덮어써 업로드한다', async () => {
     vi.mocked(requireAdmin).mockResolvedValue({
       isAdmin: true,
       isAuthenticated: true,
@@ -91,7 +91,6 @@ describe('api/pdf/file/[assetKey]/upload route', () => {
         type: 'application/pdf',
       }),
       filePath: 'pdf/ParkChaewon-Resume-kr.pdf',
-      upsert: true,
     });
     expect(await response.json()).toEqual({
       assetKey: 'resume-ko',
@@ -171,7 +170,6 @@ describe('api/pdf/file/[assetKey]/upload route', () => {
         type: '',
       }),
       filePath: 'pdf/ParkChaewon-Resume-kr.pdf',
-      upsert: true,
     });
   });
 });

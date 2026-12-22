@@ -79,7 +79,6 @@ export const POST = async (request: Request, { params }: PdfUploadRouteContext) 
         bucket: storageConfig.bucket,
         file,
         filePath: storageConfig.filePath,
-        upsert: true,
       });
 
       revalidateTag(PDF_FILES_CACHE_TAG);

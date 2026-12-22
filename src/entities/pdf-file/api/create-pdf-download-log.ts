@@ -1,37 +1,38 @@
-import { PDF_DOWNLOAD_LOG_TABLE_NAME } from '@/entities/pdf-file/model/download-log';
 import type { CreatePdfDownloadLogInput } from '@/entities/pdf-file/model/types';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { getDb } from '@/shared/lib/db/client';
+import { pdfDownloadLogs } from '@/shared/lib/db/schema';
 
 import 'server-only';
 
 /**
  * PDF 다운로드 로그를 저장합니다.
- * service role 환경이 없으면 조용히 건너뜁니다.
+ * 기록은 다운로드를 막지 않아야 해서, 저장에 실패해도 던지지 않고 false를 돌려줍니다.
+ *
+ * @param input - 다운로드한 파일과 요청 정보
+ * @returns 저장했으면 true
  */
 export const createPdfDownloadLog = async (input: CreatePdfDownloadLogInput): Promise<boolean> => {
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) return false;
+  try {
+    await getDb().insert(pdfDownloadLogs).values({
+      assetKey: input.assetKey,
+      countryCode: input.countryCode,
+      deviceType: input.deviceType,
+      fileLocale: input.fileLocale,
+      id: crypto.randomUUID(),
+      ip: input.ip,
+      kind: input.kind,
+      referer: input.referer,
+      refererPath: input.refererPath,
+      source: input.source,
+      utmSource: input.utmSource,
+    });
 
-  const { error } = await supabase.from(PDF_DOWNLOAD_LOG_TABLE_NAME).insert({
-    asset_key: input.assetKey,
-    country_code: input.countryCode,
-    device_type: input.deviceType,
-    file_locale: input.fileLocale,
-    ip: input.ip,
-    kind: input.kind,
-    referer: input.referer,
-    referer_path: input.refererPath,
-    source: input.source,
-    utm_source: input.utmSource,
-  });
-
-  if (error) {
+    return true;
+  } catch (error) {
     console.error(`[pdf-file:${input.assetKey}] download log 저장 실패`, {
-      error: error.message,
+      error: error instanceof Error ? error.message : String(error),
     });
 
     return false;
   }
-
-  return true;
 };
