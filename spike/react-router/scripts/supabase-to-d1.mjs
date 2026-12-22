@@ -2,14 +2,28 @@
  * Supabase에서 pg_dump로 받은 schema.sql, data.sql을 읽어 D1에 넣을 INSERT 파일을 만듭니다.
  * 결과 파일에는 개인정보가 들어 있으므로 레포 밖 경로로만 내보냅니다.
  *
- * 사용: node scripts/supabase-to-d1.mjs <schema.sql> <data.sql> <출력.sql>
+ * 사용: node scripts/supabase-to-d1.mjs <schema.sql> <data.sql> <출력.sql> [--files-base=<주소> --files-dir=<백업 폴더>]
+ *
+ * --files-base를 주면 본문과 썸네일의 Supabase Storage 공개 주소를 R2 공개 주소로 바꿉니다.
+ * 바꾼 주소마다 --files-dir(upload-files-to-r2.mjs가 올리는 백업 폴더)에 파일이 있는지 확인하고,
+ * 하나라도 없으면 멈춥니다. 깨진 이미지를 넣은 채로 넘어가지 않기 위해서입니다.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
-const [schemaPath, dataPath, outPath] = process.argv.slice(2);
-if (!schemaPath || !dataPath || !outPath) {
-  console.error('사용: node scripts/supabase-to-d1.mjs <schema.sql> <data.sql> <출력.sql>');
+const options = Object.fromEntries(
+  process.argv
+    .slice(2)
+    .filter(arg => arg.startsWith('--'))
+    .map(arg => arg.slice(2).split(/=(.*)/s, 2)),
+);
+const [schemaPath, dataPath, outPath] = process.argv.slice(2).filter(arg => !arg.startsWith('--'));
+const filesBase = options['files-base']?.replace(/\/+$/, '');
+const filesDir = options['files-dir'];
+if (!schemaPath || !dataPath || !outPath || Boolean(filesBase) !== Boolean(filesDir)) {
+  console.error(
+    '사용: node scripts/supabase-to-d1.mjs <schema.sql> <data.sql> <출력.sql> [--files-base=<주소> --files-dir=<백업 폴더>]',
+  );
   process.exit(1);
 }
 if (resolve(outPath).startsWith(resolve(import.meta.dirname, '../../..'))) {
@@ -72,12 +86,26 @@ const toIso = value => {
   return iso;
 };
 
+// 공개 버킷의 파일 주소만 바꿉니다. 비공개 버킷(resume, gallery-private)은 주소를 DB에 두지 않습니다.
+const SUPABASE_FILE_URL =
+  /https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/(article|project|photo)\/([^\s"'()<>?#\\]+)/g;
+const rewrittenKeys = new Set();
+
+/** Supabase 공개 주소를 R2 공개 주소로 바꿉니다. 키는 `{버킷}/{경로}`라 경로를 그대로 붙입니다. */
+const rewriteFileUrls = value =>
+  filesBase
+    ? value.replace(SUPABASE_FILE_URL, (_, bucket, path) => {
+        rewrittenKeys.add(decodeURIComponent(`${bucket}/${path}`));
+        return `${filesBase}/${bucket}/${path}`;
+      })
+    : value;
+
 const sqlString = value => `'${value.replaceAll("'", "''")}'`;
 
 /** 한 칸의 값을 열 타입에 맞는 SQLite 리터럴로 바꿉니다. */
 const toLiteral = (raw, type) => {
   if (raw === '\\N') return 'NULL';
-  const value = unescapeCopy(raw);
+  const value = rewriteFileUrls(unescapeCopy(raw));
   if (type.startsWith('timestamp')) return sqlString(toIso(value));
   if (type === 'boolean') return value === 't' ? '1' : '0';
   if (type === 'bigint' || type === 'integer') return String(Number(value));
@@ -141,5 +169,8 @@ for (const name of TABLE_ORDER) {
   counts[name] = table.rows.length;
 }
 
+const missing = [...rewrittenKeys].filter(key => !existsSync(join(filesDir ?? '', key)));
+if (missing.length) throw new Error(`백업에 없는 파일을 가리킵니다:\n${missing.join('\n')}`);
+
 writeFileSync(outPath, `${statements.join('\n')}\n`, { mode: 0o600 });
-console.log(JSON.stringify(counts));
+console.log(JSON.stringify({ ...counts, rewrittenFiles: rewrittenKeys.size }));

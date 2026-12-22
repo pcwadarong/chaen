@@ -8,9 +8,9 @@ import { z } from 'zod';
 import {
   createArtworkUploadTargets,
   downloadGalleryArtworkFile,
+  hasUploadedArtworkFiles,
   readGalleryStateForAdmin,
   removeGalleryArtworkFiles,
-  storePhotoAsArtwork,
   updateGalleryState,
 } from '@/entities/gallery/api/gallery-store';
 import { createGallerySecret, createTicketCode } from '@/entities/gallery/lib/gallery-secret';
@@ -76,8 +76,10 @@ const photoPathsSchema = z.object({ filePaths: z.array(photoPathSchema).min(1) }
 /** 옮기면 이름이 바뀌므로, 열어 둔 화면이 따라갈 수 있게 새 이름을 브라우저가 정합니다. */
 const lockPhotoSchema = z.object({
   filePath: photoPathSchema,
+  height: z.number().int().positive(),
   id: z.uuid(),
   placement: galleryPlacementSchema,
+  width: z.number().int().positive(),
 });
 const unlockPhotoSchema = z.object({ id: z.uuid(), placement: galleryPlacementSchema });
 const placementSchema = z.object({
@@ -195,11 +197,13 @@ export const deleteTicket = async (input: unknown): GalleryActionResult =>
     })),
   );
 
-/** 작품을 저장소에 바로 올릴 주소를 만듭니다. */
+/** 올릴 작품마다 새 id와 저장 경로를 만듭니다. 파일은 브라우저가 줄여서 따로 올립니다. */
 export const requestArtworkUploads = async (
   count: unknown,
 ): Promise<ActionResult<GalleryUploadTarget[]>> =>
-  runAdminAction(uploadCountSchema, count, createArtworkUploadTargets);
+  runAdminAction(uploadCountSchema, count, async validCount =>
+    createArtworkUploadTargets(validCount),
+  );
 
 /**
  * 올린 작품을 전시 목록에 한 번에 추가합니다.
@@ -343,12 +347,12 @@ export const savePhotos = async (input: unknown): GalleryActionResult =>
     }),
   );
 
-/** 사진을 공개 저장소에 바로 올릴 주소를 만듭니다. */
+/** 올릴 사진마다 겹치지 않는 공개 저장소 이름을 만듭니다. */
 export const requestPhotoUploads = async (
   count: unknown,
 ): Promise<ActionResult<GalleryUploadTarget[]>> =>
   runAdminAction(uploadCountSchema, count, async validCount =>
-    (await createPhotoUploadTargets(validCount)).map(slot => ({
+    createPhotoUploadTargets(validCount).map(slot => ({
       full: slot,
       id: slot.path,
       wall: slot,
@@ -414,15 +418,22 @@ const renamePhoto = (
 });
 
 /**
- * 사진을 비공개 저장소로 옮겨 코드로만 볼 수 있게 합니다.
+ * 사진을 비공개 저장소로 옮겨 코드로만 볼 수 있게 합니다. 두 크기의 이미지는 브라우저가 먼저
+ * 줄여 `id` 자리에 올려 두고, 여기서는 목록을 옮기고 공개 파일을 지웁니다.
  * 공개 파일을 지우지 못하면 실패로 봅니다. 파일이 남으면 주소를 아는 사람이 계속 볼 수 있습니다.
  */
 export const lockPhoto = async (input: unknown): GalleryActionResult =>
-  runGalleryAction(lockPhotoSchema, input, async ({ filePath, id, placement }) => {
-    const file = await downloadPhotoFile(filePath);
-    const image = await storePhotoAsArtwork(id, file);
+  runGalleryAction(lockPhotoSchema, input, async ({ filePath, height, id, placement, width }) => {
+    // 브라우저가 줄여 올린 두 크기가 없으면, 옮긴 뒤 감상 화면이 빈 칸이 됩니다.
+    if (!(await hasUploadedArtworkFiles(id))) {
+      throw new Error('[gallery] 비공개 사진 파일이 올라오지 않았습니다.');
+    }
+    const image = { contentType: 'image/jpeg' as const, height, width };
+    // 저장하지 못하면 공개 저장소로 되돌려야 해서, 지우기 전에 원본을 들고 있습니다.
+    let file: Blob;
 
     try {
+      file = await downloadPhotoFile(filePath);
       await deletePhotoFiles([filePath]);
     } catch (error) {
       await removeGalleryArtworkFiles([id]).catch(() => undefined);
@@ -520,7 +531,7 @@ const openPhotoFile = async (
   save: () => Promise<GalleryState>,
 ): Promise<GalleryState> => {
   // 지난 시도에서 거두지 못한 파일이 같은 이름으로 남아 있을 수 있어 덮어씁니다.
-  await uploadPhotoFile(filePath, new Blob([file], { type: 'image/jpeg' }), { upsert: true });
+  await uploadPhotoFile(filePath, new Blob([file], { type: 'image/jpeg' }));
 
   try {
     return await save();

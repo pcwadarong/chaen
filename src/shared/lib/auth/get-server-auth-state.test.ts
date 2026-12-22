@@ -1,37 +1,29 @@
-import { vi } from 'vitest';
+// @vitest-environment node
 
+import { headers } from 'next/headers';
+
+import { getAuth } from '@/shared/lib/auth/auth';
 import { getServerAuthState } from '@/shared/lib/auth/get-server-auth-state';
-import { createServerSupabaseClient } from '@/shared/lib/supabase/server';
 
-vi.mock('@/shared/lib/supabase/config', () => ({
-  getSupabaseAdminEnvOptional: vi.fn(() => ({
-    adminUserId: 'admin-user-id',
-  })),
-  hasSupabaseEnv: vi.fn(() => true),
-}));
+vi.mock('next/headers', () => ({ headers: vi.fn() }));
+vi.mock('@/shared/lib/auth/auth', () => ({ getAuth: vi.fn() }));
 
-vi.mock('@/shared/lib/supabase/server', () => ({
-  createServerSupabaseClient: vi.fn(),
-}));
+const getSession = vi.fn();
+
+const withCookie = (cookie: string) =>
+  vi.mocked(headers).mockResolvedValue(new Headers({ cookie }) as never);
 
 describe('getServerAuthState', () => {
+  beforeEach(() => {
+    vi.mocked(getAuth).mockReturnValue({ api: { getSession } } as never);
+  });
+
   afterEach(() => {
     vi.clearAllMocks();
   });
 
-  it('세션이 없으면 익명 사용자 상태를 반환한다', async () => {
-    vi.mocked(createServerSupabaseClient).mockResolvedValue({
-      auth: {
-        getUser: vi.fn().mockResolvedValue({
-          data: {
-            user: null,
-          },
-          error: {
-            message: 'Auth session missing!',
-          },
-        }),
-      },
-    } as never);
+  it('세션 쿠키가 없으면, 세션을 묻지 않고 비로그인을 돌려줘야 한다', async () => {
+    withCookie('theme=dark');
 
     await expect(getServerAuthState()).resolves.toEqual({
       isAdmin: false,
@@ -39,72 +31,39 @@ describe('getServerAuthState', () => {
       userEmail: null,
       userId: null,
     });
+    expect(getSession).not.toHaveBeenCalled();
   });
 
-  it('refresh token이 없으면 익명 사용자 상태를 반환한다', async () => {
-    vi.mocked(createServerSupabaseClient).mockResolvedValue({
-      auth: {
-        getUser: vi.fn().mockResolvedValue({
-          data: {
-            user: null,
-          },
-          error: {
-            message: 'Invalid Refresh Token: Refresh Token Not Found',
-          },
-        }),
-      },
-    } as never);
-
-    await expect(getServerAuthState()).resolves.toEqual({
-      isAdmin: false,
-      isAuthenticated: false,
-      userEmail: null,
-      userId: null,
+  it('OTP 등록을 마친 계정의 세션이면, 관리자여야 한다', async () => {
+    withCookie('chaen.session_token=abc');
+    getSession.mockResolvedValue({
+      user: { email: 'admin@example.com', id: 'admin-id', twoFactorEnabled: true },
     });
-  });
-
-  it('refresh token 에러의 대소문자가 달라도 익명 사용자 상태를 반환한다', async () => {
-    vi.mocked(createServerSupabaseClient).mockResolvedValue({
-      auth: {
-        getUser: vi.fn().mockResolvedValue({
-          data: {
-            user: null,
-          },
-          error: {
-            message: 'INVALID REFRESH TOKEN: REFRESH TOKEN NOT FOUND',
-          },
-        }),
-      },
-    } as never);
-
-    await expect(getServerAuthState()).resolves.toEqual({
-      isAdmin: false,
-      isAuthenticated: false,
-      userEmail: null,
-      userId: null,
-    });
-  });
-
-  it('관리자 user id면 관리자 상태를 반환한다', async () => {
-    vi.mocked(createServerSupabaseClient).mockResolvedValue({
-      auth: {
-        getUser: vi.fn().mockResolvedValue({
-          data: {
-            user: {
-              email: 'admin@example.com',
-              id: 'admin-user-id',
-            },
-          },
-          error: null,
-        }),
-      },
-    } as never);
 
     await expect(getServerAuthState()).resolves.toEqual({
       isAdmin: true,
       isAuthenticated: true,
       userEmail: 'admin@example.com',
-      userId: 'admin-user-id',
+      userId: 'admin-id',
     });
+  });
+
+  it('OTP 등록 전인 계정의 세션이면, 로그인은 했어도 관리자가 아니어야 한다', async () => {
+    withCookie('__Secure-chaen.session_token=abc');
+    getSession.mockResolvedValue({
+      user: { email: 'admin@example.com', id: 'admin-id', twoFactorEnabled: false },
+    });
+
+    await expect(getServerAuthState()).resolves.toMatchObject({
+      isAdmin: false,
+      isAuthenticated: true,
+    });
+  });
+
+  it('쿠키는 있지만 세션이 만료됐으면, 비로그인을 돌려줘야 한다', async () => {
+    withCookie('chaen.session_token=expired');
+    getSession.mockResolvedValue(null);
+
+    await expect(getServerAuthState()).resolves.toMatchObject({ isAuthenticated: false });
   });
 });

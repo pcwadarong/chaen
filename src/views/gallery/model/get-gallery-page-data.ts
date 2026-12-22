@@ -71,7 +71,7 @@ export const getGalleryHallPageData = async (
       .filter(({ filePath }) => canViewPhoto(visitor, filePath))
       .map(async photo => ({
         ...resolveArtworkText(photo, locale),
-        aspect: await getPhotoAspect(photo.publicUrl),
+        aspect: await getPhotoAspect(photo.filePath),
         fullSrc: buildPhotoImageUrl(photo.publicUrl, 'full'),
         id: photo.filePath,
         period: photo.period,

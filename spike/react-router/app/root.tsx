@@ -19,7 +19,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
   const { locale } = useParams();
 
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={locale ?? 'ko'} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta content="width=device-width, initial-scale=1" name="viewport" />

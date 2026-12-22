@@ -1,123 +1,44 @@
-/* @vitest-environment node */
+// @vitest-environment node
+
+import { vi } from 'vitest';
 
 import { getAdminProjects } from '@/entities/project/api/list/get-admin-projects';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { projects, projectTranslations } from '@/shared/lib/db/schema';
+import { createTestDatabase } from '@/shared/lib/test/test-database';
 
-vi.mock('@/shared/lib/supabase/service-role', () => ({
-  createOptionalServiceRoleSupabaseClient: vi.fn(),
+let testDatabase = createTestDatabase();
+
+vi.mock('@/shared/lib/db/client', () => ({
+  getDb: () => testDatabase.database,
 }));
 
-type QueryResult = {
-  data: unknown;
-  error: { message: string } | null;
+const insertProject = async (id: string, displayOrder: number, publishAt: string | null) => {
+  await testDatabase.database
+    .insert(projects)
+    .values({ createdAt: '2026-03-01T00:00:00.000Z', displayOrder, id, publishAt });
+  await testDatabase.database.insert(projectTranslations).values([
+    { locale: 'en', projectId: id, title: `${id} en` },
+    { locale: 'ko', projectId: id, title: `${id} ko` },
+  ]);
 };
 
-/**
- * 관리자 프로젝트 목록 조회용 Supabase query mock을 생성합니다.
- */
-const createQueryMock = ({
-  result,
-  terminalMethod,
-  terminalCall = 1,
-}: {
-  result: QueryResult;
-  terminalCall?: number;
-  terminalMethod: 'in' | 'limit';
-}) => {
-  const query = {
-    in: vi.fn(() =>
-      terminalMethod === 'in' && query.in.mock.calls.length >= terminalCall
-        ? Promise.resolve(result)
-        : query,
-    ),
-    limit: vi
-      .fn()
-      .mockResolvedValue(terminalMethod === 'limit' ? result : { data: null, error: null }),
-    order: vi.fn().mockReturnThis(),
-    select: vi.fn().mockReturnThis(),
-  };
+beforeEach(async () => {
+  testDatabase = createTestDatabase();
+  await insertProject('second', 2, '2026-03-01T00:00:00.000Z');
+  await insertProject('first-unpublished', 1, null);
+  await insertProject('first-published', 1, '2026-02-01T00:00:00.000Z');
+});
 
-  return query;
-};
+afterEach(() => testDatabase.sqlite.close());
 
 describe('getAdminProjects', () => {
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
+  it('정렬값 순서로, 같으면 발행일 있는 최근 것부터, 한국어 제목으로 돌려준다', async () => {
+    const items = await getAdminProjects();
 
-  it('관리자 목록 조회 시, getAdminProjects는 한국어 우선 제목을 현재 정렬 기준으로 반환해야 한다', async () => {
-    const projectsQuery = createQueryMock({
-      result: {
-        data: [
-          {
-            id: 'project-1',
-            project_translations: [{ locale: 'ko', title: '프로젝트 1' }],
-            slug: 'project-1',
-            visibility: 'public',
-            publish_at: '2026-03-20T09:00:00.000Z',
-            display_order: 1,
-            thumbnail_url: null,
-            created_at: '2026-03-18T09:00:00.000Z',
-            updated_at: '2026-03-21T09:00:00.000Z',
-          },
-          {
-            id: 'project-2',
-            project_translations: [{ locale: 'en', title: 'Project 2' }],
-            slug: 'project-2',
-            visibility: 'private',
-            publish_at: null,
-            display_order: null,
-            thumbnail_url: null,
-            created_at: '2026-03-17T09:00:00.000Z',
-            updated_at: null,
-          },
-        ],
-        error: null,
-      },
-      terminalMethod: 'limit',
-    });
-    vi.mocked(createOptionalServiceRoleSupabaseClient).mockReturnValue({
-      from: vi.fn((table: string) => {
-        if (table === 'projects') return projectsQuery;
-
-        throw new Error(`unexpected table: ${table}`);
-      }),
-    } as never);
-
-    const result = await getAdminProjects();
-
-    expect(result).toEqual([
-      {
-        id: 'project-1',
-        title: '프로젝트 1',
-        slug: 'project-1',
-        visibility: 'public',
-        publish_at: '2026-03-20T09:00:00.000Z',
-        display_order: 1,
-        thumbnail_url: null,
-        created_at: '2026-03-18T09:00:00.000Z',
-        updated_at: '2026-03-21T09:00:00.000Z',
-      },
-      {
-        id: 'project-2',
-        title: 'Project 2',
-        slug: 'project-2',
-        visibility: 'private',
-        publish_at: null,
-        display_order: null,
-        thumbnail_url: null,
-        created_at: '2026-03-17T09:00:00.000Z',
-        updated_at: null,
-      },
+    expect(items.map(item => [item.id, item.title, item.display_order])).toEqual([
+      ['first-published', 'first-published ko', 1],
+      ['first-unpublished', 'first-unpublished ko', 1],
+      ['second', 'second ko', 2],
     ]);
-    expect(projectsQuery.order).toHaveBeenNthCalledWith(1, 'display_order', {
-      ascending: true,
-      nullsFirst: false,
-    });
-    expect(projectsQuery.order).toHaveBeenNthCalledWith(2, 'publish_at', {
-      ascending: false,
-      nullsFirst: false,
-    });
-    expect(projectsQuery.order).toHaveBeenNthCalledWith(3, 'created_at', { ascending: false });
   });
 });

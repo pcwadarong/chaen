@@ -1,5 +1,6 @@
 'use server';
 
+import { eq } from 'drizzle-orm';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 
@@ -9,8 +10,9 @@ import { buildAdminSubPath } from '@/features/admin-session/model/admin-path';
 import { locales } from '@/i18n/routing';
 import { validateActionInput } from '@/shared/lib/action/validate-action-input';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
+import { getDb } from '@/shared/lib/db/client';
+import { articles } from '@/shared/lib/db/schema';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
 
 const articleSlugSchema = z
   .string()
@@ -70,16 +72,13 @@ export const updateArticleVisibilityAction = async (input: {
 
   await requireAdmin({ onUnauthorized: 'throw' });
 
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) {
-    throw new Error(ARTICLE_VISIBILITY_UPDATE_FAILED);
-  }
-
-  const { error } = await supabase.from('articles').update({ visibility }).eq('id', articleId);
-
-  if (error) {
-    throw new Error(ARTICLE_VISIBILITY_UPDATE_FAILED);
-  }
+  await getDb()
+    .update(articles)
+    .set({ visibility })
+    .where(eq(articles.id, articleId))
+    .catch(() => {
+      throw new Error(ARTICLE_VISIBILITY_UPDATE_FAILED);
+    });
 
   revalidateTag(ARTICLES_CACHE_TAG);
   revalidateTag(createArticleCacheTag(articleId));

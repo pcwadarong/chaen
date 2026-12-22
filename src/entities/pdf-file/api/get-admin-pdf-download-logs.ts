@@ -1,5 +1,8 @@
+import { desc } from 'drizzle-orm';
+
 import type { PdfFileDownloadLog } from '@/entities/pdf-file/model/types';
-import { createOptionalServiceRoleSupabaseClient } from '@/shared/lib/supabase/service-role';
+import { getDb } from '@/shared/lib/db/client';
+import { pdfDownloadLogs } from '@/shared/lib/db/schema';
 
 import 'server-only';
 
@@ -15,8 +18,7 @@ import 'server-only';
  * 유입 정보(`source`, `utm_source`, `referer`, `referer_path`)와 생성 시각(`created_at`) 등이 포함됩니다.
  * 실제 반환 개수는 보정된 `limit` 이하입니다.
  *
- * 서비스 롤 Supabase 클라이언트를 만들 수 없는 환경에서는 예외를 던지지 않고 빈 배열을 반환합니다.
- * 반면 데이터베이스 조회 오류나 권한 오류가 발생하면 `Error`를 던지므로 호출자는 `await` 시 예외 가능성을 고려해야 합니다.
+ * D1 조회가 실패하면 `Error`를 던지므로 호출자는 `await` 시 예외 가능성을 고려해야 합니다.
  */
 export const getAdminPdfDownloadLogs = async ({
   limit = 20,
@@ -24,22 +26,28 @@ export const getAdminPdfDownloadLogs = async ({
   limit?: number;
 }): Promise<PdfFileDownloadLog[]> => {
   const sanitizedLimit = Math.min(100, Math.max(1, Math.floor(limit)));
-  const supabase = createOptionalServiceRoleSupabaseClient();
-  if (!supabase) return [];
 
-  const { data, error } = await supabase
-    .from('pdf_download_logs')
-    .select(
-      'id,asset_key,kind,file_locale,source,utm_source,referer,referer_path,device_type,country_code,ip,created_at',
-    )
-    .order('created_at', {
-      ascending: false,
-    })
-    .limit(sanitizedLimit);
-
-  if (error) {
-    throw new Error(`[admin-pdf-logs] 로그 조회 실패: ${error.message}`);
+  try {
+    return await getDb()
+      .select({
+        asset_key: pdfDownloadLogs.assetKey,
+        country_code: pdfDownloadLogs.countryCode,
+        created_at: pdfDownloadLogs.createdAt,
+        device_type: pdfDownloadLogs.deviceType,
+        file_locale: pdfDownloadLogs.fileLocale,
+        id: pdfDownloadLogs.id,
+        ip: pdfDownloadLogs.ip,
+        kind: pdfDownloadLogs.kind,
+        referer: pdfDownloadLogs.referer,
+        referer_path: pdfDownloadLogs.refererPath,
+        source: pdfDownloadLogs.source,
+        utm_source: pdfDownloadLogs.utmSource,
+      })
+      .from(pdfDownloadLogs)
+      .orderBy(desc(pdfDownloadLogs.createdAt))
+      .limit(sanitizedLimit);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`[admin-pdf-logs] 로그 조회 실패: ${message}`);
   }
-
-  return (data ?? []) as PdfFileDownloadLog[];
 };

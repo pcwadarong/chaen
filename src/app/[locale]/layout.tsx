@@ -7,7 +7,6 @@ import { type ReactNode, Suspense } from 'react';
 import { isValidLocale, routing } from '@/i18n/routing';
 import { JAPANESE_FONT_STYLESHEET_HREF } from '@/shared/config/font-assets';
 import { preloadFonts } from '@/shared/lib/font/preload-fonts';
-import { getSupabaseAdminEnvOptional } from '@/shared/lib/supabase/config';
 import { AuthProvider, ThemeProvider } from '@/shared/providers';
 import { RouteAwareAppFrame } from '@/widgets/app-frame/ui/route-aware-app-frame';
 import { GlobalNav } from '@/widgets/global-nav/ui/global-nav';
@@ -49,12 +48,10 @@ const LocaleLayout = async ({ children, params }: LocaleLayoutProps) => {
   preloadFonts(locale);
 
   const messages = await getMessages({ locale });
-  const { adminUserId } = getSupabaseAdminEnvOptional();
-
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
       <ThemeProvider>
-        <AuthProvider adminUserId={adminUserId}>
+        <AuthProvider>
           {locale === 'ja' && (
             <link href={JAPANESE_FONT_STYLESHEET_HREF} precedence="default" rel="stylesheet" />
           )}
