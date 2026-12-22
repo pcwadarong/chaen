@@ -5,16 +5,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockQuery = vi.fn();
-const mockSearchConsole = vi.fn();
-const mockGoogleAuth = vi.fn();
 
-vi.mock('googleapis', () => ({
-  google: {
-    auth: {
-      GoogleAuth: mockGoogleAuth,
-    },
-    searchconsole: mockSearchConsole,
-  },
+vi.mock('@/shared/lib/google-search-console/query-search-analytics', () => ({
+  querySearchAnalytics: mockQuery,
 }));
 
 vi.mock('next/cache', () => ({
@@ -50,17 +43,6 @@ describe('getAdminGoogleArticleTraffic', () => {
     } else {
       process.env.GOOGLE_SEARCH_CONSOLE_SITE_URL = originalSiteUrl;
     }
-
-    mockGoogleAuth.mockImplementation(() => ({
-      getClient: vi.fn().mockResolvedValue({
-        kind: 'auth-client',
-      }),
-    }));
-    mockSearchConsole.mockReturnValue({
-      searchanalytics: {
-        query: mockQuery,
-      },
-    });
   });
 
   it('설정이 없으면 Google 아티클 유입 상태를 not_configured로 반환해야 한다', async () => {
@@ -75,33 +57,29 @@ describe('getAdminGoogleArticleTraffic', () => {
       items: [],
       status: 'not_configured',
     });
-    expect(mockGoogleAuth).not.toHaveBeenCalled();
+    expect(mockQuery).not.toHaveBeenCalled();
   });
 
   it('설정이 있으면 Search Console row를 관리자 아티클 유입 목록으로 변환해야 한다', async () => {
     process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_EMAIL = 'bot@example.iam.gserviceaccount.com';
     process.env.GOOGLE_SEARCH_CONSOLE_PRIVATE_KEY = 'line-1\\nline-2';
     process.env.GOOGLE_SEARCH_CONSOLE_SITE_URL = 'sc-domain:chaen.dev';
-    mockQuery.mockResolvedValue({
-      data: {
-        rows: [
-          {
-            clicks: 12,
-            ctr: 0.4,
-            impressions: 30,
-            keys: ['https://chaen.dev/ko/articles/google-search-console'],
-            position: 3.2,
-          },
-          {
-            clicks: 7,
-            ctr: 0.2,
-            impressions: 35,
-            keys: ['https://chaen.dev/en/articles/admin-redesign'],
-            position: 4.8,
-          },
-        ],
+    mockQuery.mockResolvedValue([
+      {
+        clicks: 12,
+        ctr: 0.4,
+        impressions: 30,
+        keys: ['https://chaen.dev/ko/articles/google-search-console'],
+        position: 3.2,
       },
-    });
+      {
+        clicks: 7,
+        ctr: 0.2,
+        impressions: 35,
+        keys: ['https://chaen.dev/en/articles/admin-redesign'],
+        position: 4.8,
+      },
+    ]);
 
     const { getAdminGoogleArticleTraffic } =
       await import('@/entities/article/api/list/get-admin-google-article-traffic');
@@ -127,20 +105,15 @@ describe('getAdminGoogleArticleTraffic', () => {
       ],
       status: 'configured',
     });
-    expect(mockGoogleAuth).toHaveBeenCalledWith({
-      credentials: {
-        client_email: 'bot@example.iam.gserviceaccount.com',
-        private_key: 'line-1\nline-2',
-      },
-      scopes: ['https://www.googleapis.com/auth/webmasters.readonly'],
-    });
     expect(mockQuery).toHaveBeenCalledWith(
-      expect.objectContaining({
-        requestBody: expect.objectContaining({
-          dimensions: ['page'],
-          rowLimit: 5,
-        }),
+      {
+        clientEmail: 'bot@example.iam.gserviceaccount.com',
+        privateKey: 'line-1\nline-2',
         siteUrl: 'sc-domain:chaen.dev',
+      },
+      expect.objectContaining({
+        dimensions: ['page'],
+        rowLimit: 5,
       }),
     );
   });
@@ -149,18 +122,15 @@ describe('getAdminGoogleArticleTraffic', () => {
     process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_EMAIL = 'bot@example.iam.gserviceaccount.com';
     process.env.GOOGLE_SEARCH_CONSOLE_PRIVATE_KEY = 'private-key';
     process.env.GOOGLE_SEARCH_CONSOLE_SITE_URL = 'sc-domain:chaen.dev';
-    mockQuery.mockImplementation(({ requestBody }) =>
-      Promise.resolve({
-        data: {
-          rows:
-            requestBody.dimensions[0] === 'date'
-              ? [
-                  { clicks: 4, impressions: 40, keys: ['2026-03-06'] },
-                  { clicks: 1, impressions: 10, keys: ['2026-03-04'] },
-                ]
-              : [],
-        },
-      }),
+    mockQuery.mockImplementation((_config, requestBody) =>
+      Promise.resolve(
+        requestBody.dimensions[0] === 'date'
+          ? [
+              { clicks: 4, impressions: 40, keys: ['2026-03-06'] },
+              { clicks: 1, impressions: 10, keys: ['2026-03-04'] },
+            ]
+          : [],
+      ),
     );
 
     const { getAdminGoogleArticleTraffic } =
@@ -178,12 +148,10 @@ describe('getAdminGoogleArticleTraffic', () => {
     process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_EMAIL = 'bot@example.iam.gserviceaccount.com';
     process.env.GOOGLE_SEARCH_CONSOLE_PRIVATE_KEY = 'private-key';
     process.env.GOOGLE_SEARCH_CONSOLE_SITE_URL = 'sc-domain:chaen.dev';
-    mockQuery.mockImplementation(({ requestBody }) =>
+    mockQuery.mockImplementation((_config, requestBody) =>
       requestBody.dimensions[0] === 'date'
         ? Promise.reject(new Error('quota exceeded'))
-        : Promise.resolve({
-            data: { rows: [{ clicks: 3, keys: ['https://chaen.dev/ko/articles/a'] }] },
-          }),
+        : Promise.resolve([{ clicks: 3, keys: ['https://chaen.dev/ko/articles/a'] }]),
     );
 
     const { getAdminGoogleArticleTraffic } =
@@ -216,11 +184,7 @@ describe('getAdminGoogleArticleTraffic', () => {
     process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_EMAIL = 'bot@example.iam.gserviceaccount.com';
     process.env.GOOGLE_SEARCH_CONSOLE_PRIVATE_KEY = 'private-key';
     process.env.GOOGLE_SEARCH_CONSOLE_SITE_URL = 'sc-domain:chaen.dev';
-    mockQuery.mockResolvedValue({
-      data: {
-        rows: [],
-      },
-    });
+    mockQuery.mockResolvedValue([]);
 
     const { getAdminGoogleArticleTraffic } =
       await import('@/entities/article/api/list/get-admin-google-article-traffic');
@@ -229,11 +193,10 @@ describe('getAdminGoogleArticleTraffic', () => {
     await getAdminGoogleArticleTraffic({ today: new Date(2026, 2, 31, 0, 30) });
 
     expect(mockQuery).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({
-        requestBody: expect.objectContaining({
-          endDate: '2026-03-31',
-          startDate: '2026-03-04',
-        }),
+        endDate: '2026-03-31',
+        startDate: '2026-03-04',
       }),
     );
   });

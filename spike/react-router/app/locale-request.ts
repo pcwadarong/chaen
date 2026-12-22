@@ -1,3 +1,4 @@
+import { buildAdminPath } from '@/features/admin-session/model/admin-path';
 import { defaultLocale, isValidLocale, localeCookieName } from '@/i18n/routing';
 
 const getSavedLocale = (request: Request) =>
@@ -22,6 +23,26 @@ export const redirectToLocale = (request: Request): Response | null => {
     headers: {
       'Cache-Control': 'private, no-cache',
       Location: `/${locale}${pathname === '/' ? '' : pathname}${search}`,
+    },
+    status: 307,
+  });
+};
+
+/**
+ * `/ko/admin/...`처럼 언어가 붙은 관리자 주소를 언어 없는 주소로 보냅니다. 관리자 화면에는 언어 주소가 없습니다.
+ * 운영의 `src/middleware.ts`가 하던 일이고, 검색어는 그대로 둡니다.
+ *
+ * @returns 보낼 필요가 없으면 `null`입니다.
+ */
+export const redirectLocalizedAdmin = (request: Request): Response | null => {
+  const { pathname, search } = new URL(request.url);
+  const [, locale = '', section] = pathname.split('/');
+  if (!isValidLocale(locale) || section !== 'admin') return null;
+
+  return new Response(null, {
+    headers: {
+      'Cache-Control': 'private, no-cache',
+      Location: `${buildAdminPath({})}${pathname.slice(`/${locale}/admin`.length)}${search}`,
     },
     status: 307,
   });

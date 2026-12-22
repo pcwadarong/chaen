@@ -16,6 +16,7 @@ export default [
       route('gallery', 'routes/admin-gallery.tsx'),
     ]),
     route('photo', 'routes/admin-photo.ts'),
+    route('analytics', 'routes/admin-analytics.ts'),
     route('login', 'routes/admin-login.tsx'),
     route('articles/new', 'routes/admin-editor.tsx', { id: 'admin-article-new' }),
     route('articles/:id/edit', 'routes/admin-editor.tsx', { id: 'admin-article-edit' }),

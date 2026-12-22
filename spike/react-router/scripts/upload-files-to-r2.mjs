@@ -4,7 +4,8 @@
  * | 백업 폴더 | R2 버킷 | 키 |
  * | --- | --- | --- |
  * | article, project, photo | chaen-public | `{폴더}/{경로}` |
- * | resume | chaen-private | `resume/{경로}` |
+ * | resume/attachments, images, thumbnails, videos | chaen-public | `resume/{경로}` |
+ * | resume의 나머지(pdf 등) | chaen-private | `resume/{경로}` |
  * | gallery-private | chaen-private | `gallery/{경로}` |
  *
  * 메인 사진은 올린 시각 순으로 보여 주므로, 백업 폴더의 photo-order.txt(한 줄에 파일 이름 하나)
@@ -81,12 +82,22 @@ const orderPhotos = files => {
   );
 };
 
+// 이력서 본문에 넣는 파일은 공개 버킷, PDF는 비공개 버킷에 둡니다.
+// src/shared/lib/storage/r2-files.ts의 RESUME_PUBLIC_DIRECTORIES와 같아야 합니다.
+const RESUME_PUBLIC_DIRECTORIES = ['attachments', 'images', 'thumbnails', 'videos'];
+
+/** 이력서 파일은 첫 폴더 이름으로 버킷을 정합니다. */
+const bucketOf = (folder, bucket, relativePath) =>
+  folder === 'resume' && RESUME_PUBLIC_DIRECTORIES.includes(relativePath.split('/')[0])
+    ? 'chaen-public'
+    : bucket;
+
 const uploads = Object.entries(TARGETS).flatMap(([folder, { bucket, prefix }]) => {
   const dir = join(storageDir, folder);
   if (!existsSync(dir)) return [];
   const files = listFiles(dir).sort();
   return (folder === 'photo' ? orderPhotos(files) : files).map(path => ({
-    bucket,
+    bucket: bucketOf(folder, bucket, relative(dir, path)),
     key: `${prefix}/${relative(dir, path)}`,
     path,
   }));
