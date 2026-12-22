@@ -92,7 +92,7 @@ const main = async () => {
   }
 
   const password = await readHidden('관리자 비밀번호: ');
-  if (password.length < 12) throw new Error('비밀번호는 12자 이상이어야 합니다.');
+  if (password.length < 11) throw new Error('비밀번호는 11자 이상이어야 합니다.');
   if (password !== (await readHidden('한 번 더: '))) throw new Error('비밀번호가 서로 다릅니다.');
 
   const pepper = {
