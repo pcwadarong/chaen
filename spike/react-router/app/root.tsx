@@ -29,6 +29,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
           content="3UTJWRAv_ZKFjyxdzQSTJ0E4twrRsQ-IBJc86xfFHwQ"
           name="google-site-verification"
         />
+        <link href="/favicon.ico" rel="icon" sizes="any" />
         <Meta />
         <Links />
       </head>
