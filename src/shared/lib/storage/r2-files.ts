@@ -7,7 +7,11 @@ import 'server-only';
 /** 이 코드가 쓰는 R2 버킷 기능만 적은 타입입니다. 테스트는 같은 모양의 메모리 버킷을 끼웁니다. */
 export type FilesBucket = {
   delete: (keys: string | string[]) => Promise<void>;
-  get: (key: string) => Promise<FilesObjectBody | null>;
+  /** `range`를 주면 그 구간만 읽습니다. 사진 크기처럼 파일 앞부분만 필요할 때 씁니다. */
+  get: (
+    key: string,
+    options?: { range?: { length: number; offset: number } },
+  ) => Promise<FilesObjectBody | null>;
   head: (key: string) => Promise<FilesObject | null>;
   list: (options: { cursor?: string; prefix: string }) => Promise<{
     cursor?: string;

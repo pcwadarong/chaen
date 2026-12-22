@@ -14,7 +14,6 @@ export const ARTICLE_COMMENT_ERROR_CODE = {
   parentCommentArticleMismatch: 'articleComment.parentCommentArticleMismatch',
   passwordRequired: 'articleComment.passwordRequired',
   replyTargetMismatch: 'articleComment.replyTargetMismatch',
-  serviceRoleUnavailable: 'articleComment.serviceRoleUnavailable',
   updateFailed: 'articleComment.updateFailed',
 } as const;
 
@@ -38,7 +37,6 @@ const ARTICLE_COMMENT_ERROR_MESSAGE: Record<ArticleCommentErrorCode, string> = {
     'parent comment does not belong to article',
   [ARTICLE_COMMENT_ERROR_CODE.passwordRequired]: 'password is required',
   [ARTICLE_COMMENT_ERROR_CODE.replyTargetMismatch]: 'reply target must belong to parent thread',
-  [ARTICLE_COMMENT_ERROR_CODE.serviceRoleUnavailable]: 'service role env is not configured',
   [ARTICLE_COMMENT_ERROR_CODE.updateFailed]: 'failed to update comment',
 };
 
