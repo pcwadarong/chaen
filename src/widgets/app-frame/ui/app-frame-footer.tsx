@@ -12,7 +12,8 @@ export const AppFrameFooter = () => (
 
 const appFrameFooterClass = css({
   mt: '6',
-  px: '4',
+  pl: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+  pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
   pt: '3',
   pb: '[max(var(--spacing-3), env(safe-area-inset-bottom))]',
   '.group:has([data-hide-app-frame-footer="true"]) &': {

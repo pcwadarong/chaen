@@ -147,8 +147,11 @@ const hamburgerButtonClass = css({
 const mobileDrawerClass = css({
   width: '[min(26rem, 82vw)]',
   height: 'full',
-  px: '5',
-  py: '6',
+  // 화면 오른쪽 끝에서 나오는 서랍이라 오른쪽 노치와 위아래 끝을 비킵니다.
+  pl: '5',
+  pr: '[max(var(--spacing-5), env(safe-area-inset-right))]',
+  pt: '[max(var(--spacing-6), env(safe-area-inset-top))]',
+  pb: '[max(var(--spacing-6), env(safe-area-inset-bottom))]',
   borderLeft: '[1px solid var(--colors-primary)]',
   backgroundColor: '[rgb(255 255 255 / 0.88)]',
   boxShadow: 'floating',

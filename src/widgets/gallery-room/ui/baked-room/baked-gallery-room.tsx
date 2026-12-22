@@ -287,7 +287,9 @@ const fallbackClass = css({
   position: 'absolute',
   inset: '0',
   overflowY: 'auto',
-  px: '4',
+  // 위쪽 막대가 왼쪽으로 3만큼 나가 있어서, 노치가 있으면 그만큼 더 비킵니다.
+  pl: '[max(var(--spacing-4), calc(env(safe-area-inset-left) + var(--spacing-3)))]',
+  pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
   pt: '4',
   pb: '12',
 });
@@ -302,7 +304,8 @@ const captionClass = css({
   display: 'grid',
   justifyItems: 'center',
   gap: '3',
-  px: '6',
+  pl: '[max(var(--spacing-6), env(safe-area-inset-left))]',
+  pr: '[max(var(--spacing-6), env(safe-area-inset-right))]',
   pt: '24',
   pb: '[max(1.75rem, env(safe-area-inset-bottom))]',
   background:

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import React, { type ReactNode } from 'react';
 
 import { QueryProvider } from '@/shared/providers';
@@ -15,6 +15,16 @@ export const metadata: Metadata = {
   verification: {
     google: '3UTJWRAv_ZKFjyxdzQSTJ0E4twrRsQ-IBJc86xfFHwQ',
   },
+};
+
+/**
+ * 노치와 홈 인디케이터 영역까지 화면을 채우고, 가장자리 여백은 각 요소가 `env(safe-area-inset-*)`로 비킵니다.
+ * `cover`가 없으면 iOS가 가로 화면 양옆을 빈 띠로 남기고 inset 값도 모두 0이 됩니다.
+ */
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 };
 
 type RootLayoutProps = Readonly<{

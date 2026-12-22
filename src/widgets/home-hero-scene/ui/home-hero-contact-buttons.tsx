@@ -50,7 +50,8 @@ export const HomeHeroContactButtons = () => (
 
 const wrapperClass = css({
   position: 'absolute',
-  top: '[calc(var(--global-nav-height) + env(safe-area-inset-top))]',
+  // 내비 높이에 상단 safe-area가 이미 들어 있습니다.
+  top: '[var(--global-nav-height)]',
   right: '[max(2rem, env(safe-area-inset-right))]',
   zIndex: '5',
   display: 'flex',

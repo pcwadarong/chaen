@@ -119,11 +119,12 @@ export const HomeHeroInteractionHint = ({ hidden = false }: HomeHeroInteractionH
 const wrapperClass = css({
   position: 'absolute',
   insetInline: '0',
-  bottom: '4',
+  bottom: '[max(var(--spacing-4), env(safe-area-inset-bottom))]',
   zIndex: '4',
   display: 'flex',
   justifyContent: 'center',
-  paddingInline: '4',
+  pl: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+  pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
   pointerEvents: 'none',
   _desktopUp: {
     bottom: '6',
