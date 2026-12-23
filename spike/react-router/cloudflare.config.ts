@@ -3,6 +3,9 @@ import * as entrypoint from './workers/app.ts' with { type: 'cf-worker' };
 // chaen.work로만 열리게 workers.dev 주소와 미리보기 주소는 끕니다.
 export default {
   worker: {
+    // 정적 파일은 이름 그대로 응답합니다. 기본값은 `/x.html`을 `/x`로 307 이동시켜
+    // 네이버 소유 확인 파일(public/naver….html)이 제 주소에서 200을 내지 못합니다.
+    assets: { htmlHandling: 'none' },
     compatibilityDate: '2026-10-26',
     compatibilityFlags: ['nodejs_compat'],
     domains: ['chaen.work'],
