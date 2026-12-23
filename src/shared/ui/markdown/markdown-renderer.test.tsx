@@ -621,4 +621,11 @@ describe('MarkdownRenderer', () => {
 
     expect(summaryLabel?.textContent).toContain('Untitled toggle');
   });
+
+  it('핵심 문장 구문이 주어지면, MarkdownRenderer는 링크 대신 mark로 렌더링해야 한다', async () => {
+    const document = await renderServerDocument('앞 [핵심 문장](#md-mark:) 뒤');
+
+    expect(document.querySelector('mark')?.textContent).toBe('핵심 문장');
+    expect(document.querySelector('a')).toBeNull();
+  });
 });

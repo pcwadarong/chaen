@@ -51,6 +51,9 @@ type MarkdownInlineDirective =
       type: 'math';
     }
   | {
+      type: 'mark';
+    }
+  | {
       type: 'spoiler';
     }
   | {
@@ -102,6 +105,10 @@ const parseMarkdownInlineDirective = (href?: string): MarkdownInlineDirective | 
       color,
       type: 'style',
     };
+  }
+
+  if (href === '#md-mark:') {
+    return { type: 'mark' };
   }
 
   if (href === '#md-spoiler:') {
@@ -300,6 +307,10 @@ const createMarkdownComponents = ({
 
       if (inlineDirective?.type === 'spoiler') {
         return <MarkdownSpoilerButton>{children}</MarkdownSpoilerButton>;
+      }
+
+      if (inlineDirective?.type === 'mark') {
+        return <mark className={markdownKeySentenceClass}>{children}</mark>;
       }
 
       if (inlineDirective?.type === 'underline') {
@@ -651,6 +662,16 @@ const markdownHighlightedTextClass = css({
   py: '[0.08rem]',
   borderRadius: '[0.35rem]',
   fontWeight: 'medium',
+});
+
+const markdownKeySentenceClass = css({
+  px: '[0.25rem]',
+  py: '[0.08rem]',
+  borderRadius: '[0.35rem]',
+  background: 'primaryMuted',
+  color: 'text',
+  fontWeight: 'medium',
+  boxDecorationBreak: 'clone',
 });
 
 const markdownCodeBlockFrameClass = css({
