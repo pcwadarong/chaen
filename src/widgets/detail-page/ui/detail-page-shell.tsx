@@ -468,6 +468,8 @@ const detailPageBodyClass = css({
 
 const detailPageContentSectionClass = css({
   display: 'grid',
+  // 넓은 표가 칸을 밀어 넓히면 바깥에서 잘려 옆으로 밀 수도 없습니다.
+  gridTemplateColumns: '[minmax(0, 1fr)]',
   minWidth: '0',
   gap: '4',
   _desktopUp: {
