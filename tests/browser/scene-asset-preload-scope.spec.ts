@@ -37,7 +37,11 @@ test.describe('3D 자산 프리로드 범위', () => {
     });
   }
 
-  test('홈 진입 시 씬 GLB 4개를 모두 받고 외부 디코더 CDN은 때리지 않아야 한다', async ({
+  /*
+   * 홈의 3D 장면은 Cloudflare로 옮긴 앱에 아직 없습니다(`spike/react-router/app/routes/home.tsx`).
+   * 홈을 다시 만들면 아래 두 테스트의 fixme를 풉니다.
+   */
+  test.fixme('홈 진입 시 씬 GLB 4개를 모두 받고 외부 디코더 CDN은 때리지 않아야 한다', async ({
     page,
   }) => {
     const { externalCdnRequests, glbRequests } = collectAssetRequests(page);
@@ -49,7 +53,7 @@ test.describe('3D 자산 프리로드 범위', () => {
     expect(externalCdnRequests).toEqual([]);
   });
 
-  test('비3D 라우트에서 홈으로 클라이언트 네비게이션할 때도 씬 GLB 프리로드가 시작되어야 한다', async ({
+  test.fixme('비3D 라우트에서 홈으로 클라이언트 네비게이션할 때도 씬 GLB 프리로드가 시작되어야 한다', async ({
     page,
   }) => {
     const { glbRequests } = collectAssetRequests(page);

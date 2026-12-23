@@ -6,6 +6,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 . ./env.sh
+# 브라우저 테스트용 연습 화면(/:locale/test/:fixture)을 빌드에 넣습니다. 배포 빌드에는 없습니다.
+export CHAEN_E2E_FIXTURES=1
 if [ -n "${CI:-}" ]; then
   npx wrangler d1 migrations apply chaen -c wrangler.d1.jsonc --local --persist-to .cloudflare/state
 fi

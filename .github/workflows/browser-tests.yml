@@ -83,6 +83,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install site app dependencies
+        run: pnpm --dir spike/react-router install --frozen-lockfile
+
       - name: Cache Playwright browsers
         uses: actions/cache@v4
         with:
@@ -94,9 +97,6 @@ jobs:
 
       - name: Run full browser suite
         run: pnpm run test:browser
-        env:
-          # 테스트 서버가 먼저 앱을 빌드한다. 없으면 robots.txt 프리렌더에서 실패한다. 배포하지 않으므로 자리표시 값이면 된다.
-          NEXT_PUBLIC_SITE_URL: https://example.com
 
       - name: Upload browser-full test artifacts
         if: failure()

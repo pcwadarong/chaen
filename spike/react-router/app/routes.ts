@@ -1,5 +1,12 @@
 import { index, layout, route, type RouteConfig } from '@react-router/dev/routes';
 
+/**
+ * 브라우저 테스트용 연습 화면은 테스트 서버(scripts/e2e-serve.sh)로 빌드할 때만 넣습니다.
+ * 배포 빌드에는 이 값이 없어 chaen.work에는 경로 자체가 없습니다.
+ */
+const testFixtureRoutes =
+  process.env.CHAEN_E2E_FIXTURES === '1' ? [route('test/:fixture', 'routes/test-fixture.tsx')] : [];
+
 export default [
   route('robots.txt', 'routes/robots.ts'),
   route('sitemap.xml', 'routes/sitemap.ts'),
@@ -55,5 +62,6 @@ export default [
     route('gallery', 'routes/gallery.tsx'),
     route('gallery/invite/:code', 'routes/gallery-invite.ts'),
     route('gallery/:hall', 'routes/gallery-hall.tsx'),
+    ...testFixtureRoutes,
   ]),
 ] satisfies RouteConfig;
