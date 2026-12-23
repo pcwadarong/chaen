@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useRef, useState } from 'react';
 
+import type { PublishedSnapshot } from '@/entities/editor/model/build-publish-diff';
 import type { PublishActionResult } from '@/entities/editor/model/editor-types';
 import {
   type DraftSaveResult,
@@ -47,6 +48,7 @@ type EditorClientProps = {
     draftId?: string | null,
     expectedUpdatedAt?: string | null,
   ) => Promise<PublishActionResult | void>;
+  publishedSnapshot?: PublishedSnapshot;
 };
 
 const EMPTY_TAGS: string[] = [];
@@ -72,6 +74,7 @@ export const EditorClient = ({
   initialTranslations,
   onDraftSave,
   onPublishSubmit,
+  publishedSnapshot,
 }: EditorClientProps) => {
   const router = useRouter();
   const [isPublishPanelOpen, setIsPublishPanelOpen] = useState(false);
@@ -200,6 +203,7 @@ export const EditorClient = ({
         onClose={handleClosePublishPanel}
         onSettingsChange={handleSettingsChange}
         onSubmit={handlePublishSubmit}
+        publishedSnapshot={publishedSnapshot}
       />
     </>
   );

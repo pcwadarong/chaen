@@ -1,0 +1,201 @@
+import { diffLines } from 'diff';
+
+import {
+  EDITOR_LOCALES,
+  type Locale,
+  type PublishSettings,
+  type TranslationField,
+} from '@/entities/editor/model/editor-types';
+
+/** 이미 발행된 글의 지금 모습입니다. 임시저장을 덮어쓰기 전에 읽은 값입니다. */
+export type PublishedSnapshot = {
+  settings: PublishSettings;
+  tags: string[];
+  translations: Record<Locale, TranslationField>;
+};
+
+/** 한 칸의 전과 후입니다. */
+export type PublishFieldChange = { after: string; before: string; label: string };
+
+/** 본문 비교의 한 줄입니다. 바뀌지 않은 긴 구간은 `skipped`로 줄여 셉니다. */
+export type PublishBodyLine =
+  | { kind: 'added' | 'removed' | 'same'; text: string }
+  | { count: number; kind: 'skipped' };
+
+/** 언어 하나에서 바뀐 것입니다. 본문이 같으면 `body`가 null입니다. */
+export type PublishLocaleDiff = {
+  body: PublishBodyLine[] | null;
+  fields: PublishFieldChange[];
+  locale: Locale;
+};
+
+export type PublishDiff = {
+  hasChanges: boolean;
+  /** 바뀐 것이 있는 언어만 담습니다. */
+  locales: PublishLocaleDiff[];
+  settings: PublishFieldChange[];
+  tags: { added: string[]; removed: string[] };
+};
+
+/** 바뀐 줄 앞뒤로 함께 보여 줄 같은 줄 수입니다. */
+const CONTEXT_LINES = 2;
+const EMPTY_VALUE = '(없음)';
+
+type Current = {
+  settings: PublishSettings;
+  tags: string[];
+  translations: Record<Locale, TranslationField>;
+};
+
+/**
+ * 발행본과 지금 고친 내용을 비교해 발행 전에 보여 줄 차이를 만듭니다.
+ *
+ * 예약 시각은 비교하지 않습니다. 발행된 글은 예약을 잠가 늘 "바로 발행"이라, 값이 달라 보여도 실제로 바뀌지 않습니다.
+ *
+ * @param published 발행된 글의 설정, 태그, 언어별 내용입니다.
+ * @param current 발행하려는 설정, 태그, 언어별 내용입니다.
+ * @returns 설정, 태그, 언어별 차이와 바뀐 것이 있는지입니다.
+ */
+export const buildPublishDiff = (published: PublishedSnapshot, current: Current): PublishDiff => {
+  const settings = compareSettings(published.settings, current.settings);
+  const tags = compareTags(published.tags, current.tags);
+  const locales = EDITOR_LOCALES.map(locale =>
+    compareLocale(locale, published.translations[locale], current.translations[locale]),
+  ).filter(diff => diff.fields.length > 0 || diff.body !== null);
+
+  return {
+    hasChanges:
+      settings.length > 0 || tags.added.length > 0 || tags.removed.length > 0 || locales.length > 0,
+    locales,
+    settings,
+    tags,
+  };
+};
+
+/**
+ * 발행 설정에서 바뀐 칸만 고릅니다.
+ *
+ * @param before 발행된 설정입니다.
+ * @param after 발행하려는 설정입니다.
+ * @returns 바뀐 칸의 전과 후입니다.
+ */
+const compareSettings = (before: PublishSettings, after: PublishSettings) => {
+  const fields: [string, (settings: PublishSettings) => string][] = [
+    ['주소', settings => settings.slug],
+    ['공개 범위', settings => (settings.visibility === 'private' ? '비공개' : '공개')],
+    ['썸네일', settings => settings.thumbnailUrl],
+    ['댓글', settings => (settings.allowComments ? '허용' : '막음')],
+    ['웹사이트', settings => settings.websiteUrl],
+    ['GitHub', settings => settings.githubUrl],
+  ];
+
+  return fields.flatMap(([label, read]) => changeOf(label, read(before), read(after)));
+};
+
+/**
+ * 태그에서 더한 것과 뺀 것을 나눕니다.
+ *
+ * @param before 발행된 태그입니다.
+ * @param after 발행하려는 태그입니다.
+ * @returns 더한 태그와 뺀 태그입니다.
+ */
+const compareTags = (before: string[], after: string[]) => ({
+  added: after.filter(tag => !before.includes(tag)),
+  removed: before.filter(tag => !after.includes(tag)),
+});
+
+/**
+ * 언어 하나의 제목, 설명, 본문을 비교합니다.
+ *
+ * @param locale 비교할 언어입니다.
+ * @param before 발행된 내용입니다. 그 언어로 발행한 적이 없으면 비어 있습니다.
+ * @param after 발행하려는 내용입니다.
+ * @returns 바뀐 칸과 본문 줄 비교입니다.
+ */
+const compareLocale = (
+  locale: Locale,
+  before: TranslationField | undefined,
+  after: TranslationField | undefined,
+): PublishLocaleDiff => {
+  const fields = [
+    ...changeOf('제목', before?.title ?? '', after?.title ?? ''),
+    ...changeOf('설명', before?.description ?? '', after?.description ?? ''),
+    ...changeOf(
+      '다운로드 버튼 문구',
+      before?.download_button_label ?? '',
+      after?.download_button_label ?? '',
+    ),
+  ];
+  const beforeBody = normalizeNewlines(before?.content ?? '');
+  const afterBody = normalizeNewlines(after?.content ?? '');
+
+  return {
+    body: beforeBody === afterBody ? null : compareBody(beforeBody, afterBody),
+    fields,
+    locale,
+  };
+};
+
+/**
+ * 본문을 줄 단위로 비교하고, 바뀐 줄에서 먼 같은 줄은 개수만 남깁니다.
+ *
+ * @param before 발행된 본문입니다.
+ * @param after 발행하려는 본문입니다.
+ * @returns 화면에 그릴 줄 목록입니다.
+ */
+const compareBody = (before: string, after: string): PublishBodyLine[] => {
+  const lines = diffLines(before, after).flatMap(part => {
+    const kind = part.added ? 'added' : part.removed ? 'removed' : 'same';
+
+    return splitLines(part.value).map(text => ({ kind, text }) as const);
+  });
+  const isNearChange = lines.map((_, index) =>
+    lines
+      .slice(Math.max(0, index - CONTEXT_LINES), index + CONTEXT_LINES + 1)
+      .some(line => line.kind !== 'same'),
+  );
+  const result: PublishBodyLine[] = [];
+
+  lines.forEach((line, index) => {
+    if (line.kind !== 'same' || isNearChange[index]) {
+      result.push(line);
+      return;
+    }
+
+    const last = result.at(-1);
+
+    if (last?.kind === 'skipped') last.count += 1;
+    else result.push({ count: 1, kind: 'skipped' });
+  });
+
+  return result;
+};
+
+/**
+ * 값이 다르면 전후를 담은 한 칸을, 같으면 빈 배열을 돌려줍니다.
+ *
+ * @param label 화면에 보일 칸 이름입니다.
+ * @param before 전 값입니다.
+ * @param after 후 값입니다.
+ * @returns 0개 또는 1개의 변경입니다.
+ */
+const changeOf = (label: string, before: string, after: string): PublishFieldChange[] =>
+  before.trim() === after.trim()
+    ? []
+    : [{ after: after.trim() || EMPTY_VALUE, before: before.trim() || EMPTY_VALUE, label }];
+
+/**
+ * 윈도우 줄바꿈을 맞춰, 줄바꿈 문자만 다른 줄이 바뀐 줄로 보이지 않게 합니다.
+ *
+ * @param text 본문입니다.
+ * @returns `\n`만 쓰는 본문입니다.
+ */
+const normalizeNewlines = (text: string) => text.replace(/\r\n?/g, '\n');
+
+/**
+ * diff 조각을 줄로 나눕니다. 조각 끝의 줄바꿈이 빈 줄을 하나 더 만들지 않게 뗍니다.
+ *
+ * @param value diff 조각의 글입니다.
+ * @returns 줄 목록입니다.
+ */
+const splitLines = (value: string) => value.replace(/\n$/, '').split('\n');

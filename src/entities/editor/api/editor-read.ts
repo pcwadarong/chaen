@@ -86,6 +86,15 @@ export const getEditorSeed = async ({
   });
 
   const visibility = normalizeEditorVisibility(contentRow.visibility);
+  const publishedSettings = {
+    allowComments: contentType === 'article' ? contentRow.allow_comments : false,
+    githubUrl: contentType === 'project' ? (normalizeHttpUrl(contentRow.github_url) ?? '') : '',
+    publishAt: contentRow.publish_at,
+    slug: contentRow.slug ?? '',
+    thumbnailUrl: contentRow.thumbnail_url ?? '',
+    visibility,
+    websiteUrl: contentType === 'project' ? (normalizeHttpUrl(contentRow.website_url) ?? '') : '',
+  };
 
   const seed: EditorSeed = {
     contentId: contentRow.id,
@@ -97,18 +106,12 @@ export const getEditorSeed = async ({
     ),
     initialPublished: true,
     initialSavedAt: contentRow.updated_at ?? contentRow.created_at,
-    initialSettings: {
-      allowComments: contentType === 'article' ? contentRow.allow_comments : false,
-      githubUrl: contentType === 'project' ? (normalizeHttpUrl(contentRow.github_url) ?? '') : '',
-      publishAt: contentRow.publish_at,
-      slug: contentRow.slug ?? '',
-      thumbnailUrl: contentRow.thumbnail_url ?? '',
-      visibility,
-      websiteUrl: contentType === 'project' ? (normalizeHttpUrl(contentRow.website_url) ?? '') : '',
-    },
+    initialSettings: publishedSettings,
     initialSlug: contentRow.slug ?? '',
     initialTags: relationSlugs,
     initialTranslations: translations,
+    // 임시저장을 덮어쓰기 전 값이라, 아래에서 draft를 합쳐도 발행본 그대로 남습니다.
+    publishedSnapshot: { settings: publishedSettings, tags: relationSlugs, translations },
   };
 
   return draftSeed ? mergeEditorSeedWithDraft(seed, draftSeed) : seed;
