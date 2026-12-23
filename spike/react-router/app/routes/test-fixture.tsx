@@ -40,16 +40,38 @@ const FIXTURES = {
 
 type FixtureName = keyof typeof FIXTURES;
 
+/**
+ * 주소의 마지막 칸이 등록된 연습 화면 이름인지 확인합니다.
+ *
+ * @param name 주소에서 받은 화면 이름입니다.
+ * @returns 등록된 이름이면 true입니다.
+ */
 const isFixtureName = (name: string): name is FixtureName => Object.hasOwn(FIXTURES, name);
 
+/**
+ * 연습 화면 이름을 확인하고, 없는 이름이면 404를 냅니다.
+ *
+ * @param args.params 주소 값입니다. `fixture`가 화면 이름입니다.
+ * @returns 그릴 연습 화면 이름입니다.
+ */
 export const loader = ({ params }: LoaderFunctionArgs) => {
   if (!params.fixture || !isFixtureName(params.fixture)) throw data(null, { status: 404 });
 
   return { fixture: params.fixture };
 };
 
+/**
+ * 연습 화면이 검색에 잡히지 않게 noindex를 붙입니다.
+ *
+ * @returns robots meta 한 줄입니다.
+ */
 export const meta = () => [{ content: 'noindex', name: 'robots' }];
 
+/**
+ * loader가 고른 연습 화면을 그립니다.
+ *
+ * @returns 이름에 맞는 연습 화면입니다.
+ */
 const TestFixtureRoute = () => {
   const { fixture } = useLoaderData<typeof loader>();
   const Fixture = FIXTURES[fixture];
