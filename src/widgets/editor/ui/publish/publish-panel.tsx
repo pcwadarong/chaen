@@ -2,9 +2,10 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { css } from 'styled-system/css';
+import { css, cva } from 'styled-system/css';
 
 import { uploadEditorImage } from '@/entities/editor/api/upload-editor-image';
+import { buildPublishDiff } from '@/entities/editor/model/build-publish-diff';
 import {
   createEditorError,
   EDITOR_ERROR_MESSAGE,
@@ -22,6 +23,7 @@ import type {
   PublishSettings,
   PublishVisibility,
 } from '@/widgets/editor/ui/core/editor-core.types';
+import { PublishDiffReview } from '@/widgets/editor/ui/publish/publish-diff-review';
 import {
   buildPublishSettings,
   createDefaultPublishSettings,
@@ -109,6 +111,7 @@ export const PublishPanel = ({
   onClose,
   onSettingsChange,
   onSubmit,
+  publishedSnapshot,
 }: PublishPanelProps) => {
   const queryClient = useQueryClient();
   const showPublishCommentsSetting = shouldShowPublishCommentsSetting(contentType);
@@ -125,6 +128,9 @@ export const PublishPanel = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [toastItems, setToastItems] = useState<ToastItem[]>([]);
+  // 발행된 글은 발행하기 전에 바뀐 내용을 한 번 거칩니다.
+  const [isReviewing, setIsReviewing] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const hasInitializedWhileOpenRef = useRef(false);
   const verifiedSlugRef = useRef<string | null>(null);
   const pendingInitialSettingsRef = useRef<PublishSettings | null>(null);
@@ -133,6 +139,7 @@ export const PublishPanel = ({
 
   useEffect(() => {
     if (!isOpen) {
+      setIsReviewing(false);
       hasInitializedWhileOpenRef.current = false;
       verifiedSlugRef.current = null;
       pendingInitialSettingsRef.current = null;
@@ -214,6 +221,33 @@ export const PublishPanel = ({
   );
 
   const thumbnailPreviewUrl = thumbnailUrl.trim();
+  const publishDiff = useMemo(
+    () =>
+      isReviewing && publishedSnapshot
+        ? buildPublishDiff(
+            publishedSnapshot,
+            {
+              settings: currentSettings,
+              tags: editorState.tags,
+              translations: editorState.translations,
+            },
+            { compareSchedule: !isScheduleLocked },
+          )
+        : null,
+    [
+      currentSettings,
+      editorState.tags,
+      editorState.translations,
+      isReviewing,
+      isScheduleLocked,
+      publishedSnapshot,
+    ],
+  );
+
+  useEffect(() => {
+    // 화면이 설정에서 차이로 바뀐 걸 화면낭독기와 키보드 사용자도 알 수 있게 제목으로 옮깁니다.
+    if (isReviewing) titleRef.current?.focus();
+  }, [isReviewing]);
 
   useEffect(() => {
     if (!isOpen || !onSettingsChange) return;
@@ -379,7 +413,16 @@ export const PublishPanel = ({
 
     setErrors(nextErrors);
 
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      // 오류 문구는 설정 화면에 있어서, 확인 화면에 머물면 아무 반응이 없는 것처럼 보입니다.
+      setIsReviewing(false);
+      return;
+    }
+
+    if (publishedSnapshot && !isReviewing) {
+      setIsReviewing(true);
+      return;
+    }
 
     setIsSubmitting(true);
 
@@ -395,13 +438,27 @@ export const PublishPanel = ({
           ...previous,
           [inlineField]: parsedError.message,
         }));
+        setIsReviewing(false);
       } else {
         pushToast(parsedError.message);
       }
     } finally {
       setIsSubmitting(false);
     }
-  }, [currentSettings, editorState, isPublished, onClose, onSubmit, pushToast, slug]);
+  }, [
+    currentSettings,
+    editorState,
+    isPublished,
+    isReviewing,
+    onClose,
+    onSubmit,
+    publishedSnapshot,
+    pushToast,
+    slug,
+  ]);
+  const handleBackToSettings = useCallback(() => {
+    setIsReviewing(false);
+  }, []);
   const handleSubmitClick = useCallback(() => {
     void handleSubmit();
   }, [handleSubmit]);
@@ -410,18 +467,28 @@ export const PublishPanel = ({
     <>
       <SlideOver
         ariaLabelledBy="publish-panel-title"
-        className={panelClass}
+        className={panelClass({ isReviewing })}
         isOpen={isOpen}
         onClose={handleClose}
       >
         <div className={panelHeaderClass}>
-          <h2 className={panelTitleClass} id="publish-panel-title">
-            발행 설정
+          <h2 className={panelTitleClass} id="publish-panel-title" ref={titleRef} tabIndex={-1}>
+            {isReviewing ? '바뀐 내용 확인' : '발행 설정'}
           </h2>
           <XButton ariaLabel="발행 설정 닫기" onClick={handleClose} />
         </div>
 
-        <div className={panelBodyClass} onClick={event => event.stopPropagation()}>
+        {publishDiff ? (
+          <div className={panelBodyClass} key="review" onClick={event => event.stopPropagation()}>
+            <PublishDiffReview diff={publishDiff} />
+          </div>
+        ) : null}
+
+        <div
+          className={panelBodyClass}
+          hidden={isReviewing}
+          onClick={event => event.stopPropagation()}
+        >
           <section className={sectionClass}>
             <PublishSlugInput
               isPublished={isPublished}
@@ -495,8 +562,8 @@ export const PublishPanel = ({
         </div>
 
         <div className={panelFooterClass}>
-          <Button onClick={handleClose} size="sm" tone="white">
-            취소
+          <Button onClick={isReviewing ? handleBackToSettings : handleClose} size="sm" tone="white">
+            {isReviewing ? '뒤로' : '취소'}
           </Button>
           <Button disabled={isSubmitting} onClick={handleSubmitClick} size="sm" tone="primary">
             {isSubmitting ? (
@@ -504,6 +571,8 @@ export const PublishPanel = ({
                 <span aria-hidden className={loadingSpinnerClass} />
                 발행 중...
               </>
+            ) : isReviewing ? (
+              '이대로 발행'
             ) : (
               '발행하기'
             )}
@@ -516,18 +585,22 @@ export const PublishPanel = ({
   );
 };
 
-const panelClass = css({
-  zIndex: '90',
-  display: 'grid',
-  gridTemplateRows: 'auto 1fr auto',
-  width: 'full',
-  maxWidth: '[30rem]',
-  height: 'dvh',
-  bg: 'surface',
-  borderLeftWidth: '1px',
-  borderLeftStyle: 'solid',
-  borderLeftColor: 'border',
-  boxShadow: 'floating',
+const panelClass = cva({
+  base: {
+    zIndex: '90',
+    display: 'grid',
+    gridTemplateRows: 'auto 1fr auto',
+    width: 'full',
+    maxWidth: '[30rem]',
+    height: 'dvh',
+    bg: 'surface',
+    borderLeftWidth: '1px',
+    borderLeftStyle: 'solid',
+    borderLeftColor: 'border',
+    boxShadow: 'floating',
+  },
+  // 본문 줄을 비교하려면 설정 칸보다 넓어야 해서, 차이를 볼 때만 패널을 넓힙니다.
+  variants: { isReviewing: { false: {}, true: { maxWidth: '[48rem]' } } },
 });
 
 const panelHeaderClass = css({
@@ -545,6 +618,11 @@ const panelHeaderClass = css({
 });
 
 const panelTitleClass = css({
+  borderRadius: 'sm',
+  _focusVisible: {
+    outline: '[2px solid var(--colors-primary)]',
+    outlineOffset: '[2px]',
+  },
   fontSize: 'xl',
   fontWeight: '[700]',
   letterSpacing: '[-0.02em]',
@@ -558,6 +636,8 @@ const panelBodyClass = css({
   display: 'grid',
   alignContent: 'start',
   gap: '6',
+  // 차이를 보는 동안 설정 칸은 지우지 않고 숨겨, 입력 중이던 값과 주소 확인 결과를 그대로 둡니다.
+  '&[hidden]': { display: 'none' },
 });
 
 const sectionClass = css({

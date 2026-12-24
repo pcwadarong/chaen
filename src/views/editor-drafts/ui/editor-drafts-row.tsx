@@ -47,10 +47,16 @@ const DraftRowBase = ({ isPending, item, onDeleteDraft }: DraftRowProps) => {
       media={<Icon aria-label={label} className={iconClass} color="current" size={18} />}
       meta={isPending ? '삭제하는 중' : formatKoreanDateTime(item.updatedAt)}
       title={
-        <Link className={adminRowLinkClass} href={continueHref} prefetch={false}>
-          {item.title}
-          <LinkPendingMark />
-        </Link>
+        <span className={titleRowClass}>
+          <span className={titleLinkWrapClass}>
+            <Link className={adminRowLinkClass} href={continueHref} prefetch={false}>
+              {item.title}
+              <LinkPendingMark />
+            </Link>
+          </span>
+          {/* contentId가 있으면 이미 발행된 글을 고치는 중입니다. 새 글과 헷갈리지 않게 표시합니다. */}
+          {item.contentId ? <span className={editingBadgeClass}>수정 중</span> : null}
+        </span>
       }
     >
       {onDeleteDraft ? (
@@ -70,5 +76,22 @@ const DraftRowBase = ({ isPending, item, onDeleteDraft }: DraftRowProps) => {
 DraftRowBase.displayName = 'DraftRow';
 
 export const DraftRow = React.memo(DraftRowBase);
+
+const titleRowClass = css({ display: 'flex', alignItems: 'center', gap: '2', minWidth: '0' });
+
+// 링크는 남는 자리를 모두 차지하므로 글자 길이만큼만 차지하는 칸에 넣어, 배지가 제목 바로 뒤에 붙게 합니다.
+const titleLinkWrapClass = css({ flex: '[0 1 auto]', minWidth: '0' });
+
+// 제목이 말줄임표로 줄어도 배지는 남도록 줄지 않게 둡니다.
+const editingBadgeClass = css({
+  flex: 'none',
+  px: '2',
+  borderRadius: 'md',
+  bg: 'surfaceMuted',
+  color: 'muted',
+  fontSize: 'xs',
+  lineHeight: '[1.5rem]',
+  whiteSpace: 'nowrap',
+});
 
 const iconClass = css({ '& [stroke]': { color: 'muted', strokeWidth: '[1.75]' } });

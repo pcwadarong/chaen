@@ -56,6 +56,7 @@ const renderPublishPanel = (
       publicationState={options?.publicationState}
       onClose={onClose}
       onSubmit={onSubmit}
+      publishedSnapshot={options?.publishedSnapshot}
     />,
     { wrapper: createQueryClientWrapper() },
   );
@@ -535,6 +536,79 @@ describe('PublishPanel', () => {
 
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('이미 발행된 글을 다시 발행할 때', () => {
+    const publishedSettings: PublishSettings = {
+      allowComments: true,
+      githubUrl: '',
+      publishAt: '2026-03-10T09:00:00.000Z',
+      slug: 'published-article',
+      thumbnailUrl: '',
+      visibility: 'public',
+      websiteUrl: '',
+    };
+
+    /**
+     * 발행본은 제목만 다르게 두고, 패널을 발행된 글 상태로 엽니다.
+     */
+    const renderPublishedPanel = (
+      onSubmit?: React.ComponentProps<typeof PublishPanel>['onSubmit'],
+    ) =>
+      renderPublishPanel({
+        onSubmit,
+        initialSettings: publishedSettings,
+        isPublished: true,
+        publicationState: 'published',
+        publishedSnapshot: {
+          settings: publishedSettings,
+          tags: [],
+          translations: {
+            ...baseEditorState.translations,
+            ko: { content: '본문', description: '', title: '예전 제목' },
+          },
+        },
+      });
+
+    it('발행하기를 누르면 바로 발행하지 않고 바뀐 내용을 먼저 보여야 한다', async () => {
+      const { onSubmit } = renderPublishedPanel();
+
+      fireEvent.click(await screen.findByRole('button', { hidden: true, name: '발행하기' }));
+
+      expect(
+        await screen.findByRole('heading', { hidden: true, name: '바뀐 내용 확인' }),
+      ).toHaveFocus();
+      expect(screen.getByText('예전 제목')).toBeInTheDocument();
+      expect(screen.getByText('한국어 제목')).toBeInTheDocument();
+      expect(onSubmit).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { hidden: true, name: '이대로 발행' }));
+
+      await waitFor(() => {
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('뒤로를 누르면 발행하지 않고 설정 화면으로 돌아가야 한다', async () => {
+      const { onSubmit } = renderPublishedPanel();
+
+      fireEvent.click(await screen.findByRole('button', { hidden: true, name: '발행하기' }));
+      fireEvent.click(await screen.findByRole('button', { hidden: true, name: '뒤로' }));
+
+      expect(screen.getByRole('heading', { hidden: true, name: '발행 설정' })).toBeInTheDocument();
+      expect(screen.getByLabelText('공개')).toBeVisible();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('확인 화면에서 발행하다 칸 오류가 나면 설정 화면으로 돌아가 오류를 보여야 한다', async () => {
+      renderPublishedPanel(vi.fn().mockRejectedValue(createEditorError('duplicateSlug')));
+
+      fireEvent.click(await screen.findByRole('button', { hidden: true, name: '발행하기' }));
+      fireEvent.click(await screen.findByRole('button', { hidden: true, name: '이대로 발행' }));
+
+      expect(await screen.findByText(EDITOR_ERROR_MESSAGE.duplicateSlug)).toBeVisible();
+      expect(screen.getByRole('heading', { hidden: true, name: '발행 설정' })).toBeInTheDocument();
     });
   });
 

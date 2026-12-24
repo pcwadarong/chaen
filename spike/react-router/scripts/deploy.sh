@@ -11,6 +11,9 @@ if [ -z "${CHAEN_D1_ID:-}" ]; then
 fi
 
 cd "$(dirname "$0")/.."
+# 화면 스타일은 루트 Panda가 만든 styled-system/styles.css를 그대로 씁니다. 이 파일은 설치할 때만 새로 만들어져,
+# 스타일을 고치고 설치 없이 배포하면 새 스타일이 빠진 채 나갑니다. 배포 빌드 전에 늘 다시 만듭니다.
+pnpm --dir ../.. run panda:codegen
 exec env \
   -u PASSWORD_PEPPER \
   -u BETTER_AUTH_SECRET \

@@ -1,5 +1,6 @@
 import React from 'react';
 
+import type { PublishedSnapshot } from '@/entities/editor/model/build-publish-diff';
 import type { PublishActionResult } from '@/entities/editor/model/editor-types';
 import { EditorClient } from '@/views/editor/ui/editor-client';
 import {
@@ -41,6 +42,7 @@ type EditorPageProps = {
     editorState: EditorState,
     draftId?: string | null,
   ) => Promise<PublishActionResult | void>;
+  publishedSnapshot?: PublishedSnapshot;
 };
 
 /**
@@ -62,6 +64,7 @@ export const EditorPage = ({
   initialTranslations,
   onDraftSave,
   onPublishSubmit,
+  publishedSnapshot,
 }: EditorPageProps) => (
   <EditorFrame>
     <EditorClient
@@ -80,6 +83,7 @@ export const EditorPage = ({
       initialTranslations={initialTranslations}
       onDraftSave={onDraftSave}
       onPublishSubmit={onPublishSubmit}
+      publishedSnapshot={publishedSnapshot}
     />
   </EditorFrame>
 );

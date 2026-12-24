@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prebuild": "pnpm --dir ../.. run panda:codegen",
     "build": "react-router build",
     "preview": "vite preview --host 127.0.0.1 --port 4310 --strictPort",
     "e2e:serve": "sh scripts/e2e-serve.sh",

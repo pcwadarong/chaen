@@ -1,3 +1,4 @@
+import type { PublishedSnapshot } from '@/entities/editor/model/build-publish-diff';
 import type {
   DraftSaveResult,
   EditorContentType,
@@ -55,4 +56,6 @@ export interface PublishPanelProps {
   onClose: () => void;
   onSettingsChange?: (settings: PublishSettings) => void;
   onSubmit: (settings: PublishSettings) => Promise<void> | void;
+  /** 이미 발행된 글이면 발행본입니다. 있으면 발행하기 전에 바뀐 내용을 먼저 보여 줍니다. */
+  publishedSnapshot?: PublishedSnapshot;
 }

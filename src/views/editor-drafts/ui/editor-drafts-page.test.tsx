@@ -63,6 +63,34 @@ describe('EditorDraftsPage', () => {
     );
   });
 
+  it('발행된 글을 고치는 draft에만, 새 글과 구분되도록 수정 중 표시가 붙어야 한다', () => {
+    render(
+      <EditorDraftsPage
+        items={[
+          {
+            contentId: 'article-1',
+            contentType: 'article',
+            id: 'draft-edit',
+            title: '발행된 글',
+            updatedAt: '2026-03-13T09:00:00.000Z',
+          },
+          {
+            contentId: null,
+            contentType: 'article',
+            id: 'draft-new',
+            title: '새 글',
+            updatedAt: '2026-03-12T09:00:00.000Z',
+          },
+        ]}
+      />,
+    );
+
+    const [editingRow, newRow] = screen.getAllByRole('listitem');
+
+    expect(editingRow).toHaveTextContent('수정 중');
+    expect(newRow).not.toHaveTextContent('수정 중');
+  });
+
   it('관리자 drafts 화면에서 새로 쓰기를 열면, 아티클과 프로젝트 작성 화면으로 연결되어야 한다', () => {
     render(<EditorDraftsPage items={[]} />);
 
