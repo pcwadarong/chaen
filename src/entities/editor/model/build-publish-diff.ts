@@ -77,13 +77,7 @@ export const buildPublishDiff = (
 ): PublishDiff => {
   const settings = [
     ...compareSettings(published.settings, current.settings),
-    ...(compareSchedule
-      ? changeOf(
-          '예약 시각',
-          formatSchedule(published.settings.publishAt),
-          formatSchedule(current.settings.publishAt),
-        )
-      : []),
+    ...(compareSchedule ? compareScheduleTime(published.settings, current.settings) : []),
   ];
   const tags = compareTags(published.tags, current.tags);
   const locales = EDITOR_LOCALES.map(locale =>
@@ -242,7 +236,42 @@ const splitLines = (value: string) => value.replace(/\n$/, '').split('\n');
 const normalizeLink = (url: string) => normalizeHttpUrl(url) ?? url;
 
 /**
- * 예약 시각을 비교하고 보여 줄 글로 바꿉니다. 같은 시각을 다른 표기로 적어도 같게 나옵니다.
+ * 예약 시각을 시각 값으로 비교합니다. 표시 글로 비교하면 서머타임이 끝나는 날처럼 다른 시각이 같은 현지 시각으로 보일 때 변경을 놓칩니다.
+ *
+ * @param before 발행된 설정입니다.
+ * @param after 발행하려는 설정입니다.
+ * @returns 0개 또는 1개의 변경입니다.
+ */
+const compareScheduleTime = (
+  before: PublishSettings,
+  after: PublishSettings,
+): PublishFieldChange[] =>
+  toScheduleKey(before.publishAt) === toScheduleKey(after.publishAt)
+    ? []
+    : [
+        {
+          after: formatSchedule(after.publishAt),
+          before: formatSchedule(before.publishAt),
+          label: '예약 시각',
+        },
+      ];
+
+/**
+ * 예약 시각을 비교용 값으로 바꿉니다. 같은 시각을 다른 표기로 적어도 같은 값이 나옵니다.
+ *
+ * @param publishAt 예약 시각입니다. 없으면 바로 발행입니다.
+ * @returns 밀리초 시각, 읽을 수 없으면 원문, 바로 발행이면 null입니다.
+ */
+const toScheduleKey = (publishAt: string | null) => {
+  if (!publishAt) return null;
+
+  const time = new Date(publishAt).getTime();
+
+  return Number.isNaN(time) ? publishAt : time;
+};
+
+/**
+ * 예약 시각을 보여 줄 글로 바꿉니다.
  *
  * @param publishAt 예약 시각입니다. 없으면 바로 발행입니다.
  * @returns 이 기기 시간대로 적은 시각, 또는 "바로 발행"입니다.
