@@ -100,10 +100,10 @@ export const loader = async ({ context, params }: Route.LoaderArgs) => {
         { name: item.title, path: pathFor(locale) },
       ]),
       buildArticleJsonLd({
-        createdAt: item.created_at,
         description,
         locale,
         path: pathFor(locale),
+        publishedAt: resolvePublicContentPublishedAt(item),
         tags: item.tags ?? [],
         thumbnailUrl: item.thumbnail_url,
         title: item.title,

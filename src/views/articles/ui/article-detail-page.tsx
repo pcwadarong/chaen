@@ -228,10 +228,10 @@ export const ArticleDetailPage = ({
       },
     ]),
     buildArticleJsonLd({
-      createdAt: item.created_at,
       description: item.description ?? t('emptySummary'),
       locale,
       path: articlePath,
+      publishedAt,
       tags: item.tags ?? [],
       thumbnailUrl: item.thumbnail_url,
       title: item.title,

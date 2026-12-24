@@ -46,10 +46,10 @@ describe('structured-data helpers', () => {
   it('article json-ld는 BlogPosting 메타데이터를 만든다', () => {
     expect(
       buildArticleJsonLd({
-        createdAt: '2026-03-08T00:00:00.000Z',
         description: 'summary',
         locale: 'ko',
         path: '/ko/articles/article-1-slug',
+        publishedAt: '2026-03-08T00:00:00.000Z',
         tags: ['react'],
         thumbnailUrl: null,
         title: 'Article 1',
