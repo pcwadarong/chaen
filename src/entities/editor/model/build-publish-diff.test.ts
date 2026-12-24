@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -41,6 +42,39 @@ describe('buildPublishDiff', () => {
   it('예약 시각만 다르면 바뀐 것으로 보지 않아야 한다', () => {
     const published = createSnapshot();
     const current = { ...published, settings: { ...published.settings, publishAt: null } };
+
+    expect(buildPublishDiff(published, current).hasChanges).toBe(false);
+  });
+
+  it('예약을 바꿀 수 있는 글이면 예약 시각 차이를 보여야 한다', () => {
+    const published = createSnapshot();
+    const current = { ...published, settings: { ...published.settings, publishAt: null } };
+    const diff = buildPublishDiff(published, current, { compareSchedule: true });
+
+    expect(diff.settings).toEqual([
+      expect.objectContaining({ after: '바로 발행', label: '예약 시각' }),
+    ]);
+  });
+
+  it('같은 예약 시각을 다른 표기로 적었으면 바뀐 것으로 보지 않아야 한다', () => {
+    const published = createSnapshot();
+    const current = {
+      ...published,
+      settings: { ...published.settings, publishAt: '2026-12-01T09:00:00+09:00' },
+    };
+
+    expect(buildPublishDiff(published, current, { compareSchedule: true }).hasChanges).toBe(false);
+  });
+
+  it('저장할 때 같아지는 링크는 바뀐 것으로 보지 않아야 한다', () => {
+    const published = createSnapshot();
+
+    published.settings = { ...published.settings, websiteUrl: 'https://chaen.work/' };
+
+    const current = {
+      ...published,
+      settings: { ...published.settings, websiteUrl: ' https://chaen.work ' },
+    };
 
     expect(buildPublishDiff(published, current).hasChanges).toBe(false);
   });
@@ -100,5 +134,20 @@ describe('buildPublishDiff', () => {
     );
 
     expect(diff.hasChanges).toBe(false);
+  });
+
+  it('본문을 통째로 바꿔 비교가 너무 길어지면 전체를 뺀 줄과 더한 줄로 보여야 한다', () => {
+    const before = Array.from({ length: 4000 }, (_, index) => `옛 줄 ${index}`).join('\n');
+    const after = Array.from({ length: 4000 }, (_, index) => `새 줄 ${index}`).join('\n');
+    const startedAt = performance.now();
+    const diff = buildPublishDiff(
+      createSnapshot({ ko: { content: before, description: '', title: '' } }),
+      createSnapshot({ ko: { content: after, description: '', title: '' } }),
+    );
+    const body = diff.locales[0]?.body ?? [];
+
+    expect(performance.now() - startedAt).toBeLessThan(1000);
+    expect(body.filter(line => line.kind === 'removed')).toHaveLength(4000);
+    expect(body.filter(line => line.kind === 'added')).toHaveLength(4000);
   });
 });

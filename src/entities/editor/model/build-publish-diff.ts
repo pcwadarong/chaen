@@ -6,6 +6,7 @@ import {
   type PublishSettings,
   type TranslationField,
 } from '@/entities/editor/model/editor-types';
+import { normalizeHttpUrl } from '@/shared/lib/url/normalize-http-url';
 
 /** 이미 발행된 글의 지금 모습입니다. 임시저장을 덮어쓰기 전에 읽은 값입니다. */
 export type PublishedSnapshot = {
@@ -39,7 +40,13 @@ export type PublishDiff = {
 
 /** 바뀐 줄 앞뒤로 함께 보여 줄 같은 줄 수입니다. */
 const CONTEXT_LINES = 2;
+/**
+ * 줄 비교가 따라갈 최대 편집 거리입니다. 넘으면 비교를 멈추고 본문 전체를 바뀐 것으로 보여 줍니다.
+ * 수천 줄을 통째로 바꾸면 비교에 몇 초가 걸려 화면이 멈추기 때문입니다.
+ */
+const MAX_BODY_EDIT_LENGTH = 1000;
 const EMPTY_VALUE = '(없음)';
+const IMMEDIATE_LABEL = '바로 발행';
 
 type Current = {
   settings: PublishSettings;
@@ -47,17 +54,37 @@ type Current = {
   translations: Record<Locale, TranslationField>;
 };
 
+type BuildPublishDiffOptions = {
+  /** 예약 시각도 비교할지입니다. 아직 공개 전이라 예약을 바꿀 수 있는 글에서만 켭니다. */
+  compareSchedule?: boolean;
+};
+
 /**
  * 발행본과 지금 고친 내용을 비교해 발행 전에 보여 줄 차이를 만듭니다.
  *
- * 예약 시각은 비교하지 않습니다. 발행된 글은 예약을 잠가 늘 "바로 발행"이라, 값이 달라 보여도 실제로 바뀌지 않습니다.
+ * 예약 시각은 `compareSchedule`일 때만 비교합니다. 이미 공개된 글은 예약을 잠가 늘 "바로 발행"이라,
+ * 값이 달라 보여도 실제로 바뀌지 않습니다.
  *
  * @param published 발행된 글의 설정, 태그, 언어별 내용입니다.
  * @param current 발행하려는 설정, 태그, 언어별 내용입니다.
+ * @param options 예약 시각을 비교할지입니다.
  * @returns 설정, 태그, 언어별 차이와 바뀐 것이 있는지입니다.
  */
-export const buildPublishDiff = (published: PublishedSnapshot, current: Current): PublishDiff => {
-  const settings = compareSettings(published.settings, current.settings);
+export const buildPublishDiff = (
+  published: PublishedSnapshot,
+  current: Current,
+  { compareSchedule = false }: BuildPublishDiffOptions = {},
+): PublishDiff => {
+  const settings = [
+    ...compareSettings(published.settings, current.settings),
+    ...(compareSchedule
+      ? changeOf(
+          '예약 시각',
+          formatSchedule(published.settings.publishAt),
+          formatSchedule(current.settings.publishAt),
+        )
+      : []),
+  ];
   const tags = compareTags(published.tags, current.tags);
   const locales = EDITOR_LOCALES.map(locale =>
     compareLocale(locale, published.translations[locale], current.translations[locale]),
@@ -85,8 +112,8 @@ const compareSettings = (before: PublishSettings, after: PublishSettings) => {
     ['공개 범위', settings => (settings.visibility === 'private' ? '비공개' : '공개')],
     ['썸네일', settings => settings.thumbnailUrl],
     ['댓글', settings => (settings.allowComments ? '허용' : '막음')],
-    ['웹사이트', settings => settings.websiteUrl],
-    ['GitHub', settings => settings.githubUrl],
+    ['웹사이트', settings => normalizeLink(settings.websiteUrl)],
+    ['GitHub', settings => normalizeLink(settings.githubUrl)],
   ];
 
   return fields.flatMap(([label, read]) => changeOf(label, read(before), read(after)));
@@ -144,11 +171,17 @@ const compareLocale = (
  * @returns 화면에 그릴 줄 목록입니다.
  */
 const compareBody = (before: string, after: string): PublishBodyLine[] => {
-  const lines = diffLines(before, after).flatMap(part => {
-    const kind = part.added ? 'added' : part.removed ? 'removed' : 'same';
+  const parts = diffLines(before, after, { maxEditLength: MAX_BODY_EDIT_LENGTH }) ?? [
+    { added: false, removed: true, value: before },
+    { added: true, removed: false, value: after },
+  ];
+  const lines = parts
+    .filter(part => part.value !== '')
+    .flatMap(part => {
+      const kind = part.added ? 'added' : part.removed ? 'removed' : 'same';
 
-    return splitLines(part.value).map(text => ({ kind, text }) as const);
-  });
+      return splitLines(part.value).map(text => ({ kind, text }) as const);
+    });
   const isNearChange = lines.map((_, index) =>
     lines
       .slice(Math.max(0, index - CONTEXT_LINES), index + CONTEXT_LINES + 1)
@@ -199,3 +232,27 @@ const normalizeNewlines = (text: string) => text.replace(/\r\n?/g, '\n');
  * @returns 줄 목록입니다.
  */
 const splitLines = (value: string) => value.replace(/\n$/, '').split('\n');
+
+/**
+ * 링크를 저장할 때와 같은 방식으로 맞춰, 끝의 `/`처럼 저장하면 사라질 차이를 바뀐 것으로 보지 않게 합니다.
+ *
+ * @param url 입력한 링크입니다.
+ * @returns 맞춘 링크입니다. 링크로 읽을 수 없으면 입력을 그대로 돌려줍니다.
+ */
+const normalizeLink = (url: string) => normalizeHttpUrl(url) ?? url;
+
+/**
+ * 예약 시각을 비교하고 보여 줄 글로 바꿉니다. 같은 시각을 다른 표기로 적어도 같게 나옵니다.
+ *
+ * @param publishAt 예약 시각입니다. 없으면 바로 발행입니다.
+ * @returns 이 기기 시간대로 적은 시각, 또는 "바로 발행"입니다.
+ */
+const formatSchedule = (publishAt: string | null) => {
+  if (!publishAt) return IMMEDIATE_LABEL;
+
+  const date = new Date(publishAt);
+
+  return Number.isNaN(date.getTime())
+    ? publishAt
+    : date.toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
+};

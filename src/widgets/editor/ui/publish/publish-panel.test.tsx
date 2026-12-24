@@ -553,8 +553,11 @@ describe('PublishPanel', () => {
     /**
      * 발행본은 제목만 다르게 두고, 패널을 발행된 글 상태로 엽니다.
      */
-    const renderPublishedPanel = () =>
+    const renderPublishedPanel = (
+      onSubmit?: React.ComponentProps<typeof PublishPanel>['onSubmit'],
+    ) =>
       renderPublishPanel({
+        onSubmit,
         initialSettings: publishedSettings,
         isPublished: true,
         publicationState: 'published',
@@ -596,6 +599,16 @@ describe('PublishPanel', () => {
       expect(screen.getByRole('heading', { hidden: true, name: '발행 설정' })).toBeInTheDocument();
       expect(screen.getByLabelText('공개')).toBeVisible();
       expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('확인 화면에서 발행하다 칸 오류가 나면 설정 화면으로 돌아가 오류를 보여야 한다', async () => {
+      renderPublishedPanel(vi.fn().mockRejectedValue(createEditorError('duplicateSlug')));
+
+      fireEvent.click(await screen.findByRole('button', { hidden: true, name: '발행하기' }));
+      fireEvent.click(await screen.findByRole('button', { hidden: true, name: '이대로 발행' }));
+
+      expect(await screen.findByText(EDITOR_ERROR_MESSAGE.duplicateSlug)).toBeVisible();
+      expect(screen.getByRole('heading', { hidden: true, name: '발행 설정' })).toBeInTheDocument();
     });
   });
 

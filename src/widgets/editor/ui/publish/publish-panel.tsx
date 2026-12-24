@@ -224,13 +224,24 @@ export const PublishPanel = ({
   const publishDiff = useMemo(
     () =>
       isReviewing && publishedSnapshot
-        ? buildPublishDiff(publishedSnapshot, {
-            settings: currentSettings,
-            tags: editorState.tags,
-            translations: editorState.translations,
-          })
+        ? buildPublishDiff(
+            publishedSnapshot,
+            {
+              settings: currentSettings,
+              tags: editorState.tags,
+              translations: editorState.translations,
+            },
+            { compareSchedule: !isScheduleLocked },
+          )
         : null,
-    [currentSettings, editorState.tags, editorState.translations, isReviewing, publishedSnapshot],
+    [
+      currentSettings,
+      editorState.tags,
+      editorState.translations,
+      isReviewing,
+      isScheduleLocked,
+      publishedSnapshot,
+    ],
   );
 
   useEffect(() => {
@@ -402,7 +413,11 @@ export const PublishPanel = ({
 
     setErrors(nextErrors);
 
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      // 오류 문구는 설정 화면에 있어서, 확인 화면에 머물면 아무 반응이 없는 것처럼 보입니다.
+      setIsReviewing(false);
+      return;
+    }
 
     if (publishedSnapshot && !isReviewing) {
       setIsReviewing(true);
@@ -423,6 +438,7 @@ export const PublishPanel = ({
           ...previous,
           [inlineField]: parsedError.message,
         }));
+        setIsReviewing(false);
       } else {
         pushToast(parsedError.message);
       }
@@ -602,7 +618,11 @@ const panelHeaderClass = css({
 });
 
 const panelTitleClass = css({
-  outline: 'none',
+  borderRadius: 'sm',
+  _focusVisible: {
+    outline: '[2px solid var(--colors-primary)]',
+    outlineOffset: '[2px]',
+  },
   fontSize: 'xl',
   fontWeight: '[700]',
   letterSpacing: '[-0.02em]',
