@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 
 import { render, screen } from '@testing-library/react';
+import { createSiteEmbedMarkdown } from 'chaeditor/core';
 import React from 'react';
 
 import { renderRichMarkdown } from '@/shared/lib/markdown/rich-markdown';
@@ -65,5 +66,23 @@ describe('rich-markdown renderer registry', () => {
     expect(document.querySelector('[data-custom-video="true"]')).toBeTruthy();
     expect(document.querySelector('details')).toBeTruthy();
     expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('CodePen Embed 구문이 주어지면, renderRichMarkdown은 iframe과 원본 링크를 함께 렌더링해야 한다', () => {
+    render(
+      <div>
+        {renderRichMarkdown({
+          markdown: createSiteEmbedMarkdown({ id: 'abcdef', provider: 'codepen', user: 'chaen' }),
+          renderMarkdownFragment,
+        })}
+      </div>,
+    );
+
+    expect(document.querySelector('iframe')?.getAttribute('src')).toBe(
+      'https://codepen.io/chaen/embed/abcdef',
+    );
+    expect(screen.getByRole('link', { name: 'View on CodePen' }).getAttribute('href')).toBe(
+      'https://codepen.io/chaen/pen/abcdef',
+    );
   });
 });

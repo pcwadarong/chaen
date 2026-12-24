@@ -32,7 +32,7 @@ type RenderRichMarkdownArgs = RichMarkdownRenderArgs & {
 
 /**
  * custom markdown segment와 일반 markdown fragment를 합쳐 최종 React 노드 목록으로 변환합니다.
- * attachment/gallery/math/video는 기본 registry로 렌더링하고, 필요하면 일부 renderer를 host에서 override할 수 있습니다.
+ * attachment/embed/gallery/math/video는 기본 registry로 렌더링하고, 필요하면 일부 renderer를 host에서 override할 수 있습니다.
  *
  * @param markdown custom syntax가 포함될 수 있는 원본 markdown 문자열입니다.
  * @param renderMarkdownFragment 일반 markdown chunk를 렌더링할 fragment renderer입니다.
@@ -74,6 +74,10 @@ export const renderRichMarkdown = ({
       return resolvedRenderers.gallery({ key, segment });
     }
 
+    if (segment.type === 'embed') {
+      return resolvedRenderers.embed({ key, segment });
+    }
+
     if (segment.type === 'subtext') {
       return (
         <p className={subtextClass} key={key}>
@@ -93,10 +97,6 @@ export const renderRichMarkdown = ({
           })}
         </div>
       );
-    }
-
-    if (segment.type !== 'toggle') {
-      return null;
     }
 
     const summaryClassName =

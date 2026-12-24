@@ -21,8 +21,8 @@ importers:
         specifier: 1.7.30
         version: 1.7.30(drizzle-orm@0.45.4(kysely@0.29.10))(next@15.5.12(@babel/core@7.29.0)(@playwright/test@1.61.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@3.2.4)
       chaeditor:
-        specifier: 0.2.0
-        version: 0.2.0(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+        specifier: 0.3.0
+        version: 0.3.0(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       diff:
         specifier: ^9.0.0
         version: 9.0.0
@@ -3195,8 +3195,8 @@ packages:
   ccount@2.0.1:
     resolution: {integrity: sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg==}
 
-  chaeditor@0.2.0:
-    resolution: {integrity: sha512-DGrDdFYf6DpZPBWZ4lkPR6/h0e88VgE5IG7H6eU09AJ1eDtIvFacyNO8iQXdTcSsq84jh25bWfyKHxb5XQsPyg==}
+  chaeditor@0.3.0:
+    resolution: {integrity: sha512-7sPLHpK1z0NAKTLM/3giCm8YLAqRe6JQCoSfPIkEKlwIR4zkw8xRKfKIs7o6fNDGxd3D9unbtMlEEfXpPXMyow==}
     peerDependencies:
       react: ^19.0.0
       react-dom: ^19.0.0
@@ -10229,9 +10229,10 @@ snapshots:
 
   ccount@2.0.1: {}
 
-  chaeditor@0.2.0(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4):
+  chaeditor@0.3.0(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4):
     dependencies:
       katex: 0.16.44
+      mdast-util-from-markdown: 2.0.3
       mermaid: 11.13.0
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)

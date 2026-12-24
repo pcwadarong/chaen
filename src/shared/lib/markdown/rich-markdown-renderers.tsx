@@ -5,11 +5,12 @@ import { resolveMarkdownAttachmentHref } from '@/features/edit-markdown-adapter'
 import { MarkdownAttachment } from '@/shared/ui/markdown/markdown-attachment';
 import { MarkdownGallery } from '@/shared/ui/markdown/markdown-gallery';
 import { MarkdownMath } from '@/shared/ui/markdown/markdown-math';
+import { MarkdownSiteEmbed } from '@/shared/ui/markdown/markdown-site-embed';
 import { MarkdownVideo } from '@/shared/ui/markdown/markdown-video';
 
 type RichMarkdownCustomSegment = Extract<
   MarkdownSegment,
-  { type: 'attachment' | 'gallery' | 'math' | 'video' }
+  { type: 'attachment' | 'embed' | 'gallery' | 'math' | 'video' }
 >;
 
 export type RichMarkdownSegmentRendererArgs<TSegment extends RichMarkdownCustomSegment> = {
@@ -20,6 +21,9 @@ export type RichMarkdownSegmentRendererArgs<TSegment extends RichMarkdownCustomS
 export type RichMarkdownRendererRegistry = {
   attachment: (
     args: RichMarkdownSegmentRendererArgs<Extract<MarkdownSegment, { type: 'attachment' }>>,
+  ) => React.ReactNode;
+  embed: (
+    args: RichMarkdownSegmentRendererArgs<Extract<MarkdownSegment, { type: 'embed' }>>,
   ) => React.ReactNode;
   gallery: (
     args: RichMarkdownSegmentRendererArgs<Extract<MarkdownSegment, { type: 'gallery' }>>,
@@ -37,7 +41,7 @@ export type PartialRichMarkdownRendererRegistry = Partial<RichMarkdownRendererRe
 /**
  * rich-markdown의 custom segment renderer 기본 구현을 반환합니다.
  * host app이나 후속 package 단계에서는 이 기본 registry를 일부 override해 attachment,
- * gallery, math, video 렌더링만 교체할 수 있습니다.
+ * embed, gallery, math, video 렌더링만 교체할 수 있습니다.
  *
  * @returns custom segment별 기본 renderer registry를 반환합니다.
  */
@@ -54,6 +58,7 @@ export const createDefaultRichMarkdownRendererRegistry = (
       resolveAttachmentHref={adapters?.resolveAttachmentHref ?? resolveMarkdownAttachmentHref}
     />
   ),
+  embed: ({ key, segment }) => <MarkdownSiteEmbed key={key} reference={segment.reference} />,
   gallery: ({ key, segment }) => (
     <MarkdownGallery galleryId={key} items={segment.items} key={key} />
   ),
