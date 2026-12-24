@@ -18,6 +18,7 @@ import {
   resolvePublicContentPathSegment,
   resolvePublicContentPublishedAt,
 } from '@/shared/lib/content/public-content';
+import { formatYearMonthDay } from '@/shared/lib/date/format-year-month-day';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 import { buildArticleJsonLd, buildBreadcrumbJsonLd } from '@/shared/lib/seo/structured-data';
 import { JsonLd } from '@/shared/ui/seo/JsonLd';
@@ -207,7 +208,7 @@ export const ArticleDetailPage = ({
   }
   const articlePathSegment = resolvePublicContentPathSegment(item);
   const publishedAt = resolvePublicContentPublishedAt(item);
-  const publishedDate = publishedAt.slice(0, 10);
+  const publishedDate = formatYearMonthDay(publishedAt) ?? '-';
   const articlePath = buildLocalizedPathname({
     locale,
     pathname: `/articles/${articlePathSegment}`,

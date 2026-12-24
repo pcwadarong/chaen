@@ -17,6 +17,7 @@ import {
   resolvePublicContentPathSegment,
   resolvePublicContentPublishedAt,
 } from '@/shared/lib/content/public-content';
+import { formatYearMonthDay } from '@/shared/lib/date/format-year-month-day';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 import { buildArticleJsonLd, buildBreadcrumbJsonLd } from '@/shared/lib/seo/structured-data';
 import { JsonLd } from '@/shared/ui/seo/JsonLd';
@@ -127,7 +128,7 @@ const ArticleDetailRoute = ({ loaderData, params }: Route.ComponentProps) => {
   const articlesT = useTranslations('Articles');
   const detailUi = useTranslations('DetailUi');
   const id = `${locale}/${item.id}`;
-  const publishedDate = resolvePublicContentPublishedAt(item).slice(0, 10);
+  const publishedDate = formatYearMonthDay(resolvePublicContentPublishedAt(item)) ?? '-';
 
   return (
     <>
