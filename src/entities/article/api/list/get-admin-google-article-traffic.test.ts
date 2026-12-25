@@ -135,7 +135,9 @@ describe('getAdminGoogleArticleTraffic', () => {
 
     const { getAdminGoogleArticleTraffic } =
       await import('@/entities/article/api/list/get-admin-google-article-traffic');
-    const { daily } = await getAdminGoogleArticleTraffic({ today: new Date(2026, 2, 31, 12) });
+    const { daily } = await getAdminGoogleArticleTraffic({
+      today: new Date('2026-03-31T12:00:00+09:00'),
+    });
 
     expect(daily).toEqual([
       { clicks: 1, date: '2026-03-04', impressions: 10 },
@@ -189,8 +191,8 @@ describe('getAdminGoogleArticleTraffic', () => {
     const { getAdminGoogleArticleTraffic } =
       await import('@/entities/article/api/list/get-admin-google-article-traffic');
 
-    // 실행 타임존(로컬/CI-UTC)과 무관하게 "로컬 날짜 범위" 계약을 검증하도록 로컬 컴포넌트로 생성한다.
-    await getAdminGoogleArticleTraffic({ today: new Date(2026, 2, 31, 0, 30) });
+    // 한국은 31일이지만 UTC로는 아직 30일인 시각입니다. 조회 범위는 한국 날짜를 따라야 합니다.
+    await getAdminGoogleArticleTraffic({ today: new Date('2026-03-31T00:30:00+09:00') });
 
     expect(mockQuery).toHaveBeenCalledWith(
       expect.anything(),
@@ -198,6 +200,30 @@ describe('getAdminGoogleArticleTraffic', () => {
         endDate: '2026-03-31',
         startDate: '2026-03-04',
       }),
+    );
+  });
+
+  it('서버 시간대에 서머타임 전환이 끼어 있을 때, 조회 범위는 그대로 28일이어야 한다', async () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles');
+    process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_EMAIL = 'bot@example.iam.gserviceaccount.com';
+    process.env.GOOGLE_SEARCH_CONSOLE_PRIVATE_KEY = 'private-key';
+    process.env.GOOGLE_SEARCH_CONSOLE_SITE_URL = 'sc-domain:chaen.dev';
+    mockQuery.mockResolvedValue([]);
+
+    try {
+      const today = new Date('2026-03-31T23:30:00+09:00');
+      expect(today.getHours()).toBe(7);
+
+      const { getAdminGoogleArticleTraffic } =
+        await import('@/entities/article/api/list/get-admin-google-article-traffic');
+      await getAdminGoogleArticleTraffic({ today });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    expect(mockQuery).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ endDate: '2026-03-31', startDate: '2026-03-04' }),
     );
   });
 });

@@ -80,7 +80,7 @@ const renderServerHtml = async () => {
           slug: 'article-1-slug',
           title: 'Article 1',
           description: 'summary',
-          publish_at: '2026-03-08T00:00:00.000Z',
+          publish_at: '2026-03-07T15:30:00.000Z',
         },
       ],
       nextCursor: null,
@@ -91,8 +91,8 @@ const renderServerHtml = async () => {
       title: 'Article 1',
       description: 'summary',
       content: '# hello',
-      created_at: '2026-03-08T00:00:00.000Z',
-      publish_at: '2026-03-08T00:00:00.000Z',
+      created_at: '2026-03-01T00:00:00.000Z',
+      publish_at: '2026-03-07T15:30:00.000Z',
       tags: ['react'],
       thumbnail_url: null,
       updated_at: null,
@@ -142,6 +142,7 @@ describe('ArticleDetailPage', () => {
     expect(html).toContain('article-1');
     expect(html).toContain('2026-03-08');
     expect(html).toContain('published 2026-03-08');
+    expect(html).toContain('"datePublished":"2026-03-07T15:30:00.000Z"');
     expect(html).toContain('#<!-- -->React');
     expect(html).toContain('relatedArticlesTitle');
     expect(html).toContain('Article 2');

@@ -141,7 +141,7 @@ export const getAdminGoogleArticleTraffic = async ({
 
   const endDate = formatYearMonthDay(today);
   const startDate = new Date(today);
-  startDate.setDate(startDate.getDate() - (PERIOD_DAYS - 1));
+  startDate.setUTCDate(startDate.getUTCDate() - (PERIOD_DAYS - 1));
   const formattedStartDate = formatYearMonthDay(startDate);
 
   if (!endDate || !formattedStartDate) {

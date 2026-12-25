@@ -7,10 +7,10 @@ type BreadcrumbItem = {
 };
 
 type ArticleStructuredDataInput = {
-  createdAt: string;
   description: string;
   locale: string;
   path: string;
+  publishedAt: string;
   tags: string[];
   thumbnailUrl: string | null;
   title: string;
@@ -58,10 +58,10 @@ export const buildBreadcrumbJsonLd = (items: BreadcrumbItem[]) => ({
  * 아티클 상세용 BlogPosting JSON-LD를 생성합니다.
  */
 export const buildArticleJsonLd = ({
-  createdAt,
   description,
   locale,
   path,
+  publishedAt,
   tags,
   thumbnailUrl,
   title,
@@ -69,8 +69,8 @@ export const buildArticleJsonLd = ({
 }: ArticleStructuredDataInput) => ({
   '@context': 'https://schema.org',
   '@type': 'BlogPosting',
-  dateModified: updatedAt ?? createdAt,
-  datePublished: createdAt,
+  dateModified: updatedAt ?? publishedAt,
+  datePublished: publishedAt,
   description,
   headline: title,
   image: resolveStructuredDataImageUrl(thumbnailUrl),
