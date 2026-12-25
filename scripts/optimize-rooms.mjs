@@ -1,0 +1,161 @@
+// @ts-check
+/**
+ * 갤러리 방의 GLB를 실시간 조명에 맞게 줄인다.  node scripts/optimize-rooms.mjs
+ *
+ * 원본은 `assets-src/rooms`에 있다. 빛을 구울 때 쓰던 두 번째 UV를 지우고, 묶음마다 정한 삼각형 수까지 합친다.
+ * 앱이 메시를 이름으로 찾으므로 합치거나 이름을 바꾸지 않는다. 결과를 바꿔 배포할 때는 `OUTPUTS`의 버전을 올린다.
+ */
+import { statSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { meshopt, prune, unweld, weld } from '@gltf-transform/functions';
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const OUTPUTS = {
+  commercial_decor: 'v5',
+  commercial_room: 'v5',
+  illustration_decor: 'v3',
+  illustration_room: 'v3',
+  photo_decor: 'v4',
+  photo_room: 'v4',
+};
+
+/**
+ * 메시마다 남길 삼각형 수다. 적지 않은 메시는 그대로 둔다.
+ * 한 방의 소품을 모두 더해 6만 이하로 맞춘다(키트의 `전시장 3D 제작 규칙.md`).
+ * @type {Record<string, Record<string, number>>}
+ */
+const TARGETS = {
+  commercial_decor: { decor__paint: 9000 },
+  commercial_room: { C01__cloth: 3600, C02__cloth: 3000, props__satin: 3600, rug__cloth: 1200 },
+  illustration_decor: { decor__paint: 22000 },
+  illustration_room: {
+    props__paint: 8000,
+    props__woven: 6000,
+    wood__tex: 9000,
+  },
+  photo_decor: { decor__paint: 18000 },
+  photo_room: {
+    C02__cloth: 3000,
+    props__paint: 11000,
+    wood__tex: 1800,
+  },
+};
+/** 앱이 그림을 입히는 메시다. 나머지는 UV를 쓰지 않는다. */
+const TEXTURED = /__(cloth|tex|dtex)$|^snap__|_figure$|_screen/;
+/** 모델 크기에 견준 오차의 상한이다. 목표 수에 못 미쳐도 모양이 이보다 달라지면 멈춘다. */
+const MAX_ERROR = 0.004;
+/** 줄일 때 지킬 속성과 무게다. 색이 다른 부품이 섞이지 않게 색을 가장 무겁게 본다. */
+const ATTRIBUTE_WEIGHTS = { COLOR_0: 1, NORMAL: 0.5, TEXCOORD_0: 0.2 };
+
+/** @param {import('@gltf-transform/core').Document} document */
+const countTriangles = document =>
+  document
+    .getRoot()
+    .listMeshes()
+    .flatMap(mesh => mesh.listPrimitives())
+    .reduce((sum, primitive) => sum + (primitive.getIndices()?.getCount() ?? 0) / 3, 0);
+
+/**
+ * 메시 하나를 목표 수까지 줄인다.
+ * @param {import('@gltf-transform/core').Primitive} primitive
+ * @param {number} target
+ */
+const simplify = (primitive, target) => {
+  const position = primitive.getAttribute('POSITION');
+  const indices = primitive.getIndices();
+  if (!position || !indices || indices.getCount() / 3 <= target) return 0;
+
+  const count = position.getCount();
+  /** @param {import('@gltf-transform/core').Accessor} accessor */
+  const toFloats = (accessor, size = accessor.getElementSize()) => {
+    const out = new Float32Array(count * size);
+    for (let index = 0; index < count; index += 1)
+      out.set(accessor.getElement(index, []).slice(0, size), index * size);
+    return out;
+  };
+  const kept = Object.entries(ATTRIBUTE_WEIGHTS).flatMap(([name, weight]) => {
+    const accessor = primitive.getAttribute(name);
+    const size = name === 'TEXCOORD_0' ? 2 : 3;
+    return accessor ? [{ data: toFloats(accessor, size), size, weight }] : [];
+  });
+  const stride = kept.reduce((sum, { size }) => sum + size, 0);
+  const attributes = new Float32Array(count * stride);
+  for (let index = 0; index < count; index += 1) {
+    let offset = index * stride;
+    kept.forEach(({ data, size }) => {
+      attributes.set(data.subarray(index * size, (index + 1) * size), offset);
+      offset += size;
+    });
+  }
+  const [result, error] = MeshoptSimplifier.simplifyWithAttributes(
+    new Uint32Array(/** @type {Uint16Array} */ (indices.getArray())),
+    toFloats(position),
+    3,
+    attributes,
+    stride,
+    kept.flatMap(({ size, weight }) => Array(size).fill(weight)),
+    null,
+    target * 3,
+    MAX_ERROR,
+    ['Permissive', 'Prune'],
+  );
+  indices.setArray(result);
+
+  return error;
+};
+
+await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
+MeshoptSimplifier.useExperimentalFeatures = true;
+const io = new NodeIO()
+  .registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
+
+for (const [name, version] of Object.entries(OUTPUTS)) {
+  const document = await io.read(resolve(ROOT, `assets-src/rooms/${name}.glb`));
+  const before = countTriangles(document);
+  document
+    .getRoot()
+    .listNodes()
+    .forEach(node => {
+      const primitives = node.getMesh()?.listPrimitives() ?? [];
+      primitives.forEach(primitive => primitive.setAttribute('TEXCOORD_1', null));
+      if (!TEXTURED.test(node.getName()))
+        primitives.forEach(primitive => primitive.setAttribute('TEXCOORD_0', null));
+    });
+  // 두 번째 UV의 이음매 때문에 갈라져 있던 점을 다시 붙인다.
+  await document.transform(unweld(), weld());
+  document
+    .getRoot()
+    .listNodes()
+    .forEach(node => {
+      const mesh = node.getMesh();
+      const key = Object.keys(TARGETS[name]).find(prefix =>
+        [node.getName(), mesh?.getName() ?? ''].some(value => value.startsWith(prefix)),
+      );
+      if (!mesh || !key) return;
+      mesh.listPrimitives().forEach(primitive => {
+        const from = (primitive.getIndices()?.getCount() ?? 0) / 3;
+        const error = simplify(primitive, TARGETS[name][key]);
+        console.log(
+          `  ${node.getName()}: ${from} → ${(primitive.getIndices()?.getCount() ?? 0) / 3} (오차 ${error.toFixed(4)})`,
+        );
+      });
+    });
+  await document.transform(
+    unweld(),
+    weld(),
+    // 그림은 앱이 입혀서 GLB만 보면 UV가 안 쓰이는 것처럼 보인다. 지우면 에러 없이 그림만 사라진다.
+    prune({ keepAttributes: true, keepLeaves: true }),
+    meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
+  );
+  const out = resolve(ROOT, `public/models/${name}.${version}.glb`);
+  await io.write(out, document);
+  console.log(
+    `${name}: 삼각형 ${before} → ${countTriangles(document)}, ${(statSync(resolve(ROOT, `assets-src/rooms/${name}.glb`)).size / 1024).toFixed(0)}KB → ${(statSync(out).size / 1024).toFixed(0)}KB`,
+  );
+}
