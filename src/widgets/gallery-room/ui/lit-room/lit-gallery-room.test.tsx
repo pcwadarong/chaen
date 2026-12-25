@@ -1,0 +1,282 @@
+/* @vitest-environment jsdom */
+
+import { fireEvent, render, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import React from 'react';
+
+import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
+import { koMessages } from '@/i18n/testing/ko-messages';
+import type { RoomControlsProps } from '@/widgets/gallery-room/model/room-controls';
+import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
+import { ILLUSTRATION_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/illustration-room-spec';
+import { LitGalleryRoom } from '@/widgets/gallery-room/ui/lit-room/lit-gallery-room';
+
+import '@testing-library/jest-dom/vitest';
+
+const canvasState = vi.hoisted(() => ({
+  props: null as unknown,
+  shouldFail: false,
+}));
+
+vi.mock('next/dynamic', () => ({
+  default: () => (props: unknown) => {
+    if (canvasState.shouldFail) throw new Error('파일을 받지 못했습니다.');
+    canvasState.props = props;
+
+    return <div data-testid="room-canvas" />;
+  },
+}));
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({
+    href,
+    prefetch: _prefetch,
+    ...props
+  }: React.ComponentProps<'a'> & { prefetch?: boolean }) => (
+    <a href={typeof href === 'string' ? href : '/lofi'} {...props} />
+  ),
+}));
+vi.mock('@/shared/lib/dom/use-scene-webgl-availability', () => ({
+  useSceneWebglAvailability: () => true,
+}));
+vi.mock('@/shared/lib/dom/use-prefers-reduced-motion', () => ({
+  usePrefersReducedMotion: () => true,
+}));
+
+/**
+ * 캔버스가 마지막으로 받은 값입니다.
+ */
+const canvas = () => canvasState.props as RoomControlsProps;
+
+const createItems = (count: number): GalleryRoomItem[] =>
+  Array.from({ length: count }, (_, index) => ({
+    aspect: 1,
+    description: '',
+    fullSrc: `/full/${index}`,
+    id: String(index),
+    period: '',
+    slotId: COMMERCIAL_ROOM_SPEC.slots[index]?.id ?? null,
+    title: `작품 제목 ${index + 1}`,
+    thumbSrc: `/thumb/${index}`,
+    wallSrc: `/wall/${index}`,
+  }));
+
+const renderRoom = (count = 3) =>
+  render(
+    <NextIntlClientProvider locale="ko" messages={koMessages}>
+      <LitGalleryRoom spec={COMMERCIAL_ROOM_SPEC} items={createItems(count)} name="Commercial" />
+    </NextIntlClientProvider>,
+  );
+
+const press = (key: string) => fireEvent.keyDown(window, { code: key, key });
+const select = (index: number) => React.act(() => canvas().onSelect(index));
+
+describe('LitGalleryRoom', () => {
+  beforeEach(() => {
+    canvasState.shouldFail = false;
+  });
+
+  it('멀리 있는 작품을 고르면, 감상 화면을 열지 않고 그 앞으로만 가야 한다', () => {
+    renderRoom();
+    select(1);
+
+    expect(screen.getByText(/^2 \/ 3 · 작품 제목 2/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('앞에 선 작품을 다시 고르면, 감상 화면을 열어야 한다', () => {
+    renderRoom();
+    select(1);
+    select(1);
+
+    expect(screen.getByRole('dialog', { name: '작품 제목 2' })).toBeInTheDocument();
+  });
+
+  it('감상 화면에서 Escape를 누르면, 감상 화면만 닫고 작품 앞에 남아야 한다', () => {
+    renderRoom();
+    select(1);
+    select(1);
+    press('Escape');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(canvas().activeIndex).toBe(1);
+  });
+
+  it('작품 앞에서 Escape를 누르면, 방 전체로 물러나야 한다', () => {
+    renderRoom();
+    select(1);
+    press('Escape');
+
+    expect(canvas().activeIndex).toBe(-1);
+  });
+
+  it('방 전체를 볼 때 오른쪽 화살표를 누르면, 시선을 옮기는 키이므로 작품을 고르지 않아야 한다', () => {
+    renderRoom();
+    press('ArrowRight');
+
+    expect(canvas().activeIndex).toBe(-1);
+  });
+
+  it('작품 앞에서 오른쪽 화살표를 누르면, 다음 작품으로 가야 한다', () => {
+    renderRoom();
+    select(0);
+    press('ArrowRight');
+
+    expect(canvas().activeIndex).toBe(1);
+  });
+
+  it('벽에 걸리지 않은 작품을 감상하다 닫으면, 방 전체로 돌아가야 한다', () => {
+    renderRoom(30);
+    select(20);
+    select(20);
+    press('ArrowRight');
+    expect(screen.getByRole('dialog', { name: '작품 제목 22' })).toBeInTheDocument();
+
+    press('Escape');
+    expect(canvas().activeIndex).toBe(-1);
+  });
+
+  it('작품 앞에서 피규어를 고르면, 작품을 떠나 피규어 앞으로 가야 한다', () => {
+    renderRoom();
+    select(1);
+    React.act(() => canvas().onSelectFigure());
+
+    expect(canvas().activeIndex).toBe(-1);
+    expect(canvas().isFigureFocused).toBe(true);
+  });
+
+  it('피규어 앞에서 Escape를 누르면, 로비가 아니라 방 전체로 물러나야 한다', () => {
+    renderRoom();
+    press('KeyF');
+    expect(canvas().isFigureFocused).toBe(true);
+    expect(screen.getByRole('link', { name: '전체 보기' })).toBeInTheDocument();
+
+    press('Escape');
+    expect(canvas().isFigureFocused).toBe(false);
+  });
+
+  it('피규어 앞에서 Enter를 누르면, 작품으로 튀지 않고 그대로 있어야 한다', () => {
+    renderRoom();
+    press('KeyF');
+    press('Enter');
+
+    expect(canvas().activeIndex).toBe(-1);
+    expect(canvas().isFigureFocused).toBe(true);
+  });
+
+  it('피규어 앞에서 그림을 고르면, 피규어를 떠나 그 그림 앞으로 가야 한다', () => {
+    renderRoom();
+    press('KeyF');
+    select(2);
+
+    expect(canvas().activeIndex).toBe(2);
+    expect(canvas().isFigureFocused).toBe(false);
+  });
+
+  it('조명을 누르면, 그 조명만 꺼져야 한다', () => {
+    renderRoom();
+    React.act(() => canvas().onToggleLamp('stand'));
+
+    expect(canvas().lamps).toEqual({ shelf: true, stand: false });
+  });
+
+  it('L을 누르면, 켜진 조명이 하나라도 있을 때 모두 끄고 다시 누르면 모두 켜야 한다', () => {
+    renderRoom();
+    press('KeyL');
+    expect(canvas().lamps).toEqual({ shelf: false, stand: false });
+
+    press('KeyL');
+    expect(canvas().lamps).toEqual({ shelf: true, stand: true });
+  });
+
+  it('Enter를 길게 눌러 키가 반복되면, 작품 앞까지만 가고 감상 화면은 열지 않아야 한다', () => {
+    renderRoom();
+    press('Enter');
+    fireEvent.keyDown(window, { code: 'Enter', key: 'Enter', repeat: true });
+
+    expect(canvas().activeIndex).toBe(0);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('빈 액자를 고르면, 그 앞으로 가되 다시 골라도 감상 화면을 열지 않아야 한다', () => {
+    renderRoom();
+    select(15);
+    expect(screen.getAllByText('비어 있는 액자')).not.toHaveLength(0);
+
+    select(15);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(canvas().activeIndex).toBe(-1);
+  });
+
+  it('작품 앞에서 되돌아가기를 누르면, 로비로 나가지 않고 방 전체로 물러나야 한다', () => {
+    renderRoom();
+    select(1);
+    fireEvent.click(screen.getByRole('link', { name: '전체 보기' }));
+
+    expect(canvas().activeIndex).toBe(-1);
+    expect(screen.getByRole('link', { name: '로비로' })).toBeInTheDocument();
+  });
+
+  it('초점이 링크에 없을 때 Enter를 누르면, 첫 작품 앞으로 간 뒤 감상 화면을 열어야 한다', () => {
+    renderRoom();
+    press('Enter');
+    expect(canvas().activeIndex).toBe(0);
+
+    press('Enter');
+    expect(screen.getByRole('dialog', { name: '작품 제목 1' })).toBeInTheDocument();
+  });
+
+  it('빈 액자를 고르면, 벽에 걸리지 않은 다른 작품의 제목을 띄우지 않아야 한다', () => {
+    // 첫 자리만 걸고 나머지 둘은 벽 밖에 둡니다. 두 번째 자리는 빈 액자입니다.
+    const items = createItems(3).map((item, index) => ({
+      ...item,
+      slotId: index === 0 ? item.slotId : null,
+    }));
+    render(
+      <NextIntlClientProvider locale="ko" messages={koMessages}>
+        <LitGalleryRoom spec={COMMERCIAL_ROOM_SPEC} items={items} name="Commercial" />
+      </NextIntlClientProvider>,
+    );
+    select(1);
+
+    expect(screen.getAllByText('비어 있는 액자')).not.toHaveLength(0);
+    expect(screen.queryByText(/작품 제목 2/)).not.toBeInTheDocument();
+  });
+
+  it('걸린 작품 없이 벽 밖에만 작품이 있으면, Enter로 감상 화면을 열어야 한다', () => {
+    const items = createItems(2).map(item => ({ ...item, slotId: null }));
+    render(
+      <NextIntlClientProvider locale="ko" messages={koMessages}>
+        <LitGalleryRoom spec={COMMERCIAL_ROOM_SPEC} items={items} name="Commercial" />
+      </NextIntlClientProvider>,
+    );
+    press('Enter');
+
+    expect(screen.getByRole('dialog', { name: '작품 제목 1' })).toBeInTheDocument();
+  });
+
+  it('작품이 없으면, 준비 중이라고 알려야 한다', () => {
+    renderRoom(0);
+
+    expect(screen.getAllByText('전시 준비 중')).not.toHaveLength(0);
+  });
+
+  it('방을 그리지 못하면, 같은 작품을 글 목록으로 보여줘야 한다', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    canvasState.shouldFail = true;
+    renderRoom();
+
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    expect(screen.getByRole('link', { name: '로비로' })).toBeInTheDocument();
+  });
+
+  it('피규어가 없는 방에서 F를 누르면, 아무 데도 가지 않아야 한다', () => {
+    render(
+      <NextIntlClientProvider locale="ko" messages={koMessages}>
+        <LitGalleryRoom items={createItems(3)} name="Illustration" spec={ILLUSTRATION_ROOM_SPEC} />
+      </NextIntlClientProvider>,
+    );
+    press('KeyF');
+
+    expect(canvas().isFigureFocused).toBe(false);
+  });
+});

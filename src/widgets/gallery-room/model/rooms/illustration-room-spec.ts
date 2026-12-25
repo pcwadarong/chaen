@@ -1,4 +1,5 @@
-import type { FrameStyle, RoomLighting, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
+import { createWallLight } from '@/widgets/gallery-room/model/room-lights';
+import type { FrameStyle, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 
 const FACING_LEFT = -Math.PI / 2;
 const FACING_INTO_ROOM = Math.PI / 2;
@@ -20,37 +21,41 @@ const WINDOW_ASPECT = 1344 / 1164;
 const WINDOW_WIDTH = 5.8;
 const WINDOW_HEIGHT = WINDOW_WIDTH * WINDOW_ASPECT;
 
-/**
- * 한 때의 빛 파일입니다. 파일 이름에 때가 들어갑니다.
- */
-const createLighting = (time: string, lamp: number): RoomLighting => ({
-  lamp,
-  light: {
-    room: `/textures/illustration_light_room.${time}.v2.webp`,
-    props: `/textures/illustration_light_props.${time}.v2.webp`,
-    frames: `/textures/illustration_light_frames.${time}.v2.webp`,
-    decor: `/textures/illustration_light_decor.${time}.v2.webp`,
-  },
-  window: `/textures/illustration_window_${time}.v2.webp`,
-});
+/** 창 한가운데입니다. 볕은 멀리서 이 창만 지나 들어옵니다. */
+const WINDOW_CENTER = [-3.9, 1.65, -0.35] as const;
+const SUN_DISTANCE = 20;
 
 /**
- * Illustration 관입니다. 배치 도구의 방을 블렌더에서 때마다 따로 구웠습니다.
- * 블렌더의 (x, y, z)는 (x, z, -y)로 옮겼습니다. 뒷벽 너머 아치 안쪽에 작은 방이 하나 더 있습니다.
+ * 창으로 드는 볕입니다. 해가 있는 쪽으로 멀리 물러나, 창에 꼭 맞는 좁은 원뿔로 비춥니다.
+ */
+const createSun = (time: 'morning' | 'sunset', direction: readonly [number, number, number]) => {
+  const [x, y, z] = WINDOW_CENTER;
+  const length = Math.hypot(...direction) / SUN_DISTANCE;
+
+  return {
+    angle: 9,
+    castsShadow: true,
+    hardness: 0.95,
+    intensity: 800,
+    kind: 'sun',
+    position: [x - direction[0] / length, y - direction[1] / length, z - direction[2] / length],
+    range: 60,
+    target: WINDOW_CENTER,
+    time,
+  } as const;
+};
+
+/**
+ * Illustration 관입니다. 블렌더의 (x, y, z)는 (x, z, -y)로 옮겼습니다. 뒷벽 너머 아치 안쪽에 작은 방이 하나 더 있습니다.
  */
 export const ILLUSTRATION_ROOM_SPEC = {
   assets: {
     decor: {
-      lamp: '/textures/illustration_lamp_decor.v2.webp',
       maps: {
         check: { color: true, path: '/textures/illustration_check.v2.webp', repeat: 1 },
         leafA: { color: true, path: '/textures/illustration_leafA.v2.webp', repeat: 1 },
       },
-      model: '/models/illustration_decor.v2.glb',
-    },
-    lamp: {
-      room: '/textures/illustration_lamp_room.v2.webp',
-      props: '/textures/illustration_lamp_props.v2.webp',
+      model: '/models/illustration_decor.v3.glb',
     },
     maps: {
       floor: { color: true, path: '/textures/illustration_floor.v2.webp', repeat: 1 },
@@ -60,11 +65,17 @@ export const ILLUSTRATION_ROOM_SPEC = {
       weave: { color: false, gain: 1.09, path: '/textures/illustration_weave.v2.webp', repeat: 1 },
       wood: { color: true, path: '/textures/illustration_wood.v2.webp', repeat: 1 },
     },
-    model: '/models/illustration_room.v2.glb',
+    model: '/models/illustration_room.v3.glb',
   },
   /** 왼쪽 벽 창 너머의 풍경입니다. 그림의 지평선이 창턱 바로 위에 오게 세웁니다. */
   backdrop: {
     height: WINDOW_HEIGHT,
+    maps: {
+      dawn: '/textures/illustration_window_dawn.v2.webp',
+      evening: '/textures/illustration_window_evening.v2.webp',
+      morning: '/textures/illustration_window_morning.v2.webp',
+      sunset: '/textures/illustration_window_sunset.v2.webp',
+    },
     position: [-3.9 - 0.8, 1.15 - WINDOW_HEIGHT * 0.28 + WINDOW_HEIGHT / 2, -(0.35 + 1.6)],
     rotationY: FACING_INTO_ROOM,
     width: WINDOW_WIDTH,
@@ -86,7 +97,6 @@ export const ILLUSTRATION_ROOM_SPEC = {
   fade: { y: [2.7, 3.8], z: [2.3, 4.9] },
   /**
    * 버섯 램프의 목과 받침은 금속, 올리브색 방석과 쿠션은 직조 천입니다. 값은 커머셜과 같습니다.
-   * 천 무늬는 둥근 방석의 빛 그림 이음매도 덜 보이게 합니다.
    */
   finishes: {
     metal: { blur: 1.5, sheen: 0.75 },
@@ -105,23 +115,36 @@ export const ILLUSTRATION_ROOM_SPEC = {
     wash: { amount: 0.5, color: [0.62, 0.56, 0.5] },
   },
   frameColor: '#a8683a',
-  /** 벽등의 전구입니다. 빛은 방에 구워 두었고, 전구는 늘 켜져 있습니다. */
+  /** 벽등의 전구입니다. 늘 켜져 있습니다. */
   glows: { wl_bulb: '#ffe9c4' },
   hall: 'illustration',
   halfExtents: { height: 2.95, width: 4.15 },
-  id: 'illustration',
-  lampRange: 2.2,
-  /** 탁자 위 버섯 램프입니다. 빛 텍스처의 R에 구웠습니다. */
+  /** 탁자 위 버섯 램프입니다. */
   lamps: {
     lampM: { area: [0.36, 0.4, 0.36], lamp: 'stand', off: '#cdc5b9', on: '#ffe6bf' },
   },
   lighting: {
-    dawn: createLighting('dawn', 0.9),
-    evening: createLighting('evening', 1),
-    morning: createLighting('morning', 0.8),
-    sunset: createLighting('sunset', 0.9),
+    ambient: 1.05,
+    bounce: [0.1, 0.07, 0.044],
+    // prettier-ignore
+    lights: [
+      { angle: 80, color: [1, 0.93, 0.83], intensity: 12, kind: 'key', position: [-3.3, 5.4, 6.2], range: 24, target: [-0.2, 0.4, -0.2] },
+      { angle: 130, castsShadow: true, color: [0.9, 0.94, 1], hardness: 0.4, intensity: 5.7, kind: 'ceiling', position: [0, 4.8, 0.45], range: 12, target: [0, 0, 0.45] },
+      { angle: 80, color: [0.8, 0.87, 1], intensity: 6.4, kind: 'sky', position: [4.5, 3.2, 5.6], range: 18, target: [-0.4, 0.8, -0.4] },
+      createSun('morning', [0.676, -0.643, 0.126]),
+      createSun('sunset', [0.953, -0.225, 0.071]),
+      { angle: 150, intensity: 2.3, kind: 'window', position: [-3.55, 1.8, -0.35], range: 7, target: [0, 0.6, -0.35] },
+      { angle: 90, color: [1, 0.87, 0.7], intensity: 4.8, kind: 'wall', position: [2.2, 2.95, -4.1], range: 3.6, target: [2.2, 0, -4.3] },
+      { color: [1, 0.76, 0.48], intensity: 0.3, kind: 'stand', position: [-0.16, 1, 0.62], range: 3 },
+      createWallLight([3.9, 2.58, -1.75], FACING_LEFT, 1.7),
+      createWallLight([3.9, 2.58, -0.45], FACING_LEFT, 1.7),
+      createWallLight([3.9, 2.58, 0.75], FACING_LEFT, 1.7),
+      createWallLight([2.6, 2.2, -5.34], 0, 1.7),
+      createWallLight([-2.5, 2.58, -2.6], 0, 1.7),
+      createWallLight([-1.2, 2.58, -2.6], 0, 1.7),
+      createWallLight([0.2, 2.58, -2.6], 0, 1.7),
+    ],
   },
-  lightRange: 1.45,
   panLimit: { maxX: 2.45, maxZ: 2.6, minX: -2.45, minZ: -1.55 },
   reflectionOrigin: [0, 1.3, 0.4],
   // prettier-ignore
@@ -137,4 +160,5 @@ export const ILLUSTRATION_ROOM_SPEC = {
     { id: 'sub1', style: FRAME, size: 0.62, position: [2.27, 1.28, -5.34], rotationY: 0, clearance: SUB_CLEARANCE },
     { id: 'sub2', style: FRAME, size: 0.62, position: [2.96, 1.28, -5.34], rotationY: 0, clearance: SUB_CLEARANCE },
   ],
+  wallsCastShadow: true,
 } as const satisfies RoomSpec;

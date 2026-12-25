@@ -38,6 +38,9 @@ importers:
       mermaid:
         specifier: ^11.13.0
         version: 11.13.0
+      meshoptimizer:
+        specifier: ^1.2.0
+        version: 1.2.0
       next:
         specifier: ^15.5.3
         version: 15.5.12(@babel/core@7.29.0)(@playwright/test@1.61.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -50,6 +53,9 @@ importers:
       open-graph-scraper:
         specifier: ^6.11.0
         version: 6.11.0
+      playcanvas:
+        specifier: 2.25.0
+        version: 2.25.0
       postprocessing:
         specifier: ^6.39.0
         version: 6.39.0(three@0.180.0)
@@ -183,9 +189,6 @@ importers:
       lint-staged:
         specifier: ^16.1.6
         version: 16.2.7
-      meshoptimizer:
-        specifier: ^1.2.0
-        version: 1.2.0
       prettier:
         specifier: ^3.6.2
         version: 3.8.1
@@ -5790,6 +5793,10 @@ packages:
 
   pkg-types@2.3.0:
     resolution: {integrity: sha512-SIqCzDRg0s9npO5XQ3tNZioRY1uK06lA41ynBC1YmFTmnY6FjUjVt6s4LoADmwoig1qqD0oK8h1p/8mlMx8Oig==}
+
+  playcanvas@2.25.0:
+    resolution: {integrity: sha512-NTZk9uXrWul3pWalhOMMtjHAAFYiRh87Wu0pDnHJa6Q0K6RfhFD4ApZZ6IahXbqVRot2tijA3kEr0MfYmulfZg==}
+    engines: {node: '>=18.3.0'}
 
   playwright-core@1.61.1:
     resolution: {integrity: sha512-h7Qlt6m4REp25qvIdvbDtVmD4LqVXfpRxhORv9L0jzETM05p4fuPJ3dKyuSXQxDSbXnmS79HAgi9589lGSpLkg==}
@@ -13280,6 +13287,10 @@ snapshots:
       confbox: 0.2.4
       exsolve: 1.0.8
       pathe: 2.0.3
+
+  playcanvas@2.25.0:
+    dependencies:
+      '@types/webxr': 0.5.24
 
   playwright-core@1.61.1: {}
 

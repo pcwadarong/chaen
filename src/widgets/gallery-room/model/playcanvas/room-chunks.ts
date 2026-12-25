@@ -1,0 +1,47 @@
+/**
+ * 구석과 가장자리를 다루는 셰이더 조각입니다. 빛을 받는 재질과 받지 않는 재질이 함께 씁니다.
+ * `ROOM_POSITION`은 그 셰이더에서 방의 좌표를 담은 이름입니다. 쓰기 전에 정합니다.
+ *
+ * `room`으로 시작하는 값은 방 전체가 나눠 쓰는 값이라 그래픽 장치에 한 번만 넣습니다.
+ */
+export const ROOM_DECLARATION = /* glsl */ `
+uniform vec3 roomBackground;
+uniform vec4 roomFade;
+uniform float roomFadeAmount;
+uniform vec4 roomBounds;
+uniform float roomCut;
+uniform float roomAppear;
+uniform samplerCube roomCube;
+`;
+
+/** 걷어낼 것과 아직 나타나지 않은 것을 버립니다. */
+export const ROOM_DISCARD = /* glsl */ `
+#if defined(CUTAWAY) || defined(APPEAR) || defined(WALLSIDE)
+  {
+    /* 반투명으로 그리면 뒤의 그림과 순서가 엉켜, 점점이 버립니다. */
+    float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+    #ifdef CUTAWAY
+      if (1. / gl_FragCoord.w < roomCut - dither * .15) discard;
+    #endif
+    #ifdef APPEAR
+      if (roomAppear * 1.02 < dither) discard;
+    #endif
+    #ifdef WALLSIDE
+      /* 카메라가 옆벽 밖으로 나가면 벽은 뒷면이라 사라지는데, 걸린 액자는 남아 허공에 뜹니다. */
+      float wallX = view_position.x > 0. ? roomBounds.y : roomBounds.x;
+      float outside = smoothstep(abs(wallX) - .5, abs(wallX), abs(view_position.x));
+      if (abs(ROOM_POSITION.x - wallX) < .45 && outside > dither) discard;
+    #endif
+  }
+#endif
+`;
+
+/** 방의 위쪽과 앞쪽 끝을 배경색으로 덮습니다. 화면에 보일 색으로 바꾼 뒤에 섞습니다. */
+export const ROOM_FADE = /* glsl */ `
+#ifdef FADE
+  {
+    float clearance = (1. - smoothstep(roomFade.x, roomFade.y, ROOM_POSITION.y)) * (1. - smoothstep(roomFade.z, roomFade.w, ROOM_POSITION.z));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, roomBackground, (1. - clearance) * roomFadeAmount);
+  }
+#endif
+`;
