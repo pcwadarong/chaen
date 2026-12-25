@@ -1,28 +1,66 @@
 # PlayCanvas로 옮길 때
 
-three.js(R3F)에서 PlayCanvas로 옮기기 전에 읽는다. 엔진 사실은 PlayCanvas 2.24.4 소스에서 확인했고, 아직 이 레포에 설치하거나 실행해 본 것은 아니다. 설치한 버전의 `node_modules/playcanvas/build/playcanvas.d.ts`에서 다시 확인한다.
+three.js(R3F)에서 PlayCanvas로 옮기기 전에 읽는다. 갤러리의 세 방(상업, Illustration, 사진)은 PlayCanvas 2.25.0과 실시간 조명으로 옮겼다. 홈, contact, 로비는 아직 three.js이고, 그 부분의 엔진 사실은 2.24.4 소스에서만 확인했다. 버전을 올리면 `node_modules/playcanvas/build/playcanvas.d.ts`에서 다시 확인한다.
 
 엔진 일반 함정과 API 짝은 전역 `3d-build` 스킬의 `references/playcanvas.md`에 있다. 여기는 chaen에서 걸리는 것만 적는다.
 
-## 먼저 정할 것
+## 정한 것과 남은 것
 
-사용자와 정하기 전에 전체를 옮기지 않는다.
+- **방에는 빛을 굽지 않는다.** 때마다 그림을 새로 구워 받는 대신 엔진이 실시간으로 계산한다
+- 엔진은 `@playcanvas/react` 없이 직접 쓴다. 앱을 만들고 지우는 코드는 `start-playcanvas-room.ts`에 있다
+- 방 하나에 앱(캔버스) 하나다. 마을처럼 한 앱에 여러 장소를 둘지는 정하지 않았다
+- 홈 히어로와 contact까지 옮길지는 정하지 않았다. 사용자와 정하기 전에 옮기지 않는다
 
-1. **범위**: 갤러리와 마을만 옮기는지, 홈 히어로와 contact까지 옮기는지
-2. **캔버스 수**: 장소마다 하나인지, 한 앱에 여러 장소를 두는지. PlayCanvas 앱은 그래픽 장치를 하나씩 가져 앱끼리 텍스처를 나눠 쓰지 못한다
-3. **React와 잇는 방법**: 엔진을 직접 쓰는지, `@playcanvas/react`를 쓰는지. 직접 쓰면 앱을 만들고 지우는 코드를 우리가 갖는다
+## 세 방의 구조
 
-추천하는 첫 시험은 **구운 방 하나**다. 캐릭터와 후처리가 없고, 같은 카메라에서 지금 화면과 나란히 비교할 수 있다. 대신 셰이더 수정이 가장 많아 어려운 부분을 먼저 확인한다.
+| 파일(`src/widgets/gallery-room/`)         | 하는 일                                               |
+| ----------------------------------------- | ----------------------------------------------------- |
+| `model/rooms/*-room-spec.ts`의 `lighting` | 조명의 자리, 세기, 튄 빛. 조명은 여기서만 고친다      |
+| `model/room-lights.ts`                    | 때마다의 분위기, 그림 조명과 벽등을 만드는 순수 함수  |
+| `model/playcanvas/add-room-lights.ts`     | 엔진에 조명을 달고 그림자를 한 번 그린다              |
+| `model/playcanvas/lit-surface.ts`         | 빛을 받는 재질. `StandardMaterial`의 조각만 바꾼다    |
+| `model/playcanvas/flat-shader.ts`         | 전구, 화면, 빛 상자처럼 빛을 받지 않는 재질           |
+| `scripts/optimize-rooms.mjs`              | `assets-src/rooms`의 모델을 삼각형 예산에 맞춰 줄인다 |
+
+견본 작품을 건 화면은 `spike/react-router`에서 `pnpm e2e:serve`로 띄우고 `/ko/test/gallery-room?hall=commission&time=evening`으로 연다. `hall`은 `commission`, `illustration`, `photo`, `time`은 `dawn`, `morning`, `sunset`, `evening`이다. 배포 빌드에는 없다.
+
+### 조명의 비용
+
+M 시리즈 맥, 1280x720 화면(DPR 상한 1.75), 아침, 같은 화면을 이어서 그려 잰 한 프레임이다(2026-12-26, 40프레임씩 세 번의 중앙값).
+
+| 무엇                         | 상업방 | 사진방 |
+| ---------------------------- | ------ | ------ |
+| 처음(그림자 셋, 창살은 그림) | 11.3ms | 9.8ms  |
+| 지금(그림자 둘, 창살은 틀)   | 7.3ms  | 5.9ms  |
+| 조명을 모두 껐을 때          | 2.6ms  | 2.2ms  |
+
+- 그림자를 드리우는 조명은 천장빛과 볕, 많아야 둘이다. 하나 늘 때마다 픽셀마다 비용이 든다
+- `cookie`는 하나만 켜도 2ms쯤 들었다. 창살 무늬는 카메라가 보지 않는 레이어에 창틀을 세워 그림자로 만든다
+- 방이 움직이지 않으므로 그림자는 처음과 장식이 놓일 때만 그린다(`SHADOWUPDATE_THISFRAME`)
+- iOS Safari, Android 실기기, 탭 전환은 **미실행**이다. 폰의 GPU 시간은 재지 않았다
+
+만들며 확인한 함정이다.
+
+- 조명의 `intensity`가 1보다 작으면 엔진이 2.2제곱으로 어둡게 바꾼다. 원하는 세기의 `1/2.2`제곱을 넣는다
+- 스포트라이트는 엔티티의 아래(-Y)를 비춘다. `lookAt` 뒤에 `rotateLocal(90, 0, 0)`을 한다
+- 조명의 `layers`에 방의 레이어를 모두 넣는다. 빠진 레이어만 어둡다
+- 그림자가 없는 등은 벽을 뚫는다. `range`를 옆 공간에 닿지 않게 줄인다
+- 고르게 받는 빛만 올리면 물건 밑 그늘이 사라져 떠 보인다. 튄 빛을 그림자 지는 천장빛에도 싣는다
+- `litUser*` 조각은 그림자 패스에도 들어간다. 방의 효과는 `#ifdef FORWARD_PASS` 안에 둔다
+- 앱이 그림을 입히는 모델은 GLB만 보면 UV가 안 쓰이는 것처럼 보인다. `prune()`에 `keepAttributes: true`를 준다. 빠뜨리면 에러 없이 그림만 사라진다
+- `ShaderMaterial`은 `transformInstancingVS`를 비워 둔다. `setInstancing`을 쓰면 `#ifdef INSTANCING`에 `getModelMatrix()`를 직접 적는다. 안 적으면 그 재질만 컴파일되지 않는다
+- 엔진은 못 받은 모델을 5번 더 받아 본다. 그동안 글 목록이 안 나와 `app.loader.disableRetry()`를 부른다(7.1초에서 1.6초로 줄었다)
+- `app.destroy()`는 GPU 연결을 끊지 않는다. `WEBGL_lose_context`로 직접 끊고, 끊은 캔버스는 다시 쓰지 않는다
+- 큐브맵의 여섯 카메라는 비치는 재질을 뺀 레이어만 그린다. 찍고 있는 텍스처를 읽으면 안 된다
 
 ## 그대로 쓰는 것과 다시 만드는 것
 
 | 무엇                           | 지금                                                        | 옮길 때                                                                                                                                 |
 | ------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | GLB                            | `public/models/*.glb`                                       | 파일은 그대로 시험한다. 아래 「GLB 열기」                                                                                               |
-| 빛 그림, 무늬                  | `public/textures/*.webp`, `*.ktx2`                          | 그대로. 빛 그림은 두 번째 UV를 쓴다                                                                                                     |
+| 무늬, 색 그림                  | `public/textures/*.webp`, `*.ktx2`                          | 그대로 쓴다                                                                                                                             |
 | 방 정보, 카메라 값, 자리 계산  | `model/rooms/*-room-spec.ts`, `room-layout.ts`, `spring.ts` | three 타입이 없는 순수 함수라 그대로 쓴다                                                                                               |
 | 화질 값                        | `scene-render-quality.ts`                                   | 범위의 상한만 쓴다. `maxPixelRatio`는 숫자 하나라 `Math.min(상한, devicePixelRatio)`를 넘긴다. 배열을 넘기면 캔버스 크기가 `NaN`이 된다 |
-| 구운 방 재질                   | `create-baked-room.ts`의 `onBeforeCompile`                  | 다시 만든다. 셰이더 조각 이름이 다르다                                                                                                  |
 | 아웃라인                       | `outline-effect.tsx`(`postprocessing`)                      | 다시 만든다                                                                                                                             |
 | 캐릭터 상태와 표정             | `features/character-animation`                              | 상태 규칙은 남기고 `AnimationMixer`에 닿는 부분만 바꾼다                                                                                |
 | 카메라 조작, `Html`, `Preload` | drei                                                        | 대신할 것이 없다. 직접 만들거나 HTML을 화면 좌표에 맞춰 띄운다                                                                          |
@@ -33,25 +71,24 @@ three.js(R3F)에서 PlayCanvas로 옮기기 전에 읽는다. 엔진 사실은 P
 
 chaen의 GLB는 전부 `EXT_meshopt_compression`과 `KHR_mesh_quantization`을 **필수**로 요구하고, 홈 모델은 `KHR_texture_basisu`도 요구한다.
 
-- 첫 모델을 부르기 전에 `pc.meshoptInitialize({ decoder })`를 부른다. 안 부르면 하나도 안 열린다. `meshoptimizer`는 지금 devDependency라 실행에 쓰려면 dependencies로 옮긴다
+- 첫 모델을 부르기 전에 `pc.meshoptInitialize({ decoder })`를 부른다. 안 부르면 하나도 안 열린다. 디코더는 `meshoptimizer/decoder`에서 가져온다
 - KTX2는 `pc.basisInitialize(...)`로 준비한다. 지금 `public/decoders/basis/`는 three에서 복사한 것이라, 그대로 되는지 시험하고 엔진이 요구하는 버전과 맞춘다
 - 캐릭터는 모프 타깃, 클립 4개, `KHR_texture_transform`, `KHR_materials_sheen`을 같이 쓴다. 눈 깜빡임, 하트, 노트북 화면, 옷 색까지 하나씩 눈으로 본다
 - 메시를 이름으로 찾는 규칙은 엔진이 바뀌어도 같다. 이름 목록은 `3d-gltf-pipeline`에 있다
 
 ## 값이 같아도 다르게 보이는 것
 
-| 무엇              | three.js                                                       | PlayCanvas                                                  |
-| ----------------- | -------------------------------------------------------------- | ----------------------------------------------------------- |
-| DPR               | `<Canvas dpr>`                                                 | `maxPixelRatio` 기본이 최대 1이다. 안 정하면 흐리다         |
-| 각도              | 라디안                                                         | 도                                                          |
-| 텍스처 `flipY`    | 기본 true                                                      | 기본 false                                                  |
-| 빛 그림 세기      | `MeshBasicMaterial`이 π로 나눠 `Math.PI * lightRange`를 곱한다 | 이 보정을 그대로 옮기지 않는다. 같은 자리 밝기로 맞춘다     |
-| 조명 세기, 톤매핑 | 홈은 ACES, 갤러리는 `flat`(톤매핑 없음)                        | 같은 숫자로 맞지 않는다. 같은 카메라에서 나란히 찍어 맞춘다 |
+| 무엇              | three.js                                | PlayCanvas                                                  |
+| ----------------- | --------------------------------------- | ----------------------------------------------------------- |
+| DPR               | `<Canvas dpr>`                          | `maxPixelRatio` 기본이 최대 1이다. 안 정하면 흐리다         |
+| 각도              | 라디안                                  | 도                                                          |
+| 텍스처 `flipY`    | 기본 true                               | 기본 false                                                  |
+| 조명 세기, 톤매핑 | 홈은 ACES, 갤러리는 `flat`(톤매핑 없음) | 같은 숫자로 맞지 않는다. 같은 카메라에서 나란히 찍어 맞춘다 |
 
 ## 렌더 루프와 React
 
 - `app.autoRender = false`는 그리기만 멈춘다. R3F의 `never`와 달리 `update`는 계속 돈다. 화면 밖에서는 캐릭터 갱신과 소리도 따로 멈춘다
-- 구운 방의 demand는 `autoRender = false`와 `renderNextFrame = true`로 만든다. `invalidate()`를 부르던 자리에서 요청하되, **캔버스와 탭이 보일 때만** 요청한다. `renderNextFrame`은 화면 밖에서도 한 프레임을 그린다. 안 보이는 동안의 변경은 돌아올 때 한 프레임으로 그린다
+- 갤러리 방의 demand는 `autoRender = false`와 `renderNextFrame = true`로 만든다. `invalidate()`를 부르던 자리에서 요청하되, **캔버스와 탭이 보일 때만** 요청한다. `renderNextFrame`은 화면 밖에서도 한 프레임을 그린다. 안 보이는 동안의 변경은 돌아올 때 한 프레임으로 그린다
 - 앱은 effect에서 만들고 정리 함수에서 `app.destroy()`한다. 개발 모드의 Strict Mode는 effect를 두 번 돌려, 정리가 빠지면 앱이 둘 생긴다
 - 엔진은 `next/dynamic`의 `ssr: false`로 부른다. 지금 캔버스들과 같은 방식이다
 - 옮기는 동안 두 엔진이 같이 설치된다. 한 페이지가 둘을 다 받지 않는지 번들에서 확인한다

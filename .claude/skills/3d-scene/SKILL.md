@@ -1,6 +1,6 @@
 ---
 name: 3d-scene
-description: chaen의 3D 장면(홈 히어로, contact, 갤러리 로비와 방)이 실행되는 코드를 만들거나 고칠 때 쓴다. "버벅여", "화질이 흐려", "폰이 뜨거워", "dpr", "LOD", "방 들어갈 때 멈춰", "장면 전환", "로딩이 길어", "빈 화면이 보여", "PlayCanvas로 옮기자" 같은 요청에 쓴다. 화질과 DPR, 렌더 루프 멈추기, 로딩, 장면 전환, 자원 해제, PlayCanvas 이전 때 지킬 것을 담고 있다. Canvas나 useFrame이 있는 파일을 바꾸기 전에 읽는다. GLB·텍스처 파일은 3d-gltf-pipeline, 갤러리 방을 굽는 일은 3d-baked-room을 쓴다.
+description: chaen의 3D 장면(홈 히어로, contact, 갤러리 로비와 방)이 실행되는 코드를 만들거나 고칠 때 쓴다. "버벅여", "화질이 흐려", "폰이 뜨거워", "dpr", "LOD", "방 들어갈 때 멈춰", "장면 전환", "로딩이 길어", "빈 화면이 보여", "PlayCanvas로 옮기자", "방이 어두워", "조명 바꿔줘" 같은 요청에 쓴다. 화질과 DPR, 렌더 루프 멈추기, 로딩, 장면 전환, 자원 해제, PlayCanvas 이전 때 지킬 것을 담고 있다. Canvas나 useFrame이 있는 파일을 바꾸기 전에 읽는다. GLB·텍스처 파일은 3d-gltf-pipeline, 로비를 굽는 일은 3d-baked-room을 쓴다.
 ---
 
 # 3D 장면 실행
@@ -13,13 +13,13 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 
 ## 지금 있는 캔버스
 
-| 캔버스                                              | DPR 상한                | 루프           | 그림자               |
-| --------------------------------------------------- | ----------------------- | -------------- | -------------------- |
-| 홈 히어로 `home-hero-stage-canvas.tsx`              | stacked 1.25, wide 2    | always / never | wide만               |
-| contact `contact-scene-canvas.tsx`                  | 좁으면 1.35, 넓으면 1.5 | always / never | 켬                   |
-| 갤러리 로비 `gallery-lobby-canvas.tsx`              | 1.75                    | always / never | 켬                   |
-| 갤러리 방(코드로 만든 방) `gallery-room-canvas.tsx` | 1.75                    | always / never | 켬                   |
-| 갤러리 방(구운 방) `baked-room-canvas.tsx`          | 1.75                    | demand / never | 없음(빛 그림에 구움) |
+| 캔버스                                              | DPR 상한                | 루프           | 그림자                    |
+| --------------------------------------------------- | ----------------------- | -------------- | ------------------------- |
+| 홈 히어로 `home-hero-stage-canvas.tsx`              | stacked 1.25, wide 2    | always / never | wide만                    |
+| contact `contact-scene-canvas.tsx`                  | 좁으면 1.35, 넓으면 1.5 | always / never | 켬                        |
+| 갤러리 로비 `gallery-lobby-canvas.tsx`              | 1.75                    | always / never | 켬                        |
+| 갤러리 방(코드로 만든 방) `gallery-room-canvas.tsx` | 1.75                    | always / never | 켬                        |
+| 갤러리 방(PlayCanvas) `lit-room-canvas.tsx`         | 1.75                    | demand / never | 천장빛과 볕, 한 번만 그림 |
 
 홈에는 캔버스가 둘이고 같은 텍스처가 각각 GPU에 올라간다. 텍스처 하나를 더하면 두 배로 센다.
 
@@ -42,7 +42,7 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 
 - 새 캔버스는 `useCanvasVisibilityFrameloop`(`src/shared/lib/three/use-render-when-visible.ts`)의 값을 `frameloop` **prop으로** 넘긴다. 안에서 `setFrameloop`을 부르면 다음 리렌더에서 prop 값으로 돌아간다
 - 계속 움직이는 장면은 always, 입력이 있을 때만 바뀌는 장면은 demand를 쓴다. 캐릭터 mixer나 gsap이 도는 장면을 demand로 바꿔도 매 프레임 다시 그려 이득이 없다
-- demand 장면은 값을 바꾼 쪽이 `invalidate()`를 부르고, 화면에 돌아올 때 한 번 그린다(`baked-room-canvas.tsx`의 `RedrawOnReturn`)
+- demand 장면은 값을 바꾼 쪽이 `invalidate()`를 부르고, 화면에 돌아올 때 한 번 그린다(`start-playcanvas-room.ts`의 `invalidate`)
 - `frameloop`이 바뀌면 clock이 0부터 다시 시작한다. 경과 시간은 ref에 `Math.min(delta, 0.1)`로 쌓는다(`lobby-buildings.tsx`). 상한이 없으면 돌아온 첫 프레임에 크게 튄다
 - **이 훅은 화면 밖과 가려진 탭만 안다.** 전체 화면 대화상자나 메뉴가 캔버스를 덮어도 교차 상태는 보임이라 계속 그린다. 큰 덮는 화면을 더하면 실제로 덮인 동안만 멈추게 연결하고, 열리는 애니메이션이 끝나기 전에는 멈추지 않는다
 
@@ -51,8 +51,8 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 - 홈 GLB는 홈 라우트 그룹의 레이아웃에서만 미리 받는다(`scene-asset-preloader.tsx`). 루트 레이아웃에 두면 3D가 없는 페이지도 받고, 페이지 안에 두면 데이터 조회가 끝나야 시작한다
 - 여기서는 바이트만 받는다. KTX2를 풀려면 렌더러가 있어야 해서 파싱은 캔버스가 한다
 - "캔버스가 생김", "첫 프레임", "내용이 그려진 첫 프레임"은 다르다. 홈의 로딩 시간은 `scene-timing.ts`의 `scene:first-content-frame`으로 잰다. 첫 프레임은 빈 장면이다. 이 표시는 홈 히어로의 `SceneTimingProbe`만 찍고, 한 번 찍히면 다시 안 찍는다. 로비와 방은 표시를 따로 만들고, 다시 들어올 때마다 새로 찍어야 잴 수 있다
-- 로딩 화면은 첫 화면에 필요한 것만 기다린다. 구운 방은 방만 기다리고, 장식과 작품은 나중에 나타난다. 새 에셋을 같은 Suspense 경계에 넣으면 그것까지 기다린다
-- 새 방은 모델과 텍스처를 나란히 받는다(`baked-room-canvas.tsx`의 `useLoader.preload`). 모델이 온 뒤에 텍스처를 부르면 두 번 기다린다
+- 로딩 화면은 첫 화면에 필요한 것만 기다린다. 갤러리 방은 방만 기다리고, 장식과 작품은 나중에 나타난다. 새 에셋을 같은 Suspense 경계에 넣으면 그것까지 기다린다
+- 새 방은 모델과 텍스처를 나란히 받는다(`start-playcanvas-room.ts`의 `Promise.all`). 모델이 온 뒤에 텍스처를 부르면 두 번 기다린다
 - WebGL이 없거나 로드에 실패하면 글로 된 화면이 나온다(`useSceneWebglAvailability`, `RoomErrorBoundary`, `SceneBrowserFallback`). 새 장면도 같은 길을 만든다. 실패하면 로딩 화면이 영원히 남지 않는지 확인한다
 
 ## 장면 전환
@@ -70,10 +70,10 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 
 - 씬 GLB는 `useSceneGltf` 하나로 연다. KTX2 로더와 디코더 경로가 여기 묶여 있다. `useGLTF`를 직접 부르면 텍스처가 안 풀리거나 외부 CDN을 부른다
 - 캐시된 GLB의 `scene`은 원본이다. clone해서 쓰고, 고칠 재질도 clone한다. 원본은 dispose하지 않는다. 다시 들어왔을 때 쓴다
-- 코드로 만든 지오메트리, 텍스처, 렌더 타깃은 만든 곳이 dispose한다(`use-canvas-texture.ts`, `create-baked-room.ts`의 `dispose`)
-- 늦게 도착한 텍스처는 이미 떠났으면 바로 버린다(`use-room-artworks.ts`의 `signal.aborted`)
+- 코드로 만든 지오메트리, 텍스처, 렌더 타깃은 만든 곳이 dispose한다(`use-canvas-texture.ts`). PlayCanvas 방은 앱을 지우면 함께 사라진다
+- 늦게 도착한 텍스처는 이미 떠났으면 바로 버린다(`hang-artworks.ts`의 `signal.aborted`)
 - GPU 컨텍스트를 잃었다가 되찾으면 three가 모델과 텍스처는 다시 올리지만, 실행 중에 찍은 반사는 비어 있다. 렌더 타깃을 만들면 `webglcontextrestored`에서 다시 찍는다
-- 셰이더를 고치는 재질은 `create-baked-room.ts`의 `patchMaterial`(조합마다 다른 캐시 키)과 `replaceChunk`(끼울 자리가 없으면 에러) 방식을 따른다. 캐시 키가 겹치거나 자리가 사라지면 효과만 조용히 빠지기 때문이다. 둘 다 export되지 않으니, 다른 파일에서도 필요해지면 `src/shared/lib/three`로 옮겨 같이 쓴다
+- PlayCanvas 재질의 조각은 `lit-surface.ts` 한 곳에서만 바꾼다. 엔진을 올리면 조각이 바뀌었는지 보고 `CHUNKS_VERSION`을 함께 올린다. 자리가 사라지면 효과만 조용히 빠진다
 
 ## 확인
 
