@@ -1,16 +1,21 @@
-import { keepDry } from '@/widgets/village/model/village-bridges';
+import { keepOffRails } from '@/widgets/village/model/village-bridges';
+import { floorAt, stairAt, STEP_UP } from '@/widgets/village/model/village-floor';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import {
+  LEDGE_DEPTH,
+  LEDGE_STAIRS,
   TREE_HEIGHT,
   VILLAGE_BENCHES,
   VILLAGE_BOUNDS,
   VILLAGE_LAMPS,
+  VILLAGE_LEDGES,
   VILLAGE_PLACES,
   VILLAGE_SIGNPOST,
   VILLAGE_TREES,
   type VillagePlace,
 } from '@/widgets/village/model/village-map';
 import type { Spot } from '@/widgets/village/model/village-river';
+import { RIVER_ROCKS } from '@/widgets/village/model/village-rocks';
 
 /** 걸어서 지나갈 수 없는 것입니다. `top`은 땅에서 잰 높이이고, 카메라를 가리는지 볼 때 씁니다. */
 export type Solid = Spot &
@@ -40,16 +45,54 @@ export const VILLAGE_SOLIDS: readonly Solid[] = [
       z,
     }),
   ),
+  ...RIVER_ROCKS.map(
+    ({ size, x, z }): Solid => ({ cover: 0, kind: 'circle', radius: size, top: size, x, z }),
+  ),
 ];
 
+/** 상자 안으로 들어온 자리를 가장 가까운 면 밖으로 옮깁니다. */
+const pushOffBox = (
+  spot: Spot,
+  { halfX, halfZ, x, z }: Spot & { halfX: number; halfZ: number },
+  radius: number,
+) => {
+  const deltaX = spot.x - x;
+  const deltaZ = spot.z - z;
+  const overlapX = halfX + radius - Math.abs(deltaX);
+  const overlapZ = halfZ + radius - Math.abs(deltaZ);
+  if (overlapX <= 0 || overlapZ <= 0) return;
+  if (overlapX < overlapZ) spot.x += overlapX * (Math.sign(deltaX) || 1);
+  else spot.z += overlapZ * (Math.sign(deltaZ) || 1);
+};
+
+/** 발이 닿지 않는 높이의 단과 계단 옆면에서 밀어냅니다. */
+const keepOffLedges = (spot: Spot, radius: number, reach: number) =>
+  VILLAGE_LEDGES.forEach(ledge => {
+    const { front, halfX, top, x } = ledge;
+    if (reach < top)
+      pushOffBox(
+        spot,
+        { halfX, halfZ: LEDGE_DEPTH / 2, x, z: front - LEDGE_DEPTH / 2 },
+        // 계단을 오르는 중에는 몸이 단에 겹쳐도 발이 곧 닿습니다.
+        stairAt(ledge, spot.x, spot.z) === null ? radius : 0,
+      );
+
+    const { halfWidth, run, x: stairX } = LEDGE_STAIRS;
+    const isBeside = Math.abs(spot.x - stairX) < halfWidth + radius;
+    const stair = isBeside ? stairAt(ledge, stairX, spot.z) : null;
+    if (stair !== null && reach < stair)
+      pushOffBox(spot, { halfX: halfWidth, halfZ: run / 2, x: stairX, z: front + run / 2 }, radius);
+  });
+
 /**
- * 막힌 것, 강, 마을 끝에서 밀려난 자리입니다. 비스듬히 부딪히면 벽을 따라 미끄러집니다.
+ * 막힌 것, 단, 난간, 마을 끝에서 밀려난 자리입니다. 비스듬히 부딪히면 벽을 따라 미끄러집니다.
  *
  * @param spot 가려는 자리입니다.
  * @param radius 몸의 반지름입니다.
+ * @param y 발의 높이입니다. 뛰어올라 발이 닿으면 단 위로 갈 수 있습니다.
  * @returns 서 있을 수 있는 자리입니다.
  */
-export const pushOut = ({ x, z }: Spot, radius: number): Spot => {
+export const pushOut = ({ x, z }: Spot, radius: number, y = floorAt(x, z)): Spot => {
   const spot = { x, z };
 
   VILLAGE_SOLIDS.forEach(solid => {
@@ -66,14 +109,11 @@ export const pushOut = ({ x, z }: Spot, radius: number): Spot => {
       return;
     }
 
-    const overlapX = solid.halfX + radius - Math.abs(deltaX);
-    const overlapZ = solid.halfZ + radius - Math.abs(deltaZ);
-    if (overlapX <= 0 || overlapZ <= 0) return;
-    if (overlapX < overlapZ) spot.x += overlapX * (Math.sign(deltaX) || 1);
-    else spot.z += overlapZ * (Math.sign(deltaZ) || 1);
+    pushOffBox(spot, solid, radius);
   });
 
-  keepDry(spot, radius);
+  keepOffLedges(spot, radius, y + STEP_UP);
+  keepOffRails(spot, radius, y);
 
   const awayX = spot.x - VILLAGE_BOUNDS.x;
   const awayZ = spot.z - VILLAGE_BOUNDS.z;

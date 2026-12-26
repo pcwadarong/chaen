@@ -1,4 +1,10 @@
-import { VILLAGE_BOUNDS, VILLAGE_PLACES, VILLAGE_PLAZA } from '@/widgets/village/model/village-map';
+import {
+  LEDGE_DEPTH,
+  VILLAGE_BOUNDS,
+  VILLAGE_LEDGES,
+  VILLAGE_PLACES,
+  VILLAGE_PLAZA,
+} from '@/widgets/village/model/village-map';
 import { findRiver, type Spot, VILLAGE_RIVER } from '@/widgets/village/model/village-river';
 
 /** 땅을 그리는 격자입니다. 한 변의 절반(m)과 한 칸의 크기(m)입니다. */
@@ -9,7 +15,8 @@ export const GRID_LINE = Math.round((GROUND_GRID.half * 2) / GROUND_GRID.step) +
 
 /** 강가의 모양입니다. 물보다 조금 넓게 파야, 물의 가장자리가 격자의 모서리를 따라 삐뚤어지지 않습니다. */
 const BANK = { height: 0.55, inner: 0.35, outer: 2, reach: 6 } as const;
-const RIVER_DEPTH = 0.5;
+/** 무릎이 잠기는 깊이(m)입니다. */
+const RIVER_DEPTH = 0.27;
 /** 건물과 광장 둘레를 고르는 폭(m)입니다. */
 const PAD = { flat: 1.1, fade: 2.6 } as const;
 
@@ -36,6 +43,28 @@ const shapeWild = ({ x, z }: Spot) => {
 };
 
 /**
+ * 갤러리 언덕을 층지게 깎습니다. 돌을 쌓은 자리에서는 격자 한 칸 만에 오르고, 양 끝을 벗어나면 비탈로 풀립니다.
+ */
+const shapeLedges = ({ x, z }: Spot, height: number) => {
+  const [first] = VILLAGE_LEDGES;
+  let tier: number = first.base;
+  let beyond = 0;
+  VILLAGE_LEDGES.forEach(({ base, front, halfX, top, x: centerX }, index) => {
+    const past = Math.max(0, Math.abs(x - centerX) - halfX - GROUND_GRID.step);
+    if (index === 0) beyond = past;
+    const middle = front - LEDGE_DEPTH / 2;
+    const half = Math.min(3, GROUND_GRID.step / 2 + past * 1.1);
+    tier += (top - base) * ramp(middle + half, middle - half, z);
+  });
+  const amount =
+    (1 - ramp(0, 5, beyond)) *
+    (1 - ramp(first.front + 1.2, first.front + 3, z)) *
+    ramp(-18, -15.6, z);
+
+  return mix(height, tier, amount);
+};
+
+/**
  * 땅의 높이를 정하는 식입니다. 손대지 않은 땅에 강가를 낮추고, 건물 자리를 고른 뒤, 강바닥을 팝니다.
  */
 const shapeGround = (x: number, z: number) => {
@@ -53,6 +82,8 @@ const shapeGround = (x: number, z: number) => {
   });
   const fromPlaza = Math.hypot(x - VILLAGE_PLAZA.x, z - VILLAGE_PLAZA.z) - VILLAGE_PLAZA.radius;
   height = mix(VILLAGE_PLAZA.floor, height, ramp(0, PAD.fade, fromPlaza));
+
+  height = shapeLedges({ x, z }, height);
 
   return mix(river.level - RIVER_DEPTH, height, ramp(BANK.inner, BANK.outer, fromWater));
 };

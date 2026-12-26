@@ -35,6 +35,8 @@ const FOV = { landscape: 46, portrait: 56 } as const;
 /** 이름표가 보이는 거리(m)입니다. 두 값 사이에서 옅어집니다. */
 const LABEL_FADE = { end: 34, start: 26 } as const;
 const LABEL_LIFT = 0.5;
+/** 물에서 한 걸음과 뛰어내린 때의 물결이 퍼지는 거리(m)입니다. */
+const RIPPLE = { landing: 1.5, step: 0.85 } as const;
 
 /** 이름표를 놓을 화면 자리(CSS 픽셀)와 진하기입니다. */
 export type PlaceLabel = { opacity: number; x: number; y: number };
@@ -137,6 +139,7 @@ export const startVillage = async ({
   }));
   const screen = new Vec3();
   let hasStepped = false;
+  let steps = 0;
 
   /** 건물의 이름표를 화면 자리로 옮깁니다. */
   const placeLabels = () =>
@@ -165,7 +168,15 @@ export const startVillage = async ({
     camera.setPosition(x, y, z);
     camera.setEulerAngles((-follow.pitch * 180) / Math.PI, (follow.yaw * 180) / Math.PI, 0);
     sky.setPosition(x, y, z);
-    if (!isReducedMotion) river.flow(delta);
+    river.surround(walker, walker.wade);
+    if (!isReducedMotion) {
+      const isLanding = walker.landed === 0;
+      const taken = Math.floor(walker.gait / Math.PI);
+      if (walker.wade > 0 && (isLanding || taken !== steps))
+        river.ring(walker, isLanding ? RIPPLE.landing : RIPPLE.step);
+      steps = taken;
+      river.flow(delta);
+    }
     if (camera.camera) {
       const { clientHeight, clientWidth } = canvas;
       const visibleHeight = Math.max(1, clientHeight - bleed * 2);

@@ -10,10 +10,14 @@ import {
 } from 'playcanvas';
 
 import type { VillageMood } from '@/widgets/village/model/village-mood';
-import { RIVER_LINE, VILLAGE_RIVER } from '@/widgets/village/model/village-river';
+import { RIVER_LINE, type Spot, VILLAGE_RIVER } from '@/widgets/village/model/village-river';
 
 /** 물의 폭을 나누는 자리입니다. 가운데가 0, 양 끝이 1입니다. */
 const ACROSS = [-1, -0.5, 0, 0.5, 1] as const;
+/** 한꺼번에 보이는 물결 고리의 수입니다. 넘치면 가장 오래된 것부터 자리를 내줍니다. */
+const RING_COUNT = 8;
+/** 고리가 퍼져 사라지는 시간(초)입니다. */
+const RING_SECONDS = 1.3;
 const FLOW_SPEED = 0.55;
 /** 무늬가 제자리로 돌아오는 시간입니다. 숫자가 계속 커지면 폰에서 무늬가 뭉개집니다. */
 const LOOP_SECONDS = 640;
@@ -54,6 +58,10 @@ uniform vec3 uSky;
 uniform vec3 uLight;
 uniform vec3 uFog;
 uniform vec2 uFogRange;
+/* 자리(x, z), 사라진 정도(0~1), 퍼지는 거리입니다. */
+uniform vec4 uRings[${RING_COUNT}];
+/* 물에 선 사람의 자리와 잠긴 정도입니다. */
+uniform vec3 uWader;
 varying vec2 vRiver;
 varying vec3 vWorld;
 
@@ -110,6 +118,18 @@ void main(void) {
   shore = max(shore, (1. - smoothstep(.0, .025, abs(edge - ring))) * .55);
   color = mix(color, uFoam, shore * .85);
 
+  /* 물을 헤친 자리에서 퍼지는 고리와, 다리를 두른 거품입니다. */
+  float ripple = 0.;
+  for (int index = 0; index < ${RING_COUNT}; index++) {
+    vec4 ring_ = uRings[index];
+    float spread_ = .16 + ring_.w * sqrt(ring_.z);
+    float off = abs(distance(vWorld.xz, ring_.xy) - spread_ - (wave - .5) * .1);
+    ripple = max(ripple, (1. - smoothstep(.02, .075, off)) * (1. - ring_.z) * step(.001, ring_.w));
+  }
+  float collar = abs(distance(vWorld.xz, uWader.xy) - .24 - (wave - .5) * .12);
+  ripple = max(ripple, (1. - smoothstep(.02, .07, collar)) * uWader.z);
+  color = mix(color, uFoam, ripple * .85);
+
   color *= uLight;
 
   /* 햇빛이 부서지는 자리입니다. 잠깐 반짝이고 사라집니다. */
@@ -164,7 +184,7 @@ const createWaterMesh = (app: AppBase) => {
  * @param app 강을 놓을 앱입니다.
  * @param mood 그릴 때의 하늘과 빛입니다.
  * @param fogRange 멀리서 흐려지기 시작하고 끝나는 거리입니다.
- * @returns 장면에 넣을 물과, 시간을 흘리는 `flow`입니다.
+ * @returns 장면에 넣을 물과, 시간을 흘리는 `flow`, 물결을 일으키는 `ring`과 `surround`입니다.
  */
 export const createRiver = (
   app: AppBase,
@@ -199,13 +219,28 @@ export const createRiver = (
     receiveShadows: false,
   });
   let time = 0;
+  /** 고리마다 네 값(x, z, 사라진 정도, 퍼지는 거리)입니다. */
+  const rings = new Float32Array(RING_COUNT * 4);
+  let nextRing = 0;
+  material.setParameter('uRings[0]', rings);
+  material.setParameter('uWader', [0, 0, 0]);
 
   return {
     /** 지난 시간만큼 물을 흘립니다. */
     flow: (delta: number) => {
       time = (time + delta * FLOW_SPEED * 2) % LOOP_SECONDS;
       material.setParameter('uTime', time);
+      for (let index = 2; index < rings.length; index += 4)
+        rings[index] = Math.min(1, rings[index] + delta / RING_SECONDS);
+      material.setParameter('uRings[0]', rings);
     },
+    /** 발을 디딘 자리에서 고리를 퍼뜨립니다. `size`는 퍼지는 거리(m)입니다. */
+    ring: ({ x, z }: Spot, size: number) => {
+      rings.set([x, z, 0, size], nextRing * 4);
+      nextRing = (nextRing + 1) % RING_COUNT;
+    },
+    /** 물에 선 사람의 다리에 거품을 두릅니다. */
+    surround: ({ x, z }: Spot, wade: number) => material.setParameter('uWader', [x, z, wade]),
     water,
   };
 };
