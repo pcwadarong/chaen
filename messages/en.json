@@ -355,13 +355,20 @@
     "keyHint": "Walk with arrow keys or WASD, hold Shift to run, Space to jump. Drag or press Z and X to look around, + and - to zoom",
     "touchHint": "Push the stick all the way to run. Drag the screen to look around",
     "jump": "Jump",
-    "unavailable": "The 3D village cannot open on this device",
+    "unavailable": "The 3D village cannot open on this device. You can go straight in from here",
     "places": {
       "gallery": "Gallery",
       "office": "Office",
       "studio": "Studio",
       "board": "Notice board",
       "lab": "Lab (coming soon)"
+    },
+    "links": {
+      "gallery": "Go in",
+      "resume": "See resume",
+      "articles": "Read articles",
+      "project": "See projects",
+      "guest": "Open guestbook"
     }
   }
 }

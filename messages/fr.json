@@ -355,13 +355,20 @@
     "keyHint": "Marchez avec les flèches ou ZQSD, courez avec Maj, sautez avec Espace. Glissez ou appuyez sur W et X pour regarder autour, + et - pour zoomer",
     "touchHint": "Poussez le joystick à fond pour courir. Glissez sur l’écran pour regarder autour",
     "jump": "Sauter",
-    "unavailable": "Le village 3D ne peut pas s’ouvrir sur cet appareil",
+    "unavailable": "Le village 3D ne peut pas s’ouvrir sur cet appareil. Vous pouvez entrer directement ici",
     "places": {
       "gallery": "Galerie",
       "office": "Bureau",
       "studio": "Atelier",
       "board": "Panneau d’affichage",
       "lab": "Labo (bientôt)"
+    },
+    "links": {
+      "gallery": "Entrer",
+      "resume": "Voir le CV",
+      "articles": "Lire les articles",
+      "project": "Voir les projets",
+      "guest": "Ouvrir le livre d’or"
     }
   }
 }

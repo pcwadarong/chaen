@@ -25,11 +25,17 @@ import {
   toGround,
   zoomCamera,
 } from '@/widgets/village/model/village-camera';
+import { findEntrance } from '@/widgets/village/model/village-entrance';
 import type { VillageInput } from '@/widgets/village/model/village-input';
 import { listenLook } from '@/widgets/village/model/village-look';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
-import { createWalker, speedOf, stepWalker } from '@/widgets/village/model/village-walk';
+import {
+  createWalker,
+  speedOf,
+  stepWalker,
+  type Walker,
+} from '@/widgets/village/model/village-walk';
 
 /** 세로 화면은 좁아, 옆 건물이 보이도록 더 넓게 봅니다. */
 const FOV = { landscape: 46, portrait: 56 } as const;
@@ -38,6 +44,9 @@ const LABEL_FADE = { end: 34, start: 26 } as const;
 const LABEL_LIFT = 0.5;
 /** 물에서 한 걸음과 뛰어내린 때의 물결이 퍼지는 거리(m)입니다. */
 const RIPPLE = { landing: 1.5, step: 0.85 } as const;
+
+/** 걷다가 떠날 때 서 있던 자리입니다. 다른 페이지에 다녀와도 거기서 이어 걷습니다. 새로고침하면 광장에서 시작합니다. */
+let leftAt: Walker | undefined;
 
 /** 이름표를 놓을 화면 자리(CSS 픽셀)와 진하기입니다. */
 export type PlaceLabel = { opacity: number; x: number; y: number };
@@ -53,6 +62,8 @@ type StartVillageParams = {
   getProps: () => VillageProps;
   input: VillageInput;
   isVisible: () => boolean;
+  /** 문 앞에 서거나 떠날 때 부릅니다. 떠나면 null입니다. */
+  onEntrance: (id: VillagePlaceId | null) => void;
   /** 프레임마다 건물의 이름표 자리를 알립니다. */
   onLabel: (id: VillagePlaceId, label: PlaceLabel) => void;
   /** 처음 발을 뗐을 때 한 번 부릅니다. */
@@ -85,6 +96,7 @@ export const startVillage = async ({
   getProps,
   input,
   isVisible,
+  onEntrance,
   onFirstStep,
   onLabel,
   onReady,
@@ -115,7 +127,7 @@ export const startVillage = async ({
   };
   fitPixels();
   const { camera, figure, river, shadeFeet, sky } = createVillage(app, VILLAGE_MOODS[time], detail);
-  const walker = createWalker();
+  const walker = createWalker(leftAt);
   const follow = createFollowCamera(walker);
   const stopLook = listenLook(canvas, {
     onDrag: (deltaX, deltaY) => dragCamera(follow, deltaX, deltaY, canvas.clientHeight),
@@ -127,6 +139,7 @@ export const startVillage = async ({
   signal.addEventListener(
     'abort',
     () => {
+      if (hasStepped) leftAt = walker;
       stopLook();
       stopKeys();
       resizeObserver.disconnect();
@@ -142,7 +155,10 @@ export const startVillage = async ({
     point: new Vec3(x, floor + height + LABEL_LIFT, z),
   }));
   const screen = new Vec3();
-  let hasStepped = false;
+  let entrance: VillagePlaceId | null = null;
+  let hasStepped = leftAt !== undefined;
+  // 이미 걸어 본 사람에게는 조작 안내를 다시 띄우지 않습니다.
+  if (hasStepped) onFirstStep();
   let steps = 0;
 
   /** 건물의 이름표를 화면 자리로 옮깁니다. */
@@ -189,6 +205,11 @@ export const startVillage = async ({
       camera.camera.fov = widenFov(fov, clientHeight / visibleHeight);
     }
     placeLabels();
+    const nextEntrance = findEntrance(walker, entrance);
+    if (nextEntrance !== entrance) {
+      entrance = nextEntrance;
+      onEntrance(entrance);
+    }
     if (!hasStepped && speedOf(walker) > 1) {
       hasStepped = true;
       onFirstStep();
