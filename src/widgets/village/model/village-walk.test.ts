@@ -75,6 +75,20 @@ describe('stepWalker', () => {
     expect(walker.y).toBe(floorAt(walker.x, walker.z));
   });
 
+  it('뛰어오르는 중에 오르막이 먼저 닿으면, 땅에 묻히지 않아야 한다', () => {
+    const run = { ...NORTH, isRunning: true };
+    // 다리 앞부터 갤러리 언덕까지, 조금씩 다른 자리에서 뛰어 봅니다.
+    for (let z = 2; z > -11; z -= 0.5) {
+      const walker = { ...createWalker(), x: -1, y: floorAt(-1, z), z };
+      walk(walker, run, 0.1);
+      stepWalker(walker, { ...run, jump: true }, FRAME);
+      for (let frame = 0; frame < 50; frame += 1) {
+        stepWalker(walker, run, FRAME);
+        expect(walker.y).toBeGreaterThanOrEqual(floorAt(walker.x, walker.z));
+      }
+    }
+  });
+
   it('공중에서 점프를 눌러도, 두 번 뛰지 않아야 한다', () => {
     const walker = createWalker();
     stepWalker(walker, { ...STILL, jump: true }, FRAME);

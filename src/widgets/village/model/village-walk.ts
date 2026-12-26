@@ -118,7 +118,8 @@ export const stepWalker = (walker: Walker, input: WalkInput, elapsed: number) =>
 
   velocity.y -= GRAVITY * delta;
   walker.y += velocity.y * delta;
-  if (walker.y > ground || velocity.y > 0) return;
+  // 오르막에서는 떠오르는 중에도 땅이 먼저 발에 닿습니다.
+  if (walker.y > ground) return;
   walker.y = ground;
   walker.isGrounded = true;
   walker.landed = 0;
