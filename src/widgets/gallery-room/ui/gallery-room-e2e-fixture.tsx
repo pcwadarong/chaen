@@ -78,10 +78,15 @@ export const GalleryRoomE2eFixture = () => {
   if (!exhibit) return null;
 
   return (
-    <main className={pageClass}>
+    <main className={pageClass} data-hide-app-frame-footer="true">
       <LitGalleryRoom items={exhibit.items} name={exhibit.hall} spec={ROOM_SPECS[exhibit.hall]} />
     </main>
   );
 };
 
-const pageClass = css({ position: 'fixed', inset: '0' });
+/* 실제 관 페이지(`gallery-hall-page.tsx`)와 같은 높이입니다. */
+const pageClass = css({
+  position: 'relative',
+  width: 'full',
+  height: '[calc(100dvh + 2 * var(--scene-bleed, 0px))]',
+});

@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { css } from 'styled-system/css';
 
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
+import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
@@ -46,6 +47,7 @@ export const LitGalleryRoom = ({
   const t = useTranslations('Gallery');
   const isWebglAvailable = useSceneWebglAvailability();
   const reducedMotion = usePrefersReducedMotion();
+  const bleed = useSceneBleed();
   const hasFigure = spec.figure !== undefined;
   const { items, slots, works } = useMemo(
     () => hangWorks(spec.slots, visibleItems),
@@ -219,10 +221,11 @@ export const LitGalleryRoom = ({
 
   return (
     <RoomErrorBoundary fallback={readingList}>
-      <section aria-label={name} className={roomClass} data-app-backdrop="dark">
+      <section aria-label={name} className={roomClass} data-app-immersive="">
         {isWebglAvailable ? (
           <LitRoomCanvas
             activeIndex={activeIndex}
+            bleed={bleed}
             isFigureFocused={isFigureFocused}
             isPaused={isArtworkOpen}
             lamps={lamps}
@@ -279,6 +282,8 @@ const roomClass = css({
   position: 'absolute',
   inset: '0',
   overflow: 'hidden',
+  // 손가락이 페이지를 밀어 장면이 가운데에서 벗어나지 않게 합니다.
+  touchAction: 'none',
   // Panda는 정적인 값만 읽어 방의 `spec.background`를 그대로 적었습니다. 지금은 모든 방이 같은 색입니다.
   background: '[#14151a]',
 });
@@ -307,7 +312,7 @@ const captionClass = css({
   pl: '[max(var(--spacing-6), env(safe-area-inset-left))]',
   pr: '[max(var(--spacing-6), env(safe-area-inset-right))]',
   pt: '24',
-  pb: '[max(1.75rem, env(safe-area-inset-bottom))]',
+  pb: '[calc(var(--scene-bleed, 0px) + max(1.75rem, env(safe-area-inset-bottom)))]',
   background:
     '[linear-gradient(to top, rgb(16 17 21 / 0.86), rgb(16 17 21 / 0.5) 45%, transparent)]',
   color: 'white',

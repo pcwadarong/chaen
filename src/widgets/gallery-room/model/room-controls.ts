@@ -1,3 +1,4 @@
+import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import type { MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { createSwipeTracker } from '@/widgets/gallery-room/model/resolve-swipe-step';
@@ -40,6 +41,8 @@ export type RoomEffects = {
 
 export type RoomControlsProps = {
   activeIndex: number;
+  /** 브라우저 막대 뒤를 채우려고 캔버스의 위와 아래에 더 그린 높이입니다. */
+  bleed: number;
   isFigureFocused: boolean;
   /** 감상 화면이 열려 있으면 방향키로 시선을 옮기지 않습니다. */
   isPaused: boolean;
@@ -138,8 +141,14 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
   let movedDistance = 0;
   let pinchDistance = 0;
 
-  const resolveAspect = () => element.clientWidth / Math.max(element.clientHeight, 1);
-  const lens = () => ({ aspect: resolveAspect(), fov: spec.camera.fov });
+  /** 막대에 가리지 않는 높이입니다. 구도는 캔버스가 아니라 이 높이에 맞춥니다. */
+  const resolveVisibleHeight = () => Math.max(element.clientHeight - 2 * getProps().bleed, 1);
+  const resolveAspect = () => element.clientWidth / resolveVisibleHeight();
+  /** 캔버스 전체를 그리는 렌즈입니다. */
+  const lens = () => ({
+    aspect: element.clientWidth / Math.max(element.clientHeight, 1),
+    fov: widenFov(spec.camera.fov, element.clientHeight / resolveVisibleHeight()),
+  });
 
   /** 누를 수 있는 액자입니다. 번호는 `slots`의 차례입니다. */
   const listArts = (): PickTarget[] => {
@@ -282,12 +291,7 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
     const { spec: currentSpec } = getProps();
     state.isTraveling = false;
     state.zoom = clampZoom(currentSpec.camera, state.zoom * factor);
-    const { clientHeight, clientWidth } = element;
-    goal.distance = resolveOverviewDistance(
-      currentSpec,
-      clientWidth / Math.max(clientHeight, 1),
-      state.zoom,
-    );
+    goal.distance = resolveOverviewDistance(currentSpec, resolveAspect(), state.zoom);
     invalidate();
   };
 
@@ -295,8 +299,7 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
   const pan = (deltaX: number, deltaY: number) => {
     const { camera: roomCamera, panLimit } = getProps().spec;
     const metersPerPixel =
-      (2 * now.distance * Math.tan((roomCamera.fov * Math.PI) / 360)) /
-      Math.max(element.clientHeight, 1);
+      (2 * now.distance * Math.tan((roomCamera.fov * Math.PI) / 360)) / resolveVisibleHeight();
     const { x, z } = moveOnFloor(
       panLimit,
       goal.target,
@@ -535,9 +538,12 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
      *
      * @param elapsed 지난 프레임부터 지난 시간(초)입니다.
      * @param hasDecor 장식이 놓였는지입니다.
-     * @returns 카메라의 자리와, 다음 프레임도 그려야 하는지입니다.
+     * @returns 카메라의 자리와 세로 시야각, 다음 프레임도 그려야 하는지입니다.
      */
-    step: (elapsed: number, hasDecor: boolean): { isMoving: boolean; pose: CameraPose } => {
+    step: (
+      elapsed: number,
+      hasDecor: boolean,
+    ): { fov: number; isMoving: boolean; pose: CameraPose } => {
       const { reducedMotion } = getProps();
       // 멈췄다가 다시 그리는 첫 프레임은 그동안 쉰 시간이 그대로 들어옵니다.
       const delta = state.isMoving ? Math.min(elapsed, 0.05) : 1 / 60;
@@ -562,7 +568,7 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
       state.isMoving = state.heldKeys.size > 0 || !isSettled(now, velocity, goal) || rest >= 0.004;
       if (!state.isMoving) state.isTraveling = false;
 
-      return { isMoving: state.isMoving, pose: resolvePose(now) };
+      return { fov: lens().fov, isMoving: state.isMoving, pose: resolvePose(now) };
     },
   };
 };

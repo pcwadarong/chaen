@@ -26,16 +26,17 @@ const { slots, works } = hangWorks(COMMERCIAL_ROOM_SPEC.slots, [
 let destroy = () => {};
 
 /** 캔버스와 조작을 만들고, 카메라가 자리 잡도록 첫 프레임을 진행합니다. */
-const setup = (overrides: Partial<RoomControlsProps> = {}) => {
+const setup = (overrides: Partial<RoomControlsProps> = {}, height = HEIGHT) => {
   const element = document.createElement('canvas');
   Object.defineProperties(element, {
-    clientHeight: { value: HEIGHT },
+    clientHeight: { value: height },
     clientWidth: { value: WIDTH },
   });
-  element.getBoundingClientRect = () => new DOMRect(0, 0, WIDTH, HEIGHT);
+  element.getBoundingClientRect = () => new DOMRect(0, 0, WIDTH, height);
   element.setPointerCapture = vi.fn();
   const props: RoomControlsProps = {
     activeIndex: -1,
+    bleed: 0,
     isFigureFocused: false,
     isPaused: false,
     lamps: { shelf: true, stand: true },
@@ -86,6 +87,29 @@ describe('createRoomControls', () => {
     vi.useRealTimers();
   });
   afterEach(() => destroy());
+
+  it('막대 뒤까지 키운 캔버스에서도 작품이 보이는 화면의 같은 자리에 있어야 한다', () => {
+    const bleed = 160;
+    const plain = setup({ activeIndex: 0 }).controls.measureFrame(0);
+    destroy();
+    const widened = setup({ activeIndex: 0, bleed }, HEIGHT + 2 * bleed).controls.measureFrame(0);
+
+    expect(plain).not.toBeNull();
+    expect(widened?.left).toBeCloseTo(plain?.left ?? 0);
+    expect(widened?.width).toBeCloseTo(plain?.width ?? 0);
+    expect(widened?.height).toBeCloseTo(plain?.height ?? 0);
+    expect((widened?.top ?? 0) - bleed).toBeCloseTo(plain?.top ?? 0);
+  });
+
+  it('키운 캔버스에서도 보이는 자리를 누르면 그 작품을 골라야 한다', () => {
+    const bleed = 160;
+    const { controls, element, props } = setup({ bleed }, HEIGHT + 2 * bleed);
+    const point = centerOf(controls);
+    fire(element, 'pointerdown', point);
+    fire(element, 'pointerup', point);
+
+    expect(props.onSelect).toHaveBeenCalledWith(0);
+  });
 
   it('보이는 작품을 누르면 그 작품을 골라야 한다', () => {
     const { controls, element, props } = setup();
