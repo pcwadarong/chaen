@@ -14,7 +14,10 @@ import type { VillageInput } from '@/widgets/village/model/village-input';
 import type { VillagePlaceId } from '@/widgets/village/model/village-map';
 
 type VillageCanvasProps = VillageProps & {
+  /** 주소의 `?time=`으로 때를 골라도 되는지입니다. */
+  canPickTime: boolean;
   input: VillageInput;
+  onEntrance: (id: VillagePlaceId | null) => void;
   onFirstStep: () => void;
   onLabel: (id: VillagePlaceId, label: PlaceLabel) => void;
   onReady: () => void;
@@ -24,7 +27,7 @@ type VillageCanvasProps = VillageProps & {
  * PlayCanvas로 그린 마을입니다. 넘기는 함수와 `input`은 바뀌지 않아야 합니다. 바뀌면 마을을 다시 만듭니다.
  */
 export const VillageCanvas = (props: VillageCanvasProps) => {
-  const { input, onFirstStep, onLabel, onReady } = props;
+  const { canPickTime, input, onEntrance, onFirstStep, onLabel, onReady } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -51,13 +54,14 @@ export const VillageCanvas = (props: VillageCanvasProps) => {
       getProps: () => propsRef.current,
       input,
       isVisible: () => isVisibleRef.current,
+      onEntrance,
       onFirstStep,
       onLabel,
       onReady,
       signal: controller.signal,
       time: resolveDayTime(
         new Date().getHours(),
-        new URLSearchParams(window.location.search).get('time'),
+        canPickTime ? new URLSearchParams(window.location.search).get('time') : null,
       ),
     }).catch((reason: unknown) => {
       if (!controller.signal.aborted) setError(reason);
@@ -67,7 +71,7 @@ export const VillageCanvas = (props: VillageCanvasProps) => {
       controller.abort();
       element.remove();
     };
-  }, [input, onFirstStep, onLabel, onReady]);
+  }, [canPickTime, input, onEntrance, onFirstStep, onLabel, onReady]);
 
   // 그리는 중에 던져야 바깥의 오류 경계가 안내로 바꿉니다.
   if (error) throw error;

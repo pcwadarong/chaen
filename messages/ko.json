@@ -355,13 +355,20 @@
     "keyHint": "방향키나 WASD로 걷고 Shift로 뛰어요. 스페이스는 점프예요. 끌거나 Z, X로 둘러보고 +, -로 확대해요",
     "touchHint": "조이스틱을 끝까지 밀면 뛰어요. 화면을 끌면 둘러봐요",
     "jump": "점프",
-    "unavailable": "이 기기에서는 3D 마을을 열 수 없어요",
+    "unavailable": "이 기기에서는 3D 마을을 열 수 없어요. 아래에서 바로 들어갈 수 있어요",
     "places": {
       "gallery": "갤러리",
       "office": "사무실",
       "studio": "작업실",
       "board": "게시판",
       "lab": "연구실 (준비 중)"
+    },
+    "links": {
+      "gallery": "들어가기",
+      "resume": "이력 보기",
+      "articles": "기록 보기",
+      "project": "프로젝트 보기",
+      "guest": "방명록 보기"
     }
   }
 }

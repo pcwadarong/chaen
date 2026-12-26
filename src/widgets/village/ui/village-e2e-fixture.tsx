@@ -3,10 +3,10 @@ import { css } from 'styled-system/css';
 
 import { VillageWorld } from '@/widgets/village/ui/village-world';
 
-/** 홈에 놓이기 전의 마을을 페이지처럼 띄웁니다. */
+/** 마을을 페이지처럼 띄웁니다. 홈과 달리 누구나 주소로 때를 고를 수 있습니다. */
 export const VillageE2eFixture = () => (
   <main className={pageClass} data-hide-app-frame-footer="true">
-    <VillageWorld />
+    <VillageWorld canPickTime />
   </main>
 );
 
