@@ -49,7 +49,9 @@ export const GalleryRoomE2eFixture = () => {
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     const requested = query.get('hall') ?? '';
-    const hall = requested in ROOM_SPECS ? (requested as Exhibit['hall']) : 'commission';
+    const hall = Object.hasOwn(ROOM_SPECS, requested)
+      ? (requested as Exhibit['hall'])
+      : 'commission';
     const { slots } = ROOM_SPECS[hall];
 
     setExhibit({
