@@ -102,14 +102,20 @@ export const useSceneBleed = () => {
       if (Math.abs(window.scrollY - bleed) > 1)
         window.scrollTo({ behavior: 'instant', left: 0, top: bleed });
     };
+    let frame = 0;
     /** 초점이 다음 입력칸으로 옮겨 간 뒤에 확인합니다. */
-    const centerAfterFocus = () => window.requestAnimationFrame(center);
+    const centerAfterFocus = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(center);
+    };
 
     center();
     window.addEventListener('scroll', center, { passive: true });
     document.addEventListener('focusout', centerAfterFocus);
 
     return () => {
+      // 떠난 뒤에 실행되면 다음 페이지가 스크롤됩니다.
+      window.cancelAnimationFrame(frame);
       window.removeEventListener('scroll', center);
       document.removeEventListener('focusout', centerAfterFocus);
     };

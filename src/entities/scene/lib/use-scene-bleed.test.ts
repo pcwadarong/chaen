@@ -70,4 +70,16 @@ describe('useSceneBleed', () => {
     expect(readVar()).toBe('');
     expect(document.body.querySelector('[aria-hidden="true"]')).toBeNull();
   });
+
+  it('입력을 끝내자마자 떠나면 다음 페이지를 스크롤하지 않아야 한다', () => {
+    const input = document.body.appendChild(document.createElement('input'));
+    const { unmount } = renderHook(() => useSceneBleed());
+    input.focus();
+    input.blur();
+    unmount();
+    vi.mocked(window.scrollTo).mockClear();
+    vi.advanceTimersByTime(1000);
+
+    expect(window.scrollTo).not.toHaveBeenCalled();
+  });
 });
