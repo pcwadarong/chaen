@@ -52,6 +52,8 @@ export const createVillageInput = () => {
 
   const handleKeyDown = (event: KeyboardEvent) => {
     isShiftHeld = event.shiftKey;
+    // 맥은 Command를 누른 동안 다른 키를 뗀 것을 알려 주지 않습니다.
+    if (event.key === 'Meta') release();
     if (event.altKey || event.ctrlKey || event.metaKey || isTypingTarget(event.target)) return;
     if (event.code in KEY_MOVES) {
       event.preventDefault();

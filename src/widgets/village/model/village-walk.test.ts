@@ -1,8 +1,14 @@
 /* @vitest-environment node */
 
-import { floorAt } from '@/widgets/village/model/village-bridges';
+import {
+  floorAt,
+  fromBridge,
+  toBridge,
+  VILLAGE_BRIDGES,
+} from '@/widgets/village/model/village-bridges';
 import { VILLAGE_PLACES } from '@/widgets/village/model/village-map';
 import {
+  BODY_RADIUS,
   createWalker,
   RUN_SPEED,
   speedOf,
@@ -106,6 +112,24 @@ describe('stepWalker', () => {
 
     expect(z - walker.z).toBeLessThan(0.5);
   });
+
+  it.each(VILLAGE_BRIDGES)(
+    '화면이 느릴 때 난간으로 뛰어도, 다리 밖으로 넘어가지 않아야 한다',
+    bridge => {
+      const center = fromBridge(bridge, { along: 0, side: 0 });
+      const beside = fromBridge(bridge, { along: 0, side: 1 });
+      const move = { x: beside.x - center.x, z: beside.z - center.z };
+      // 한 걸음이 난간에 걸리는 자리가 저마다 달라, 조금씩 옮겨 가며 달립니다.
+      for (let side = 0; side < bridge.halfWidth - BODY_RADIUS; side += 0.05) {
+        const spot = fromBridge(bridge, { along: 0, side });
+        const velocity = { x: move.x * RUN_SPEED, y: 0, z: move.z * RUN_SPEED };
+        const walker = { ...createWalker(), ...spot, velocity, y: floorAt(spot.x, spot.z) };
+        stepWalker(walker, { isRunning: true, jump: false, move }, 0.05);
+
+        expect(Math.abs(toBridge(bridge, walker).side)).toBeLessThan(bridge.halfWidth);
+      }
+    },
+  );
 
   it('처음부터 자세를 계산할 수 있게, 모든 값이 유한해야 한다', () => {
     const { velocity, ...walker } = createWalker();

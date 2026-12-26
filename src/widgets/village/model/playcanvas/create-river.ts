@@ -16,7 +16,19 @@ import { RIVER_LINE, VILLAGE_RIVER } from '@/widgets/village/model/village-river
 const ACROSS = [-1, -0.5, 0, 0.5, 1] as const;
 const FLOW_SPEED = 0.55;
 /** 무늬가 제자리로 돌아오는 시간입니다. 숫자가 계속 커지면 폰에서 무늬가 뭉개집니다. */
-const LOOP_SECONDS = 512;
+const LOOP_SECONDS = 640;
+/** 잡음이 되풀이되는 칸 수입니다. */
+const NOISE_PERIOD = 32;
+
+/** 무늬가 흐르는 빠르기입니다. 한 바퀴 돌았을 때 잡음의 칸이 딱 맞게 고쳐, 물결이 튀지 않습니다. */
+const drift = (speed: number) =>
+  ((Math.round((speed * LOOP_SECONDS) / NOISE_PERIOD) * NOISE_PERIOD) / LOOP_SECONDS).toFixed(6);
+/** 흔들리는 빠르기입니다. 한 바퀴 돌았을 때 위상이 처음과 같게 고칩니다. */
+const sway = (speed: number) => {
+  const turn = Math.PI * 2;
+
+  return ((Math.round((speed * LOOP_SECONDS) / turn) * turn) / LOOP_SECONDS).toFixed(6);
+};
 
 const VERTEX = /* glsl */ `
 #include "transformCoreVS"
@@ -46,6 +58,7 @@ varying vec2 vRiver;
 varying vec3 vWorld;
 
 float hash(vec2 cell) {
+  cell.y = mod(cell.y, ${NOISE_PERIOD.toFixed(1)});
   vec3 p = fract(vec3(cell.xyx) * .1031);
   p += dot(p, p.yzx + 33.33);
   return fract((p.x + p.y) * p.z);
@@ -71,9 +84,9 @@ void main(void) {
   float across = vRiver.x;
   float edge = 1. - abs(across);
   /* 가운데가 빠르고 가장자리가 느립니다. 속도를 자리마다 다르게 하면 무늬가 끝없이 늘어나, 두 겹의 속도만 다르게 합니다. */
-  vec2 slow = vec2(across * 2.2, vRiver.y * .55 - uTime * .55);
-  vec2 fast = vec2(across * 3.4 + 7., vRiver.y * .32 - uTime * .8);
-  float bend = noise(slow * .8 + 3.) - .5;
+  vec2 slow = vec2(across * 2.2, vRiver.y * .55 - uTime * ${drift(0.55)});
+  vec2 fast = vec2(across * 3.4 + 7., vRiver.y * .32 - uTime * ${drift(0.8)});
+  float bend = noise(vec2(across * 1.76, vRiver.y * .44 - uTime * ${drift(0.44)}) + 3.) - .5;
   float wave = noise(slow + bend) * .6 + noise(fast - bend) * .4;
 
   float depth = smoothstep(.02, .85, edge + (wave - .5) * .22);
@@ -91,18 +104,18 @@ void main(void) {
   color = mix(color, uSky, slant * .5);
 
   /* 강가의 거품입니다. 안쪽의 가는 줄이 드나듭니다. */
-  float lap = noise(vec2(across * 2., vRiver.y * 1.6 - uTime * .25)) * .09;
+  float lap = noise(vec2(across * 2., vRiver.y * 1.6 - uTime * ${drift(0.25)})) * .09;
   float shore = 1. - smoothstep(.05 + lap, .08 + lap, edge);
-  float ring = .2 + lap + sin(uTime * 1.1 + vRiver.y * .5) * .025;
+  float ring = .2 + lap + sin(uTime * ${sway(1.1)} + vRiver.y * .5) * .025;
   shore = max(shore, (1. - smoothstep(.0, .025, abs(edge - ring))) * .55);
   color = mix(color, uFoam, shore * .85);
 
   color *= uLight;
 
   /* 햇빛이 부서지는 자리입니다. 잠깐 반짝이고 사라집니다. */
-  vec2 grid = vec2(across * 9., vRiver.y * 4.5 - uTime * .7);
+  vec2 grid = vec2(across * 9., vRiver.y * 4.5 - uTime * ${drift(0.7)});
   vec2 cell = floor(grid);
-  float twinkle = pow(max(0., sin(uTime * 2.3 + hash(cell) * 40.)), 12.) * step(.86, hash(cell + 9.));
+  float twinkle = pow(max(0., sin(uTime * ${sway(2.3)} + hash(cell) * 40.)), 12.) * step(.86, hash(cell + 9.));
   float dot_ = 1. - smoothstep(.1, .28, length(fract(grid) - .5));
   color += uFoam * uLight * twinkle * dot_ * .8;
 

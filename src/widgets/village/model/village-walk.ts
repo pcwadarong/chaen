@@ -42,6 +42,8 @@ const WALK_STRIDE = 1.5;
 const RUN_STRIDE = 2.6;
 /** 오래 쉰 프레임에서 벽을 뚫지 않게 자릅니다. */
 const MAX_DELTA = 0.05;
+/** 한 번에 옮기는 가장 긴 거리(m)입니다. 몸의 반지름보다 짧아야 난간처럼 얇은 것을 건너뛰지 않습니다. */
+const MAX_STRIDE = 0.2;
 /** 착지의 흔들림이 다 가라앉은 시간입니다. 무한대로 두면 자세를 계산할 때 NaN이 됩니다. */
 const LONG_LANDED = 60;
 
@@ -81,10 +83,13 @@ export const stepWalker = (walker: Walker, input: WalkInput, elapsed: number) =>
   velocity.x += (input.move.x * speed - velocity.x) * response;
   velocity.z += (input.move.z * speed - velocity.z) * response;
 
-  const next = pushOut(
-    { x: walker.x + velocity.x * delta, z: walker.z + velocity.z * delta },
-    BODY_RADIUS,
-  );
+  const steps = Math.max(1, Math.ceil((speedOf(walker) * delta) / MAX_STRIDE));
+  let next: Spot = walker;
+  for (let step = 0; step < steps; step += 1)
+    next = pushOut(
+      { x: next.x + (velocity.x * delta) / steps, z: next.z + (velocity.z * delta) / steps },
+      BODY_RADIUS,
+    );
   const movedX = next.x - walker.x;
   const movedZ = next.z - walker.z;
   // 벽에 막힌 만큼 속도를 잃어, 제자리에서 달리는 모습이 나오지 않습니다.

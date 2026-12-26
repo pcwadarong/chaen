@@ -68,6 +68,18 @@ describe('createVillageInput', () => {
     expect(input.readLook().zoom).toBe(0);
   });
 
+  it.each([
+    ['걷는', 'KeyW'],
+    ['둘러보는', 'KeyX'],
+  ])('%s 키를 누른 채 Command를 누르면, 키를 뗀 것을 몰라도 멈춰야 한다', (_, code) => {
+    fireEvent.keyDown(window, { code });
+    fireEvent.keyDown(window, { code: 'MetaLeft', key: 'Meta', metaKey: true });
+    fireEvent.keyUp(window, { code: 'MetaLeft', key: 'Meta' });
+
+    expect(input.readMove()).toMatchObject({ x: 0, y: 0 });
+    expect(input.readLook().turn).toBe(0);
+  });
+
   it('스페이스를 누르고 있어도, 한 번만 뛰어야 한다', () => {
     fireEvent.keyDown(window, { code: 'Space' });
     expect(input.takeJump()).toBe(true);
