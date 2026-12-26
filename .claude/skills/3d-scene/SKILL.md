@@ -73,7 +73,7 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 - 코드로 만든 지오메트리, 텍스처, 렌더 타깃은 만든 곳이 dispose한다(`use-canvas-texture.ts`). PlayCanvas 방은 앱을 지우면 함께 사라진다
 - 늦게 도착한 텍스처는 이미 떠났으면 바로 버린다(`hang-artworks.ts`의 `signal.aborted`)
 - GPU 컨텍스트를 잃었다가 되찾으면 three가 모델과 텍스처는 다시 올리지만, 실행 중에 찍은 반사는 비어 있다. 렌더 타깃을 만들면 `webglcontextrestored`에서 다시 찍는다
-- PlayCanvas 재질의 조각은 `lit-surface.ts` 한 곳에서만 바꾼다. 엔진을 올리면 조각이 바뀌었는지 보고 `CHUNKS_VERSION`을 함께 올린다. 자리가 사라지면 효과만 조용히 빠진다
+- PlayCanvas 재질의 조각은 `lit-surface.ts` 한 곳에서만 바꾼다. 엔진을 올리면 조각이 바뀌었는지 보고 `CHUNKS_VERSION`을 함께 올린다. 바탕색 조각(`diffusePS`)이 없거나 모양이 바뀌면 `createLitSurface`가 오류를 던져 방 대신 글 목록이 뜬다. 다른 조각이 바뀌면 오류 없이 효과만 빠질 수 있어 화면으로 확인한다
 
 ## 확인
 
