@@ -7,7 +7,7 @@ export type FrameStyle = {
   /** 큰 그림은 위쪽 선을 맞춰 걸고, 판대의 작은 그림은 가운데를 맞춥니다. */
   align: 'center' | 'top';
   /**
-   * 뒤에서 빛을 받는 필름처럼, 구운 빛 대신 이 색으로 제 빛을 냅니다. 그림자를 드리우지 않고,
+   * 뒤에서 빛을 받는 필름처럼, 방의 조명 대신 이 색으로 제 빛을 냅니다. 그림자를 드리우지 않고,
    * `lamp`가 있으면 그 조명을 끌 때 함께 어두워집니다.
    */
   backlit?: { color: string; lamp?: RoomLamp };
@@ -18,23 +18,12 @@ export type FrameStyle = {
   width: number;
 };
 
-/**
- * 자리가 빛을 읽는 구운 칸입니다. 여러 자리가 큰 판 하나에 구운 빛을 나눠 읽을 때 씁니다.
- * `panel`은 그 판의 크기와, 판의 가운데에서 이 자리의 가운데까지의 거리(오른쪽, 위)입니다.
- */
-export type RoomSlotLight = {
-  cell: number;
-  panel?: { height: number; offset: readonly [x: number, y: number]; width: number };
-};
-
 export type RoomSlot = {
   /** 작품의 비율과 상관없이 이 비율(가로/세로)의 칸을 채웁니다. 작품은 잘라서 칸에 맞춥니다. */
   aspect?: number;
   /** 그림 앞에 비어 있는 거리입니다. 카메라가 이보다 물러나면 그 사이에 있는 것을 걷어냅니다. */
   clearance: number;
   id: string;
-  /** 빛을 읽는 구운 칸입니다. 없으면 자리의 순서대로 하나씩 구운 칸을 읽습니다. */
-  light?: RoomSlotLight;
   /** 다가갈 때 내려다보는 각도입니다. 탁자에 눕혀 둔 사진처럼 위를 보는 자리에 씁니다. 없으면 정면에서 봅니다. */
   pitch?: number;
   /** 자리의 한가운데입니다. 벽에 닿는 면에 있습니다. */
@@ -44,8 +33,8 @@ export type RoomSlot = {
   size: number;
   style: FrameStyle;
   /**
-   * 액자를 새로 걸지 않고, 장식 모델의 이 이름의 메시에 작품을 입힙니다. 메시의 첫 UV가 사진의 자리이고
-   * 두 번째 UV가 그 메시의 구운 빛입니다. 작품이 없으면 모델에 칠해 둔 그대로 둡니다.
+   * 액자를 새로 걸지 않고, 장식 모델의 이 이름의 메시에 작품을 입힙니다. 메시의 UV가 사진의 자리입니다.
+   * 작품이 없으면 모델에 칠해 둔 그대로 둡니다.
    */
   surface?: string;
 };
@@ -85,9 +74,7 @@ export type RoomFigure = {
   width: number;
 };
 
-/**
- * 켜고 끄는 조명입니다. 빛 텍스처의 R은 스탠드, G는 선반에 구웠습니다.
- */
+/** 켜고 끄는 조명입니다. */
 export type RoomLamp = 'shelf' | 'stand';
 
 /** 모델에서 이름이 이 조명으로 시작하는, 빛나는 재질의 메시를 스위치로 씁니다. */
@@ -109,34 +96,70 @@ export type RoomLightGroup = { maxWidth: number; ratio: number; slots: readonly 
 export type RoomLightBar = {
   colors: { body: string; glow: string; mount: string };
   gap: number;
-  /** 액자마다 달지 않고 묶어서 하나만 다는 조명입니다. 블렌더에서도 묶음 위에 하나로 구웠습니다. */
+  /** 액자마다 달지 않고 묶어서 하나만 다는 조명입니다. */
   groups?: readonly RoomLightGroup[];
   maxWidth: number;
   ratio: number;
 };
 
-/** 하루 중 빛을 따로 구운 때입니다. */
+/** 하루 중 분위기를 따로 정한 때입니다. */
 export const ROOM_TIMES = ['dawn', 'morning', 'sunset', 'evening'] as const;
 export type RoomTime = (typeof ROOM_TIMES)[number];
 
-/** 켜고 끌 수 없는 빛입니다. 두 번째 UV에 구웠습니다. */
-export type RoomLightPaths = {
-  /** 장식까지 놓고 구운 가구의 빛입니다. 장식이 놓이면 `props`를 대신합니다. */
-  decor?: string;
-  frames: string;
-  props: string;
-  room: string;
+/** 선형 색입니다. 셰이더가 계산하는 값 그대로입니다. */
+export type LinearColor = readonly [r: number, g: number, b: number];
+
+/**
+ * 조명이 무엇인지에 따라 때마다 달라지는 정도가 다릅니다.
+ * `key`는 앞쪽 위의 큰 빛, `sky`는 고르게 채우는 빛, `ceiling`은 천장에서 내려오며 등의 빛이 튄 것까지 더한 빛, `wall`은 벽과 그림을 비추는 등,
+ * `window`는 창으로 드는 하늘빛, `sun`은 볕, `stand`와 `shelf`는 켜고 끄는 등입니다.
+ */
+export type RoomLightKind = 'ceiling' | 'key' | 'sky' | 'sun' | 'wall' | 'window' | RoomLamp;
+
+/** 방에 놓는 조명 하나입니다. */
+export type RoomLight = {
+  /** 비추는 원뿔 전체의 각도(도)입니다. `target`이 있을 때만 씁니다. */
+  angle?: number;
+  /** 그림자를 드리웁니다. 방이 움직이지 않아 한 번만 그리지만, 읽는 비용은 픽셀마다 듭니다. */
+  castsShadow?: boolean;
+  color?: LinearColor;
+  /** 원뿔에서 흐려지지 않는 가운데의 비율입니다. 없으면 가운데부터 흐려집니다. */
+  hardness?: number;
+  /** 1m 앞의 면을 정면으로 비출 때의 밝기입니다. 거리의 제곱으로 줄어듭니다. */
+  intensity: number;
+  kind: RoomLightKind;
+  /** 창살 모양으로 가린 볕입니다. 빛의 원뿔에서 창이 차지하는 폭과 높이의 비율입니다. */
+  panes?: readonly [width: number, height: number];
+  position: Vector3Tuple;
+  /** 이보다 먼 것은 비추지 않습니다. 그림자 없는 등이 벽 너머까지 새지 않게 막습니다. */
+  range: number;
+  /** 비추는 곳입니다. 없으면 사방으로 퍼집니다. */
+  target?: Vector3Tuple;
+  /** 이때만 켭니다. 때마다 드는 방향이 다른 볕에 씁니다. */
+  time?: RoomTime;
 };
 
-/** 한 때의 빛입니다. */
-export type RoomLighting = {
-  /** 피규어의 점에 담은 빛(아침에 구운 것)에 곱하는 색입니다. 없으면 그대로입니다. */
-  figureTint?: readonly [r: number, g: number, b: number];
-  /** 켜고 끄는 조명의 세기입니다. 1이면 구운 그대로입니다. */
+/** 한 때의 분위기입니다. 볕이 들지 않는 때는 `sun`이 `null`입니다. */
+export type RoomMood = {
+  ambient: { color: LinearColor; level: number };
+  /** 켜 둔 등의 밝기입니다. */
   lamp: number;
-  light: RoomLightPaths;
-  /** 창밖에 세우는 그림입니다. */
-  window?: string;
+  sun: { color: LinearColor; level: number } | null;
+  wall: number;
+  window: { color: LinearColor; level: number };
+};
+
+/** 방의 조명입니다. 그릴 때 엔진이 실시간으로 계산합니다. */
+export type RoomLighting = {
+  /** 사방에서 고르게 받는 빛의 세기입니다. */
+  ambient: number;
+  /** 벽등과 그림 조명이 벽과 바닥에 튀어 방을 채우는 빛입니다. `wall`과 함께 밝아집니다. */
+  bounce: LinearColor;
+  lights: readonly RoomLight[];
+  /** 방이 때마다 다르게 정한 분위기입니다. */
+  moods?: Partial<Record<RoomTime, Partial<RoomMood>>>;
+  /** 조명을 다는 액자마다, 그리고 묶음마다 하나씩 비추는 등의 세기입니다. */
+  pictures?: number;
 };
 
 /** 무늬나 색을 입히는 그림입니다. */
@@ -178,7 +201,7 @@ export type RoomBackdrop = {
 };
 
 /**
- * 칠의 느낌입니다. 바탕은 그대로 점의 색 x 구운 빛이고, 그 위에 결과 윤기를 조금 더합니다.
+ * 칠의 느낌입니다. 점의 색 위에 결과 윤기를 조금 더합니다.
  * 윤기는 바닥에 되비치려고 한 번 찍어 둔 방을 되비춥니다. 따로 찍지 않아 비용이 거의 없습니다.
  */
 export type RoomFinish = {
@@ -192,8 +215,6 @@ export type RoomFinish = {
 
 /** 방과 작품을 보여준 뒤에 받는 장식입니다. */
 export type RoomDecor = {
-  /** 장식까지 구운 켜고 끄는 빛입니다. */
-  lamp: string;
   maps: Readonly<Record<string, RoomMap>>;
   model: string;
   /** 이 이름으로 시작하는 메시에 그려 둔 화면을 띄웁니다. */
@@ -201,7 +222,7 @@ export type RoomDecor = {
 };
 
 /**
- * 블렌더에서 빛을 구운 방 하나를 그리는 데 필요한 값입니다. 방마다 이 값만 다르고 그리는 방법은 같습니다.
+ * 모델 하나로 된 방을 그리는 데 필요한 값입니다. 방마다 이 값만 다르고 그리는 방법은 같습니다.
  *
  * 메시 이름이 재질을 정합니다. `room*`은 방, `part*`는 가리는 칸막이, `*__cloth`는 명암 무늬,
  * `<그림>__tex`는 `assets.maps`, `<그림>__dtex`는 `assets.decor.maps`의 색 그림을 입힙니다.
@@ -210,12 +231,11 @@ export type RoomDecor = {
 export type RoomSpec = {
   assets: {
     decor?: RoomDecor;
-    /** 방 전체의 켜고 끄는 빛입니다. 때마다 다르지 않고 세기만 바꿉니다. */
-    lamp: { props: string; room: string };
     maps: Readonly<Record<string, RoomMap>>;
     model: string;
   };
-  backdrop?: RoomBackdrop;
+  /** 창밖에 세우는 그림입니다. 때마다 하나씩 둡니다. */
+  backdrop?: RoomBackdrop & { maps: Readonly<Record<RoomTime, string>> };
   background: string;
   bounds: RoomBounds;
   camera: RoomCamera;
@@ -230,29 +250,21 @@ export type RoomSpec = {
   frameColor: string;
   /** 늘 켜져 있는, 빛을 받지 않는 메시입니다. 이름의 앞부분이 열쇠입니다. */
   glows?: Readonly<Record<string, string>>;
-  /** 구운 방은 모두 관리자가 전개도에서 자리를 정하는 관입니다. 자리마다 빛을 구웠기 때문입니다. */
+  /** 관리자가 전개도에서 자리를 정하는 관입니다. */
   hall: PlacedHallId;
   /** 방 전체를 한 화면에 담을 때 맞추는 반폭과 반높이입니다. */
   halfExtents: { height: number; width: number };
-  /** 셰이더 프로그램을 방끼리 섞어 쓰지 않게 붙이는 이름입니다. */
-  id: string;
-  /** 켜고 끄는 빛은 이 밝기까지를 0~1에 담았습니다. 굽는 스크립트와 같은 값이어야 합니다. */
-  lampRange: number;
   /** 메시 이름의 앞부분이 열쇠입니다. */
   lamps: Readonly<Record<string, RoomLampSwitch>>;
   lightBar?: RoomLightBar;
-  /** 때를 나눠 구운 방은 때마다 하나씩 둡니다. */
-  lighting: RoomLighting | Readonly<Record<RoomTime, RoomLighting>>;
-  /** 구운 빛은 이 밝기까지를 0~1에 담았습니다. 굽는 스크립트와 같은 값이어야 합니다. */
-  lightRange: number;
-  /** 액자의 빛을 바둑판처럼 모아 구운 한 줄의 칸 수입니다. 없으면 자리 수로 정합니다. */
-  lightCells?: number;
+  lighting: RoomLighting;
   panLimit: RoomPanLimit;
   /** 바닥에 비칠 방을 찍는 자리입니다. */
   reflectionOrigin: Vector3Tuple;
   /**
-   * 액자 자리입니다. 빛을 이 자리에 맞춰 구웠으므로 모델 파일과 함께 바꿔야 합니다.
-   * 순서가 작품을 넘겨 보는 순서이고, 구운 빛이 놓인 차례입니다.
+   * 액자 자리입니다. 순서가 작품을 넘겨 보는 순서입니다.
    */
   slots: readonly RoomSlot[];
+  /** 벽도 그림자를 드리웁니다. 창으로만 볕이 들어야 하는 방에 씁니다. */
+  wallsCastShadow?: boolean;
 };

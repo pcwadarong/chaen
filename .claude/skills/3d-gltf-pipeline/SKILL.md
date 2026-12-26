@@ -1,6 +1,6 @@
 ---
 name: 3d-gltf-pipeline
-description: chaen의 3D 장면에서 GLB 모델·텍스처를 수정·최적화할 때 지켜야 할 이름 조회 제약, gltf-transform 금지 목록, KTX2/Basis 텍스처 압축 절차를 다루는 스킬. "GLB 최적화", "모델 압축", "텍스처 최적화", "3D 에셋 수정", "gltf-transform", "KTX2", "basis", "VRAM 줄이기" 요청 시 트리거한다. 런타임 화질·DPR·로딩·장면 전환은 3d-scene, 갤러리 방을 굽는 일은 3d-baked-room을 쓴다.
+description: chaen의 3D 장면에서 GLB 모델·텍스처를 수정·최적화할 때 지켜야 할 이름 조회 제약, gltf-transform 금지 목록, KTX2/Basis 텍스처 압축 절차를 다루는 스킬. "GLB 최적화", "모델 압축", "텍스처 최적화", "3D 에셋 수정", "gltf-transform", "KTX2", "basis", "VRAM 줄이기" 요청 시 트리거한다. 런타임 화질·DPR·로딩·장면 전환은 3d-scene, 로비를 굽는 일은 3d-baked-room을 쓴다.
 ---
 
 # Gltf-Pipeline — GLB/텍스처 수정 시 이름 조회 안전 규칙
@@ -54,7 +54,7 @@ shoes  shoes_strip  sock  laptop_cover  laptop_screen  laptop  heart
 - `join()` — 여러 메시를 하나로 합쳐 개별 이름이 소멸
 - `palette()` — 머티리얼을 팔레트 텍스처로 통합, 개별 머티리얼 참조 깨짐
 - `instance()` — 동일 메시를 인스턴스화하며 원본 노드 구조 변경
-- `simplify()` — 지오메트리 단순화 과정에서 메시 분리/병합 발생 가능
+- `simplify()`(전시실 셋은 예외: 메시마다 따로 줄이고 이름을 지키는 `scripts/optimize-rooms.mjs`만 쓴다) — 지오메트리 단순화 과정에서 메시 분리/병합 발생 가능
 - 사전 정의된 `optimize` 프리셋 전체 — 위 함수들을 내부적으로 묶어 실행
 
 `gltf-transform optimize` CLI 명령이나 `functions` API의 `optimize()` 헬퍼를 그대로 쓰지 않는다 — 반드시 개별 함수를 명시적으로 나열해 파이프라인을 구성한다.

@@ -1,4 +1,4 @@
-import type { FrameStyle, RoomLighting, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
+import type { FrameStyle, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 
 const FACING_RIGHT = Math.PI / 2;
 const FACING_LEFT = -Math.PI / 2;
@@ -17,39 +17,15 @@ const BOARD: FrameStyle = {
 };
 
 /**
- * 한 때의 빛 파일입니다. 파일 이름에 때가 들어갑니다.
- * 피규어는 아침의 빛을 점에 담아, 다른 때에는 그 때의 색을 곱합니다.
- */
-const createLighting = (
-  time: string,
-  lamp: number,
-  figureTint: readonly [number, number, number],
-): RoomLighting => ({
-  figureTint,
-  lamp,
-  light: {
-    room: `/textures/commercial_light_room.${time}.v4.webp`,
-    props: `/textures/commercial_light_props.${time}.v4.webp`,
-    frames: `/textures/commercial_light_frames.${time}.v4.webp`,
-    decor: `/textures/commercial_light_decor.${time}.v4.webp`,
-  },
-});
-
-/**
- * 커머셜 관입니다. 자리는 방 배치 도구에서 정한 값이고, 빛을 이 자리에 맞춰 구웠습니다.
+ * 커머셜 관입니다. 자리는 방 배치 도구에서 정한 값입니다.
  */
 export const COMMERCIAL_ROOM_SPEC = {
   assets: {
     /** 태블릿, 조형물, 책, 피규어 같은 장식입니다. */
     decor: {
-      lamp: '/textures/commercial_lamp_decor.v4.webp',
       maps: { figure: { color: true, path: '/textures/commercial_figure.v1.webp' } },
-      model: '/models/commercial_decor.v4.glb',
+      model: '/models/commercial_decor.v5.glb',
       screen: 'C05_screen',
-    },
-    lamp: {
-      room: '/textures/commercial_lamp_room.v4.webp',
-      props: '/textures/commercial_lamp_props.v4.webp',
     },
     /**
      * 명암 무늬입니다. 코듀로이는 UV 3.39m에 1.6m 무늬를, 러그는 폭에 두 번 놓습니다.
@@ -72,7 +48,7 @@ export const COMMERCIAL_ROOM_SPEC = {
       tile: { color: false, path: '/textures/commercial_tile.v4.webp', repeat: 1 },
       weave: { color: false, gain: 1.09, path: '/textures/commercial_weave.v4.webp', repeat: 1 },
     },
-    model: '/models/commercial_room.v4.glb',
+    model: '/models/commercial_room.v5.glb',
   },
   background: '#14151a',
   bounds: { back: -2.35, height: 4.2, left: -3.84, right: 3.69 },
@@ -114,8 +90,6 @@ export const COMMERCIAL_ROOM_SPEC = {
   frameColor: '#f2eee6',
   hall: 'commission',
   halfExtents: { height: 2.95, width: 3.875 },
-  id: 'commercial',
-  lampRange: 2.2,
   lamps: {
     C07: { area: [0.5, 0.5, 1.4], lamp: 'shelf', off: '#837c72', on: '#efdcb8' },
     C12: { area: [0.32, 0.4, 0.32], lamp: 'stand', off: '#cdc5b9', on: '#ffe6bf' },
@@ -134,14 +108,25 @@ export const COMMERCIAL_ROOM_SPEC = {
     maxWidth: 0.8,
     ratio: 0.85,
   },
-  /** 때마다 따로 구운 빛입니다. 해가 드는 아침과 노을에는 파티션 오른쪽 바닥에 창 모양 볕이 듭니다. */
+  /** 해가 드는 아침과 노을에는 파티션 오른쪽 바닥에 창 모양 볕이 듭니다. */
   lighting: {
-    dawn: createLighting('dawn', 0.9, [0.507, 0.496, 0.597]),
-    evening: createLighting('evening', 1, [0.351, 0.356, 0.389]),
-    morning: createLighting('morning', 0.8, [1, 1, 1]),
-    sunset: createLighting('sunset', 0.9, [0.828, 0.662, 0.548]),
+    ambient: 1,
+    bounce: [0.075, 0.07, 0.07],
+    // prettier-ignore
+    lights: [
+      { angle: 80, color: [1, 0.93, 0.83], intensity: 14, kind: 'key', position: [-3.4, 5.4, 6.2], range: 24, target: [-0.3, 0.4, -0.2] },
+      { angle: 130, castsShadow: true, color: [0.9, 0.94, 1], hardness: 0.4, intensity: 5.5, kind: 'ceiling', position: [-0.1, 4.8, 0.5], range: 12, target: [-0.1, 0, 0.5] },
+      { angle: 80, color: [0.8, 0.87, 1], intensity: 6, kind: 'sky', position: [4.3, 3.2, 5.6], range: 18, target: [-0.4, 0.8, -0.4] },
+      { angle: 26, castsShadow: true, hardness: 0.9, intensity: 170, kind: 'sun', panes: [0.5, 0.4], position: [-1.5, 5.2, 9], range: 30, target: [2.6, 0, 1] },
+      { color: [1, 0.72, 0.42], intensity: 0.49, kind: 'stand', position: [-1.725, 0.84, 0.255], range: 3 },
+      { color: [1, 0.8, 0.5], intensity: 0.4, kind: 'shelf', position: [-3.66, 0.55, -0.1], range: 2.5 },
+    ],
+    moods: {
+      evening: { ambient: { color: [0.195, 0.246, 0.686], level: 0.2 }, wall: 1 },
+      morning: { sun: { color: [1, 0.76, 0.479], level: 1.7 } },
+    },
+    pictures: 7.5,
   },
-  lightRange: 1.45,
   panLimit: { maxX: 2.3, maxZ: 2.6, minX: -2.45, minZ: -1.3 },
   reflectionOrigin: [0, 1.3, 0.4],
   // prettier-ignore

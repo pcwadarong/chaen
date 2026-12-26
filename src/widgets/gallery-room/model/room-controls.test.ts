@@ -1,0 +1,135 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  createRoomControls,
+  type RoomControlsProps,
+} from '@/widgets/gallery-room/model/room-controls';
+import { hangWorks } from '@/widgets/gallery-room/model/room-layout';
+import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
+
+const WIDTH = 1200;
+const HEIGHT = 700;
+const { slots, works } = hangWorks(COMMERCIAL_ROOM_SPEC.slots, [
+  {
+    aspect: 1,
+    description: '',
+    fullSrc: '',
+    id: 'first',
+    period: '',
+    slotId: COMMERCIAL_ROOM_SPEC.slots[0].id,
+    thumbSrc: '',
+    title: '',
+    wallSrc: '',
+  },
+]);
+
+let destroy = () => {};
+
+/** 캔버스와 조작을 만들고, 카메라가 자리 잡도록 첫 프레임을 진행합니다. */
+const setup = (overrides: Partial<RoomControlsProps> = {}) => {
+  const element = document.createElement('canvas');
+  Object.defineProperties(element, {
+    clientHeight: { value: HEIGHT },
+    clientWidth: { value: WIDTH },
+  });
+  element.getBoundingClientRect = () => new DOMRect(0, 0, WIDTH, HEIGHT);
+  element.setPointerCapture = vi.fn();
+  const props: RoomControlsProps = {
+    activeIndex: -1,
+    isFigureFocused: false,
+    isPaused: false,
+    lamps: { shelf: true, stand: true },
+    onLeave: vi.fn(),
+    onMove: vi.fn(),
+    onSelect: vi.fn(),
+    onSelectFigure: vi.fn(),
+    onToggleLamp: vi.fn(),
+    reducedMotion: false,
+    slots,
+    spec: COMMERCIAL_ROOM_SPEC,
+    works,
+    ...overrides,
+  };
+  const room = {
+    effects: { appear: 0, artLight: 0, cut: 0, lamps: { shelf: 1, stand: 1 } },
+    hasSurface: () => false,
+    lampLevel: 1,
+    pickTargets: [],
+  };
+  const controls = createRoomControls({
+    element,
+    getProps: () => props,
+    invalidate: vi.fn(),
+    room,
+  });
+  destroy = controls.destroy;
+  controls.step(1 / 60, false);
+
+  return { controls, element, props, room };
+};
+
+/** 첫 작품이 화면에서 보이는 자리의 가운데입니다. */
+const centerOf = (controls: ReturnType<typeof setup>['controls']) => {
+  const rect = controls.measureFrame(0);
+  if (!rect) throw new Error('첫 작품의 자리를 재지 못했습니다.');
+
+  return { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
+};
+
+const fire = (element: HTMLElement, type: string, point: { clientX: number; clientY: number }) =>
+  element.dispatchEvent(
+    new PointerEvent(type, { ...point, bubbles: true, pointerId: 1, pointerType: 'mouse' }),
+  );
+
+describe('createRoomControls', () => {
+  beforeEach(() => {
+    vi.useRealTimers();
+  });
+  afterEach(() => destroy());
+
+  it('보이는 작품을 누르면 그 작품을 골라야 한다', () => {
+    const { controls, element, props } = setup();
+    const point = centerOf(controls);
+
+    fire(element, 'pointerdown', point);
+    fire(element, 'pointerup', point);
+
+    expect(props.onSelect).toHaveBeenCalledWith(0);
+  });
+
+  it('작품 위에서 끌면 둘러보기만 하고 작품을 고르지 않아야 한다', () => {
+    const { controls, element, props } = setup();
+    const point = centerOf(controls);
+    const moved = { clientX: point.clientX + 80, clientY: point.clientY };
+
+    fire(element, 'pointerdown', point);
+    fire(element, 'pointermove', moved);
+    fire(element, 'pointerup', moved);
+
+    expect(props.onSelect).not.toHaveBeenCalled();
+    expect(controls.step(1 / 60, false).isMoving).toBe(true);
+  });
+
+  it('작품 앞에 서면 작품이 화면 가운데에 오고 방의 빛을 걷어 원래 색으로 보여야 한다', () => {
+    const { controls, room } = setup({ activeIndex: 0, reducedMotion: true });
+
+    const { clientX, clientY } = centerOf(controls);
+
+    expect(clientX).toBeCloseTo(WIDTH / 2, 0);
+    expect(clientY).toBeCloseTo(HEIGHT / 2, 0);
+    expect(room.effects.artLight).toBe(0);
+  });
+
+  it('조작이 없으면 결국 멈춰, 더 그리지 않아야 한다', () => {
+    const { controls } = setup();
+    let isMoving = true;
+
+    for (let frame = 0; frame < 300; frame += 1) ({ isMoving } = controls.step(1 / 60, true));
+
+    expect(isMoving).toBe(false);
+  });
+
+  it('걸리지 않은 작품의 자리는 재지 않아야 한다', () => {
+    expect(setup().controls.measureFrame(5)).toBeNull();
+  });
+});
