@@ -44,9 +44,28 @@ describe('createVillageInput', () => {
 
   it('키를 누른 채 창을 떠나면, 돌아왔을 때 혼자 걷지 않아야 한다', () => {
     fireEvent.keyDown(window, { code: 'KeyW' });
+    fireEvent.keyDown(window, { code: 'KeyZ' });
     fireEvent.blur(window);
 
     expect(input.readMove()).toMatchObject({ x: 0, y: 0 });
+    expect(input.readLook().turn).toBe(0);
+  });
+
+  it('둘러보는 키를 누르는 동안만, 돌고 다가가야 한다', () => {
+    fireEvent.keyDown(window, { code: 'KeyX', key: 'x' });
+    // 프랑스 자판의 빼기는 숫자 6 자리에 있습니다.
+    fireEvent.keyDown(window, { code: 'Digit6', key: '-' });
+    expect(input.readLook()).toEqual({ turn: 1, zoom: -1 });
+
+    fireEvent.keyUp(window, { code: 'KeyX', key: 'x' });
+    fireEvent.keyUp(window, { code: 'Digit6', key: '-' });
+    expect(input.readLook()).toEqual({ turn: 0, zoom: 0 });
+  });
+
+  it('브라우저의 확대 단축키는, 마을이 가로채지 않아야 한다', () => {
+    fireEvent.keyDown(window, { code: 'Equal', key: '=', metaKey: true });
+
+    expect(input.readLook().zoom).toBe(0);
   });
 
   it('스페이스를 누르고 있어도, 한 번만 뛰어야 한다', () => {

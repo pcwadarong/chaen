@@ -3,6 +3,7 @@
 import {
   createFollowCamera,
   dragCamera,
+  lookWithKeys,
   stepCamera,
   toGround,
   zoomCamera,
@@ -88,6 +89,25 @@ describe('stepCamera', () => {
     const { yaw } = camera;
     stepCamera(camera, walker, 0.1, true);
 
+    expect(camera.yaw).toBe(yaw);
+  });
+});
+
+describe('lookWithKeys', () => {
+  it('오른쪽 키를 누르고 있으면, 보는 쪽이 오른쪽으로 돌고 저절로 되돌아가지 않아야 한다', () => {
+    const camera = createFollowCamera(createWalker());
+    lookWithKeys(camera, { turn: 1, zoom: 0 }, 0.2);
+
+    expect(toGround(camera.yaw, { x: 0, y: 1 }).x).toBeGreaterThan(0.1);
+    expect(camera.idle).toBe(0);
+  });
+
+  it('확대 키를 누르고 있으면, 다가가되 돌지는 않아야 한다', () => {
+    const camera = createFollowCamera(createWalker());
+    const { yaw, zoom } = camera;
+    lookWithKeys(camera, { turn: 0, zoom: 1 }, 0.2);
+
+    expect(camera.zoom).toBeLessThan(zoom);
     expect(camera.yaw).toBe(yaw);
   });
 });

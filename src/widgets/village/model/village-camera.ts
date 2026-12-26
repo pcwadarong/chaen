@@ -30,6 +30,9 @@ const NEAREST = 0.05;
 export const HIDE_WALKER_WITHIN = 1.1;
 /** 화면 높이만큼 끌면 도는 각도입니다. */
 const TURN_PER_HEIGHT = Math.PI * 1.1;
+/** 키보드로 1초 동안 도는 각도와 다가가는 빠르기입니다. */
+const KEY_TURN_SPEED = 1.9;
+const KEY_ZOOM_SPEED = 1.1;
 const HEIGHT_RESPONSE = 7;
 const RECOVER_RESPONSE = 5;
 const AUTO_TURN_AFTER = 1.2;
@@ -67,6 +70,24 @@ export const dragCamera = (
 /** 다가가거나 물러납니다. 1보다 크면 다가갑니다. */
 export const zoomCamera = (camera: FollowCamera, factor: number) => {
   camera.zoom = clamp(camera.zoom / factor, ZOOM.min, ZOOM.max);
+};
+
+/**
+ * 키보드로 누르고 있는 만큼 돌고 다가갑니다.
+ *
+ * @param camera 카메라입니다. 그 자리에서 고칩니다.
+ * @param look `turn`은 오른쪽이, `zoom`은 다가가는 쪽이 양수입니다.
+ * @param delta 지난 시간(초)입니다.
+ */
+export const lookWithKeys = (
+  camera: FollowCamera,
+  { turn, zoom }: { turn: number; zoom: number },
+  delta: number,
+) => {
+  if (zoom !== 0) zoomCamera(camera, Math.exp(zoom * KEY_ZOOM_SPEED * delta));
+  if (turn === 0) return;
+  camera.yaw -= turn * KEY_TURN_SPEED * delta;
+  camera.idle = 0;
 };
 
 /**

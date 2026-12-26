@@ -13,6 +13,10 @@ const KEY_MOVES: Record<string, readonly [x: number, y: number]> = {
   KeyS: [0, -1],
   KeyW: [0, 1],
 };
+/** 둘러보는 키입니다. 걷는 왼손 바로 아래에 있습니다. */
+const KEY_TURNS: Record<string, number> = { KeyX: 1, KeyZ: -1 };
+/** 다가가는 키입니다. 자판마다 자리가 달라, 자리가 아닌 글자로 찾습니다. */
+const KEY_ZOOMS: Record<string, number> = { '+': 1, '-': -1, '=': 1, _: -1 };
 /** 조이스틱을 이만큼 넘게 밀면 뜁니다. */
 const STICK_RUN = 0.9;
 /** 엄지를 얹기만 해도 걷지 않게 비워 두는 몫입니다. */
@@ -28,6 +32,7 @@ export const isStickRunning = ({ x, y }: StickMove) => Math.hypot(x, y) >= STICK
  */
 export const createVillageInput = () => {
   const heldKeys = new Set<string>();
+  const heldLooks = new Map<string, { turn: number; zoom: number }>();
   let isShiftHeld = false;
   let isJumpAsked = false;
   let stick: StickMove = { x: 0, y: 0 };
@@ -40,6 +45,7 @@ export const createVillageInput = () => {
   /** 누르고 있던 것을 모두 놓습니다. 창을 떠나면 키를 떼도 알 수 없습니다. */
   const release = () => {
     heldKeys.clear();
+    heldLooks.clear();
     isShiftHeld = false;
     stick = { x: 0, y: 0 };
   };
@@ -51,6 +57,9 @@ export const createVillageInput = () => {
       event.preventDefault();
       heldKeys.add(event.code);
     }
+    const turn = KEY_TURNS[event.code] ?? 0;
+    const zoom = KEY_ZOOMS[event.key] ?? 0;
+    if (turn !== 0 || zoom !== 0) heldLooks.set(event.code, { turn, zoom });
     // 버튼이나 링크에 초점이 있을 때의 Space는 그 버튼의 것입니다.
     const isOnControl = event.target instanceof Element && event.target.closest('a, button');
     if (event.code === 'Space' && !isOnControl) {
@@ -61,6 +70,7 @@ export const createVillageInput = () => {
   const handleKeyUp = (event: KeyboardEvent) => {
     isShiftHeld = event.shiftKey;
     heldKeys.delete(event.code);
+    heldLooks.delete(event.code);
   };
 
   return {
@@ -76,6 +86,17 @@ export const createVillageInput = () => {
         window.removeEventListener('keyup', handleKeyUp);
         window.removeEventListener('blur', release);
       };
+    },
+
+    /** 키보드로 둘러보는 방향입니다. 오른쪽과 다가가는 쪽이 양수입니다. */
+    readLook: () => {
+      const look = { turn: 0, zoom: 0 };
+      heldLooks.forEach(({ turn, zoom }) => {
+        look.turn += turn;
+        look.zoom += zoom;
+      });
+
+      return look;
     },
 
     /** 이번 프레임의 방향입니다. 키보드를 누르고 있으면 조이스틱보다 먼저입니다. */

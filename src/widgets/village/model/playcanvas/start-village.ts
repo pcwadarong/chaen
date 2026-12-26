@@ -19,6 +19,7 @@ import {
   createFollowCamera,
   dragCamera,
   HIDE_WALKER_WITHIN,
+  lookWithKeys,
   stepCamera,
   toGround,
   zoomCamera,
@@ -151,6 +152,7 @@ export const startVillage = async ({
     if (!isVisible()) return;
 
     const { bleed, isReducedMotion } = getProps();
+    lookWithKeys(follow, input.readLook(), delta);
     const { isRunning, ...stick } = input.readMove();
     stepWalker(
       walker,

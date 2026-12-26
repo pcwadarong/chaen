@@ -352,7 +352,7 @@
   },
   "Village": {
     "name": "Village",
-    "keyHint": "Marchez avec les flèches ou WASD, courez avec Maj, sautez avec Espace, glissez pour regarder autour",
+    "keyHint": "Marchez avec les flèches ou ZQSD, courez avec Maj, sautez avec Espace. Glissez ou appuyez sur W et X pour regarder autour, + et - pour zoomer",
     "touchHint": "Poussez le joystick à fond pour courir. Glissez sur l’écran pour regarder autour",
     "jump": "Sauter",
     "unavailable": "Le village 3D ne peut pas s’ouvrir sur cet appareil",
