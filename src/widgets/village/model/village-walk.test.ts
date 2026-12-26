@@ -145,6 +145,15 @@ describe('물속 걷기', () => {
     return { ...createWalker(), x: spot.x, y: floorAt(spot.x, spot.z), z: spot.z };
   };
 
+  it('물에 뛰어내리면, 발이 닿은 바로 그 프레임부터 잠겨 있어야 한다', () => {
+    const { x, z } = RIVER_LINE[Math.floor(RIVER_LINE.length / 2)];
+    const walker: Walker = { ...createWalker(), isGrounded: false, x, y: 2, z };
+    while (!walker.isGrounded) stepWalker(walker, STILL, FRAME);
+
+    expect(walker.landed).toBe(0);
+    expect(walker.wade).toBeGreaterThan(0);
+  });
+
   it('물에 들어가면, 무릎까지 잠겨 느려지고 건너편으로 나와야 한다', () => {
     const walker = createWader();
     walk(walker, NORTH, 0.4);

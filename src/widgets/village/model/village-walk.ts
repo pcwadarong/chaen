@@ -70,6 +70,9 @@ export const createWalker = (): Walker => ({
 export const shortestTurn = (from: number, to: number) =>
   Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
+/** 서 있는 자리에서 물에 잠긴 정도(0~1)입니다. */
+const wadeOf = ({ x, y, z }: Walker) => Math.min(1, waterDepthAt(x, z, y) / WADE.depth);
+
 /** 땅 위의 속도입니다. */
 export const speedOf = ({ velocity }: Walker) => Math.hypot(velocity.x, velocity.z);
 
@@ -132,7 +135,7 @@ export const stepWalker = (walker: Walker, input: WalkInput, elapsed: number) =>
     const stride = (WALK_STRIDE + (RUN_STRIDE - WALK_STRIDE) * run) * drag(WADE.stride);
     walker.gait += (moved / stride) * Math.PI * 2;
     walker.y = ground;
-    walker.wade = Math.min(1, waterDepthAt(walker.x, walker.z, walker.y) / WADE.depth);
+    walker.wade = wadeOf(walker);
     return;
   }
 
@@ -144,5 +147,7 @@ export const stepWalker = (walker: Walker, input: WalkInput, elapsed: number) =>
   walker.y = ground;
   walker.isGrounded = true;
   walker.landed = 0;
+  // 내려앉은 프레임부터 물에 잠겨야 첨벙하는 물결이 생깁니다.
+  walker.wade = wadeOf(walker);
   velocity.y = 0;
 };

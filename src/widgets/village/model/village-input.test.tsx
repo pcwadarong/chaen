@@ -80,6 +80,13 @@ describe('createVillageInput', () => {
     expect(input.readLook().turn).toBe(0);
   });
 
+  it('조이스틱을 민 채 Command를 눌러도, 계속 걸어야 한다', () => {
+    input.setStick({ x: 0, y: 0.8 });
+    fireEvent.keyDown(window, { code: 'MetaLeft', key: 'Meta', metaKey: true });
+
+    expect(input.readMove().y).toBeGreaterThan(0);
+  });
+
   it('스페이스를 누르고 있어도, 한 번만 뛰어야 한다', () => {
     fireEvent.keyDown(window, { code: 'Space' });
     expect(input.takeJump()).toBe(true);
