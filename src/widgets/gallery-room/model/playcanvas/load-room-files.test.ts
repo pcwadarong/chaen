@@ -43,6 +43,18 @@ describe('loadModel', () => {
     await expect(model).rejects.toBe(reason);
   });
 
+  it('떠난 뒤 모델이 늦게 도착하면, 장면에 놓을 모델을 만들지 않아야 한다', async () => {
+    const { app, finish } = createApp();
+    const controller = new AbortController();
+    const model = loadModel(app, '/room.glb', controller.signal);
+    const instantiateRenderEntity = vi.fn();
+    controller.abort('떠남');
+    finish(null, { resource: { instantiateRenderEntity } });
+
+    await expect(model).rejects.toBe('떠남');
+    expect(instantiateRenderEntity).not.toHaveBeenCalled();
+  });
+
   it('이미 떠났으면, 모델을 요청하지 않아야 한다', async () => {
     const { app, loadFromUrl } = createApp();
 
