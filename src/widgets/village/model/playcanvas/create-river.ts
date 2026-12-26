@@ -1,0 +1,198 @@
+import {
+  type AppBase,
+  Color,
+  Entity,
+  Mesh,
+  MeshInstance,
+  SEMANTIC_POSITION,
+  SEMANTIC_TEXCOORD0,
+  ShaderMaterial,
+} from 'playcanvas';
+
+import type { VillageMood } from '@/widgets/village/model/village-mood';
+import { RIVER_LINE, VILLAGE_RIVER } from '@/widgets/village/model/village-river';
+
+/** 물의 폭을 나누는 자리입니다. 가운데가 0, 양 끝이 1입니다. */
+const ACROSS = [-1, -0.5, 0, 0.5, 1] as const;
+const FLOW_SPEED = 0.55;
+/** 무늬가 제자리로 돌아오는 시간입니다. 숫자가 계속 커지면 폰에서 무늬가 뭉개집니다. */
+const LOOP_SECONDS = 512;
+
+const VERTEX = /* glsl */ `
+#include "transformCoreVS"
+attribute vec2 aUv;
+varying vec2 vRiver;
+varying vec3 vWorld;
+
+void main(void) {
+  vec4 world = getModelMatrix() * vec4(getLocalPosition(vertex_position.xyz), 1.);
+  vRiver = aUv;
+  vWorld = world.xyz;
+  gl_Position = matrix_viewProjection * world;
+}
+`;
+
+const FRAGMENT = /* glsl */ `
+uniform vec3 view_position;
+uniform float uTime;
+uniform vec3 uShallow;
+uniform vec3 uDeep;
+uniform vec3 uFoam;
+uniform vec3 uSky;
+uniform vec3 uLight;
+uniform vec3 uFog;
+uniform vec2 uFogRange;
+varying vec2 vRiver;
+varying vec3 vWorld;
+
+float hash(vec2 cell) {
+  vec3 p = fract(vec3(cell.xyx) * .1031);
+  p += dot(p, p.yzx + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+
+float noise(vec2 p) {
+  vec2 cell = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3. - 2. * f);
+  return mix(
+    mix(hash(cell), hash(cell + vec2(1., 0.)), f.x),
+    mix(hash(cell + vec2(0., 1.)), hash(cell + vec2(1., 1.)), f.x),
+    f.y
+  );
+}
+
+vec3 toGamma(vec3 color) {
+  color = clamp(color, 0., 1.);
+  return mix(color * 12.92, pow(color, vec3(.41666)) * 1.055 - .055, step(.0031308, color));
+}
+
+void main(void) {
+  float across = vRiver.x;
+  float edge = 1. - abs(across);
+  /* 가운데가 빠르고 가장자리가 느립니다. 속도를 자리마다 다르게 하면 무늬가 끝없이 늘어나, 두 겹의 속도만 다르게 합니다. */
+  vec2 slow = vec2(across * 2.2, vRiver.y * .55 - uTime * .55);
+  vec2 fast = vec2(across * 3.4 + 7., vRiver.y * .32 - uTime * .8);
+  float bend = noise(slow * .8 + 3.) - .5;
+  float wave = noise(slow + bend) * .6 + noise(fast - bend) * .4;
+
+  float depth = smoothstep(.02, .85, edge + (wave - .5) * .22);
+  vec3 color = mix(uShallow, uDeep, depth);
+
+  /* 물결의 높이가 같은 곳을 이은, 흐름을 따라 늘어진 밝은 줄입니다. */
+  float line = abs(fract(wave * 4.) - .5);
+  float streak = (1. - smoothstep(.02, .02 + fwidth(wave * 4.) * 1.5 + .05, line));
+  color = mix(color, uFoam, streak * .3 * smoothstep(.05, .4, edge));
+
+  /* 비스듬히 볼수록 하늘이 비칩니다. */
+  vec3 toEye = view_position - vWorld;
+  float away = length(toEye);
+  float slant = pow(1. - clamp(toEye.y / away, 0., 1.), 3.);
+  color = mix(color, uSky, slant * .5);
+
+  /* 강가의 거품입니다. 안쪽의 가는 줄이 드나듭니다. */
+  float lap = noise(vec2(across * 2., vRiver.y * 1.6 - uTime * .25)) * .09;
+  float shore = 1. - smoothstep(.05 + lap, .08 + lap, edge);
+  float ring = .2 + lap + sin(uTime * 1.1 + vRiver.y * .5) * .025;
+  shore = max(shore, (1. - smoothstep(.0, .025, abs(edge - ring))) * .55);
+  color = mix(color, uFoam, shore * .85);
+
+  color *= uLight;
+
+  /* 햇빛이 부서지는 자리입니다. 잠깐 반짝이고 사라집니다. */
+  vec2 grid = vec2(across * 9., vRiver.y * 4.5 - uTime * .7);
+  vec2 cell = floor(grid);
+  float twinkle = pow(max(0., sin(uTime * 2.3 + hash(cell) * 40.)), 12.) * step(.86, hash(cell + 9.));
+  float dot_ = 1. - smoothstep(.1, .28, length(fract(grid) - .5));
+  color += uFoam * uLight * twinkle * dot_ * .8;
+
+  color = mix(color, uFog, smoothstep(uFogRange.x, uFogRange.y, away));
+  gl_FragColor = vec4(toGamma(color), 1.);
+}
+`;
+
+/** 화면에 보이는 색을 셰이더가 계산하는 빛의 양으로 바꿉니다. */
+const toLinear = (color: string) => {
+  const { b, g, r } = new Color().fromString(color).linear();
+
+  return [r, g, b];
+};
+
+/** 강을 따라 흐르는 띠입니다. 가로 좌표는 폭, 세로 좌표는 흘러온 거리(m)입니다. */
+const createWaterMesh = (app: AppBase) => {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  RIVER_LINE.forEach(({ flow, level, travelled, x, z }, row) => {
+    ACROSS.forEach((across, column) => {
+      const side = across * VILLAGE_RIVER.halfWidth;
+      positions.push(x + flow.z * side, level, z - flow.x * side);
+      uvs.push(across, travelled);
+      if (row === 0 || column === 0) return;
+      const corner = row * ACROSS.length + column;
+      const before = corner - ACROSS.length;
+      indices.push(before - 1, corner, before, before - 1, corner - 1, corner);
+    });
+  });
+
+  const mesh = new Mesh(app.graphicsDevice);
+  mesh.setPositions(positions);
+  mesh.setUvs(0, uvs);
+  mesh.setIndices(indices);
+  mesh.update();
+
+  return mesh;
+};
+
+/**
+ * 흐르는 강입니다. 그림 파일 없이 셰이더로 물결, 거품, 반짝임을 그립니다.
+ *
+ * @param app 강을 놓을 앱입니다.
+ * @param mood 그릴 때의 하늘과 빛입니다.
+ * @param fogRange 멀리서 흐려지기 시작하고 끝나는 거리입니다.
+ * @returns 장면에 넣을 물과, 시간을 흘리는 `flow`입니다.
+ */
+export const createRiver = (
+  app: AppBase,
+  mood: VillageMood,
+  fogRange: readonly [start: number, end: number],
+) => {
+  const material = new ShaderMaterial({
+    attributes: { aUv: SEMANTIC_TEXCOORD0, vertex_position: SEMANTIC_POSITION },
+    fragmentGLSL: FRAGMENT,
+    uniqueName: 'village-river',
+    vertexGLSL: VERTEX,
+  });
+  const ambient = toLinear(mood.ambient);
+  const sun = toLinear(mood.sun.color);
+  const horizon = toLinear(mood.sky[2]);
+  Object.entries({
+    uDeep: toLinear('#3f9fb5'),
+    uFoam: toLinear('#f4fbf6'),
+    uFog: horizon,
+    uFogRange: [...fogRange],
+    uLight: ambient.map((value, index) => value + sun[index] * mood.sun.intensity ** 2.2 * 0.68),
+    uShallow: toLinear('#8fd6cf'),
+    uSky: toLinear(mood.sky[1]),
+  }).forEach(([name, value]) => material.setParameter(name, value));
+  material.setParameter('uTime', 0);
+  material.update();
+
+  const water = new Entity('river', app);
+  water.addComponent('render', {
+    castShadows: false,
+    meshInstances: [new MeshInstance(createWaterMesh(app), material)],
+    receiveShadows: false,
+  });
+  let time = 0;
+
+  return {
+    /** 지난 시간만큼 물을 흘립니다. */
+    flow: (delta: number) => {
+      time = (time + delta * FLOW_SPEED * 2) % LOOP_SECONDS;
+      material.setParameter('uTime', time);
+    },
+    water,
+  };
+};

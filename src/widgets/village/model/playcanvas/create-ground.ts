@@ -8,22 +8,29 @@ import {
   Texture,
 } from 'playcanvas';
 
+import { GRID_LINE, GROUND_GRID, GROUND_HEIGHTS } from '@/widgets/village/model/village-ground';
 import {
-  GRID_LINE,
-  GROUND_GRID,
-  GROUND_HEIGHTS,
   VILLAGE_PATHS,
+  VILLAGE_PLAZA,
   type VillagePath,
 } from '@/widgets/village/model/village-map';
+import { RIVER_LINE, VILLAGE_RIVER } from '@/widgets/village/model/village-river';
 
 /** 그림을 칠한 땅의 절반 크기(m)입니다. 그 바깥은 가장자리의 풀색이 이어집니다. */
-const PAINTED_HALF = 40;
+const PAINTED_HALF = 32;
 const TEXTURE_SIZE = 1024;
 const GRASS = '#a9c98a';
 /** 풀밭의 얼룩입니다. 마지막 두 자리는 옅기입니다. */
 const PATCHES = ['#b9d49648', '#98bd7e48', '#c3d79c40', '#8fb57c38'];
 const PATH_EDGE = '#c9b98d';
 const PATH = '#ead9b4';
+const PLAZA = { joint: '#cdb98f', stones: ['#ecdcbb', '#e5d2ac', '#f1e4c8', '#e9d5b6'] } as const;
+/** 물가로 갈수록 젖은 흙입니다. 폭(m)은 물의 가장자리에서 잽니다. */
+const SHORES = [
+  { color: '#b7c98a', extra: 1.9 },
+  { color: '#d8c795', extra: 1.35 },
+  { color: '#c0aa7c', extra: 0.6 },
+] as const;
 
 /** 땅의 삼각형입니다. 칸을 나누는 방향이 `heightAt`과 같아야 발이 땅에 닿습니다. */
 export const createGroundMesh = (device: GraphicsDevice) => {
@@ -80,7 +87,37 @@ const tracePath = (context: CanvasRenderingContext2D, { points }: VillagePath) =
   });
 };
 
-/** 풀밭과 길을 그린 그림입니다. 파일을 받지 않아 바로 보입니다. */
+/** 광장의 돌바닥입니다. 가운데의 둥근 돌을 고리 모양으로 둘러쌉니다. */
+const paintPlaza = (context: CanvasRenderingContext2D, perMeter: number) => {
+  const { radius, x, z } = VILLAGE_PLAZA;
+  const [centerX, centerY] = [toPixel(x), toPixel(z)];
+  const ringWidth = 0.8;
+  const rings = Math.round(radius / ringWidth);
+  const joint = 0.07 * perMeter;
+
+  context.fillStyle = PLAZA.joint;
+  context.beginPath();
+  context.arc(centerX, centerY, (radius + 0.15) * perMeter, 0, Math.PI * 2);
+  context.fill();
+  for (let ring = 0; ring < rings; ring += 1) {
+    const inner = ring * ringWidth * perMeter;
+    const outer = (ring + 1) * ringWidth * perMeter - joint;
+    const count = ring === 0 ? 1 : 5 + ring * 6;
+    for (let index = 0; index < count; index += 1) {
+      const from = ((index + ring * 0.37) / count) * Math.PI * 2;
+      // 돌 사이의 틈은 어느 고리에서나 같은 폭입니다.
+      const gap = count === 1 ? 0 : joint / outer;
+      const to = from + (Math.PI * 2) / count - gap;
+      context.fillStyle = PLAZA.stones[(index * 7 + ring * 3) % PLAZA.stones.length];
+      context.beginPath();
+      context.arc(centerX, centerY, outer, from, to);
+      if (ring > 0) context.arc(centerX, centerY, inner, to, from, true);
+      context.fill();
+    }
+  }
+};
+
+/** 풀밭, 길, 광장, 물가를 그린 그림입니다. 파일을 받지 않아 바로 보입니다. */
 export const createGroundTexture = (device: GraphicsDevice) => {
   const canvas = document.createElement('canvas');
   canvas.width = TEXTURE_SIZE;
@@ -127,6 +164,16 @@ export const createGroundTexture = (device: GraphicsDevice) => {
         tracePath(context, path);
         context.stroke();
       });
+    });
+    paintPlaza(context, perMeter);
+
+    // 길은 다리에서 끊기고 물가가 그 위를 덮습니다.
+    SHORES.forEach(({ color, extra }) => {
+      context.strokeStyle = color;
+      context.lineWidth = (VILLAGE_RIVER.halfWidth + extra) * 2 * perMeter;
+      context.beginPath();
+      RIVER_LINE.forEach(({ x, z }) => context.lineTo(toPixel(x), toPixel(z)));
+      context.stroke();
     });
   }
 

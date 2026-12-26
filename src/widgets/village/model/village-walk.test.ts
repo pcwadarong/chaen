@@ -1,6 +1,7 @@
 /* @vitest-environment node */
 
-import { heightAt, VILLAGE_PLACES } from '@/widgets/village/model/village-map';
+import { floorAt } from '@/widgets/village/model/village-bridges';
+import { VILLAGE_PLACES } from '@/widgets/village/model/village-map';
 import {
   createWalker,
   RUN_SPEED,
@@ -24,10 +25,10 @@ describe('stepWalker', () => {
   it('방향을 밀고 있으면, 걷는 빠르기로 그쪽을 보며 나아가야 한다', () => {
     const walker = createWalker();
     const from = walker.z;
-    walk(walker, { ...STILL, move: { x: 1, z: 0 } }, 1);
+    walk(walker, { ...STILL, move: { x: 1, z: 0 } }, 0.7);
 
     expect(speedOf(walker)).toBeCloseTo(WALK_SPEED, 1);
-    expect(walker.x).toBeGreaterThan(2);
+    expect(walker.x).toBeGreaterThan(1.5);
     expect(walker.z).toBeCloseTo(from);
     expect(Math.sin(walker.heading)).toBeCloseTo(1, 1);
   });
@@ -41,11 +42,11 @@ describe('stepWalker', () => {
     expect(speedOf(walker)).toBeLessThan(0.05);
   });
 
-  it('언덕을 오르면, 발이 늘 땅에 닿아 있어야 한다', () => {
+  it('다리를 건너 언덕을 오르면, 발이 늘 바닥에 닿아 있어야 한다', () => {
     const walker = createWalker();
     for (let second = 0; second < 6; second += 1) {
       walk(walker, NORTH, 1);
-      expect(walker.y).toBe(heightAt(walker.x, walker.z));
+      expect(walker.y).toBe(floorAt(walker.x, walker.z));
     }
     expect(walker.y).toBeGreaterThan(1);
   });
@@ -67,11 +68,11 @@ describe('stepWalker', () => {
     stepWalker(walker, { ...STILL, jump: true }, FRAME);
     walk(walker, STILL, 0.3);
     expect(walker.isGrounded).toBe(false);
-    expect(walker.y).toBeGreaterThan(heightAt(walker.x, walker.z) + 0.5);
+    expect(walker.y).toBeGreaterThan(floorAt(walker.x, walker.z) + 0.5);
 
     walk(walker, STILL, 1);
     expect(walker.isGrounded).toBe(true);
-    expect(walker.y).toBe(heightAt(walker.x, walker.z));
+    expect(walker.y).toBe(floorAt(walker.x, walker.z));
   });
 
   it('공중에서 점프를 눌러도, 두 번 뛰지 않아야 한다', () => {

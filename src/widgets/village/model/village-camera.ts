@@ -1,4 +1,4 @@
-import { isCovered } from '@/widgets/village/model/village-map';
+import { isCovered } from '@/widgets/village/model/village-solids';
 import {
   RUN_SPEED,
   shortestTurn,
@@ -21,7 +21,7 @@ export type FollowCamera = {
 
 /** 바라보는 높이입니다. 캐릭터의 머리쯤입니다. */
 const LOOK_HEIGHT = 1.25;
-const START = { pitch: 0.2, zoom: 7.5 } as const;
+const START = { pitch: 0.2, zoom: 8 } as const;
 const PITCH = { max: 1.15, min: 0.04 } as const;
 const ZOOM = { max: 13, min: 3.2 } as const;
 /** 등이 벽에 붙으면 머리 자리까지 다가갑니다. 더 멀리서 멈추면 벽 속이 보입니다. */

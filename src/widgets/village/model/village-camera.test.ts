@@ -7,7 +7,8 @@ import {
   toGround,
   zoomCamera,
 } from '@/widgets/village/model/village-camera';
-import { heightAt, VILLAGE_PLACES } from '@/widgets/village/model/village-map';
+import { heightAt } from '@/widgets/village/model/village-ground';
+import { VILLAGE_PLACES } from '@/widgets/village/model/village-map';
 import { BODY_RADIUS, createWalker, WALK_SPEED } from '@/widgets/village/model/village-walk';
 
 const FRAME = 1 / 60;

@@ -1,0 +1,91 @@
+import { VILLAGE_BOUNDS, VILLAGE_PLACES, VILLAGE_PLAZA } from '@/widgets/village/model/village-map';
+import { findRiver, type Spot, VILLAGE_RIVER } from '@/widgets/village/model/village-river';
+
+/** 땅을 그리는 격자입니다. 한 변의 절반(m)과 한 칸의 크기(m)입니다. */
+export const GROUND_GRID = { half: 56, step: 0.7 } as const;
+
+/** 격자 한 줄의 교차점 수입니다. */
+export const GRID_LINE = Math.round((GROUND_GRID.half * 2) / GROUND_GRID.step) + 1;
+
+/** 강가의 모양입니다. 물보다 조금 넓게 파야, 물의 가장자리가 격자의 모서리를 따라 삐뚤어지지 않습니다. */
+const BANK = { height: 0.55, inner: 0.35, outer: 2, reach: 6 } as const;
+const RIVER_DEPTH = 0.5;
+/** 건물과 광장 둘레를 고르는 폭(m)입니다. */
+const PAD = { flat: 1.1, fade: 2.6 } as const;
+
+/** `from`에서 0, `to`에서 1이 되도록 부드럽게 잇습니다. */
+const ramp = (from: number, to: number, value: number) => {
+  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+
+  return t * t * (3 - 2 * t);
+};
+const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
+
+/** 손대지 않은 땅입니다. 북쪽으로 갈수록 높고, 곳곳이 완만하게 오르내립니다. */
+const shapeWild = ({ x, z }: Spot) => {
+  const slope = 0.7 + 1.9 * ramp(-7, -14, z);
+  const swell =
+    0.42 * Math.sin(x * 0.31 + 0.6) * Math.cos(z * 0.27 - 0.4) +
+    0.2 * Math.sin(x * 0.62 - z * 0.45 + 2);
+  const away = Math.hypot(x - VILLAGE_BOUNDS.x, z - VILLAGE_BOUNDS.z);
+  const hills = 6 + 3 * Math.sin(x * 0.11 + 1) + 2 * Math.cos(z * 0.13);
+  // 남쪽 언덕은 낮춰, 뒤로 물러난 카메라가 땅에 묻히지 않게 합니다.
+  const lift = 0.2 + 0.8 * ramp(14, -18, z);
+
+  return slope + swell + ramp(VILLAGE_BOUNDS.radius + 1, 50, away) * hills * lift;
+};
+
+/**
+ * 땅의 높이를 정하는 식입니다. 손대지 않은 땅에 강가를 낮추고, 건물 자리를 고른 뒤, 강바닥을 팝니다.
+ */
+const shapeGround = (x: number, z: number) => {
+  const river = findRiver({ x, z });
+  const fromWater = river.distance - VILLAGE_RIVER.halfWidth;
+  const bank = river.level + BANK.height;
+  let height = mix(bank, shapeWild({ x, z }), ramp(BANK.outer, BANK.reach, fromWater));
+
+  VILLAGE_PLACES.forEach(({ floor, size, x: placeX, z: placeZ }) => {
+    const away = Math.hypot(
+      Math.max(0, Math.abs(x - placeX) - size.halfX),
+      Math.max(0, Math.abs(z - placeZ) - size.halfZ),
+    );
+    height = mix(floor, height, ramp(PAD.flat, PAD.fade, away));
+  });
+  const fromPlaza = Math.hypot(x - VILLAGE_PLAZA.x, z - VILLAGE_PLAZA.z) - VILLAGE_PLAZA.radius;
+  height = mix(VILLAGE_PLAZA.floor, height, ramp(0, PAD.fade, fromPlaza));
+
+  return mix(river.level - RIVER_DEPTH, height, ramp(BANK.inner, BANK.outer, fromWater));
+};
+
+/** 격자의 교차점마다 정한 땅의 높이입니다. 북서쪽부터 동쪽으로 한 줄씩입니다. */
+export const GROUND_HEIGHTS = Float32Array.from({ length: GRID_LINE * GRID_LINE }, (_, index) =>
+  shapeGround(
+    (index % GRID_LINE) * GROUND_GRID.step - GROUND_GRID.half,
+    Math.floor(index / GRID_LINE) * GROUND_GRID.step - GROUND_GRID.half,
+  ),
+);
+
+/**
+ * 그 자리의 땅 높이입니다. 식이 아니라 화면에 그린 삼각형에서 구해, 발이 뜨거나 묻히지 않습니다.
+ *
+ * @param x 동쪽으로 간 거리입니다.
+ * @param z 남쪽으로 간 거리입니다.
+ * @returns 땅의 높이(m)입니다. 격자 밖에서는 가장자리의 높이입니다.
+ */
+export const heightAt = (x: number, z: number) => {
+  const last = GRID_LINE - 1;
+  const gridX = Math.min(last - 1e-6, Math.max(0, (x + GROUND_GRID.half) / GROUND_GRID.step));
+  const gridZ = Math.min(last - 1e-6, Math.max(0, (z + GROUND_GRID.half) / GROUND_GRID.step));
+  const column = Math.floor(gridX);
+  const row = Math.floor(gridZ);
+  const right = gridX - column;
+  const down = gridZ - row;
+  const at = (dx: number, dz: number) => GROUND_HEIGHTS[(row + dz) * GRID_LINE + column + dx];
+  const origin = at(0, 0);
+  const far = at(1, 1);
+
+  // 칸마다 북서와 남동을 잇는 선으로 나뉜 두 삼각형입니다. `createGroundMesh`와 같아야 합니다.
+  return right > down
+    ? origin + (at(1, 0) - origin) * right + (far - at(1, 0)) * down
+    : origin + (at(0, 1) - origin) * down + (far - at(0, 1)) * right;
+};

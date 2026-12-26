@@ -7,8 +7,8 @@ import {
   post,
   type ShapeBatch,
 } from '@/widgets/village/model/playcanvas/shape-batch';
+import { heightAt } from '@/widgets/village/model/village-ground';
 import {
-  heightAt,
   type Tree,
   VILLAGE_LAMPS,
   VILLAGE_PLACES,

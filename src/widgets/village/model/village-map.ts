@@ -1,120 +1,184 @@
-/** 땅 위의 한 자리입니다. 단위는 미터이고, x는 동쪽, z는 남쪽입니다. 캐릭터의 키는 1.4m입니다. */
-export type Spot = { x: number; z: number };
+import { findRiver, type Spot, VILLAGE_RIVER } from '@/widgets/village/model/village-river';
 
 export type VillagePlaceId = 'board' | 'gallery' | 'lab' | 'office' | 'studio';
 
 /** 마을의 건물입니다. 정면은 모두 남쪽입니다. */
 export type VillagePlace = Spot & {
+  /** 바닥의 높이입니다. 건물 둘레의 땅을 이 높이로 고릅니다. */
+  floor: number;
   /** 땅에서 지붕 끝까지의 높이입니다. 이름표를 그 위에 띄웁니다. */
   height: number;
   id: VillagePlaceId;
+  /** 벽보다 넓은 지붕입니다. 바닥에서 `from`만큼 위부터 있어, 처마 밑은 걸을 수 있습니다. */
+  roof: { from: number; halfX: number; halfZ: number };
   /** 벽과 기둥이 차지하는 폭과 깊이의 절반입니다. */
   size: { halfX: number; halfZ: number };
 };
-
-/** 걸어서 지나갈 수 없는 것입니다. `top`은 땅에서 잰 높이이고, 카메라를 가리는지 볼 때 씁니다. */
-export type Solid = Spot &
-  (
-    | { halfX: number; halfZ: number; kind: 'box'; top: number }
-    | { cover: number; kind: 'circle'; radius: number; top: number }
-  );
 
 export type Tree = Spot & { scale: number };
 
 /** 길 하나입니다. 점을 부드럽게 이어 땅에 그립니다. */
 export type VillagePath = { points: readonly (readonly [x: number, z: number])[]; width: number };
 
-/** 처음 서는 자리입니다. 북쪽의 갤러리를 바라봅니다. */
-export const VILLAGE_SPAWN: Spot = { x: 0, z: 25 };
+/** 마을 한가운데의 광장입니다. 여기서 시작하고, 길이 모두 여기로 모입니다. */
+export const VILLAGE_PLAZA = { floor: 0.6, radius: 5.6, x: 0, z: 6 } as const;
+
+/** 처음 서는 자리입니다. 강 건너 언덕 위의 갤러리를 바라봅니다. */
+export const VILLAGE_SPAWN: Spot = { x: 0, z: 9 };
 
 /** 걸어 다닐 수 있는 둥근 땅입니다. 바깥은 언덕과 나무로 보이기만 합니다. */
-export const VILLAGE_BOUNDS = { radius: 29, x: 0, z: 1 } as const;
+export const VILLAGE_BOUNDS = { radius: 25, x: 1, z: -1 } as const;
 
+/** 광장을 빙 두르지 않게, 거리와 방향을 저마다 다르게 두었습니다. 광장에서 걸어서 3~5초입니다. */
 export const VILLAGE_PLACES: readonly VillagePlace[] = [
-  { height: 7.4, id: 'gallery', size: { halfX: 6.2, halfZ: 4.3 }, x: 0, z: -20 },
-  { height: 5.6, id: 'office', size: { halfX: 3, halfZ: 2.4 }, x: -12, z: 1 },
-  { height: 5.2, id: 'studio', size: { halfX: 4, halfZ: 2.4 }, x: 12, z: 1 },
-  { height: 3.1, id: 'board', size: { halfX: 1.8, halfZ: 0.25 }, x: -8, z: 17 },
-  { height: 4.6, id: 'lab', size: { halfX: 3, halfZ: 3 }, x: 17, z: -15.5 },
+  {
+    floor: 2.7,
+    height: 7.4,
+    id: 'gallery',
+    roof: { from: 4.4, halfX: 6.3, halfZ: 4.4 },
+    size: { halfX: 6.2, halfZ: 4.3 },
+    x: -2,
+    z: -17.5,
+  },
+  {
+    floor: 0.9,
+    height: 5.6,
+    id: 'office',
+    roof: { from: 3, halfX: 3.5, halfZ: 2.8 },
+    size: { halfX: 3, halfZ: 2.4 },
+    x: -14,
+    z: 2.4,
+  },
+  {
+    floor: 0.5,
+    height: 5.2,
+    id: 'studio',
+    roof: { from: 3.2, halfX: 4.1, halfZ: 2.5 },
+    size: { halfX: 4, halfZ: 2.4 },
+    x: 19.5,
+    z: 1,
+  },
+  {
+    floor: 0.6,
+    height: 3.1,
+    id: 'board',
+    roof: { from: 2.4, halfX: 2, halfZ: 0.45 },
+    size: { halfX: 1.8, halfZ: 0.25 },
+    x: -6.4,
+    z: 1.6,
+  },
+  {
+    floor: 2.1,
+    height: 4.6,
+    id: 'lab',
+    roof: { from: 2.2, halfX: 3, halfZ: 3 },
+    size: { halfX: 3, halfZ: 3 },
+    x: 13.5,
+    z: -14.5,
+  },
 ];
 
-export const VILLAGE_SIGNPOST: Spot = { x: 4, z: 19 };
+export const VILLAGE_SIGNPOST: Spot = { x: 3, z: 0.6 };
+
+/** 광장 둘레의 긴 의자입니다. `turn`은 앉아서 보는 쪽이고, 0이면 남쪽입니다(°). */
+export const VILLAGE_BENCHES: readonly (Spot & { turn: number })[] = [
+  { turn: 125, x: -4.4, z: 9.4 },
+  { turn: -125, x: 4.4, z: 9.4 },
+];
 
 /** 길가의 등입니다. */
 export const VILLAGE_LAMPS: readonly Spot[] = [
-  { x: -1.9, z: 22 },
-  { x: 2.6, z: 13 },
-  { x: -2.6, z: 8.6 },
-  { x: 2.6, z: -3 },
-  { x: -2, z: -10 },
-  { x: 2.4, z: -15 },
+  { x: -3.3, z: -0.5 },
+  { x: 5.6, z: 3.4 },
+  { x: -7.4, z: 8.6 },
+  { x: 2.6, z: 19 },
+  { x: -3.2, z: -9.8 },
+  { x: 5.4, z: -12.2 },
+  { x: 16.6, z: 8.6 },
 ];
 
 export const VILLAGE_PATHS: readonly VillagePath[] = [
+  // 갤러리
   {
     points: [
-      [0, 31],
-      [1.4, 19],
-      [-0.6, 10],
-      [0.6, 1],
-      [0, -9],
-      [0, -17],
+      [0, 3],
+      [0.5, -1],
+      [-0.2, -5],
+      [-1, -8.8],
+      [-2, -11],
+      [-2, -15],
     ],
-    width: 2.8,
+    width: 2.3,
   },
+  // 사무실
   {
     points: [
-      [0, 6],
-      [-5, 6.8],
-      [-12, 5.8],
-      [-12, 3],
+      [-3, 7],
+      [-8, 7.6],
+      [-14, 7.2],
+      [-14, 3.6],
     ],
-    width: 1.9,
+    width: 1.8,
   },
+  // 작업실
   {
     points: [
-      [0, 6],
-      [5, 6.8],
-      [13.6, 5.8],
-      [13.6, 3],
+      [3, 6.4],
+      [11, 6.2],
+      [17, 6.6],
+      [21.1, 6.2],
+      [21.1, 2.4],
     ],
-    width: 1.9,
+    width: 1.8,
   },
+  // 연구실
   {
     points: [
-      [0.6, 16],
-      [-3, 18.6],
-      [-8, 18.6],
+      [-2, -11.8],
+      [4, -11.4],
+      [10, -9.8],
+      [13.5, -10],
+      [13.5, -12.5],
     ],
-    width: 1.7,
+    width: 1.4,
   },
+  // 게시판
   {
     points: [
-      [0, -11],
-      [8, -11],
-      [17, -11.6],
-      [17, -13],
+      [-3, 4.4],
+      [-6.4, 3.2],
     ],
-    width: 1.7,
+    width: 2,
+  },
+  // 마을 어귀
+  {
+    points: [
+      [0, 10],
+      [-0.6, 15],
+      [1, 20],
+      [0.4, 27],
+    ],
+    width: 2,
   },
 ];
 
-/** 마을 안의 나무입니다. 길과 문 앞을 비워 하나씩 놓았습니다. */
+/** 마을 안의 나무입니다. 길과 문 앞, 광장에서 갤러리로 트인 자리를 비워 하나씩 놓았습니다. */
 const INNER_TREES: readonly Tree[] = [
-  { scale: 1.1, x: -18, z: 5 },
-  { scale: 0.9, x: -6, z: -3 },
-  { scale: 1, x: 6.5, z: -4.5 },
-  { scale: 1.2, x: 20, z: 5 },
-  { scale: 1, x: 13, z: 15 },
-  { scale: 0.85, x: 9.5, z: 20 },
-  { scale: 1, x: -16, z: 13.5 },
-  { scale: 1.15, x: -12, z: -15 },
-  { scale: 0.95, x: -18.5, z: -10 },
+  { scale: 1.1, x: -19.5, z: 5 },
+  { scale: 0.85, x: -9.4, z: 11.6 },
+  { scale: 1, x: -15, z: 13 },
+  { scale: 0.9, x: -10, z: -1.6 },
+  { scale: 1.1, x: -12.5, z: -12.5 },
+  { scale: 0.9, x: -18, z: -13.5 },
+  { scale: 0.95, x: 6.8, z: -15.5 },
+  { scale: 0.85, x: 19, z: -9 },
+  { scale: 1, x: 13.4, z: -4.6 },
+  { scale: 1.05, x: 18, z: 12.5 },
+  { scale: 0.9, x: 7, z: 18.5 },
+  { scale: 1.1, x: -5.6, z: 17.5 },
 ];
 
-const RING_TREE_COUNT = 34;
-/** 처음 서는 자리의 뒤쪽은 카메라가 서는 곳이라 나무를 비웁니다. */
-const RING_GAP = { halfX: 11, z: 18 } as const;
+const RING_TREE_COUNT = 32;
 
 /**
  * 마을을 둘러싼 나무입니다. 걸을 수 있는 땅의 끝이 보이지 않는 벽처럼 느껴지지 않게 합니다.
@@ -131,151 +195,8 @@ const createRingTrees = (): Tree[] =>
       x: VILLAGE_BOUNDS.x + Math.sin(angle) * radius,
       z: VILLAGE_BOUNDS.z + Math.cos(angle) * radius,
     };
-  }).filter(({ x, z }) => !(z > RING_GAP.z && Math.abs(x) < RING_GAP.halfX));
+  }).filter(tree => findRiver(tree).distance > VILLAGE_RIVER.halfWidth + 1.8);
 
 export const VILLAGE_TREES: readonly Tree[] = [...INNER_TREES, ...createRingTrees()];
 
 export const TREE_HEIGHT = 4;
-
-export const VILLAGE_SOLIDS: readonly Solid[] = [
-  ...VILLAGE_PLACES.map(
-    ({ height, size, x, z }): Solid => ({ ...size, kind: 'box', top: height, x, z }),
-  ),
-  { cover: 0, kind: 'circle', radius: 0.2, top: 2.4, ...VILLAGE_SIGNPOST },
-  ...VILLAGE_LAMPS.map(
-    (lamp): Solid => ({ cover: 0, kind: 'circle', radius: 0.1, top: 2.3, ...lamp }),
-  ),
-  ...VILLAGE_TREES.map(
-    ({ scale, x, z }): Solid => ({
-      cover: 1.1 * scale,
-      kind: 'circle',
-      radius: 0.3 * scale,
-      top: TREE_HEIGHT * scale,
-      x,
-      z,
-    }),
-  ),
-];
-
-/** `from`에서 0, `to`에서 1이 되도록 부드럽게 잇습니다. */
-const ramp = (from: number, to: number, value: number) => {
-  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
-
-  return t * t * (3 - 2 * t);
-};
-
-/**
- * 땅의 높이를 정하는 식입니다. 입구, 사무실과 스튜디오, 갤러리가 세 층으로 올라가고, 바깥에는 언덕이 두릅니다.
- */
-const shapeGround = (x: number, z: number) => {
-  const terraces = 1.8 * ramp(13, 6, z) + 2.4 * ramp(-3, -12, z);
-  const away = Math.hypot(x - VILLAGE_BOUNDS.x, z - VILLAGE_BOUNDS.z);
-  const hills = 6 + 3 * Math.sin(x * 0.11 + 1) + 2 * Math.cos(z * 0.13);
-  // 남쪽 언덕은 낮춰, 뒤로 물러난 카메라가 땅에 묻히지 않게 합니다.
-  const lift = 0.15 + 0.85 * ramp(14, -18, z);
-
-  return terraces + ramp(VILLAGE_BOUNDS.radius + 1, 60, away) * hills * lift;
-};
-
-/** 땅을 그리는 격자입니다. 한 변의 절반(m)과 한 칸의 크기(m)입니다. */
-export const GROUND_GRID = { half: 70, step: 1 } as const;
-
-/** 격자 한 줄의 교차점 수입니다. */
-export const GRID_LINE = (GROUND_GRID.half * 2) / GROUND_GRID.step + 1;
-
-/** 격자의 교차점마다 정한 땅의 높이입니다. 북서쪽부터 동쪽으로 한 줄씩입니다. */
-export const GROUND_HEIGHTS = Float32Array.from({ length: GRID_LINE * GRID_LINE }, (_, index) =>
-  shapeGround(
-    (index % GRID_LINE) * GROUND_GRID.step - GROUND_GRID.half,
-    Math.floor(index / GRID_LINE) * GROUND_GRID.step - GROUND_GRID.half,
-  ),
-);
-
-/**
- * 그 자리의 땅 높이입니다. 식이 아니라 화면에 그린 삼각형에서 구해, 발이 뜨거나 묻히지 않습니다.
- *
- * @param x 동쪽으로 간 거리입니다.
- * @param z 남쪽으로 간 거리입니다.
- * @returns 땅의 높이(m)입니다. 격자 밖에서는 가장자리의 높이입니다.
- */
-export const heightAt = (x: number, z: number) => {
-  const last = GRID_LINE - 1;
-  const gridX = Math.min(last - 1e-6, Math.max(0, (x + GROUND_GRID.half) / GROUND_GRID.step));
-  const gridZ = Math.min(last - 1e-6, Math.max(0, (z + GROUND_GRID.half) / GROUND_GRID.step));
-  const column = Math.floor(gridX);
-  const row = Math.floor(gridZ);
-  const right = gridX - column;
-  const down = gridZ - row;
-  const at = (dx: number, dz: number) => GROUND_HEIGHTS[(row + dz) * GRID_LINE + column + dx];
-  const origin = at(0, 0);
-  const far = at(1, 1);
-
-  // 칸마다 북서와 남동을 잇는 선으로 나뉜 두 삼각형입니다. `createGroundMesh`와 같아야 합니다.
-  return right > down
-    ? origin + (at(1, 0) - origin) * right + (far - at(1, 0)) * down
-    : origin + (at(0, 1) - origin) * down + (far - at(0, 1)) * right;
-};
-
-/**
- * 막힌 것과 마을 끝에서 밀려난 자리입니다. 비스듬히 부딪히면 벽을 따라 미끄러집니다.
- *
- * @param spot 가려는 자리입니다.
- * @param radius 몸의 반지름입니다.
- * @returns 서 있을 수 있는 자리입니다.
- */
-export const pushOut = ({ x, z }: Spot, radius: number): Spot => {
-  const spot = { x, z };
-
-  VILLAGE_SOLIDS.forEach(solid => {
-    const deltaX = spot.x - solid.x;
-    const deltaZ = spot.z - solid.z;
-
-    if (solid.kind === 'circle') {
-      const reach = solid.radius + radius;
-      const distance = Math.hypot(deltaX, deltaZ);
-      if (distance >= reach) return;
-      const scale = reach / Math.max(distance, 1e-6);
-      spot.x = solid.x + (distance > 0 ? deltaX * scale : reach);
-      spot.z = solid.z + deltaZ * scale;
-      return;
-    }
-
-    const overlapX = solid.halfX + radius - Math.abs(deltaX);
-    const overlapZ = solid.halfZ + radius - Math.abs(deltaZ);
-    if (overlapX <= 0 || overlapZ <= 0) return;
-    if (overlapX < overlapZ) spot.x += overlapX * (Math.sign(deltaX) || 1);
-    else spot.z += overlapZ * (Math.sign(deltaZ) || 1);
-  });
-
-  const awayX = spot.x - VILLAGE_BOUNDS.x;
-  const awayZ = spot.z - VILLAGE_BOUNDS.z;
-  const away = Math.hypot(awayX, awayZ);
-  if (away > VILLAGE_BOUNDS.radius) {
-    spot.x = VILLAGE_BOUNDS.x + (awayX / away) * VILLAGE_BOUNDS.radius;
-    spot.z = VILLAGE_BOUNDS.z + (awayZ / away) * VILLAGE_BOUNDS.radius;
-  }
-
-  return spot;
-};
-
-/**
- * 그 점이 땅속이나 건물, 나뭇잎 속인지 확인합니다. 카메라를 그 앞으로 당길 때 씁니다.
- *
- * @param x 동쪽으로 간 거리입니다.
- * @param y 높이입니다.
- * @param z 남쪽으로 간 거리입니다.
- * @param margin 이만큼 가까워도 가린 것으로 봅니다.
- */
-export const isCovered = (x: number, y: number, z: number, margin: number) => {
-  if (y < heightAt(x, z) + margin) return true;
-
-  return VILLAGE_SOLIDS.some(solid => {
-    const isInside =
-      solid.kind === 'circle'
-        ? solid.cover > 0 && Math.hypot(x - solid.x, z - solid.z) < solid.cover + margin
-        : Math.abs(x - solid.x) < solid.halfX + margin &&
-          Math.abs(z - solid.z) < solid.halfZ + margin;
-
-    return isInside && y < heightAt(solid.x, solid.z) + solid.top + margin;
-  });
-};

@@ -13,11 +13,13 @@ import {
 } from 'playcanvas';
 
 import { addVillageBuildings } from '@/widgets/village/model/playcanvas/add-village-buildings';
+import { addVillageNature } from '@/widgets/village/model/playcanvas/add-village-nature';
 import { createFigure } from '@/widgets/village/model/playcanvas/create-figure';
 import {
   createGroundMesh,
   createGroundTexture,
 } from '@/widgets/village/model/playcanvas/create-ground';
+import { createRiver } from '@/widgets/village/model/playcanvas/create-river';
 import { ball, createShapeBatch } from '@/widgets/village/model/playcanvas/shape-batch';
 import type { VillageMood } from '@/widgets/village/model/village-mood';
 
@@ -71,11 +73,11 @@ const createSkyMesh = (device: GraphicsDevice, [top, middle, horizon]: VillageMo
 };
 
 /**
- * 땅, 건물, 하늘, 해, 캐릭터를 장면에 놓습니다. 움직이지 않는 것은 메시 세 개뿐입니다.
+ * 땅, 건물, 하늘, 해, 캐릭터를 장면에 놓습니다. 움직이지 않는 것은 메시 몇 개뿐입니다.
  *
  * @param app 마을을 놓을 앱입니다.
  * @param mood 그릴 때의 하늘과 빛입니다.
- * @returns 카메라, 카메라를 따라다닐 하늘, 캐릭터입니다.
+ * @returns 카메라, 카메라를 따라다닐 하늘, 캐릭터, 흐르는 강입니다.
  */
 export const createVillage = (app: AppBase, mood: VillageMood) => {
   const { graphicsDevice: device, root, scene } = app;
@@ -102,6 +104,7 @@ export const createVillage = (app: AppBase, mood: VillageMood) => {
   const solid = createShapeBatch();
   const light = createShapeBatch();
   addVillageBuildings(solid, light);
+  addVillageNature(solid);
   addMesh('buildings', solid.build(device), matte, true);
   addMesh(
     'windows',
@@ -109,6 +112,9 @@ export const createVillage = (app: AppBase, mood: VillageMood) => {
     createPlainMaterial(new Color().fromString(mood.glow), true),
     false,
   );
+
+  const river = createRiver(app, mood, [FOG.start, FOG.end]);
+  root.addChild(river.water);
 
   const skyMaterial = createPlainMaterial(new Color(1, 1, 1), false);
   skyMaterial.emissiveVertexColor = true;
@@ -124,7 +130,7 @@ export const createVillage = (app: AppBase, mood: VillageMood) => {
     castShadows: true,
     color: new Color().fromString(mood.sun.color),
     intensity: mood.sun.intensity,
-    normalOffsetBias: 0.08,
+    normalOffsetBias: 0.2,
     shadowBias: 0.2,
     shadowDistance: SHADOW.distance,
     shadowResolution: SHADOW.size,
@@ -132,7 +138,7 @@ export const createVillage = (app: AppBase, mood: VillageMood) => {
     shadowType: SHADOW_VSM_16F,
     type: 'directional',
     // 기본값이면 발밑과 기둥 밑에 점이 생깁니다.
-    vsmBias: 0.02,
+    vsmBias: 0.06,
     vsmBlurSize: 7,
   });
   // 빛은 기본으로 아래(-y)를 비춥니다. 해가 있는 쪽으로 기울인 뒤 방향을 돌립니다.
@@ -155,5 +161,5 @@ export const createVillage = (app: AppBase, mood: VillageMood) => {
   const figure = createFigure(app, matte);
   root.addChild(figure.root);
 
-  return { camera, figure, sky };
+  return { camera, figure, river, sky };
 };

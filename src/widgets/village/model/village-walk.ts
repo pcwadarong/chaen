@@ -1,4 +1,7 @@
-import { heightAt, pushOut, type Spot, VILLAGE_SPAWN } from '@/widgets/village/model/village-map';
+import { floorAt } from '@/widgets/village/model/village-bridges';
+import { VILLAGE_SPAWN } from '@/widgets/village/model/village-map';
+import type { Spot } from '@/widgets/village/model/village-river';
+import { pushOut } from '@/widgets/village/model/village-solids';
 
 /** 걷는 사람입니다. 각도는 라디안이고, 0이면 남쪽을 봅니다. */
 export type Walker = Spot & {
@@ -51,7 +54,7 @@ export const createWalker = (): Walker => ({
   jumpWait: 0,
   landed: LONG_LANDED,
   velocity: { x: 0, y: 0, z: 0 },
-  y: heightAt(VILLAGE_SPAWN.x, VILLAGE_SPAWN.z),
+  y: floorAt(VILLAGE_SPAWN.x, VILLAGE_SPAWN.z),
 });
 
 /** 두 각도의 가장 짧은 차이입니다. */
@@ -99,7 +102,7 @@ export const stepWalker = (walker: Walker, input: WalkInput, elapsed: number) =>
 
   walker.jumpWait = input.jump ? JUMP_BUFFER : Math.max(0, walker.jumpWait - delta);
   walker.landed += delta;
-  const ground = heightAt(walker.x, walker.z);
+  const ground = floorAt(walker.x, walker.z);
   if (walker.isGrounded && walker.jumpWait > 0) {
     walker.isGrounded = false;
     walker.jumpWait = 0;

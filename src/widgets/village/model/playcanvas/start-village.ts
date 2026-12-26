@@ -25,7 +25,7 @@ import {
 } from '@/widgets/village/model/village-camera';
 import type { VillageInput } from '@/widgets/village/model/village-input';
 import { listenLook } from '@/widgets/village/model/village-look';
-import { heightAt, VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
+import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
 import { createWalker, speedOf, stepWalker } from '@/widgets/village/model/village-walk';
 
@@ -107,7 +107,7 @@ export const startVillage = async ({
     );
   };
   fitPixels();
-  const { camera, figure, sky } = createVillage(app, VILLAGE_MOODS[time]);
+  const { camera, figure, river, sky } = createVillage(app, VILLAGE_MOODS[time]);
   const walker = createWalker();
   const follow = createFollowCamera(walker);
   const stopLook = listenLook(canvas, {
@@ -130,9 +130,9 @@ export const startVillage = async ({
     { once: true },
   );
 
-  const anchors = VILLAGE_PLACES.map(({ height, id, x, z }) => ({
+  const anchors = VILLAGE_PLACES.map(({ floor, height, id, x, z }) => ({
     id,
-    point: new Vec3(x, heightAt(x, z) + height + LABEL_LIFT, z),
+    point: new Vec3(x, floor + height + LABEL_LIFT, z),
   }));
   const screen = new Vec3();
   let hasStepped = false;
@@ -163,6 +163,7 @@ export const startVillage = async ({
     camera.setPosition(x, y, z);
     camera.setEulerAngles((-follow.pitch * 180) / Math.PI, (follow.yaw * 180) / Math.PI, 0);
     sky.setPosition(x, y, z);
+    if (!isReducedMotion) river.flow(delta);
     if (camera.camera) {
       const { clientHeight, clientWidth } = canvas;
       const visibleHeight = Math.max(1, clientHeight - bleed * 2);
