@@ -42,18 +42,23 @@ export const createVillageInput = () => {
     isJumpAsked = true;
   };
 
-  /** 누르고 있던 것을 모두 놓습니다. 창을 떠나면 키를 떼도 알 수 없습니다. */
-  const release = () => {
+  /** 눌린 키만 놓습니다. */
+  const releaseKeys = () => {
     heldKeys.clear();
     heldLooks.clear();
     isShiftHeld = false;
+  };
+
+  /** 누르고 있던 것을 모두 놓습니다. 창을 떠나면 키를 떼도 알 수 없습니다. */
+  const release = () => {
+    releaseKeys();
     stick = { x: 0, y: 0 };
   };
 
   const handleKeyDown = (event: KeyboardEvent) => {
     isShiftHeld = event.shiftKey;
     // 맥은 Command를 누른 동안 다른 키를 뗀 것을 알려 주지 않습니다.
-    if (event.key === 'Meta') release();
+    if (event.key === 'Meta') releaseKeys();
     if (event.altKey || event.ctrlKey || event.metaKey || isTypingTarget(event.target)) return;
     if (event.code in KEY_MOVES) {
       event.preventDefault();
