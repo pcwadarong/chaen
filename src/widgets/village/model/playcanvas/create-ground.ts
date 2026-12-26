@@ -4,6 +4,7 @@ import {
   FILTER_LINEAR_MIPMAP_LINEAR,
   type GraphicsDevice,
   Mesh,
+  PIXELFORMAT_RGBA8,
   PIXELFORMAT_SRGBA8,
   Texture,
 } from 'playcanvas';
@@ -85,6 +86,37 @@ const tracePath = (context: CanvasRenderingContext2D, { points }: VillagePath) =
     if (next) context.quadraticCurveTo(x, y, (x + next[0]) / 2, (y + next[1]) / 2);
     else context.lineTo(x, y);
   });
+};
+
+/** 강의 가운데를 따라 선을 긋습니다. */
+const traceRiver = (context: CanvasRenderingContext2D) => {
+  context.beginPath();
+  RIVER_LINE.forEach(({ x, z }) => context.lineTo(toPixel(x), toPixel(z)));
+};
+
+/** 칠한 캔버스를 텍스처로 올립니다. */
+const uploadPainting = (
+  device: GraphicsDevice,
+  canvas: HTMLCanvasElement,
+  name: string,
+  format: number,
+) => {
+  const texture = new Texture(device, {
+    addressU: ADDRESS_CLAMP_TO_EDGE,
+    addressV: ADDRESS_CLAMP_TO_EDGE,
+    anisotropy: 4,
+    flipY: false,
+    format,
+    height: TEXTURE_SIZE,
+    magFilter: FILTER_LINEAR,
+    minFilter: FILTER_LINEAR_MIPMAP_LINEAR,
+    mipmaps: true,
+    name,
+    width: TEXTURE_SIZE,
+  });
+  texture.setSource(canvas);
+
+  return texture;
 };
 
 /** 광장의 돌바닥입니다. 가운데의 둥근 돌을 고리 모양으로 둘러쌉니다. */
@@ -171,26 +203,49 @@ export const createGroundTexture = (device: GraphicsDevice) => {
     SHORES.forEach(({ color, extra }) => {
       context.strokeStyle = color;
       context.lineWidth = (VILLAGE_RIVER.halfWidth + extra) * 2 * perMeter;
-      context.beginPath();
-      RIVER_LINE.forEach(({ x, z }) => context.lineTo(toPixel(x), toPixel(z)));
+      traceRiver(context);
       context.stroke();
     });
   }
 
-  const texture = new Texture(device, {
-    addressU: ADDRESS_CLAMP_TO_EDGE,
-    addressV: ADDRESS_CLAMP_TO_EDGE,
-    anisotropy: 4,
-    flipY: false,
-    format: PIXELFORMAT_SRGBA8,
-    height: TEXTURE_SIZE,
-    magFilter: FILTER_LINEAR,
-    minFilter: FILTER_LINEAR_MIPMAP_LINEAR,
-    mipmaps: true,
-    name: 'village-ground',
-    width: TEXTURE_SIZE,
-  });
-  texture.setSource(canvas);
+  return uploadPainting(device, canvas, 'village-ground', PIXELFORMAT_SRGBA8);
+};
 
-  return texture;
+/**
+ * 땅의 어디가 흙(빨강)이고 돌(초록)인지 칠한 그림입니다. 나머지는 풀입니다.
+ */
+export const createGroundKinds = (device: GraphicsDevice) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = TEXTURE_SIZE;
+  canvas.height = TEXTURE_SIZE;
+  const context = canvas.getContext('2d');
+
+  if (context) {
+    const perMeter = TEXTURE_SIZE / (PAINTED_HALF * 2);
+    context.fillStyle = '#000000';
+    context.fillRect(0, 0, TEXTURE_SIZE, TEXTURE_SIZE);
+    context.strokeStyle = '#ff0000';
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    VILLAGE_PATHS.forEach(path => {
+      context.lineWidth = (path.width + 0.1) * perMeter;
+      tracePath(context, path);
+      context.stroke();
+    });
+    context.lineWidth = (VILLAGE_RIVER.halfWidth + 1.35) * 2 * perMeter;
+    traceRiver(context);
+    context.stroke();
+    context.fillStyle = '#00ff00';
+    context.beginPath();
+    context.arc(
+      toPixel(VILLAGE_PLAZA.x),
+      toPixel(VILLAGE_PLAZA.z),
+      (VILLAGE_PLAZA.radius + 0.1) * perMeter,
+      0,
+      Math.PI * 2,
+    );
+    context.fill();
+  }
+
+  return uploadPainting(device, canvas, 'village-kinds', PIXELFORMAT_RGBA8);
 };

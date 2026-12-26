@@ -14,8 +14,10 @@ import {
 
 import { addVillageBuildings } from '@/widgets/village/model/playcanvas/add-village-buildings';
 import { addVillageNature } from '@/widgets/village/model/playcanvas/add-village-nature';
+import { createDetail, type Detail } from '@/widgets/village/model/playcanvas/create-detail';
 import { createFigure } from '@/widgets/village/model/playcanvas/create-figure';
 import {
+  createGroundKinds,
   createGroundMesh,
   createGroundTexture,
 } from '@/widgets/village/model/playcanvas/create-ground';
@@ -77,11 +79,15 @@ const createSkyMesh = (device: GraphicsDevice, [top, middle, horizon]: VillageMo
  *
  * @param app 마을을 놓을 앱입니다.
  * @param mood 그릴 때의 하늘과 빛입니다.
+ * @param detail 받아 둔 겉면의 결입니다.
  * @returns 카메라, 카메라를 따라다닐 하늘, 캐릭터, 흐르는 강입니다.
  */
-export const createVillage = (app: AppBase, mood: VillageMood) => {
+export const createVillage = (app: AppBase, mood: VillageMood, detail: Detail) => {
   const { graphicsDevice: device, root, scene } = app;
   const matte = createMatteMaterial();
+  const textured = createMatteMaterial();
+  const applyDetail = createDetail(device, detail);
+  applyDetail(textured);
 
   /** 메시 하나를 장면에 놓습니다. */
   const addMesh = (name: string, mesh: Mesh, material: Material, castShadows: boolean) => {
@@ -96,8 +102,10 @@ export const createVillage = (app: AppBase, mood: VillageMood) => {
   };
 
   const ground = new StandardMaterial();
-  ground.diffuseMap = createGroundTexture(device);
-  ground.update();
+  applyDetail(ground, {
+    kinds: createGroundKinds(device),
+    painting: createGroundTexture(device),
+  });
   // 땅이 드리우는 그림자는 안 보이는데, 그리려면 삼각형 4만 개가 더 듭니다.
   addMesh('ground', createGroundMesh(device), ground, false);
 
@@ -105,7 +113,7 @@ export const createVillage = (app: AppBase, mood: VillageMood) => {
   const light = createShapeBatch();
   addVillageBuildings(solid, light);
   addVillageNature(solid);
-  addMesh('buildings', solid.build(device), matte, true);
+  addMesh('buildings', solid.build(device), textured, true);
   addMesh(
     'windows',
     light.build(device),

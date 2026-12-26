@@ -14,6 +14,7 @@ import {
 import type { DayTime } from '@/entities/scene/model/day-time';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { resolveScenePixelRatio } from '@/entities/scene/model/scene-render-quality';
+import { loadDetail } from '@/widgets/village/model/playcanvas/create-detail';
 import { createVillage } from '@/widgets/village/model/playcanvas/create-village';
 import {
   createFollowCamera,
@@ -90,12 +91,15 @@ export const startVillage = async ({
   signal,
   time,
 }: StartVillageParams) => {
-  const device = await createGraphicsDevice(canvas, {
-    alpha: false,
-    antialias: true,
-    deviceTypes: [DEVICETYPE_WEBGL2],
-    stencil: false,
-  });
+  const [device, detail] = await Promise.all([
+    createGraphicsDevice(canvas, {
+      alpha: false,
+      antialias: true,
+      deviceTypes: [DEVICETYPE_WEBGL2],
+      stencil: false,
+    }),
+    loadDetail(signal),
+  ]);
   if (signal.aborted) {
     device.destroy();
     throw signal.reason;
@@ -110,7 +114,7 @@ export const startVillage = async ({
     );
   };
   fitPixels();
-  const { camera, figure, river, sky } = createVillage(app, VILLAGE_MOODS[time]);
+  const { camera, figure, river, sky } = createVillage(app, VILLAGE_MOODS[time], detail);
   const walker = createWalker();
   const follow = createFollowCamera(walker);
   const stopLook = listenLook(canvas, {

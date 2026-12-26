@@ -32,20 +32,20 @@ const LIT = '#ffffff';
 
 /** 문에서 한 걸음 나온 섬돌입니다. */
 const addStep = (put: Put, x: number, z: number, width: number) =>
-  put(box(width, 0.16, 0.7), { at: [x, -0.02, z + 0.35], color: STONE });
+  put(box(width, 0.16, 0.7), { at: [x, -0.02, z + 0.35], color: STONE, surface: 'stone' });
 
 /** 틀을 두른 네모난 창입니다. */
 const addWindow = (put: Put, glow: Put, x: number, y: number, z: number, width = 1) => {
-  put(box(width + 0.2, 1.2, 0.12), { at: [x, y - 0.1, z], color: WOOD });
+  put(box(width + 0.2, 1.2, 0.12), { at: [x, y - 0.1, z], color: WOOD, surface: 'wood' });
   glow(box(width, 1, 0.12), { at: [x, y, z + 0.03], color: LIT });
-  put(box(0.07, 1, 0.12), { at: [x, y, z + 0.05], color: WOOD });
+  put(box(0.07, 1, 0.12), { at: [x, y, z + 0.05], color: WOOD, surface: 'wood' });
 };
 
 const buildGallery: Builder = (put, glow) => {
-  put(box(12.6, 0.3, 7.8), { at: [0, -0.1, 0], color: STONE });
-  put(box(12, 5, 7.2), { color: '#f7f0e4' });
-  put(box(12.5, 0.4, 7.7), { at: [0, 5, 0], color: '#e6d8c1' });
-  put(box(6.4, 0.9, 4), { at: [0, 5.4, 0], color: '#f7f0e4' });
+  put(box(12.6, 0.3, 7.8), { at: [0, -0.1, 0], color: STONE, surface: 'stone' });
+  put(box(12, 5, 7.2), { color: '#f7f0e4', surface: 'plaster' });
+  put(box(12.5, 0.4, 7.7), { at: [0, 5, 0], color: '#e6d8c1', surface: 'stone' });
+  put(box(6.4, 0.9, 4), { at: [0, 5.4, 0], color: '#f7f0e4', surface: 'plaster' });
   put(
     extrude(
       [
@@ -55,22 +55,26 @@ const buildGallery: Builder = (put, glow) => {
       ],
       4.6,
     ),
-    { at: [0, 6.3, 0], color: '#c96f5a' },
+    { at: [0, 6.3, 0], color: '#c96f5a', surface: 'roof' },
   );
   [-3.7, 0, 3.7].forEach(x => {
-    put(extrude(archOutline(2.7, 3.9), 0.2), { at: [x, 0.1, 3.62], color: '#e0cdb0' });
+    put(extrude(archOutline(2.7, 3.9), 0.2), {
+      at: [x, 0.1, 3.62],
+      color: '#e0cdb0',
+      surface: 'stone',
+    });
     glow(extrude(archOutline(2.1, 3.5), 0.2), { at: [x, 0.1, 3.68], color: LIT });
   });
   [-5.6, -1.85, 1.85, 5.6].forEach(x => {
-    put(post(0.2, 4.2, 14), { at: [x, 2.2, 4], color: '#fffaf0' });
-    put(box(0.62, 0.22, 0.62), { at: [x, 4.25, 4], color: '#e6d8c1' });
+    put(post(0.2, 4.2, 14), { at: [x, 2.2, 4], color: '#fffaf0', surface: 'plaster' });
+    put(box(0.62, 0.22, 0.62), { at: [x, 4.25, 4], color: '#e6d8c1', surface: 'stone' });
   });
-  put(box(12, 0.45, 1), { at: [0, 4.45, 3.9], color: '#e6d8c1' });
+  put(box(12, 0.45, 1), { at: [0, 4.45, 3.9], color: '#e6d8c1', surface: 'stone' });
   addStep(put, 0, 4, 9);
 };
 
 const buildOffice: Builder = (put, glow) => {
-  put(box(6, 3.1, 4.8), { color: WALL });
+  put(box(6, 3.1, 4.8), { color: WALL, surface: 'plaster' });
   put(
     extrude(
       [
@@ -80,10 +84,14 @@ const buildOffice: Builder = (put, glow) => {
       ],
       5.5,
     ),
-    { at: [0, 3, 0], color: '#5f8f86' },
+    { at: [0, 3, 0], color: '#5f8f86', surface: 'roof' },
   );
-  put(box(0.7, 1.7, 0.7), { at: [1.9, 3.7, -1], color: '#c98a6d' });
-  put(extrude(archOutline(1.3, 2.2), 0.16), { at: [0, 0.1, 2.42], color: DARK_WOOD });
+  put(box(0.7, 1.7, 0.7), { at: [1.9, 3.7, -1], color: '#c98a6d', surface: 'stone' });
+  put(extrude(archOutline(1.3, 2.2), 0.16), {
+    at: [0, 0.1, 2.42],
+    color: DARK_WOOD,
+    surface: 'wood',
+  });
   put(ball(0.07, 6), { at: [0.4, 1.1, 2.54], color: '#f0cf7a' });
   addWindow(put, glow, -1.9, 1.2, 2.42);
   addWindow(put, glow, 1.9, 1.2, 2.42);
@@ -92,7 +100,7 @@ const buildOffice: Builder = (put, glow) => {
 };
 
 const buildStudio: Builder = (put, glow) => {
-  put(box(8, 3.2, 4.8), { color: '#e9c8a8' });
+  put(box(8, 3.2, 4.8), { color: '#e9c8a8', surface: 'plaster' });
   // 북쪽 빛을 받는 작업실의 톱니지붕입니다.
   [-2.67, 0, 2.67].forEach(x => {
     put(
@@ -104,19 +112,21 @@ const buildStudio: Builder = (put, glow) => {
         ],
         5,
       ),
-      { at: [x, 3.2, 0], color: '#8a6fa0' },
+      { at: [x, 3.2, 0], color: '#8a6fa0', surface: 'roof' },
     );
     glow(box(0.06, 1.2, 4), { at: [x + 1.35, 3.5, 0], color: LIT });
   });
-  put(box(1.5, 2.3, 0.16), { at: [1.6, 0.05, 2.42], color: '#4f6f8f' });
+  put(box(1.5, 2.3, 0.16), { at: [1.6, 0.05, 2.42], color: '#4f6f8f', surface: 'wood' });
   put(ball(0.07, 6), { at: [1.1, 1.15, 2.54], color: '#f0cf7a' });
   addWindow(put, glow, -1.7, 1.1, 2.42, 2.6);
   addStep(put, 1.6, 2.4, 2);
 };
 
 const buildBoard: Builder = put => {
-  [-1.5, 1.5].forEach(x => put(post(0.1, 2.6, 8), { at: [x, 1.3, 0], color: DARK_WOOD }));
-  put(box(3.3, 1.5, 0.14), { at: [0, 0.8, 0], color: WOOD });
+  [-1.5, 1.5].forEach(x =>
+    put(post(0.1, 2.6, 8), { at: [x, 1.3, 0], color: DARK_WOOD, surface: 'wood' }),
+  );
+  put(box(3.3, 1.5, 0.14), { at: [0, 0.8, 0], color: WOOD, surface: 'wood' });
   put(
     extrude(
       [
@@ -126,7 +136,7 @@ const buildBoard: Builder = put => {
       ],
       0.9,
     ),
-    { at: [0, 2.45, 0], color: '#c96f5a' },
+    { at: [0, 2.45, 0], color: '#c96f5a', surface: 'roof' },
   );
   [
     [-1.1, 1.45, '#fff6d8'],
@@ -144,10 +154,19 @@ const buildBoard: Builder = put => {
 
 /** 아직 열지 않은 연구실입니다. 다른 건물보다 빛바랜 색으로 두어 닫힌 것이 보이게 합니다. */
 const buildLab: Builder = put => {
-  put(post(3, 1.6, 24), { at: [0, 0.8, 0], color: '#b9bec2' });
-  put(ball(2.9, 16), { at: [0, 1.6, 0], color: '#a5adb3' });
-  put(box(0.5, 0.7, 5.9), { at: [0, 1.6, 0], color: '#8f979e', scale: [1, 4.3, 0.02] });
-  put(extrude(archOutline(1.5, 2.2), 0.5), { at: [0, 0, 2.85], color: '#7f878e' });
+  put(post(3, 1.6, 24), { at: [0, 0.8, 0], color: '#b9bec2', surface: 'plaster' });
+  put(ball(2.9, 16), { at: [0, 1.6, 0], color: '#a5adb3', surface: 'plaster' });
+  put(box(0.5, 0.7, 5.9), {
+    at: [0, 1.6, 0],
+    color: '#8f979e',
+    surface: 'plaster',
+    scale: [1, 4.3, 0.02],
+  });
+  put(extrude(archOutline(1.5, 2.2), 0.5), {
+    at: [0, 0, 2.85],
+    color: '#7f878e',
+    surface: 'stone',
+  });
   put(box(1.9, 0.16, 0.1), { at: [0, 1.1, 3.14], color: '#e3c16a', turn: [0, 0, 14] });
 };
 
@@ -161,7 +180,7 @@ const BUILDERS: Record<VillagePlaceId, Builder> = {
 
 /** 길이 갈리는 곳의 이정표입니다. */
 const addSignpost = (put: Put) => {
-  put(post(0.1, 2.4, 8), { at: [0, 1.2, 0], color: DARK_WOOD });
+  put(post(0.1, 2.4, 8), { at: [0, 1.2, 0], color: DARK_WOOD, surface: 'wood' });
   put(ball(0.15, 8), { at: [0, 2.45, 0], color: '#f0cf7a' });
   const arrow = extrude(
     [
@@ -173,9 +192,9 @@ const addSignpost = (put: Put) => {
     ],
     0.1,
   );
-  put(arrow, { at: [0.15, 1.9, 0], color: '#f5e3bf', turn: [0, 35, 0] });
-  put(arrow, { at: [-0.1, 1.45, 0], color: '#cfe3d4', turn: [0, 200, 0] });
-  put(arrow, { at: [0.05, 1, 0], color: '#f3cfc2', turn: [0, 80, 0] });
+  put(arrow, { at: [0.15, 1.9, 0], color: '#f5e3bf', surface: 'plaster', turn: [0, 35, 0] });
+  put(arrow, { at: [-0.1, 1.45, 0], color: '#cfe3d4', surface: 'plaster', turn: [0, 200, 0] });
+  put(arrow, { at: [0.05, 1, 0], color: '#f3cfc2', surface: 'plaster', turn: [0, 80, 0] });
 };
 
 const LEAVES = ['#7fae72', '#8fba78', '#74a37c', '#9cc07a'];
@@ -186,18 +205,26 @@ const addTree = (put: Put, { scale }: Tree, index: number) => {
   put(cone(0.24 * scale, 0.15 * scale, 1.7 * scale, 8), {
     at: [0, 0.75 * scale, 0],
     color: DARK_WOOD,
+    surface: 'wood',
   });
   const turn = index * 1.9;
   const leaf = ball(1, 8);
-  put(leaf, { at: [0, 2.2 * scale, 0], color, scale: [1.2 * scale, 1.05 * scale, 1.2 * scale] });
+  put(leaf, {
+    at: [0, 2.2 * scale, 0],
+    color,
+    surface: 'grass',
+    scale: [1.2 * scale, 1.05 * scale, 1.2 * scale],
+  });
   put(leaf, {
     at: [Math.cos(turn) * 0.5 * scale, 2.95 * scale, Math.sin(turn) * 0.5 * scale],
     color,
+    surface: 'grass',
     scale: 0.85 * scale,
   });
   put(leaf, {
     at: [-Math.cos(turn) * 0.4 * scale, 3.3 * scale, -Math.sin(turn) * 0.4 * scale],
     color,
+    surface: 'grass',
     scale: 0.65 * scale,
   });
 };

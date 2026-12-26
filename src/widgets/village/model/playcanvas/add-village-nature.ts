@@ -63,11 +63,22 @@ const addBridge = (add: Add, bridge: Bridge) => {
     add(isEnd ? sill : plank, {
       at: at(along, 0, isEnd ? -0.58 : -0.1),
       color: PLANK_COLORS[index % PLANK_COLORS.length],
+      surface: 'wood',
       turn: rotation,
     });
     [-1, 1].forEach(edge => {
-      add(beam, { at: at(along, edge * halfWidth, -0.28), color: RAIL, turn: rotation });
-      add(rail, { at: at(along, edge * (halfWidth + 0.08), 0.62), color: RAIL, turn: rotation });
+      add(beam, {
+        at: at(along, edge * halfWidth, -0.28),
+        color: RAIL,
+        surface: 'wood',
+        turn: rotation,
+      });
+      add(rail, {
+        at: at(along, edge * (halfWidth + 0.08), 0.62),
+        color: RAIL,
+        surface: 'wood',
+        turn: rotation,
+      });
     });
   }
 
@@ -75,7 +86,11 @@ const addBridge = (add: Add, bridge: Bridge) => {
   Array.from({ length: posts }).forEach((_, index) => {
     const along = (index / (posts - 1) - 0.5) * 2 * (halfLength - 0.12);
     [-1, 1].forEach(edge => {
-      add(post(0.08, 1, 8), { at: at(along, edge * (halfWidth + 0.08), 0.26), color: RAIL });
+      add(post(0.08, 1, 8), {
+        at: at(along, edge * (halfWidth + 0.08), 0.26),
+        color: RAIL,
+        surface: 'wood',
+      });
       add(ball(0.11, 6), { at: at(along, edge * (halfWidth + 0.08), 0.8), color: '#e9d3a4' });
     });
   });
@@ -92,8 +107,18 @@ const addBench = (add: Add, { turn, x, z }: Spot & { turn: number }) => {
       z - side * Math.sin(angle) + front * Math.cos(angle),
     ] as const;
 
-  add(box(1.5, 0.08, 0.5), { at: at(0, 0.38, 0), color: '#c2946a', turn: [0, turn, 0] });
-  add(box(1.5, 0.34, 0.07), { at: at(0, 0.56, -0.26), color: '#c2946a', turn: [0, turn, 0] });
+  add(box(1.5, 0.08, 0.5), {
+    at: at(0, 0.38, 0),
+    color: '#c2946a',
+    surface: 'wood',
+    turn: [0, turn, 0],
+  });
+  add(box(1.5, 0.34, 0.07), {
+    at: at(0, 0.56, -0.26),
+    color: '#c2946a',
+    surface: 'wood',
+    turn: [0, turn, 0],
+  });
   [-0.6, 0.6].forEach(side =>
     add(box(0.09, 0.9, 0.5), {
       at: at(side, 0, -0.04),
@@ -110,6 +135,7 @@ const addRiverside = (add: Add) => {
     add(ball(size, 6), {
       at: [x, level + size * 0.1, z],
       color: STONES[index % STONES.length],
+      surface: 'stone',
       scale: [1.3, 0.75, 1],
       turn: [0, scatter(index, 5) * 180, 0],
     }),
@@ -156,6 +182,7 @@ const addLedge = (add: Add, ledge: (typeof VILLAGE_LEDGES)[number], key: number)
           front - LEDGE_DEPTH + depth / 2,
         ],
         color: (isCap ? CAPS : STONES)[Math.floor(scatter(seed, 13) * 3)],
+        surface: 'stone',
       });
       from = to;
     }
@@ -168,6 +195,7 @@ const addLedge = (add: Add, ledge: (typeof VILLAGE_LEDGES)[number], key: number)
     add(box(halfWidth * 2, tall + 0.3, run / steps + 0.04), {
       at: [stairX, base - 0.3, front + run - (run / steps) * (step + 0.5)],
       color: CAPS[step % CAPS.length],
+      surface: 'stone',
     });
   }
 };
