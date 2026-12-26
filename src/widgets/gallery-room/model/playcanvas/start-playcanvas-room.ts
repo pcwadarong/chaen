@@ -112,7 +112,7 @@ export const startPlaycanvasRoom = async ({
   signal.addEventListener('abort', () => destroyApp(app, canvas), { once: true });
 
   const [source, { backdrop, ...maps }] = await Promise.all([
-    loadModel(app, model),
+    loadModel(app, model, signal),
     loadTextures(
       device,
       {
@@ -197,7 +197,7 @@ export const startPlaycanvasRoom = async ({
     if (!decorSpec) return;
 
     const [decor, decorMaps] = await Promise.all([
-      loadModel(app, decorSpec.model),
+      loadModel(app, decorSpec.model, signal),
       loadTextures(device, decorSpec.maps, signal),
     ]);
     if (signal.aborted) return;
