@@ -114,7 +114,7 @@ export const startVillage = async ({
     );
   };
   fitPixels();
-  const { camera, figure, river, sky } = createVillage(app, VILLAGE_MOODS[time], detail);
+  const { camera, figure, river, shadeFeet, sky } = createVillage(app, VILLAGE_MOODS[time], detail);
   const walker = createWalker();
   const follow = createFollowCamera(walker);
   const stopLook = listenLook(canvas, {
@@ -172,6 +172,7 @@ export const startVillage = async ({
     camera.setPosition(x, y, z);
     camera.setEulerAngles((-follow.pitch * 180) / Math.PI, (follow.yaw * 180) / Math.PI, 0);
     sky.setPosition(x, y, z);
+    shadeFeet(walker);
     river.surround(walker, walker.wade);
     if (!isReducedMotion) {
       const isLanding = walker.landed === 0;

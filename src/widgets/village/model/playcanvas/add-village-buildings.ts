@@ -248,8 +248,8 @@ const addTree = (put: Put, { scale, x, z }: Tree, index: number) => {
     color: DARK_WOOD,
     surface: 'wood',
   });
-  // 걸어서 다가갈 수 없는 둘레의 나무는 덜 둥글어도 티가 나지 않습니다.
-  const isFar = Math.hypot(x - VILLAGE_BOUNDS.x, z - VILLAGE_BOUNDS.z) > VILLAGE_BOUNDS.radius + 1;
+  // 멀리서만 보이는 둘레의 나무는 덜 둥글어도 티가 나지 않습니다.
+  const isFar = Math.hypot(x - VILLAGE_BOUNDS.x, z - VILLAGE_BOUNDS.z) > VILLAGE_BOUNDS.radius + 4;
   const puff = ball(1, isFar ? 7 : 11);
   PUFFS.forEach(({ away, height, size, tint, turn }) => {
     const angle = turn + index * 1.9;

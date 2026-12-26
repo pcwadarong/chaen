@@ -24,6 +24,7 @@ import {
 import { createRiver } from '@/widgets/village/model/playcanvas/create-river';
 import { ball, createShapeBatch } from '@/widgets/village/model/playcanvas/shape-batch';
 import type { VillageMood } from '@/widgets/village/model/village-mood';
+import type { Walker } from '@/widgets/village/model/village-walk';
 
 const FAR = 220;
 const SKY_RADIUS = 180;
@@ -80,7 +81,7 @@ const createSkyMesh = (device: GraphicsDevice, [top, middle, horizon]: VillageMo
  * @param app 마을을 놓을 앱입니다.
  * @param mood 그릴 때의 하늘과 빛입니다.
  * @param detail 받아 둔 겉면의 결입니다.
- * @returns 카메라, 카메라를 따라다닐 하늘, 캐릭터, 흐르는 강입니다.
+ * @returns 카메라, 카메라를 따라다닐 하늘, 캐릭터와 그 발밑의 그늘, 흐르는 강입니다.
  */
 export const createVillage = (app: AppBase, mood: VillageMood, detail: Detail) => {
   const { graphicsDevice: device, root, scene } = app;
@@ -168,5 +169,12 @@ export const createVillage = (app: AppBase, mood: VillageMood, detail: Detail) =
   const figure = createFigure(app, painted);
   root.addChild(figure.root);
 
-  return { camera, figure, river, sky };
+  return {
+    camera,
+    figure,
+    river,
+    /** 캐릭터의 발밑에 옅은 그늘을 깝니다. 없으면 땅에서 떠 보입니다. */
+    shadeFeet: ({ x, y, z }: Walker) => ground.setParameter('uWalker', [x, y, z]),
+    sky,
+  };
 };

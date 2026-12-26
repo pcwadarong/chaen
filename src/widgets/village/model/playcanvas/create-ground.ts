@@ -198,6 +198,24 @@ const paintContact = (context: CanvasRenderingContext2D, perMeter: number) => {
   context.restore();
 };
 
+/**
+ * 그림의 가장자리를 한 색으로 덮습니다. 가장자리의 색은 그림 밖으로 끝없이 늘어나서,
+ * 길이나 물가가 닿아 있으면 먼 언덕까지 흙빛이 됩니다.
+ */
+const paintBorder = (context: CanvasRenderingContext2D, color: string) => {
+  const width = 14;
+  context.save();
+  context.strokeStyle = color;
+  context.lineCap = 'butt';
+  // 안쪽으로 갈수록 옅어지게 겹쳐 칠합니다.
+  for (let step = 0; step < width; step += 1) {
+    context.globalAlpha = step === 0 ? 1 : 1 - step / width;
+    context.lineWidth = 2;
+    context.strokeRect(step, step, TEXTURE_SIZE - step * 2, TEXTURE_SIZE - step * 2);
+  }
+  context.restore();
+};
+
 /** 풀밭, 길, 광장, 물가를 그린 그림입니다. 파일을 받지 않아 바로 보입니다. */
 export const createGroundTexture = (device: GraphicsDevice) => {
   const canvas = document.createElement('canvas');
@@ -255,6 +273,7 @@ export const createGroundTexture = (device: GraphicsDevice) => {
       traceRiver(context);
       context.stroke();
     });
+    paintBorder(context, GRASS);
   }
 
   return uploadPainting(device, canvas, 'village-ground', PIXELFORMAT_SRGBA8);
@@ -295,6 +314,7 @@ export const createGroundKinds = (device: GraphicsDevice) => {
     );
     context.fill();
     paintContact(context, perMeter);
+    paintBorder(context, '#000000');
   }
 
   return uploadPainting(device, canvas, 'village-kinds', PIXELFORMAT_RGBA8);

@@ -120,14 +120,17 @@ const GROUND_ALBEDO = /* glsl */ `
 ${SAMPLE}
 uniform sampler2D uPainting;
 uniform sampler2D uKinds;
+uniform vec3 uWalker;
 void getAlbedo() {
   vec2 at = vPositionW.xz;
   vec3 grass = readDetail(at / ${SURFACE_SIZE.grass.toFixed(2)}, 0.);
   vec3 dirt = readDetail(at / ${SURFACE_SIZE.dirt.toFixed(2)}, 1.);
   vec3 stone = readDetail(at / ${SURFACE_SIZE.stone.toFixed(2)}, 2.);
   vec3 kinds = texture(uKinds, vUv0).rgb;
+  /* 뛰어오르면 발밑의 그늘이 옅어집니다. */
+  float foot = (1. - smoothstep(.08, .38, distance(at, uWalker.xz))) * .8 * max(0., 1. - abs(uWalker.y - vPositionW.y) * 1.6);
   dDetail = mix(mix(grass, dirt, kinds.r), stone, kinds.g);
-  dAlbedo = material_diffuse * texture(uPainting, vUv0).rgb * (1. + dDetail.z) * mix(vec3(1.), vec3(.42, .4, .5), kinds.b);
+  dAlbedo = material_diffuse * texture(uPainting, vUv0).rgb * (1. + dDetail.z) * mix(vec3(1.), vec3(.42, .4, .5), max(kinds.b, foot));
   dSheen = mix(mix(GLOSS[1], GLOSS[2], kinds.r), GLOSS[3], kinds.g);
 }
 `;
