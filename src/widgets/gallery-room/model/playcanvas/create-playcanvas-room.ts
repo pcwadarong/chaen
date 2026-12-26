@@ -23,7 +23,7 @@ import {
   RenderTarget,
   SEMANTIC_ATTR8,
   ShaderMaterial,
-  type StandardMaterial,
+  StandardMaterial,
   Texture,
   Vec2,
   Vec3,
@@ -72,8 +72,6 @@ type LitOptions = MaterialOptions & {
 const BLANK_COLOR = '#f1eee9';
 const FLOOR_SHINE = 0.4;
 const LIGHT_BAR_SHINE = 0.32;
-/** 작품을 넣는 값의 이름입니다. 빛을 받는 재질과 받지 않는 재질이 다릅니다. */
-const ART_MAP_UNIFORMS = ['texture_diffuseMap', 'uMap'] as const;
 const REFLECTION_SIZE = 256;
 const WHITE: LinearColor = [1, 1, 1];
 /** 고르게 받는 빛입니다. 위는 하늘, 아래는 바닥에서 튄 따뜻한 빛입니다. */
@@ -664,8 +662,12 @@ export const createPlaycanvasRoom = ({
     const existing = artMaterials.get(slotId);
     const material = existing ?? create();
     artMaterials.set(slotId, material);
-    if (existing)
-      existing.setParameter(ART_MAP_UNIFORMS[+(existing instanceof ShaderMaterial)], texture);
+    if (existing instanceof ShaderMaterial) existing.setParameter('uMap', texture);
+    if (existing instanceof StandardMaterial) {
+      // 셰이더 값만 바꾸면, 엔진이 재질을 갱신할 때 속성에 남은 이전 그림으로 되돌립니다.
+      existing.diffuseMap = texture;
+      existing.update();
+    }
 
     return material;
   };
