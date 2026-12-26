@@ -1,0 +1,159 @@
+import {
+  type AppBase,
+  Color,
+  CULLFACE_NONE,
+  Entity,
+  FOG_LINEAR,
+  type GraphicsDevice,
+  type Material,
+  type Mesh,
+  MeshInstance,
+  SHADOW_VSM_16F,
+  StandardMaterial,
+} from 'playcanvas';
+
+import { addVillageBuildings } from '@/widgets/village/model/playcanvas/add-village-buildings';
+import { createFigure } from '@/widgets/village/model/playcanvas/create-figure';
+import {
+  createGroundMesh,
+  createGroundTexture,
+} from '@/widgets/village/model/playcanvas/create-ground';
+import { ball, createShapeBatch } from '@/widgets/village/model/playcanvas/shape-batch';
+import type { VillageMood } from '@/widgets/village/model/village-mood';
+
+const FAR = 220;
+const SKY_RADIUS = 180;
+const FOG = { end: 105, start: 34 } as const;
+/** 그림자가 닿는 거리(m)입니다. 넓히면 같은 그림이 넓게 퍼져 흐려집니다. */
+const SHADOW = { distance: 38, size: 1024 } as const;
+
+/** 빛을 받기만 하고 반짝이지 않는 재질입니다. */
+const createMatteMaterial = () => {
+  const material = new StandardMaterial();
+  material.diffuseVertexColor = true;
+  material.vertexColorGamma = true;
+  material.update();
+
+  return material;
+};
+
+/** 빛과 상관없이 정한 색으로 보이는 재질입니다. */
+const createPlainMaterial = (color: Color, usesFog: boolean) => {
+  const material = new StandardMaterial();
+  material.diffuse = new Color(0, 0, 0);
+  material.emissive = color;
+  material.useLighting = false;
+  material.useFog = usesFog;
+  material.update();
+
+  return material;
+};
+
+/** 높이에 따라 색이 이어지는 하늘입니다. */
+const createSkyMesh = (device: GraphicsDevice, [top, middle, horizon]: VillageMood['sky']) => {
+  const shape = ball(SKY_RADIUS, 24);
+  const stops = [horizon, middle, top].map(color => new Color().fromString(color));
+  const mesh = createShapeBatch();
+  mesh.add(shape, { color: horizon });
+  const built = mesh.build(device);
+  const colors: number[] = [];
+  for (let index = 1; index < shape.positions.length; index += 3) {
+    // 지평선 가까이에서 빨리, 위로 갈수록 천천히 바뀝니다.
+    const height = Math.sqrt(Math.max(0, shape.positions[index] / SKY_RADIUS)) * 2;
+    const from = Math.min(1, Math.floor(height));
+    const color = new Color().lerp(stops[from], stops[from + 1], height - from);
+    colors.push(color.r * 255, color.g * 255, color.b * 255, 255);
+  }
+  built.setColors32(colors);
+  built.update();
+
+  return built;
+};
+
+/**
+ * 땅, 건물, 하늘, 해, 캐릭터를 장면에 놓습니다. 움직이지 않는 것은 메시 세 개뿐입니다.
+ *
+ * @param app 마을을 놓을 앱입니다.
+ * @param mood 그릴 때의 하늘과 빛입니다.
+ * @returns 카메라, 카메라를 따라다닐 하늘, 캐릭터입니다.
+ */
+export const createVillage = (app: AppBase, mood: VillageMood) => {
+  const { graphicsDevice: device, root, scene } = app;
+  const matte = createMatteMaterial();
+
+  /** 메시 하나를 장면에 놓습니다. */
+  const addMesh = (name: string, mesh: Mesh, material: Material, castShadows: boolean) => {
+    const entity = new Entity(name, app);
+    entity.addComponent('render', {
+      castShadows,
+      meshInstances: [new MeshInstance(mesh, material)],
+    });
+    root.addChild(entity);
+
+    return entity;
+  };
+
+  const ground = new StandardMaterial();
+  ground.diffuseMap = createGroundTexture(device);
+  ground.update();
+  // 땅이 드리우는 그림자는 안 보이는데, 그리려면 삼각형 4만 개가 더 듭니다.
+  addMesh('ground', createGroundMesh(device), ground, false);
+
+  const solid = createShapeBatch();
+  const light = createShapeBatch();
+  addVillageBuildings(solid, light);
+  addMesh('buildings', solid.build(device), matte, true);
+  addMesh(
+    'windows',
+    light.build(device),
+    createPlainMaterial(new Color().fromString(mood.glow), true),
+    false,
+  );
+
+  const skyMaterial = createPlainMaterial(new Color(1, 1, 1), false);
+  skyMaterial.emissiveVertexColor = true;
+  skyMaterial.vertexColorGamma = true;
+  skyMaterial.cull = CULLFACE_NONE;
+  skyMaterial.depthWrite = false;
+  skyMaterial.update();
+  const sky = addMesh('sky', createSkyMesh(device, mood.sky), skyMaterial, false);
+
+  scene.ambientLight = new Color().fromString(mood.ambient);
+  const sun = new Entity('sun', app);
+  sun.addComponent('light', {
+    castShadows: true,
+    color: new Color().fromString(mood.sun.color),
+    intensity: mood.sun.intensity,
+    normalOffsetBias: 0.08,
+    shadowBias: 0.2,
+    shadowDistance: SHADOW.distance,
+    shadowResolution: SHADOW.size,
+    // 기본값인 PCF는 iOS 시뮬레이터(26.5)에서 가까운 땅이 통째로 그늘집니다. 갤러리의 스포트 조명은 괜찮습니다.
+    shadowType: SHADOW_VSM_16F,
+    type: 'directional',
+    // 기본값이면 발밑과 기둥 밑에 점이 생깁니다.
+    vsmBias: 0.02,
+    vsmBlurSize: 7,
+  });
+  // 빛은 기본으로 아래(-y)를 비춥니다. 해가 있는 쪽으로 기울인 뒤 방향을 돌립니다.
+  sun.setEulerAngles(0, mood.sun.heading, 0);
+  sun.rotateLocal(90 - mood.sun.elevation, 0, 0);
+  root.addChild(sun);
+
+  const camera = new Entity('camera', app);
+  const horizon = new Color().fromString(mood.sky[2]);
+  camera.addComponent('camera', { clearColor: horizon, farClip: FAR, nearClip: 0.15 });
+  if (camera.camera) {
+    const { fog } = scene;
+    fog.type = FOG_LINEAR;
+    fog.color.copy(horizon);
+    fog.start = FOG.start;
+    fog.end = FOG.end;
+  }
+  root.addChild(camera);
+
+  const figure = createFigure(app, matte);
+  root.addChild(figure.root);
+
+  return { camera, figure, sky };
+};

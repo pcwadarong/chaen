@@ -1,0 +1,71 @@
+import { fireEvent } from '@testing-library/react';
+
+import { createVillageInput } from '@/widgets/village/model/village-input';
+
+describe('createVillageInput', () => {
+  let input: ReturnType<typeof createVillageInput>;
+  let stop: () => void;
+
+  beforeEach(() => {
+    input = createVillageInput();
+    stop = input.listen();
+  });
+  afterEach(() => {
+    stop();
+    document.body.innerHTML = '';
+  });
+
+  it('두 방향키를 함께 누르면, 한 방향으로 걸을 때와 빠르기가 같아야 한다', () => {
+    fireEvent.keyDown(window, { code: 'KeyW' });
+    fireEvent.keyDown(window, { code: 'ArrowRight' });
+    const { x, y } = input.readMove();
+
+    expect(Math.hypot(x, y)).toBeCloseTo(1);
+    expect(x).toBeGreaterThan(0);
+    expect(y).toBeGreaterThan(0);
+  });
+
+  it('Shift를 누르고 있으면 뛰고, 조이스틱은 끝까지 밀어야 뛰어야 한다', () => {
+    fireEvent.keyDown(window, { code: 'KeyW', shiftKey: true });
+    expect(input.readMove().isRunning).toBe(true);
+    fireEvent.keyUp(window, { code: 'KeyW' });
+
+    input.setStick({ x: 0, y: 0.6 });
+    expect(input.readMove().isRunning).toBe(false);
+    input.setStick({ x: 0, y: 1 });
+    expect(input.readMove()).toEqual({ isRunning: true, x: 0, y: 1 });
+  });
+
+  it('조이스틱에 손가락만 얹으면, 걷지 않아야 한다', () => {
+    input.setStick({ x: 0.05, y: 0.05 });
+
+    expect(input.readMove()).toEqual({ isRunning: false, x: 0, y: 0 });
+  });
+
+  it('키를 누른 채 창을 떠나면, 돌아왔을 때 혼자 걷지 않아야 한다', () => {
+    fireEvent.keyDown(window, { code: 'KeyW' });
+    fireEvent.blur(window);
+
+    expect(input.readMove()).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it('스페이스를 누르고 있어도, 한 번만 뛰어야 한다', () => {
+    fireEvent.keyDown(window, { code: 'Space' });
+    expect(input.takeJump()).toBe(true);
+    fireEvent.keyDown(window, { code: 'Space', repeat: true });
+
+    expect(input.takeJump()).toBe(false);
+  });
+
+  it('버튼에 초점이 있거나 글을 쓰는 중이면, 키를 가로채지 않아야 한다', () => {
+    const button = document.createElement('button');
+    const field = document.createElement('input');
+    document.body.append(button, field);
+
+    // `fireEvent`는 기본 동작을 막지 않았을 때 참을 돌려줍니다.
+    expect(fireEvent.keyDown(button, { code: 'Space' })).toBe(true);
+    expect(input.takeJump()).toBe(false);
+    expect(fireEvent.keyDown(field, { code: 'KeyW' })).toBe(true);
+    expect(input.readMove()).toMatchObject({ x: 0, y: 0 });
+  });
+});

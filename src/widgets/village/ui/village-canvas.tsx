@@ -1,0 +1,80 @@
+'use client';
+
+import React, { useEffect, useRef, useState } from 'react';
+import { css } from 'styled-system/css';
+
+import { resolveDayTime } from '@/entities/scene/model/day-time';
+import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
+import {
+  type PlaceLabel,
+  startVillage,
+  type VillageProps,
+} from '@/widgets/village/model/playcanvas/start-village';
+import type { VillageInput } from '@/widgets/village/model/village-input';
+import type { VillagePlaceId } from '@/widgets/village/model/village-map';
+
+type VillageCanvasProps = VillageProps & {
+  input: VillageInput;
+  onFirstStep: () => void;
+  onLabel: (id: VillagePlaceId, label: PlaceLabel) => void;
+  onReady: () => void;
+};
+
+/**
+ * PlayCanvas로 그린 마을입니다. 넘기는 함수와 `input`은 바뀌지 않아야 합니다. 바뀌면 마을을 다시 만듭니다.
+ */
+export const VillageCanvas = (props: VillageCanvasProps) => {
+  const { input, onFirstStep, onLabel, onReady } = props;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const isVisible = useCanvasVisibilityFrameloop(canvas) !== 'never';
+  const isVisibleRef = useRef(isVisible);
+  const propsRef = useRef<VillageProps>(props);
+
+  useEffect(() => {
+    propsRef.current = props;
+    isVisibleRef.current = isVisible;
+  });
+
+  useEffect(() => {
+    // 앱을 지우며 GPU 연결을 끊은 캔버스는 다시 쓸 수 없어, 들어올 때마다 새로 만듭니다.
+    const element = document.createElement('canvas');
+    const controller = new AbortController();
+    element.className = canvasClass;
+    element.setAttribute('aria-hidden', 'true');
+    containerRef.current?.append(element);
+    setCanvas(element);
+
+    startVillage({
+      canvas: element,
+      getProps: () => propsRef.current,
+      input,
+      isVisible: () => isVisibleRef.current,
+      onFirstStep,
+      onLabel,
+      onReady,
+      signal: controller.signal,
+      time: resolveDayTime(
+        new Date().getHours(),
+        new URLSearchParams(window.location.search).get('time'),
+      ),
+    }).catch((reason: unknown) => {
+      if (!controller.signal.aborted) setError(reason);
+    });
+
+    return () => {
+      controller.abort();
+      element.remove();
+    };
+  }, [input, onFirstStep, onLabel, onReady]);
+
+  // 그리는 중에 던져야 바깥의 오류 경계가 안내로 바꿉니다.
+  if (error) throw error;
+
+  return <div className={containerClass} ref={containerRef} />;
+};
+
+const containerClass = css({ position: 'absolute', inset: '0' });
+
+const canvasClass = css({ display: 'block', width: 'full', height: 'full', touchAction: 'none' });

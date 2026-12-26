@@ -16,6 +16,7 @@ import ProjectDownloadPageTestRoute from '@/app/[locale]/test/project-download-p
 import ResumeDownloadPageTestRoute from '@/app/[locale]/test/resume-download-page/page';
 import SlideOverTestPage from '@/app/[locale]/test/slide-over/page';
 import TooltipTestPage from '@/app/[locale]/test/tooltip/page';
+import VillageTestPage from '@/app/[locale]/test/village/page';
 
 /**
  * 브라우저 테스트가 여는 연습용 화면입니다. 주소의 마지막 칸이 열쇠입니다.
@@ -38,6 +39,7 @@ const FIXTURES = {
   'resume-download-page': ResumeDownloadPageTestRoute,
   'slide-over': SlideOverTestPage,
   tooltip: TooltipTestPage,
+  village: VillageTestPage,
 } as const;
 
 type FixtureName = keyof typeof FIXTURES;

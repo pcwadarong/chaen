@@ -1,0 +1,123 @@
+import { heightAt, pushOut, type Spot, VILLAGE_SPAWN } from '@/widgets/village/model/village-map';
+
+/** 걷는 사람입니다. 각도는 라디안이고, 0이면 남쪽을 봅니다. */
+export type Walker = Spot & {
+  /** 걸은 거리로 돌린 걸음의 위상입니다. 시간으로 돌리면 발이 미끄러집니다. */
+  gait: number;
+  heading: number;
+  isGrounded: boolean;
+  /** 눌린 점프를 기억하는 남은 시간입니다. 땅에 닿기 직전에 눌러도 뜁니다. */
+  jumpWait: number;
+  /** 착지한 뒤 지난 시간입니다. */
+  landed: number;
+  velocity: { x: number; y: number; z: number };
+  y: number;
+};
+
+export type WalkInput = {
+  isRunning: boolean;
+  /** 이번 프레임에 점프를 눌렀는지입니다. */
+  jump: boolean;
+  /** 가려는 방향과 세기입니다. 길이는 1을 넘지 않습니다. */
+  move: Spot;
+};
+
+export const WALK_SPEED = 4;
+export const RUN_SPEED = 7.6;
+export const BODY_RADIUS = 0.32;
+const JUMP_SPEED = 5.4;
+const GRAVITY = 16;
+const JUMP_BUFFER = 0.12;
+/** 걷고 멈출 때의 빠르기입니다. 공중에서는 방향을 천천히 바꿉니다. */
+const GROUND_RESPONSE = 12;
+const AIR_RESPONSE = 3;
+const TURN_RESPONSE = 14;
+/** 이보다 느리면 몸을 돌리지 않아, 멈출 때 떨리지 않습니다. */
+const TURN_FROM = 0.2;
+/** 두 걸음에 나아가는 거리입니다. 뛰면 보폭이 넓어집니다. */
+const WALK_STRIDE = 1.5;
+const RUN_STRIDE = 2.6;
+/** 오래 쉰 프레임에서 벽을 뚫지 않게 자릅니다. */
+const MAX_DELTA = 0.05;
+/** 착지의 흔들림이 다 가라앉은 시간입니다. 무한대로 두면 자세를 계산할 때 NaN이 됩니다. */
+const LONG_LANDED = 60;
+
+/** 마을 입구에 갤러리를 보고 선 사람입니다. */
+export const createWalker = (): Walker => ({
+  ...VILLAGE_SPAWN,
+  gait: 0,
+  heading: Math.PI,
+  isGrounded: true,
+  jumpWait: 0,
+  landed: LONG_LANDED,
+  velocity: { x: 0, y: 0, z: 0 },
+  y: heightAt(VILLAGE_SPAWN.x, VILLAGE_SPAWN.z),
+});
+
+/** 두 각도의 가장 짧은 차이입니다. */
+export const shortestTurn = (from: number, to: number) =>
+  Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+/** 땅 위의 속도입니다. */
+export const speedOf = ({ velocity }: Walker) => Math.hypot(velocity.x, velocity.z);
+
+/**
+ * 한 프레임을 걷습니다. `walker`를 그 자리에서 고칩니다. 화면 연출은 여기에 섞지 않습니다.
+ *
+ * @param walker 걷는 사람입니다.
+ * @param input 이번 프레임의 조작입니다.
+ * @param elapsed 지난 시간(초)입니다.
+ */
+export const stepWalker = (walker: Walker, input: WalkInput, elapsed: number) => {
+  const delta = Math.min(elapsed, MAX_DELTA);
+  if (delta <= 0) return;
+
+  const { velocity } = walker;
+  const speed = input.isRunning ? RUN_SPEED : WALK_SPEED;
+  const response = 1 - Math.exp(-(walker.isGrounded ? GROUND_RESPONSE : AIR_RESPONSE) * delta);
+  velocity.x += (input.move.x * speed - velocity.x) * response;
+  velocity.z += (input.move.z * speed - velocity.z) * response;
+
+  const next = pushOut(
+    { x: walker.x + velocity.x * delta, z: walker.z + velocity.z * delta },
+    BODY_RADIUS,
+  );
+  const movedX = next.x - walker.x;
+  const movedZ = next.z - walker.z;
+  // 벽에 막힌 만큼 속도를 잃어, 제자리에서 달리는 모습이 나오지 않습니다.
+  velocity.x = movedX / delta;
+  velocity.z = movedZ / delta;
+  walker.x = next.x;
+  walker.z = next.z;
+
+  const moved = Math.hypot(movedX, movedZ);
+  const pace = moved / delta;
+  if (pace > TURN_FROM) {
+    const turn = shortestTurn(walker.heading, Math.atan2(movedX, movedZ));
+    walker.heading += turn * (1 - Math.exp(-TURN_RESPONSE * delta));
+  }
+
+  walker.jumpWait = input.jump ? JUMP_BUFFER : Math.max(0, walker.jumpWait - delta);
+  walker.landed += delta;
+  const ground = heightAt(walker.x, walker.z);
+  if (walker.isGrounded && walker.jumpWait > 0) {
+    walker.isGrounded = false;
+    walker.jumpWait = 0;
+    velocity.y = JUMP_SPEED;
+  }
+
+  if (walker.isGrounded) {
+    const run = Math.min(1, Math.max(0, (pace - WALK_SPEED) / (RUN_SPEED - WALK_SPEED)));
+    walker.gait += (moved / (WALK_STRIDE + (RUN_STRIDE - WALK_STRIDE) * run)) * Math.PI * 2;
+    walker.y = ground;
+    return;
+  }
+
+  velocity.y -= GRAVITY * delta;
+  walker.y += velocity.y * delta;
+  if (walker.y > ground || velocity.y > 0) return;
+  walker.y = ground;
+  walker.isGrounded = true;
+  walker.landed = 0;
+  velocity.y = 0;
+};
