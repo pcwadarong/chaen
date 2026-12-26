@@ -14,14 +14,17 @@ import {
 
 import { addVillageBuildings } from '@/widgets/village/model/playcanvas/add-village-buildings';
 import { addVillageNature } from '@/widgets/village/model/playcanvas/add-village-nature';
+import { createDetail, type Detail } from '@/widgets/village/model/playcanvas/create-detail';
 import { createFigure } from '@/widgets/village/model/playcanvas/create-figure';
 import {
+  createGroundKinds,
   createGroundMesh,
   createGroundTexture,
 } from '@/widgets/village/model/playcanvas/create-ground';
 import { createRiver } from '@/widgets/village/model/playcanvas/create-river';
 import { ball, createShapeBatch } from '@/widgets/village/model/playcanvas/shape-batch';
 import type { VillageMood } from '@/widgets/village/model/village-mood';
+import type { Walker } from '@/widgets/village/model/village-walk';
 
 const FAR = 220;
 const SKY_RADIUS = 180;
@@ -29,8 +32,8 @@ const FOG = { end: 105, start: 34 } as const;
 /** 그림자가 닿는 거리(m)입니다. 넓히면 같은 그림이 넓게 퍼져 흐려집니다. */
 const SHADOW = { distance: 38, size: 1024 } as const;
 
-/** 빛을 받기만 하고 반짝이지 않는 재질입니다. */
-const createMatteMaterial = () => {
+/** 점에 칠한 색을 그대로 쓰는 재질입니다. */
+const createPaintedMaterial = () => {
   const material = new StandardMaterial();
   material.diffuseVertexColor = true;
   material.vertexColorGamma = true;
@@ -77,11 +80,14 @@ const createSkyMesh = (device: GraphicsDevice, [top, middle, horizon]: VillageMo
  *
  * @param app 마을을 놓을 앱입니다.
  * @param mood 그릴 때의 하늘과 빛입니다.
- * @returns 카메라, 카메라를 따라다닐 하늘, 캐릭터, 흐르는 강입니다.
+ * @param detail 받아 둔 겉면의 결입니다.
+ * @returns 카메라, 카메라를 따라다닐 하늘, 캐릭터와 그 발밑의 그늘, 흐르는 강입니다.
  */
-export const createVillage = (app: AppBase, mood: VillageMood) => {
+export const createVillage = (app: AppBase, mood: VillageMood, detail: Detail) => {
   const { graphicsDevice: device, root, scene } = app;
-  const matte = createMatteMaterial();
+  const painted = createPaintedMaterial();
+  const applyDetail = createDetail(device, detail, mood);
+  applyDetail(painted);
 
   /** 메시 하나를 장면에 놓습니다. */
   const addMesh = (name: string, mesh: Mesh, material: Material, castShadows: boolean) => {
@@ -96,8 +102,10 @@ export const createVillage = (app: AppBase, mood: VillageMood) => {
   };
 
   const ground = new StandardMaterial();
-  ground.diffuseMap = createGroundTexture(device);
-  ground.update();
+  applyDetail(ground, {
+    kinds: createGroundKinds(device),
+    painting: createGroundTexture(device),
+  });
   // 땅이 드리우는 그림자는 안 보이는데, 그리려면 삼각형 4만 개가 더 듭니다.
   addMesh('ground', createGroundMesh(device), ground, false);
 
@@ -105,7 +113,7 @@ export const createVillage = (app: AppBase, mood: VillageMood) => {
   const light = createShapeBatch();
   addVillageBuildings(solid, light);
   addVillageNature(solid);
-  addMesh('buildings', solid.build(device), matte, true);
+  addMesh('buildings', solid.build(device), painted, true);
   addMesh(
     'windows',
     light.build(device),
@@ -158,8 +166,15 @@ export const createVillage = (app: AppBase, mood: VillageMood) => {
   }
   root.addChild(camera);
 
-  const figure = createFigure(app, matte);
+  const figure = createFigure(app, painted);
   root.addChild(figure.root);
 
-  return { camera, figure, river, sky };
+  return {
+    camera,
+    figure,
+    river,
+    /** 캐릭터의 발밑에 옅은 그늘을 깝니다. 없으면 땅에서 떠 보입니다. */
+    shadeFeet: ({ x, y, z }: Walker) => ground.setParameter('uWalker', [x, y, z]),
+    sky,
+  };
 };
