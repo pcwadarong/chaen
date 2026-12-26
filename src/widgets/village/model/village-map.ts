@@ -32,13 +32,13 @@ export const VILLAGE_BOUNDS = { radius: 25, x: 1, z: -1 } as const;
 /** 광장을 빙 두르지 않게, 거리와 방향을 저마다 다르게 두었습니다. 광장에서 걸어서 3~5초입니다. */
 export const VILLAGE_PLACES: readonly VillagePlace[] = [
   {
-    floor: 2.7,
+    floor: 2.25,
     height: 7.4,
     id: 'gallery',
     roof: { from: 4.4, halfX: 6.3, halfZ: 4.4 },
     size: { halfX: 6.2, halfZ: 4.3 },
     x: -2,
-    z: -17.5,
+    z: -20,
   },
   {
     floor: 0.9,
@@ -78,6 +78,20 @@ export const VILLAGE_PLACES: readonly VillagePlace[] = [
   },
 ];
 
+/**
+ * 갤러리 언덕의 단입니다. 남쪽에서 북쪽으로 오르고, 돌로 쌓은 앞면이 동서로 놓입니다.
+ *
+ * `front`는 땅을 그리는 격자의 줄보다 0.1m 남쪽이어야 합니다. 어긋나면 흙이 돌 앞으로 비어져 나옵니다.
+ */
+export const VILLAGE_LEDGES = [
+  { base: 0.95, front: -11.1, halfX: 7.5, top: 1.6, x: -2 },
+  { base: 1.6, front: -13.9, halfX: 6.4, top: 2.25, x: -2 },
+] as const;
+/** 단 위에 얹은 돌의 앞뒤 폭(m)입니다. 땅이 높아지는 자리를 덮습니다. */
+export const LEDGE_DEPTH = 0.9;
+/** 단마다 가운데에 놓인 돌계단입니다. `run`은 앞으로 나온 길이(m)입니다. */
+export const LEDGE_STAIRS = { halfWidth: 1.4, run: 1.3, x: -2 } as const;
+
 export const VILLAGE_SIGNPOST: Spot = { x: 3, z: 0.6 };
 
 /** 광장 둘레의 긴 의자입니다. `turn`은 앉아서 보는 쪽이고, 0이면 남쪽입니다(°). */
@@ -92,8 +106,8 @@ export const VILLAGE_LAMPS: readonly Spot[] = [
   { x: 5.6, z: 3.4 },
   { x: -7.4, z: 8.6 },
   { x: 2.6, z: 19 },
-  { x: -3.2, z: -9.8 },
-  { x: 5.4, z: -12.2 },
+  { x: -4.6, z: -10.3 },
+  { x: 6.8, z: -11.4 },
   { x: 16.6, z: 8.6 },
 ];
 
@@ -104,9 +118,10 @@ export const VILLAGE_PATHS: readonly VillagePath[] = [
       [0, 3],
       [0.5, -1],
       [-0.2, -5],
-      [-1, -8.8],
-      [-2, -11],
-      [-2, -15],
+      [-1, -9.2],
+      [-2, -10.6],
+      [-2, -13],
+      [-2, -17.5],
     ],
     width: 2.3,
   },
@@ -134,10 +149,10 @@ export const VILLAGE_PATHS: readonly VillagePath[] = [
   // 연구실
   {
     points: [
-      [-2, -11.8],
-      [4, -11.4],
-      [10, -9.8],
-      [13.5, -10],
+      [-1.2, -9.7],
+      [4, -9.8],
+      [10, -9.7],
+      [13.5, -10.2],
       [13.5, -12.5],
     ],
     width: 1.4,

@@ -1,5 +1,5 @@
 import { heightAt } from '@/widgets/village/model/village-ground';
-import { findRiver, type Spot, VILLAGE_RIVER } from '@/widgets/village/model/village-river';
+import type { Spot } from '@/widgets/village/model/village-river';
 
 /** 다리입니다. `turn`은 건너는 방향이고, 0이면 남북, 90이면 동서입니다(°). */
 export type Bridge = Spot & { halfLength: number; halfWidth: number; turn: number };
@@ -11,8 +11,6 @@ export const VILLAGE_BRIDGES: readonly Bridge[] = [
 
 /** 다리 가운데가 양 끝보다 솟은 높이(m)입니다. */
 const ARCH = 0.55;
-/** 물에서 이만큼 떨어져 걷습니다. 강가의 비탈로 미끄러져 보이지 않게 합니다. */
-const SHORE = 0.35;
 
 /**
  * 그 자리를 다리를 따라 간 거리와 옆으로 벗어난 거리로 바꿉니다.
@@ -56,53 +54,34 @@ export const deckAt = (bridge: Bridge, along: number) => {
   return from + ((to - from) * (t + 1)) / 2 + ARCH * (1 - t * t);
 };
 
-/**
- * 발이 닿는 높이입니다. 다리 위면 다리 바닥이고, 아니면 땅입니다.
- *
- * @param x 동쪽으로 간 거리입니다.
- * @param z 남쪽으로 간 거리입니다.
- */
-export const floorAt = (x: number, z: number) =>
-  VILLAGE_BRIDGES.reduce(
-    (floor, bridge) => {
-      const { along, side } = toBridge(bridge, { x, z });
-      const isOn = Math.abs(along) <= bridge.halfLength && Math.abs(side) <= bridge.halfWidth;
-
-      return isOn ? Math.max(floor, deckAt(bridge, along)) : floor;
-    },
-    heightAt(x, z),
-  );
+/** 난간의 높이(m)입니다. 이보다 높이 뛰면 넘어갑니다. */
+const RAIL_HEIGHT = 0.6;
 
 /**
- * 물에 들어간 자리를 고칩니다. 다리 위면 난간 안에 두고, 아니면 가까운 강가로 밀어냅니다.
+ * 난간에 부딪힌 자리를 고칩니다. 다리 위에서는 안쪽으로, 물속에서는 바깥으로 밀려납니다.
  *
  * @param spot 그 자리에서 고칠 자리입니다.
  * @param radius 몸의 반지름입니다.
+ * @param y 발의 높이입니다.
  */
-export const keepDry = (spot: Spot, radius: number) => {
-  const river = findRiver(spot);
-  const reach = VILLAGE_RIVER.halfWidth + SHORE + radius;
-  if (river.distance >= reach) return;
+export const keepOffRails = (spot: Spot, radius: number, y: number) =>
+  VILLAGE_BRIDGES.forEach(bridge => {
+    [-1, 1].forEach(edge => {
+      const { along, side } = toBridge(bridge, spot);
+      const nearest = Math.min(bridge.halfLength, Math.max(-bridge.halfLength, along));
+      const deltaAlong = along - nearest;
+      const deltaSide = side - edge * bridge.halfWidth;
+      const distance = Math.hypot(deltaAlong, deltaSide);
+      if (distance >= radius || y > deckAt(bridge, nearest) + RAIL_HEIGHT) return;
 
-  const bridge = VILLAGE_BRIDGES.find(item => {
-    const { along, side } = toBridge(item, spot);
-
-    return Math.abs(along) <= item.halfLength && Math.abs(side) <= item.halfWidth;
+      // 난간 한가운데에 겹치면 다리 안쪽으로 보냅니다.
+      const scale = radius / Math.max(distance, 1e-6);
+      Object.assign(
+        spot,
+        fromBridge(bridge, {
+          along: nearest + deltaAlong * scale,
+          side: edge * bridge.halfWidth + (distance > 1e-6 ? deltaSide * scale : -edge * radius),
+        }),
+      );
+    });
   });
-  if (bridge) {
-    const { along, side } = toBridge(bridge, spot);
-    const limit = bridge.halfWidth - radius;
-    Object.assign(
-      spot,
-      fromBridge(bridge, { along, side: Math.min(limit, Math.max(-limit, side)) }),
-    );
-
-    return;
-  }
-
-  // 한가운데면 어느 쪽도 아니라서 북쪽으로 내보냅니다.
-  const isMiddle = river.distance < 1e-6;
-  const scale = reach / Math.max(river.distance, 1e-6);
-  spot.x = river.x + (isMiddle ? 0 : (spot.x - river.x) * scale);
-  spot.z = river.z + (isMiddle ? -reach : (spot.z - river.z) * scale);
-};

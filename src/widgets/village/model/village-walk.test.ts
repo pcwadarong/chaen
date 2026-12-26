@@ -1,12 +1,9 @@
 /* @vitest-environment node */
 
-import {
-  floorAt,
-  fromBridge,
-  toBridge,
-  VILLAGE_BRIDGES,
-} from '@/widgets/village/model/village-bridges';
-import { VILLAGE_PLACES } from '@/widgets/village/model/village-map';
+import { fromBridge, toBridge, VILLAGE_BRIDGES } from '@/widgets/village/model/village-bridges';
+import { floorAt } from '@/widgets/village/model/village-floor';
+import { LEDGE_STAIRS, VILLAGE_LEDGES, VILLAGE_PLACES } from '@/widgets/village/model/village-map';
+import { RIVER_LINE } from '@/widgets/village/model/village-river';
 import {
   BODY_RADIUS,
   createWalker,
@@ -54,7 +51,7 @@ describe('stepWalker', () => {
       walk(walker, NORTH, 1);
       expect(walker.y).toBe(floorAt(walker.x, walker.z));
     }
-    expect(walker.y).toBeGreaterThan(1);
+    expect(walker.y).toBeGreaterThan(0.8);
   });
 
   it('벽에 막히면, 뚫지 않고 걸음도 멈춰야 한다', () => {
@@ -137,5 +134,104 @@ describe('stepWalker', () => {
     Object.values({ ...velocity, ...walker })
       .filter(value => typeof value === 'number')
       .forEach(value => expect(Number.isFinite(value)).toBe(true));
+  });
+});
+
+describe('물속 걷기', () => {
+  /** 다리와 떨어진 강 한가운데에 선 사람입니다. */
+  const createWader = () => {
+    const spot = RIVER_LINE.find(({ x }) => x > -12) ?? RIVER_LINE[0];
+
+    return { ...createWalker(), x: spot.x, y: floorAt(spot.x, spot.z), z: spot.z };
+  };
+
+  it('물에 뛰어내리면, 발이 닿은 바로 그 프레임부터 잠겨 있어야 한다', () => {
+    const { x, z } = RIVER_LINE[Math.floor(RIVER_LINE.length / 2)];
+    const walker: Walker = { ...createWalker(), isGrounded: false, x, y: 2, z };
+    while (!walker.isGrounded) stepWalker(walker, STILL, FRAME);
+
+    expect(walker.landed).toBe(0);
+    expect(walker.wade).toBeGreaterThan(0);
+  });
+
+  it('물에 들어가면, 무릎까지 잠겨 느려지고 건너편으로 나와야 한다', () => {
+    const walker = createWader();
+    walk(walker, NORTH, 0.4);
+    expect(walker.wade).toBe(1);
+    expect(speedOf(walker)).toBeLessThan(WALK_SPEED * 0.7);
+
+    walk(walker, NORTH, 2);
+    expect(walker.wade).toBe(0);
+    expect(speedOf(walker)).toBeCloseTo(WALK_SPEED, 0);
+  });
+
+  it.each(VILLAGE_BRIDGES)(
+    '물속에서 다리로 걸으면, 위로 끌려 올라가지 않고 막혀야 한다',
+    bridge => {
+      [-1, 1].forEach(edge => {
+        const spot = fromBridge(bridge, { along: 0, side: edge * 2 });
+        const center = fromBridge(bridge, { along: 0, side: 0 });
+        const walker = { ...createWalker(), ...spot, y: floorAt(spot.x, spot.z) };
+        const move = { x: (center.x - spot.x) / 2, z: (center.z - spot.z) / 2 };
+        walk(walker, { ...STILL, move }, 1.5);
+
+        expect(Math.abs(toBridge(bridge, walker).side)).toBeGreaterThan(bridge.halfWidth);
+        expect(walker.y).toBeLessThan(floorAt(center.x, center.z) - 0.5);
+      });
+    },
+  );
+});
+
+describe.each(VILLAGE_LEDGES)('단', ledge => {
+  /** 계단에서 떨어진 단의 앞에 선 사람입니다. */
+  const createAhead = () => {
+    const spot = { x: ledge.x + 4, z: ledge.front + 0.8 };
+
+    return { ...createWalker(), ...spot, y: floorAt(spot.x, spot.z) };
+  };
+
+  it('걸어서는 못 오르고, 점프하면 올라서야 한다', () => {
+    const walker = createAhead();
+    walk(walker, NORTH, 1);
+    expect(walker.z).toBeCloseTo(ledge.front + BODY_RADIUS);
+    expect(walker.y).toBeCloseTo(ledge.base, 1);
+
+    stepWalker(walker, { ...NORTH, jump: true }, FRAME);
+    walk(walker, NORTH, 0.6);
+    expect(walker.isGrounded).toBe(true);
+    expect(walker.y).toBeCloseTo(ledge.top, 1);
+  });
+
+  it('위에서 끝을 넘어 걸으면, 순간이동하지 않고 떨어져야 한다', () => {
+    const walker = createAhead();
+    walker.z = ledge.front - 0.5;
+    walker.y = ledge.top;
+    let { y } = walker;
+    let hasFallen = false;
+    for (let frame = 0; frame < 40; frame += 1) {
+      stepWalker(walker, { ...STILL, move: { x: 0, z: 1 } }, FRAME);
+      hasFallen ||= !walker.isGrounded;
+      expect(y - walker.y).toBeLessThan(0.15);
+      ({ y } = walker);
+    }
+
+    expect(hasFallen).toBe(true);
+    expect(walker.y).toBe(floorAt(walker.x, walker.z));
+  });
+
+  it('돌계단으로는, 뛰지 않고 오르내려야 한다', () => {
+    const walker = createWalker();
+    Object.assign(walker, { x: LEDGE_STAIRS.x, z: ledge.front + LEDGE_STAIRS.run + 0.3 });
+    walker.y = floorAt(walker.x, walker.z);
+    [
+      { goal: ledge.top, z: -1 },
+      { goal: ledge.base, z: 1 },
+    ].forEach(({ goal, z }) => {
+      for (let frame = 0; frame < 36; frame += 1) {
+        stepWalker(walker, { ...STILL, move: { x: 0, z } }, FRAME);
+        expect(walker.isGrounded).toBe(true);
+      }
+      expect(walker.y).toBeCloseTo(goal, 1);
+    });
   });
 });

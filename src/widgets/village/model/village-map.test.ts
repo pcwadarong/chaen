@@ -2,16 +2,18 @@
 
 import {
   deckAt,
-  floorAt,
   fromBridge,
   toBridge,
   VILLAGE_BRIDGES,
 } from '@/widgets/village/model/village-bridges';
+import { floorAt } from '@/widgets/village/model/village-floor';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import {
+  LEDGE_DEPTH,
   VILLAGE_BENCHES,
   VILLAGE_BOUNDS,
   VILLAGE_LAMPS,
+  VILLAGE_LEDGES,
   VILLAGE_PATHS,
   VILLAGE_PLACES,
   VILLAGE_PLAZA,
@@ -78,6 +80,15 @@ describe('배치', () => {
 });
 
 describe('heightAt', () => {
+  it('단 앞의 흙은, 돌 밖으로 비어져 나오지 않게 평평해야 한다', () => {
+    VILLAGE_LEDGES.forEach(({ base, front, halfX, top, x }) => {
+      for (let spot = x - halfX; spot <= x + halfX; spot += 0.5) {
+        expect(heightAt(spot, front + 0.02)).toBeCloseTo(base, 1);
+        expect(heightAt(spot, front - LEDGE_DEPTH)).toBeCloseTo(top, 1);
+      }
+    });
+  });
+
   it('건물이 선 자리와 광장은, 벽이 뜨거나 묻히지 않게 평평해야 한다', () => {
     VILLAGE_PLACES.forEach(({ floor, size, x, z }) =>
       [-1, 1].forEach(sideX =>
@@ -115,7 +126,7 @@ describe('다리', () => {
     });
   });
 
-  it.each(VILLAGE_BRIDGES)('난간 쪽으로 걸으면, 물에 빠지지 않고 다리 위에 남아야 한다', bridge => {
+  it.each(VILLAGE_BRIDGES)('난간에 몸이 겹치면, 다리 안쪽에 남아야 한다', bridge => {
     const spot = pushOut(fromBridge(bridge, { along: 0, side: bridge.halfWidth - 0.05 }), BODY);
     const { along, side } = toBridge(bridge, spot);
 
@@ -135,15 +146,6 @@ describe('pushOut', () => {
 
     expect(spot.x).toBe(x + 1);
     expect(spot.z).toBeCloseTo(z + size.halfZ + BODY);
-  });
-
-  it('다리가 없는 물로 들어가면, 강가로 밀어내야 한다', () => {
-    const spots = RIVER_LINE.filter(({ x }) => x > -14 && x < -8);
-
-    expect(spots.length).toBeGreaterThan(0);
-    spots.forEach(spot =>
-      expect(findRiver(pushOut(spot, BODY)).distance).toBeGreaterThan(VILLAGE_RIVER.halfWidth),
-    );
   });
 
   it('등의 한가운데에 서더라도, 밖으로 나와야 한다', () => {

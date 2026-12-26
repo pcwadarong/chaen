@@ -1,4 +1,4 @@
-import { floorAt } from '@/widgets/village/model/village-bridges';
+import { floorAt, STEP_UP, waterDepthAt } from '@/widgets/village/model/village-floor';
 import { VILLAGE_SPAWN } from '@/widgets/village/model/village-map';
 import type { Spot } from '@/widgets/village/model/village-river';
 import { pushOut } from '@/widgets/village/model/village-solids';
@@ -14,6 +14,8 @@ export type Walker = Spot & {
   /** 착지한 뒤 지난 시간입니다. */
   landed: number;
   velocity: { x: number; y: number; z: number };
+  /** 물에 잠긴 정도입니다. 0이면 물 밖이고, 1이면 무릎까지 잠겼습니다. */
+  wade: number;
   y: number;
 };
 
@@ -40,6 +42,10 @@ const TURN_FROM = 0.2;
 /** 두 걸음에 나아가는 거리입니다. 뛰면 보폭이 넓어집니다. */
 const WALK_STRIDE = 1.5;
 const RUN_STRIDE = 2.6;
+/** 무릎까지 잠기는 깊이(m)와, 그때 남는 빠르기, 보폭, 점프의 몫입니다. */
+const WADE = { depth: 0.22, jump: 0.85, speed: 0.55, stride: 0.75 } as const;
+/** 공중에서 단의 모서리에 이만큼 못 미쳐도 올라섭니다. */
+const AIR_STEP = 0.12;
 /** 오래 쉰 프레임에서 벽을 뚫지 않게 자릅니다. */
 const MAX_DELTA = 0.05;
 /** 한 번에 옮기는 가장 긴 거리(m)입니다. 몸의 반지름보다 짧아야 난간처럼 얇은 것을 건너뛰지 않습니다. */
@@ -56,12 +62,16 @@ export const createWalker = (): Walker => ({
   jumpWait: 0,
   landed: LONG_LANDED,
   velocity: { x: 0, y: 0, z: 0 },
+  wade: 0,
   y: floorAt(VILLAGE_SPAWN.x, VILLAGE_SPAWN.z),
 });
 
 /** 두 각도의 가장 짧은 차이입니다. */
 export const shortestTurn = (from: number, to: number) =>
   Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+/** 서 있는 자리에서 물에 잠긴 정도(0~1)입니다. */
+const wadeOf = ({ x, y, z }: Walker) => Math.min(1, waterDepthAt(x, z, y) / WADE.depth);
 
 /** 땅 위의 속도입니다. */
 export const speedOf = ({ velocity }: Walker) => Math.hypot(velocity.x, velocity.z);
@@ -78,7 +88,9 @@ export const stepWalker = (walker: Walker, input: WalkInput, elapsed: number) =>
   if (delta <= 0) return;
 
   const { velocity } = walker;
-  const speed = input.isRunning ? RUN_SPEED : WALK_SPEED;
+  /** 물에 잠긴 만큼 줄어드는 몫입니다. */
+  const drag = (left: number) => 1 - (1 - left) * walker.wade;
+  const speed = (input.isRunning ? RUN_SPEED : WALK_SPEED) * drag(WADE.speed);
   const response = 1 - Math.exp(-(walker.isGrounded ? GROUND_RESPONSE : AIR_RESPONSE) * delta);
   velocity.x += (input.move.x * speed - velocity.x) * response;
   velocity.z += (input.move.z * speed - velocity.z) * response;
@@ -89,6 +101,7 @@ export const stepWalker = (walker: Walker, input: WalkInput, elapsed: number) =>
     next = pushOut(
       { x: next.x + (velocity.x * delta) / steps, z: next.z + (velocity.z * delta) / steps },
       BODY_RADIUS,
+      walker.isGrounded ? walker.y : walker.y - STEP_UP + AIR_STEP,
     );
   const movedX = next.x - walker.x;
   const movedZ = next.z - walker.z;
@@ -107,20 +120,26 @@ export const stepWalker = (walker: Walker, input: WalkInput, elapsed: number) =>
 
   walker.jumpWait = input.jump ? JUMP_BUFFER : Math.max(0, walker.jumpWait - delta);
   walker.landed += delta;
-  const ground = floorAt(walker.x, walker.z);
+  const ground = floorAt(walker.x, walker.z, walker.y + (walker.isGrounded ? STEP_UP : AIR_STEP));
   if (walker.isGrounded && walker.jumpWait > 0) {
     walker.isGrounded = false;
     walker.jumpWait = 0;
-    velocity.y = JUMP_SPEED;
+    velocity.y = JUMP_SPEED * drag(WADE.jump);
   }
+
+  // 단 끝에서 발을 내디디면 내려앉지 않고 떨어집니다.
+  if (walker.isGrounded && ground < walker.y - STEP_UP) walker.isGrounded = false;
 
   if (walker.isGrounded) {
     const run = Math.min(1, Math.max(0, (pace - WALK_SPEED) / (RUN_SPEED - WALK_SPEED)));
-    walker.gait += (moved / (WALK_STRIDE + (RUN_STRIDE - WALK_STRIDE) * run)) * Math.PI * 2;
+    const stride = (WALK_STRIDE + (RUN_STRIDE - WALK_STRIDE) * run) * drag(WADE.stride);
+    walker.gait += (moved / stride) * Math.PI * 2;
     walker.y = ground;
+    walker.wade = wadeOf(walker);
     return;
   }
 
+  walker.wade = 0;
   velocity.y -= GRAVITY * delta;
   walker.y += velocity.y * delta;
   // 오르막에서는 떠오르는 중에도 땅이 먼저 발에 닿습니다.
@@ -128,5 +147,7 @@ export const stepWalker = (walker: Walker, input: WalkInput, elapsed: number) =>
   walker.y = ground;
   walker.isGrounded = true;
   walker.landed = 0;
+  // 내려앉은 프레임부터 물에 잠겨야 첨벙하는 물결이 생깁니다.
+  walker.wade = wadeOf(walker);
   velocity.y = 0;
 };
