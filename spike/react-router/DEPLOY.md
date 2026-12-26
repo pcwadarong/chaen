@@ -185,6 +185,32 @@ Vercel 프로젝트를 남겨 두었다면 DNS만 바꾸면 됩니다.
 
 되돌린 뒤에는 Cloudflare에 쓰인 글·방명록·댓글이 Vercel 쪽에 없습니다. 일주일쯤 문제가 없으면 Vercel 프로젝트에서 도메인을 뗍니다.
 
+## 11. 자동 배포와 PR 미리보기
+
+첫 배포 뒤에는 Cloudflare의 Workers Builds가 GitHub의 push를 받아 대신 배포합니다. 1~8번은 처음부터 다시 만들 때만 씁니다.
+
+```
+main에 머지 ─▶ DB 마이그레이션 ─▶ 빌드 ─▶ chaen.work
+PR에 push   ─▶ 미리보기 DB 마이그레이션 ─▶ 빌드 ─▶ workers.dev 주소를 PR 댓글로
+```
+
+|               | 운영                            | 미리보기                                                             |
+| ------------- | ------------------------------- | -------------------------------------------------------------------- |
+| 명령          | `scripts/deploy.sh`             | `scripts/preview.sh`                                                 |
+| D1            | `chaen`                         | `chaen-preview`                                                      |
+| R2            | `chaen-public`, `chaen-private` | `chaen-preview-public`, `chaen-preview-private`                      |
+| 비밀 키       | 3번에서 만든 값                 | 운영과 다른 임의 값. 잃어도 되는 값이라 따로 보관하지 않습니다       |
+| 연습 화면     | 없음                            | 있음. 갤러리 방은 `/ko/test/gallery-room?hall=commission`에서 봅니다 |
+| 관리자 로그인 | 됨                              | 안 됨. 허용한 주소가 아닙니다                                        |
+
+- [ ] **`main`에 머지하면 바로 배포됩니다.** 머지하기 전에 새 비밀값이 필요한지 봅니다. 필요하면 7번처럼 먼저 넣습니다. `cloudflare.config.ts`에 적은 비밀값이 Worker에 없으면 배포가 멈춥니다
+- [ ] 표나 열을 지우는 마이그레이션은 그것을 쓰지 않는 코드를 먼저 배포한 뒤, 다음 PR에서 합니다
+- [ ] 미리보기 주소는 아는 사람이면 누구나 엽니다. 미리보기 DB와 버킷에 실제 데이터를 넣지 않습니다
+
+연결 설정은 Cloudflare 대시보드의 Workers → chaen → Settings → Build에 있습니다. `CHAEN_D1_ID`는 운영 빌드 변수로 넣어 둡니다.
+
+되돌릴 때는 `npx wrangler rollback --name chaen`을 쓰거나, 문제의 커밋을 되돌리는 PR을 머지합니다. DB 마이그레이션은 되돌아가지 않습니다.
+
 ## 부록
 
 ### `PASSWORD_PEPPER`가 하는 일
