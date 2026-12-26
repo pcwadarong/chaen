@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { type ComponentProps, useCallback, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
@@ -22,6 +22,14 @@ const VillageCanvas = dynamic(
   { ssr: false },
 );
 
+/**
+ * 브라우저 막대 뒤까지 그리는 마을입니다. 스크롤을 가운데에 붙들기 때문에 3D를 그리는 동안에만 둡니다.
+ * 목록이 대신 보일 때도 붙들면 아래쪽 링크까지 내려갈 수 없습니다.
+ */
+const BleedingCanvas = (props: Omit<ComponentProps<typeof VillageCanvas>, 'bleed'>) => (
+  <VillageCanvas {...props} bleed={useSceneBleed()} />
+);
+
 type VillageWorldProps = {
   /** 주소의 `?time=`으로 때를 골라도 되는지입니다. */
   canPickTime: boolean;
@@ -35,7 +43,6 @@ export const VillageWorld = ({ canPickTime }: VillageWorldProps) => {
   const t = useTranslations('Village');
   const isWebglAvailable = useSceneWebglAvailability();
   const isReducedMotion = usePrefersReducedMotion();
-  const bleed = useSceneBleed();
   const [input] = useState(createVillageInput);
   const [isReady, setIsReady] = useState(false);
   const [entrance, setEntrance] = useState<VillagePlaceId | null>(null);
@@ -62,8 +69,7 @@ export const VillageWorld = ({ canPickTime }: VillageWorldProps) => {
     <SceneErrorBoundary fallback={unavailable}>
       <section aria-label={t('name')} className={worldClass} data-app-immersive="">
         {isWebglAvailable ? (
-          <VillageCanvas
-            bleed={bleed}
+          <BleedingCanvas
             canPickTime={canPickTime}
             input={input}
             isReducedMotion={isReducedMotion}

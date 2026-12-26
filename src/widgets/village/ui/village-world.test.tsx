@@ -1,6 +1,7 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import type { VillageInput } from '@/widgets/village/model/village-input';
 import type { VillagePlaceId } from '@/widgets/village/model/village-map';
@@ -22,6 +23,7 @@ vi.mock('next/dynamic', () => ({
     return null;
   },
 }));
+vi.mock('@/entities/scene/lib/use-scene-bleed', () => ({ useSceneBleed: vi.fn(() => 0) }));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
@@ -55,6 +57,17 @@ describe('VillageWorld', () => {
         .map(link => link.getAttribute('href'))
         .sort(),
     ).toEqual(['/articles', '/gallery', '/guest', '/project', '/resume']);
+  });
+
+  it('3D를 쓸 수 없는 기기라면, 목록을 끝까지 내릴 수 있게 스크롤을 붙들지 않아야 한다', () => {
+    openVillage();
+    expect(useSceneBleed).toHaveBeenCalled();
+    cleanup();
+    vi.mocked(useSceneBleed).mockClear();
+
+    vi.mocked(useSceneWebglAvailability).mockReturnValue(false);
+    render(<VillageWorld canPickTime={false} />);
+    expect(useSceneBleed).not.toHaveBeenCalled();
   });
 
   it('점프 버튼은, 손가락이 닿을 때 한 번만 뛰고 키보드로도 뛰어야 한다', () => {
