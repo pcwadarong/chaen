@@ -349,5 +349,19 @@
     "addTicket": "Have another code?",
     "artworkLabel": "Work {index}",
     "boothSign": "Tickets"
+  },
+  "Village": {
+    "name": "Village",
+    "keyHint": "Walk with arrow keys or WASD, hold Shift to run, Space to jump. Drag or press Z and X to look around, + and - to zoom",
+    "touchHint": "Push the stick all the way to run. Drag the screen to look around",
+    "jump": "Jump",
+    "unavailable": "The 3D village cannot open on this device",
+    "places": {
+      "gallery": "Gallery",
+      "office": "Office",
+      "studio": "Studio",
+      "board": "Notice board",
+      "lab": "Lab (coming soon)"
+    }
   }
 }

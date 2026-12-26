@@ -1,0 +1,185 @@
+import {
+  AppBase,
+  AppOptions,
+  CameraComponentSystem,
+  createGraphicsDevice,
+  DEVICETYPE_WEBGL2,
+  type GraphicsDevice,
+  LightComponentSystem,
+  RenderComponentSystem,
+  RESOLUTION_AUTO,
+  Vec3,
+} from 'playcanvas';
+
+import type { DayTime } from '@/entities/scene/model/day-time';
+import { widenFov } from '@/entities/scene/model/scene-bleed';
+import { resolveScenePixelRatio } from '@/entities/scene/model/scene-render-quality';
+import { createVillage } from '@/widgets/village/model/playcanvas/create-village';
+import {
+  createFollowCamera,
+  dragCamera,
+  HIDE_WALKER_WITHIN,
+  lookWithKeys,
+  stepCamera,
+  toGround,
+  zoomCamera,
+} from '@/widgets/village/model/village-camera';
+import type { VillageInput } from '@/widgets/village/model/village-input';
+import { listenLook } from '@/widgets/village/model/village-look';
+import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
+import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
+import { createWalker, speedOf, stepWalker } from '@/widgets/village/model/village-walk';
+
+/** 세로 화면은 좁아, 옆 건물이 보이도록 더 넓게 봅니다. */
+const FOV = { landscape: 46, portrait: 56 } as const;
+/** 이름표가 보이는 거리(m)입니다. 두 값 사이에서 옅어집니다. */
+const LABEL_FADE = { end: 34, start: 26 } as const;
+const LABEL_LIFT = 0.5;
+
+/** 이름표를 놓을 화면 자리(CSS 픽셀)와 진하기입니다. */
+export type PlaceLabel = { opacity: number; x: number; y: number };
+
+export type VillageProps = {
+  /** 막대 뒤로 위와 아래에 각각 더 그린 높이입니다. */
+  bleed: number;
+  isReducedMotion: boolean;
+};
+
+type StartVillageParams = {
+  canvas: HTMLCanvasElement;
+  getProps: () => VillageProps;
+  input: VillageInput;
+  isVisible: () => boolean;
+  /** 프레임마다 건물의 이름표 자리를 알립니다. */
+  onLabel: (id: VillagePlaceId, label: PlaceLabel) => void;
+  /** 처음 발을 뗐을 때 한 번 부릅니다. */
+  onFirstStep: () => void;
+  onReady: () => void;
+  signal: AbortSignal;
+  time: DayTime;
+};
+
+/** 필요한 것만 넣은 앱을 만듭니다. 받을 파일이 없어 파일 처리기도 뺍니다. */
+const createApp = (canvas: HTMLCanvasElement, device: GraphicsDevice) => {
+  const options = new AppOptions();
+  options.graphicsDevice = device;
+  options.componentSystems = [RenderComponentSystem, CameraComponentSystem, LightComponentSystem];
+  const app = new AppBase(canvas);
+  app.init(options);
+  app.setCanvasResolution(RESOLUTION_AUTO);
+  app.autoRender = false;
+
+  return app;
+};
+
+/**
+ * 마을을 그리고 걷기 시작합니다. 화면에 보이지 않는 동안에는 걷지도 그리지도 않습니다.
+ *
+ * @throws 그래픽 장치를 못 만들면 오류를 냅니다. 떠나서 멈춘 경우에는 `signal.reason`입니다.
+ */
+export const startVillage = async ({
+  canvas,
+  getProps,
+  input,
+  isVisible,
+  onFirstStep,
+  onLabel,
+  onReady,
+  signal,
+  time,
+}: StartVillageParams) => {
+  const device = await createGraphicsDevice(canvas, {
+    alpha: false,
+    antialias: true,
+    deviceTypes: [DEVICETYPE_WEBGL2],
+    stencil: false,
+  });
+  if (signal.aborted) {
+    device.destroy();
+    throw signal.reason;
+  }
+
+  const app = createApp(canvas, device);
+  /** 캔버스의 크기가 바뀌면 화소 배율을 다시 정합니다. */
+  const fitPixels = () => {
+    device.maxPixelRatio = resolveScenePixelRatio(
+      { height: canvas.clientHeight, width: canvas.clientWidth },
+      window.devicePixelRatio,
+    );
+  };
+  fitPixels();
+  const { camera, figure, river, sky } = createVillage(app, VILLAGE_MOODS[time]);
+  const walker = createWalker();
+  const follow = createFollowCamera(walker);
+  const stopLook = listenLook(canvas, {
+    onDrag: (deltaX, deltaY) => dragCamera(follow, deltaX, deltaY, canvas.clientHeight),
+    onZoom: factor => zoomCamera(follow, factor),
+  });
+  const stopKeys = input.listen();
+  const resizeObserver = new ResizeObserver(fitPixels);
+  resizeObserver.observe(canvas);
+  signal.addEventListener(
+    'abort',
+    () => {
+      stopLook();
+      stopKeys();
+      resizeObserver.disconnect();
+      app.destroy();
+      // 브라우저가 동시에 열어 두는 WebGL 수에 한도가 있어 바로 놓습니다.
+      canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+    },
+    { once: true },
+  );
+
+  const anchors = VILLAGE_PLACES.map(({ floor, height, id, x, z }) => ({
+    id,
+    point: new Vec3(x, floor + height + LABEL_LIFT, z),
+  }));
+  const screen = new Vec3();
+  let hasStepped = false;
+
+  /** 건물의 이름표를 화면 자리로 옮깁니다. */
+  const placeLabels = () =>
+    anchors.forEach(({ id, point }) => {
+      camera.camera?.worldToScreen(point, screen);
+      const away = Math.hypot(point.x - walker.x, point.z - walker.z);
+      const near = (LABEL_FADE.end - away) / (LABEL_FADE.end - LABEL_FADE.start);
+      const opacity = screen.z > 0 ? Math.min(1, Math.max(0, near)) : 0;
+      onLabel(id, { opacity, x: screen.x, y: screen.y });
+    });
+
+  app.on('update', (delta: number) => {
+    if (!isVisible()) return;
+
+    const { bleed, isReducedMotion } = getProps();
+    lookWithKeys(follow, input.readLook(), delta);
+    const { isRunning, ...stick } = input.readMove();
+    stepWalker(
+      walker,
+      { isRunning, jump: input.takeJump(), move: toGround(follow.yaw, stick) },
+      delta,
+    );
+    figure.pose(walker, delta, isReducedMotion);
+    const { x, y, z } = stepCamera(follow, walker, delta, !isReducedMotion);
+    figure.root.enabled = follow.distance > HIDE_WALKER_WITHIN;
+    camera.setPosition(x, y, z);
+    camera.setEulerAngles((-follow.pitch * 180) / Math.PI, (follow.yaw * 180) / Math.PI, 0);
+    sky.setPosition(x, y, z);
+    if (!isReducedMotion) river.flow(delta);
+    if (camera.camera) {
+      const { clientHeight, clientWidth } = canvas;
+      const visibleHeight = Math.max(1, clientHeight - bleed * 2);
+      const fov = clientWidth > visibleHeight ? FOV.landscape : FOV.portrait;
+      camera.camera.fov = widenFov(fov, clientHeight / visibleHeight);
+    }
+    placeLabels();
+    if (!hasStepped && speedOf(walker) > 1) {
+      hasStepped = true;
+      onFirstStep();
+    }
+    app.renderNextFrame = true;
+  });
+  app.once('postrender', onReady);
+  void app.precompile();
+  app.start();
+};

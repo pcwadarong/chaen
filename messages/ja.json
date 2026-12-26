@@ -349,5 +349,19 @@
     "addTicket": "他のコードをお持ちですか？",
     "artworkLabel": "作品 {index}",
     "boothSign": "券売所"
+  },
+  "Village": {
+    "name": "村",
+    "keyHint": "矢印キーかWASDで歩き、Shiftで走ります。スペースでジャンプします。ドラッグかZ、Xで見回し、+と-でズームします",
+    "touchHint": "スティックをいっぱいに倒すと走ります。画面をドラッグすると見回せます",
+    "jump": "ジャンプ",
+    "unavailable": "この端末では3Dの村を開けません",
+    "places": {
+      "gallery": "ギャラリー",
+      "office": "オフィス",
+      "studio": "アトリエ",
+      "board": "掲示板",
+      "lab": "ラボ（準備中）"
+    }
   }
 }
