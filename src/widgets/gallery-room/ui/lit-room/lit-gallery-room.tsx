@@ -7,6 +7,7 @@ import { css } from 'styled-system/css';
 
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
+import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
@@ -19,7 +20,6 @@ import { ArtworkProgress } from '@/widgets/gallery-room/ui/artwork-progress';
 import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
 import { GalleryReadingList } from '@/widgets/gallery-room/ui/gallery-reading-list';
 import { GalleryRoomBar } from '@/widgets/gallery-room/ui/gallery-room-bar';
-import { RoomErrorBoundary } from '@/widgets/gallery-room/ui/room-error-boundary';
 
 const LitRoomCanvas = dynamic(
   () =>
@@ -220,7 +220,7 @@ export const LitGalleryRoom = ({
   if (isWebglAvailable === false) return readingList;
 
   return (
-    <RoomErrorBoundary fallback={readingList}>
+    <SceneErrorBoundary fallback={readingList}>
       <section aria-label={name} className={roomClass} data-app-immersive="">
         {isWebglAvailable ? (
           <LitRoomCanvas
@@ -274,7 +274,7 @@ export const LitGalleryRoom = ({
           originRect={reducedMotion ? null : originRect}
         />
       </section>
-    </RoomErrorBoundary>
+    </SceneErrorBoundary>
   );
 };
 

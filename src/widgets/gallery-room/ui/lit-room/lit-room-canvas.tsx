@@ -3,11 +3,11 @@
 import React, { type RefObject, useEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
+import { resolveDayTime } from '@/entities/scene/model/day-time';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
 import type { MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { startPlaycanvasRoom } from '@/widgets/gallery-room/model/playcanvas/start-playcanvas-room';
 import type { RoomControlsProps } from '@/widgets/gallery-room/model/room-controls';
-import { resolveRoomTime } from '@/widgets/gallery-room/model/room-time';
 
 type LitRoomCanvasProps = RoomControlsProps & {
   measureFrameRef: RefObject<MeasureFrame | null>;
@@ -22,7 +22,7 @@ export const LitRoomCanvas = (props: LitRoomCanvasProps) => {
   const { measureFrameRef, onReady, works } = props;
   // 들어올 때 한 번만 고릅니다. 머무는 동안 빛이 바뀌면 방을 다시 만들어야 합니다.
   const [time] = useState(() =>
-    resolveRoomTime(new Date().getHours(), new URLSearchParams(window.location.search).get('time')),
+    resolveDayTime(new Date().getHours(), new URLSearchParams(window.location.search).get('time')),
   );
   const containerRef = useRef<HTMLDivElement>(null);
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);

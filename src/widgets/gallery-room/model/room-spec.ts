@@ -1,4 +1,5 @@
 import type { PlacedHallId } from '@/entities/gallery/model/hall-walls';
+import type { DayTime } from '@/entities/scene/model/day-time';
 
 type Vector3Tuple = readonly [x: number, y: number, z: number];
 
@@ -103,8 +104,7 @@ export type RoomLightBar = {
 };
 
 /** 하루 중 분위기를 따로 정한 때입니다. */
-export const ROOM_TIMES = ['dawn', 'morning', 'sunset', 'evening'] as const;
-export type RoomTime = (typeof ROOM_TIMES)[number];
+export type RoomTime = DayTime;
 
 /** 선형 색입니다. 셰이더가 계산하는 값 그대로입니다. */
 export type LinearColor = readonly [r: number, g: number, b: number];
