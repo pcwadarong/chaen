@@ -28,7 +28,7 @@ const LAND_SQUASH = 0.16;
  * 임시 캐릭터입니다. 도형을 이어 붙인 것이라 뼈대가 없고, 마디마다 돌립니다. 새 캐릭터가 오면 통째로 바꿉니다.
  *
  * @param app 캐릭터를 놓을 앱입니다.
- * @param material 점의 색을 그대로 쓰는 재질입니다.
+ * @param material 점의 색과 겉면을 읽는 재질입니다.
  * @returns 장면에 넣을 뿌리와, 프레임마다 자세를 맞추는 `pose`입니다.
  */
 export const createFigure = (app: AppBase, material: Material) => {

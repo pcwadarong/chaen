@@ -1,83 +1,153 @@
 /**
- * 마을에 입히는 질감 한 장을 만듭니다. Poly Haven(CC0)의 텍스처 여섯 개에서 결의 밝기와 요철만 꺼냅니다.
+ * 마을에 입히는 질감 한 장을 그립니다. 사진을 쓰지 않고, 기와와 나뭇결의 큼직한 모양을 식으로 그립니다.
  *
- * 세로로 텍스처 여섯 개, 가로로 세 칸(노멀 x, 노멀 y, 밝기)입니다. 노멀과 밝기를 한 픽셀의 RGB에 섞으면
+ * 세로로 겉면 여섯 개, 가로로 세 칸(노멀 x, 노멀 y, 밝기)입니다. 노멀과 밝기를 한 픽셀의 RGB에 섞으면
  * webp가 색을 뭉개면서 요철이 망가져서, 회색 그림으로 나란히 놓습니다.
  *
- * 쓰는 법: node scripts/build-village-detail.mjs public/textures/village_detail.v1.webp
+ * 쓰는 법: node scripts/build-village-detail.mjs public/textures/village_detail.v2.webp
  */
 import sharp from 'sharp';
 
-/** `tone`은 밝고 어두운 폭입니다. 흰 벽은 조금만 흔들려도 때가 탄 것처럼 보여 좁힙니다. 순서는 `create-detail.ts`의 `DETAIL_LAYERS`와 같아야 합니다. */
-const SOURCES = [
-  { name: 'leafy_grass', tone: 0.8 },
-  { name: 'dirt_floor', tone: 0.8 },
-  { name: 'sandstone_cracks', tone: 0.85 },
-  { name: 'plastered_wall', tone: 0.35 },
-  { name: 'wood_table_worn', tone: 1 },
-  { name: 'roof_07', tone: 1 },
-];
 const SIZE = 512;
-/** 흐리게 할 때 반대쪽을 이어 붙이는 폭입니다. 없으면 이어 붙인 자리에 줄이 생깁니다. */
-const PAD = 120;
+/** 칸마다 둘레에 이어 그린 폭입니다. `create-detail.ts`가 잘라 냅니다. 없으면 webp가 옆 칸의 색을 섞어 이음선이 보입니다. */
+const GUTTER = 16;
+const CELL = SIZE + GUTTER * 2;
 
-/** 텍스처 하나를 받아 정해진 크기로 줄입니다. */
-const load = async (files, kind) => {
-  const { url } = files[kind]['1k'].jpg;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
+const smooth = (from, to, value) => {
+  const t = clamp((value - from) / (to - from));
 
-  return sharp(Buffer.from(await response.arrayBuffer())).resize(SIZE, SIZE);
+  return t * t * (3 - 2 * t);
+};
+const wrap = (value, period) => ((value % period) + period) % period;
+/** 늘 같은 그림이 나오도록 난수 대신 번호로 정합니다. 0~1입니다. */
+const random = (x, y, seed) => {
+  const value = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
+
+  return value - Math.floor(value);
+};
+
+/** 가장자리가 이어지는 부드러운 얼룩입니다. 가로와 세로의 칸 수를 따로 받습니다. -1~1입니다. */
+const noise = (u, v, columns, rows, seed) => {
+  const [x, y] = [u * columns, v * rows];
+  const [left, top] = [Math.floor(x), Math.floor(y)];
+  const at = (dx, dy) => random(wrap(left + dx, columns), wrap(top + dy, rows), seed);
+  const [fx, fy] = [smooth(0, 1, x - left), smooth(0, 1, y - top)];
+  const upper = at(0, 0) + (at(1, 0) - at(0, 0)) * fx;
+  const lower = at(0, 1) + (at(1, 1) - at(0, 1)) * fx;
+
+  return (upper + (lower - upper) * fy) * 2 - 1;
+};
+
+/**
+ * 아래 줄을 덮으며 겹친 비늘 모양입니다. 기와에 씁니다. `v`가 커지는 쪽이 위입니다.
+ *
+ * `reach`는 비늘 끝이 아래 줄로 내려온 길이이고, `tip`은 끝이 뾰족한 정도입니다(1이면 둥글어요).
+ */
+const scales = (u, v, { columns, reach, rows, seed, tip }) => {
+  // 아래로 내려온 위 줄의 비늘이 앞에 있어, 위 줄부터 봅니다.
+  for (const above of [1, 0]) {
+    const row = Math.floor(v * rows) + above;
+    const shifted = u * columns + (row % 2) * 0.5;
+    const column = Math.floor(shifted);
+    const across = (shifted - column) * 2 - 1;
+    /** 비늘 끝에서 위로 올라온 거리입니다. */
+    const up = v * rows - row + reach * (1 - Math.abs(across) ** (tip * 2));
+    if (above === 1 && up < 0) continue;
+
+    return { across, shade: random(wrap(column, columns), wrap(row, rows), seed), up };
+  }
+};
+
+/** 순서는 `create-detail.ts`의 `DETAIL_LAYERS`와 같아야 합니다. `height`는 요철, `tone`은 밝기(-1~1)입니다. */
+const SURFACES = {
+  /** 볕이 고르지 않게 든 풀밭입니다. 되풀이되는 무늬를 넣지 않습니다. */
+  grass: (u, v) => ({
+    height: 0,
+    tone: noise(u, v, 2, 3, 5) * 0.08 + noise(u, v, 5, 4, 7) * 0.07,
+  }),
+  /** 밟혀서 다져진 흙입니다. */
+  dirt: (u, v) => ({
+    height: noise(u, v, 5, 5, 1) * 5 + noise(u, v, 11, 11, 2) * 1.6,
+    tone: noise(u, v, 4, 4, 3) * 0.12 + noise(u, v, 9, 9, 4) * 0.08,
+  }),
+  /** 손으로 다듬은 돌입니다. */
+  stone: (u, v) => ({
+    height: noise(u, v, 4, 4, 1) * 7 + noise(u, v, 9, 9, 2) * 2.4,
+    tone: noise(u, v, 3, 3, 3) * 0.14 + noise(u, v, 8, 8, 4) * 0.07,
+  }),
+  /** 흙손 자국이 옅게 남은 벽입니다. */
+  plaster: (u, v) => ({
+    height: noise(u, v, 4, 7, 1) * 3,
+    tone: noise(u, v, 3, 4, 2) * 0.07,
+  }),
+  /** 가로로 흐르는 굵은 나뭇결입니다. */
+  wood: (u, v) => {
+    const bend = noise(u, v, 2, 3, 1) * 0.05 + noise(u, v, 4, 6, 2) * 0.012;
+    const grain = Math.abs(((v + bend) * 7) % 1);
+    const groove = 1 - smooth(0, 0.16, Math.min(grain, 1 - grain));
+    const broken = smooth(-0.35, 0.25, noise(u, v, 3, 7, 6));
+
+    return {
+      height: -groove * broken * 5,
+      tone: noise(u, v + bend, 2, 9, 4) * 0.2 - groove * broken * 0.3,
+    };
+  },
+  /** 끝이 둥근 두툼한 기와입니다. */
+  roof: (u, v) => {
+    const { across, shade, up } = scales(u, v, {
+      columns: 6,
+      reach: 0.34,
+      rows: 6,
+      seed: 1,
+      tip: 1.3,
+    });
+    const edge = smooth(0, 0.16, up);
+    const joint = smooth(1, 0.8, Math.abs(across));
+
+    return {
+      height: edge * joint * 9 + (1 - across ** 2) * 9 - up * 5,
+      tone: (shade - 0.5) * 0.3 + (edge * joint - 1) * 0.42 + smooth(0.3, 1.3, up) * -0.28,
+    };
+  },
 };
 
 const [output] = process.argv.slice(2);
 if (!output) throw new Error('저장할 자리를 적어 주세요.');
 
-const sheet = Buffer.alloc(SIZE * 3 * SIZE * SOURCES.length);
-await Promise.all(
-  SOURCES.map(async ({ name, tone: strength }, layer) => {
-    const response = await fetch(`https://api.polyhaven.com/files/${name}`, {
-      headers: { 'User-Agent': 'texture-pack-script' },
-    });
-    const files = await response.json();
-    const [normal, tone] = await Promise.all([
-      load(files, 'nor_gl').then(image => image.removeAlpha().raw().toBuffer()),
-      load(files, 'Diffuse').then(image => image.greyscale().raw().toBuffer()),
-    ]);
-    // 넓은 얼룩은 이어 붙인 티가 나서 빼고, 밝고 어두운 폭을 여섯 장 모두 비슷하게 맞춥니다.
-    const raw = { channels: 1, height: SIZE, width: SIZE };
-    const broad = await sharp(tone, { raw })
-      .extend({ bottom: PAD, extendWith: 'repeat', left: PAD, right: PAD, top: PAD })
-      .raw()
-      .toBuffer({ resolveWithObject: true })
-      .then(({ data, info }) =>
-        sharp(data, { raw: info })
-          .blur(PAD / 3)
-          .extract({ height: SIZE, left: PAD, top: PAD, width: SIZE })
-          .greyscale()
-          .raw()
-          .toBuffer(),
-      );
-    const fine = Float32Array.from(tone, (value, index) => value - broad[index]);
-    const spread = Math.sqrt(fine.reduce((sum, value) => sum + value ** 2, 0) / fine.length);
-    for (let y = 0; y < SIZE; y += 1) {
-      for (let x = 0; x < SIZE; x += 1) {
-        const from = y * SIZE + x;
-        const to = (layer * SIZE + y) * SIZE * 3 + x;
-        sheet[to] = normal[from * 3];
-        sheet[to + SIZE] = normal[from * 3 + 1];
-        sheet[to + SIZE * 2] = Math.min(
-          255,
-          Math.max(0, 128 + (fine[from] / spread) * 40 * strength),
-        );
-      }
+const layers = Object.values(SURFACES);
+const sheet = Buffer.alloc(CELL * 3 * CELL * layers.length);
+layers.forEach((draw, layer) => {
+  // 두 배로 그려 줄여서 가장자리의 계단을 없앱니다.
+  const samples = Array.from({ length: SIZE * SIZE }, (_, index) => {
+    const [x, y] = [index % SIZE, Math.floor(index / SIZE)];
+    const parts = [0.25, 0.75].flatMap(dy =>
+      [0.25, 0.75].map(dx => draw((x + dx) / SIZE, (y + dy) / SIZE)),
+    );
+
+    return {
+      height: parts.reduce((sum, { height }) => sum + height, 0) / 4,
+      tone: parts.reduce((sum, { tone }) => sum + tone, 0) / 4,
+    };
+  });
+  const heightAt = (x, y) => samples[wrap(y, SIZE) * SIZE + wrap(x, SIZE)].height;
+  for (let row = 0; row < CELL; row += 1) {
+    for (let column = 0; column < CELL; column += 1) {
+      const [x, y] = [wrap(column - GUTTER, SIZE), wrap(row - GUTTER, SIZE)];
+      const slopeX = (heightAt(x - 1, y) - heightAt(x + 1, y)) / 2;
+      const slopeY = (heightAt(x, y - 1) - heightAt(x, y + 1)) / 2;
+      const length = Math.hypot(slopeX, slopeY, 1);
+      const to = (layer * CELL + row) * CELL * 3 + column;
+      [slopeX / length, slopeY / length, samples[y * SIZE + x].tone].forEach((value, panel) => {
+        sheet[to + CELL * panel] = Math.round(clamp(128 + value * 127, 0, 255));
+      });
     }
-  }),
-);
+  }
+});
 
 const { size } = await sharp(sheet, {
-  raw: { channels: 1, height: SIZE * SOURCES.length, width: SIZE * 3 },
+  raw: { channels: 1, height: CELL * layers.length, width: CELL * 3 },
 })
-  .webp({ effort: 6, quality: 40 })
+  .webp({ effort: 6, quality: 80 })
   .toFile(output);
 process.stdout.write(`${output}: ${Math.round(size / 1024)}KB\n`);

@@ -1,5 +1,4 @@
 import {
-  BoxGeometry,
   CapsuleGeometry,
   ConeGeometry,
   CylinderGeometry,
@@ -25,6 +24,8 @@ type Shape = {
   indices: number[];
   normals: number[];
   positions: number[];
+  /** 깎은 모서리의 점입니다. 빛이 걸린 것처럼 조금 밝게 칠합니다. */
+  rims?: ReadonlySet<number>;
   /** 둥근 도형에서 겉면을 펼친 자리(m)입니다. 평평한 도형은 면의 방향으로 구합니다. */
   wrap?: number[];
 };
@@ -53,18 +54,6 @@ const readRound = (geometry: Geometry, around: number, along: number): Shape => 
   wrap: Array.from(geometry.uvs ?? [], (value, index) => value * (index % 2 ? along : around)),
 });
 
-/** 바닥이 원점에 닿는 상자입니다. */
-export const box = (width: number, height: number, depth: number) => {
-  const shape = readGeometry(
-    new BoxGeometry({ halfExtents: new Vec3(width / 2, height / 2, depth / 2) }),
-  );
-  shape.positions = shape.positions.map((value, index) =>
-    index % 3 === 1 ? value + height / 2 : value,
-  );
-
-  return shape;
-};
-
 /** 가운데가 원점인 공입니다. */
 export const ball = (radius: number, bands = 10) =>
   readRound(
@@ -74,8 +63,8 @@ export const ball = (radius: number, bands = 10) =>
   );
 
 /** 가운데가 원점인, 양 끝이 둥근 기둥입니다. */
-export const pill = (radius: number, height: number) =>
-  readGeometry(new CapsuleGeometry({ height, heightSegments: 1, radius, sides: 14 }));
+export const pill = (radius: number, height: number, sides = 14) =>
+  readGeometry(new CapsuleGeometry({ height, heightSegments: 1, radius, sides }));
 
 /** 가운데가 원점인 기둥입니다. */
 export const post = (radius: number, height: number, sides = 10) =>
@@ -93,50 +82,113 @@ export const cone = (baseRadius: number, peakRadius: number, height: number, sid
     height,
   );
 
+/** 모서리를 깎는 폭(m)입니다. 얇은 물건은 두께에 맞춰 덜 깎습니다. */
+const BEVEL = 0.055;
+
 /**
- * 앞에서 본 윤곽을 뒤로 밀어 만든 도형입니다. 박공지붕, 톱니지붕, 아치, 화살표를 만듭니다.
+ * 앞에서 본 윤곽을 뒤로 밀어 만든 도형입니다. 상자, 박공지붕, 톱니지붕, 아치, 화살표를 만듭니다.
+ * 모서리는 비스듬히 깎고 양쪽 면의 방향을 이어, 둥글게 다듬은 것처럼 보입니다.
  *
  * @param outline 볼록한 윤곽입니다. 앞에서 볼 때 시계 반대 방향으로 적습니다.
  * @param depth 앞뒤 두께입니다. 가운데가 원점입니다.
+ * @param bevel 모서리를 깎는 폭(m)입니다.
  */
-export const extrude = (outline: readonly (readonly [x: number, y: number])[], depth: number) => {
-  const shape: Shape = { indices: [], normals: [], positions: [] };
+export const extrude = (
+  outline: readonly (readonly [x: number, y: number])[],
+  depth: number,
+  bevel = BEVEL,
+) => {
+  const rims = new Set<number>();
+  const shape: Shape = { indices: [], normals: [], positions: [], rims };
   const half = depth / 2;
-  /** 볼록한 면 하나를 부채꼴로 나눠 더합니다. */
-  const addFace = (points: readonly Triple[], normal: Triple) => {
+  const sides = outline.map(([x, y], index) => {
+    const [nextX, nextY] = outline[(index + 1) % outline.length];
+    const length = Math.hypot(nextX - x, nextY - y);
+    const along = [(nextX - x) / length, (nextY - y) / length] as const;
+
+    return { along, from: [x, y] as const, length, normal: [along[1], -along[0], 0] as const };
+  });
+  const span = [0, 1].map(axis => {
+    const values = outline.map(point => point[axis]);
+
+    return Math.max(...values) - Math.min(...values);
+  });
+  const cut = Math.min(bevel, depth * 0.3, span[0] * 0.3, span[1] * 0.3);
+
+  type Corner = { normal: Triple; point: Triple };
+  /** 볼록한 면 하나를 부채꼴로 나눠 더합니다. 점의 순서는 면이 보는 쪽에 맞춰 고칩니다. */
+  const addFace = (corners: readonly Corner[], isRim = false) => {
+    const [a, b, c] = corners.map(({ point }) => new Vec3(...point));
+    const facing = new Vec3().cross(b.sub(a), c.sub(a));
+    const wanted = corners.reduce((sum, { normal }) => sum.add(new Vec3(...normal)), new Vec3());
+    const ordered = facing.dot(wanted) < 0 ? [...corners].reverse() : corners;
     const start = shape.positions.length / 3;
-    points.forEach(point => {
+    ordered.forEach(({ normal, point }, index) => {
       shape.positions.push(...point);
       shape.normals.push(...normal);
+      if (isRim) rims.add(start + index);
     });
-    for (let index = 1; index < points.length - 1; index += 1)
+    for (let index = 1; index < ordered.length - 1; index += 1)
       shape.indices.push(start, start + index, start + index + 1);
   };
 
-  addFace(
-    outline.map(([x, y]) => [x, y, half] as const),
-    [0, 0, 1],
+  const caps = [1, -1].map(front =>
+    sides.map(({ from, normal }, index): Corner => {
+      const before = sides[(index + sides.length - 1) % sides.length].normal;
+      // 양쪽 변에서 똑같이 물러난 자리입니다. 뾰족한 처마에서는 끝없이 멀어져 한도를 둡니다.
+      const inset = cut / Math.max(0.12, 1 + normal[0] * before[0] + normal[1] * before[1]);
+
+      return {
+        normal: [0, 0, front],
+        point: [
+          from[0] - (normal[0] + before[0]) * inset,
+          from[1] - (normal[1] + before[1]) * inset,
+          half * front,
+        ],
+      };
+    }),
   );
-  addFace(
-    [...outline].reverse().map(([x, y]) => [x, y, -half] as const),
-    [0, 0, -1],
-  );
-  outline.forEach(([x, y], index) => {
-    const [nextX, nextY] = outline[(index + 1) % outline.length];
-    const length = Math.hypot(nextX - x, nextY - y);
-    addFace(
-      [
-        [x, y, half],
-        [x, y, -half],
-        [nextX, nextY, -half],
-        [nextX, nextY, half],
-      ],
-      [(nextY - y) / length, (x - nextX) / length, 0],
+  /** 변마다 앞의 두 점과 뒤의 두 점입니다. */
+  const walls = sides.map(({ along, from, length, normal }) => {
+    const trim = Math.min(cut, length * 0.25);
+
+    return [1, -1].map(front =>
+      [trim, length - trim].map(
+        (away): Corner => ({
+          normal,
+          point: [from[0] + along[0] * away, from[1] + along[1] * away, (half - cut) * front],
+        }),
+      ),
     );
+  });
+
+  caps.forEach(cap => addFace(cap));
+  walls.forEach(([front, back], index) => {
+    const next = (index + 1) % walls.length;
+    addFace([front[0], front[1], back[1], back[0]]);
+    addFace([front[1], walls[next][0][0], walls[next][1][0], back[1]], true);
+    [front, back].forEach((edge, end) => {
+      const cap = caps[end];
+      addFace([edge[0], edge[1], cap[next], cap[index]], true);
+      addFace([edge[1], walls[next][end][0], cap[next]], true);
+    });
   });
 
   return shape;
 };
+
+/** 바닥이 원점에 닿는 상자입니다. */
+export const box = (width: number, height: number, depth: number, bevel = BEVEL) =>
+  extrude(
+    [
+      [-width / 2, 0],
+      [width / 2, 0],
+      [width / 2, height],
+      [-width / 2, height],
+    ],
+    depth,
+    bevel,
+  );
 
 /** 바닥이 원점에 닿는 아치의 윤곽입니다. `extrude`에 넣습니다. */
 export const archOutline = (width: number, height: number) => {
@@ -165,6 +217,9 @@ const unfold = (point: Vec3, normal: Vec3) => {
 
   return { across, along, u: point.dot(across), v: point.dot(along) };
 };
+
+/** 깎은 모서리를 밝게 하는 배수입니다. */
+const RIM = 1.08;
 
 /** `#rrggbb`를 0~255 세 값으로 나눕니다. */
 const readColor = (color: string) =>
@@ -209,6 +264,9 @@ export const createShapeBatch = () => {
       // 상자는 바닥이 원점이라 높이만 절반으로 셉니다.
       if (low >= 0) extent[1] /= 2;
     }
+    const girth = Math.max(0, ...(shape.wrap ?? []).filter((_, index) => index % 2 === 0));
+    const wrapped = girth * Math.max(size[0], size[2]);
+    const around = girth ? (Math.max(1, Math.round(wrapped / tile)) * tile) / girth : 0;
     const longest = extent.indexOf(Math.max(...extent));
 
     for (let index = 0; index < shape.positions.length; index += 3) {
@@ -227,7 +285,8 @@ export const createShapeBatch = () => {
       const vertex = index / 3;
       const [wide, tall] = shape.wrap
         ? [
-            shape.wrap[vertex * 2] * Math.max(size[0], size[2]),
+            // 둘레에 결이 딱 맞게 들어가야 뒤쪽에 이어 붙인 줄이 생기지 않습니다.
+            shape.wrap[vertex * 2] * around,
             shape.wrap[vertex * 2 + 1] * size[1],
           ]
         : [u, v];
@@ -238,7 +297,8 @@ export const createShapeBatch = () => {
       uvs.push((isTurned ? tall : wide) / tile + shift, (isTurned ? wide : tall) / tile + shift);
       rotation.transformVector(point, point);
       normals.push(point.x, point.y, point.z);
-      colors.push(...rgb, encodeSurface(surface));
+      const lift = shape.rims?.has(vertex) ? RIM : 1;
+      colors.push(...rgb.map(value => Math.min(255, value * lift)), encodeSurface(surface));
     }
     shape.indices.forEach(index => indices.push(start + index));
   };

@@ -100,6 +100,9 @@ export const VILLAGE_BENCHES: readonly (Spot & { turn: number })[] = [
   { turn: -125, x: 4.4, z: 9.4 },
 ];
 
+/** 등의 불빛이 땅에서 떨어진 높이(m)입니다. */
+export const LAMP_HEIGHT = 2.03;
+
 /** 길가의 등입니다. */
 export const VILLAGE_LAMPS: readonly Spot[] = [
   { x: -3.3, z: -0.5 },
