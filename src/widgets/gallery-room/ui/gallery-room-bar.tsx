@@ -90,6 +90,10 @@ const roomBarClass = css({
   },
   pt: { base: '2', md: '3' },
   pb: '12',
+  // 꽉 채운 방에서는 어두운 바탕을 화면 끝까지 칠하고, 버튼은 위에 얹힌 메뉴 아래로 내립니다.
+  '[data-app-immersive] &': {
+    pt: '[calc(var(--scene-bleed, 0px) + var(--global-nav-height, 5.5rem))]',
+  },
   background:
     '[linear-gradient(to bottom, rgb(16 17 21 / 0.6), rgb(16 17 21 / 0.28) 50%, transparent)]',
   pointerEvents: 'none',

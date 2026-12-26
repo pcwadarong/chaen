@@ -45,6 +45,11 @@ const roomPageClass = css({
   minHeight: '80',
   overflow: 'hidden',
   _desktopUp: { flex: '1', height: 'auto', minHeight: '0' },
+  // 3D가 보이는 동안에는 메뉴 아래와 브라우저 막대 뒤까지 채웁니다(`useSceneBleed`).
+  '&:has([data-app-immersive])': {
+    flex: 'none',
+    height: '[calc(100dvh + 2 * var(--scene-bleed, 0px))]',
+  },
 });
 
 const readingPageClass = css({

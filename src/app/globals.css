@@ -135,6 +135,19 @@ body::-webkit-scrollbar-thumb:active,
   }
 }
 
+/* 꽉 채운 3D 장면입니다. iOS Safari가 막대 뒤에 섞는 바탕색을 장면처럼 어둡게 하고,
+   큰 태블릿에서도 장면을 가운데로 스크롤할 수 있게 합니다(`use-scene-bleed.ts`). */
+html:has([data-app-immersive]),
+body:has([data-app-immersive]) {
+  background-color: #14151a;
+}
+
+@media (pointer: coarse) {
+  body:has([data-app-immersive]) {
+    overflow: auto;
+  }
+}
+
 :lang(ja) {
   font-family: var(--fonts-sans-ja);
 }

@@ -110,11 +110,16 @@ const streetPageClass = css({
   minHeight: '96',
   overflow: 'hidden',
   _desktopUp: { flex: '1', height: 'auto', minHeight: '0' },
+  // 3D가 보이는 동안에는 메뉴 아래와 브라우저 막대 뒤까지 채웁니다(`useSceneBleed`).
+  '&:has([data-app-immersive])': {
+    flex: 'none',
+    height: '[calc(100dvh + 2 * var(--scene-bleed, 0px))]',
+  },
 });
 
 const streetHeaderClass = css({
   position: 'absolute',
-  top: '4',
+  top: '[calc(var(--scene-bleed, 0px) + var(--global-nav-height, 5.5rem) + var(--spacing-2))]',
   // 거리 장면은 화면 끝까지 채우고, 위에 얹은 글자와 버튼만 노치를 비킵니다.
   left: '[max(var(--spacing-4), env(safe-area-inset-left))]',
   right: '[max(var(--spacing-4), env(safe-area-inset-right))]',
@@ -153,7 +158,7 @@ const counterClass = css({
   position: 'absolute',
   left: '[max(var(--spacing-4), env(safe-area-inset-left))]',
   right: '[max(var(--spacing-4), env(safe-area-inset-right))]',
-  bottom: '[max(1rem, env(safe-area-inset-bottom))]',
+  bottom: '[calc(var(--scene-bleed, 0px) + max(1rem, env(safe-area-inset-bottom)))]',
   display: 'grid',
   justifyItems: 'center',
   gap: '3',

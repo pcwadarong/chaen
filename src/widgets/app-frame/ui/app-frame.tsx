@@ -11,6 +11,7 @@ type AppFrameProps = {
 /**
  * 데스크톱에서는 앱 전체를 중앙 프레임 안에 렌더링하고,
  * 좁은 화면에서는 프레임을 해제해 기존처럼 화면 전체를 사용합니다.
+ * `data-app-immersive`가 있는 3D 장면이 보이는 동안에는 데스크톱에서도 프레임을 풉니다.
  */
 export const AppFrame = ({ children }: AppFrameProps) => (
   <div className={appFrameRootClass}>
@@ -28,7 +29,7 @@ const appFrameRootClass = css({
   minHeight: '[100dvh]',
   _desktopUp: {
     p: '[1.25rem]',
-    '&:has([data-app-backdrop="dark"])': { backgroundColor: '[#0c0d10]' },
+    '&:has([data-app-immersive])': { p: '0' },
   },
 });
 
@@ -51,6 +52,18 @@ const appFrameClass = css({
     boxShadow: 'floating',
     backdropFilter: '[blur(24px) saturate(120%)]',
     transform: 'translateZ(0)',
+    // 장면은 막대 뒤까지 문서와 함께 스크롤돼야 해서 높이도 풉니다.
+    '&:has([data-app-immersive])': {
+      maxWidth: 'full',
+      height: 'auto',
+      minHeight: '[100dvh]',
+      overflow: 'visible',
+      border: 'none',
+      borderRadius: '[0px]',
+      boxShadow: '[none]',
+      backdropFilter: '[none]',
+      transform: '[none]',
+    },
   },
 });
 
@@ -67,5 +80,6 @@ const appFrameScrollViewportClass = css({
       overflowY: 'hidden',
       scrollbarGutter: 'auto',
     },
+    '&:has([data-app-immersive])': { overflowY: 'visible', scrollbarGutter: 'auto' },
   },
 });

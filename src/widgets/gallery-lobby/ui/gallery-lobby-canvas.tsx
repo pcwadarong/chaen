@@ -1,11 +1,12 @@
 'use client';
 
 import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Vector3 } from 'three';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { PerspectiveCamera, Vector3 } from 'three';
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import { KeyLight, TiledPlane } from '@/entities/gallery/ui/gallery-scene-parts';
+import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { useCanvasTexture } from '@/shared/lib/three/use-canvas-texture';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
 import {
@@ -32,6 +33,8 @@ type LobbyEdges = Parameters<typeof resolveLobbyDistance>[0];
 export type LobbyHall = { hallId: GalleryHallId; name: string };
 
 type GalleryLobbyCanvasProps = {
+  /** 브라우저 막대 뒤를 채우려고 캔버스의 위와 아래에 더 그린 높이입니다. */
+  bleed: number;
   boothText: string;
   halls: LobbyHall[];
   onEnter: (hallId: GalleryHallId) => void;
@@ -42,11 +45,13 @@ type GalleryLobbyCanvasProps = {
  * 거리를 바라보다가, 가게를 고르면 문 앞까지 다가가서 들어갑니다.
  */
 const LobbyCameraRig = ({
+  bleed,
   enteringX,
   onArrive,
   reducedMotion,
   edges,
 }: {
+  bleed: number;
   enteringX: number | null;
   onArrive: () => void;
   reducedMotion: boolean;
@@ -58,7 +63,16 @@ const LobbyCameraRig = ({
   const hasArrivedRef = useRef(false);
   const isPlacedRef = useRef(false);
   const vectors = useMemo(() => ({ goal: new Vector3(), target: new Vector3() }), []);
-  const distance = resolveLobbyDistance(edges, size.width / Math.max(size.height, 1));
+  // 구도는 막대에 가리지 않는 높이에 맞추고, 캔버스가 커진 만큼 시야각만 늘립니다.
+  const visibleHeight = Math.max(size.height - 2 * bleed, 1);
+  const distance = resolveLobbyDistance(edges, size.width / visibleHeight);
+  const fov = widenFov(LOBBY_CAMERA.fov, size.height / visibleHeight);
+
+  useLayoutEffect(() => {
+    if (!(camera instanceof PerspectiveCamera)) return;
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }, [camera, fov]);
 
   useFrame((_, delta) => {
     const isEntering = enteringX !== null;
@@ -146,6 +160,7 @@ type LobbyStreetSceneProps = GalleryLobbyCanvasProps & {
  * 화면 비율에 맞춰 놓은 거리의 건물과 카메라입니다.
  */
 const LobbyStreetScene = ({
+  bleed,
   boothText,
   enteringHallId,
   halls,
@@ -154,7 +169,7 @@ const LobbyStreetScene = ({
   onSelect,
   reducedMotion,
 }: LobbyStreetSceneProps) => {
-  const isTall = useThree(state => state.size.width < state.size.height);
+  const isTall = useThree(state => state.size.width < state.size.height - 2 * bleed);
   const layout = useMemo(() => createLobbyLayout(halls.length, isTall), [halls.length, isTall]);
   const enteringIndex = halls.findIndex(({ hallId }) => hallId === enteringHallId);
 
@@ -169,6 +184,7 @@ const LobbyStreetScene = ({
         offset={[-6, 8, 9]}
       />
       <LobbyCameraRig
+        bleed={bleed}
         enteringX={enteringIndex >= 0 ? layout.shopXs[enteringIndex] : null}
         onArrive={() => {
           if (enteringHallId) onEnter(enteringHallId);
@@ -203,6 +219,7 @@ const LobbyStreetScene = ({
  * 갤러리 거리의 3D 장면입니다. 같은 동작을 하는 링크가 바깥에 있어 보조 기술에는 노출하지 않습니다.
  */
 export const GalleryLobbyCanvas = ({
+  bleed,
   boothText,
   halls,
   onEnter,
@@ -238,6 +255,7 @@ export const GalleryLobbyCanvas = ({
       <color args={['#28336b']} attach="background" />
       <hemisphereLight args={['#c9c8f2', '#a5849a', 1.9]} />
       <LobbyStreetScene
+        bleed={bleed}
         boothText={boothText}
         enteringHallId={enteringHallId}
         halls={halls}

@@ -158,8 +158,9 @@ export const startPlaycanvasRoom = async ({
     if (!isDirty || !isVisible()) return;
 
     artworks.focus(getProps().activeIndex);
-    const { isMoving, pose } = controls.step(delta, hasDecor);
+    const { fov, isMoving, pose } = controls.step(delta, hasDecor);
     placeCamera(pose);
+    if (room.camera.camera) room.camera.camera.fov = fov;
     room.paintLamps();
     isDirty = isMoving;
     // 켜고 끄는 동안에는 두고, 밝기가 멎으면 바닥에 비친 방을 새로 찍습니다.
