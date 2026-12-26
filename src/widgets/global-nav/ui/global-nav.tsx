@@ -394,6 +394,34 @@ const headerClass = css({
   _desktopUp: {
     borderTopLeftRadius: '[calc(2rem - 1px)]',
   },
+  // 꽉 채운 3D 장면에서는 장면 위에 투명하게 얹고, 테마와 상관없이 어두운 테마의 색을 씁니다.
+  // 장면을 가운데로 맞추는 스크롤에 숨지 않도록 항상 보이게 둡니다.
+  '[data-app-scroll-viewport]:has([data-app-immersive]) &': {
+    // `fixed`로 두면 iOS Safari가 상태 표시줄 뒤를 장면 대신 바탕색으로 칠합니다.
+    position: 'absolute',
+    top: '[var(--scene-bleed, 0px)]',
+    insetInline: '0',
+    transform: '[none]',
+    opacity: '1',
+    color: 'text',
+    backgroundColor: 'transparent',
+    backdropFilter: '[none]',
+    borderBottomColor: 'transparent',
+    borderRadius: '[0px]',
+    boxShadow: '[none]',
+    touchAction: 'none',
+    '--colors-surface': 'var(--colors-zinc-900)',
+    '--colors-surface-muted': 'var(--colors-zinc-800)',
+    '--colors-text': 'var(--colors-zinc-50)',
+    '--colors-text-subtle': 'var(--colors-zinc-800)',
+    '--colors-muted': 'var(--colors-zinc-400)',
+    '--colors-border': 'var(--colors-zinc-600)',
+    '--colors-border-strong': 'var(--colors-zinc-500)',
+    '--colors-primary': 'var(--colors-blue-300)',
+    '--colors-primary-subtle': 'var(--colors-blue-900)',
+    '--colors-primary-muted': 'var(--colors-blue-800)',
+    '--colors-primary-contrast': 'var(--colors-zinc-900)',
+  },
 });
 
 const adminHeaderClass = css({

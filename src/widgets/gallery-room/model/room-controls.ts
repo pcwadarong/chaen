@@ -1,5 +1,5 @@
+import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import type { MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
-import { isTypingTarget } from '@/widgets/gallery-room/model/is-typing-target';
 import { createSwipeTracker } from '@/widgets/gallery-room/model/resolve-swipe-step';
 import { placeInSlot } from '@/widgets/gallery-room/model/room-frame-data';
 import {

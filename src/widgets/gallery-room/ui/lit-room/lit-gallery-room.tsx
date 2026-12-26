@@ -7,11 +7,11 @@ import { css } from 'styled-system/css';
 
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
+import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import type { FrameRect, MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
-import { isTypingTarget } from '@/widgets/gallery-room/model/is-typing-target';
 import { hangWorks, resolveNextIndex } from '@/widgets/gallery-room/model/room-layout';
 import type { RoomLamp, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 import { ArtworkProgress } from '@/widgets/gallery-room/ui/artwork-progress';
