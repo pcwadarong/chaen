@@ -27,8 +27,9 @@ export type WalkInput = {
   move: Spot;
 };
 
-export const WALK_SPEED = 4;
-export const RUN_SPEED = 7.6;
+/** 걷고 뛰는 빠르기(m/s)입니다. 1초에 키(1.45m)의 3배와 5.3배를 갑니다. 캐릭터의 키가 바뀌면 보폭과 함께 맞춥니다. */
+export const WALK_SPEED = 4.4;
+export const RUN_SPEED = 7.7;
 export const BODY_RADIUS = 0.32;
 const JUMP_SPEED = 5.4;
 const GRAVITY = 16;
@@ -39,9 +40,9 @@ const AIR_RESPONSE = 3;
 const TURN_RESPONSE = 14;
 /** 이보다 느리면 몸을 돌리지 않아, 멈출 때 떨리지 않습니다. */
 const TURN_FROM = 0.2;
-/** 두 걸음에 나아가는 거리입니다. 뛰면 보폭이 넓어집니다. */
-const WALK_STRIDE = 1.5;
-const RUN_STRIDE = 2.6;
+/** 두 걸음에 나아가는 거리(m)입니다. 뛰면 넓어집니다. 짧으면 같은 빠르기에도 발을 종종거립니다. */
+const WALK_STRIDE = 2.24;
+const RUN_STRIDE = 2.86;
 /** 무릎까지 잠기는 깊이(m)와, 그때 남는 빠르기, 보폭, 점프의 몫입니다. */
 const WADE = { depth: 0.22, jump: 0.85, speed: 0.55, stride: 0.75 } as const;
 /** 공중에서 단의 모서리에 이만큼 못 미쳐도 올라섭니다. */
