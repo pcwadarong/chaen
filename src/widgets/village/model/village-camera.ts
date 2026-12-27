@@ -188,6 +188,8 @@ export const stepCamera = (
 
   // 나뭇잎 밑에서는 `lift`가 음수라, 더 낮게 끌면 하늘을 볼 수 있습니다.
   const pitch = clamp(camera.pitch + camera.lift, PITCH.min, LIFT.top);
+  // 한도를 넘은 만큼을 남겨 두면, 반대로 끌 때 한동안 움직이지 않습니다.
+  camera.lift = pitch - camera.pitch;
   const { position } = lookFrom(camera, target, pitch);
 
   return {

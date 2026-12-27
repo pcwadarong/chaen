@@ -9,6 +9,7 @@ import {
   zoomCamera,
 } from '@/widgets/village/model/village-camera';
 import { heightAt } from '@/widgets/village/model/village-ground';
+import { placeLeaves } from '@/widgets/village/model/village-leaves';
 import { VILLAGE_PLACES, VILLAGE_TREES } from '@/widgets/village/model/village-map';
 import { isCovered } from '@/widgets/village/model/village-solids';
 import { BODY_RADIUS, createWalker, WALK_SPEED } from '@/widgets/village/model/village-walk';
@@ -124,7 +125,33 @@ describe('stepCamera', () => {
     expect(pitch).toBeLessThan(camera.pitch);
 
     dragCamera(camera, 0, -9999, 800);
-    expect(stepCamera(camera, walker, FRAME, false).pitch).toBeGreaterThan(0);
+    const { pitch: lowest } = stepCamera(camera, walker, FRAME, false);
+    expect(lowest).toBeGreaterThan(0);
+
+    // 다시 올리면 멈춰 있지 않고 바로 따라옵니다.
+    dragCamera(camera, 0, 30, 800);
+    expect(stepCamera(camera, walker, FRAME, false).pitch).toBeGreaterThan(lowest + 0.1);
+  });
+
+  it('잎의 가장자리가 가려도, 카메라에서 캐릭터까지 트인 각도를 찾아야 한다', () => {
+    const [tree] = VILLAGE_TREES;
+    const [edge] = placeLeaves(tree, 0);
+    // 잎 덩이의 바깥쪽 끝이 머리 위에 걸치는 자리입니다.
+    const spot = { x: tree.x + edge.at[0] + edge.radius * 0.8, z: tree.z };
+    const walker = { ...createWalker(), ...spot, heading: Math.PI, y: heightAt(spot.x, spot.z) };
+    const camera = createFollowCamera(walker);
+    dragCamera(camera, 0, 9999, 800);
+    const eye = stepCamera(camera, walker, FRAME, false);
+    const head = walker.y + 1.25;
+
+    for (let share = 0.05; share <= 1; share += 0.05)
+      expect(
+        isCovered(
+          spot.x + (eye.x - spot.x) * share,
+          head + (eye.y - head) * share,
+          spot.z + (eye.z - spot.z) * share,
+        ),
+      ).toBe(false);
   });
 
   it('손으로 끌면, 그 각도로 바로 따라야 한다', () => {

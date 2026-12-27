@@ -8,6 +8,7 @@ import {
   type ShapeBatch,
 } from '@/widgets/village/model/playcanvas/shape-batch';
 import { heightAt } from '@/widgets/village/model/village-ground';
+import { placeLeaves } from '@/widgets/village/model/village-leaves';
 import {
   LAMP_HEIGHT,
   type Tree,
@@ -230,16 +231,6 @@ const LEAVES = [
   ['#74a03e', '#93ba4c', '#b0cd64'],
 ] as const;
 
-/** 잎 덩이입니다. 가지에서 벗어난 거리와 높이, 크기, 색의 차례입니다. */
-const PUFFS = [
-  { away: 0.62, height: 2.05, size: 0.72, tint: 0, turn: 0 },
-  { away: 0.62, height: 1.98, size: 0.68, tint: 0, turn: 2.1 },
-  { away: 0.6, height: 2.1, size: 0.7, tint: 0, turn: 4.2 },
-  { away: 0.1, height: 2.55, size: 0.98, tint: 1, turn: 1 },
-  { away: 0.5, height: 2.85, size: 0.62, tint: 1, turn: 5.2 },
-  { away: 0.32, height: 3.2, size: 0.62, tint: 2, turn: 2.6 },
-] as const;
-
 /** 매끈하고 둥근 잎 덩이를 뭉친 나무입니다. */
 const addTree = (put: Put, { scale, x, z }: Tree, index: number) => {
   const colors = LEAVES[index % LEAVES.length];
@@ -251,15 +242,14 @@ const addTree = (put: Put, { scale, x, z }: Tree, index: number) => {
   // 멀리서만 보이는 둘레의 나무는 덜 둥글어도 티가 나지 않습니다.
   const isFar = Math.hypot(x - VILLAGE_BOUNDS.x, z - VILLAGE_BOUNDS.z) > VILLAGE_BOUNDS.radius + 4;
   const puff = ball(1, isFar ? 7 : 11);
-  PUFFS.forEach(({ away, height, size, tint, turn }) => {
-    const angle = turn + index * 1.9;
+  placeLeaves({ scale }, index).forEach(({ at, halfHeight, radius, tint }) =>
     put(puff, {
-      at: [Math.cos(angle) * away * scale, height * scale, Math.sin(angle) * away * scale],
+      at,
       color: colors[tint],
       surface: 'plaster',
-      scale: [size * scale, size * 0.9 * scale, size * scale],
-    });
-  });
+      scale: [radius, halfHeight, radius],
+    }),
+  );
 };
 
 /** 길가의 등 하나입니다. */

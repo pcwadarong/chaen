@@ -1,6 +1,7 @@
 import { keepOffRails } from '@/widgets/village/model/village-bridges';
 import { floorAt, stairAt, STEP_UP } from '@/widgets/village/model/village-floor';
 import { heightAt } from '@/widgets/village/model/village-ground';
+import { type Leaf, LEAF_REACH, placeLeaves } from '@/widgets/village/model/village-leaves';
 import {
   LEDGE_DEPTH,
   LEDGE_STAIRS,
@@ -22,8 +23,8 @@ export type Solid = Spot &
   (
     | { halfX: number; halfZ: number; kind: 'box'; roof: VillagePlace['roof']; top: number }
     | {
-        /** 나뭇잎 덩이의 반지름과, 그 가운데의 높이입니다. 잎 밑은 트여 있습니다. */
-        crown?: { at: number; radius: number };
+        /** 나뭇잎과, 잎이 줄기에서 가장 멀리 나온 거리입니다. 잎 밑은 트여 있습니다. */
+        crown?: { leaves: readonly Leaf[]; reach: number };
         kind: 'circle';
         radius: number;
         top: number;
@@ -38,8 +39,8 @@ export const VILLAGE_SOLIDS: readonly Solid[] = [
   ...VILLAGE_LAMPS.map((lamp): Solid => ({ kind: 'circle', radius: 0.1, top: 2.3, ...lamp })),
   ...VILLAGE_BENCHES.map(({ x, z }): Solid => ({ kind: 'circle', radius: 0.7, top: 0.9, x, z })),
   ...VILLAGE_TREES.map(
-    ({ scale, x, z }): Solid => ({
-      crown: { at: 2.55 * scale, radius: 1.1 * scale },
+    ({ scale, x, z }, index): Solid => ({
+      crown: { leaves: placeLeaves({ scale }, index), reach: LEAF_REACH * scale },
       kind: 'circle',
       radius: 0.3 * scale,
       top: TREE_HEIGHT * scale,
@@ -139,17 +140,29 @@ export const isCovered = (x: number, y: number, z: number) => {
   if (y < heightAt(x, z)) return true;
 
   return VILLAGE_SOLIDS.some(solid => {
-    const above = y - heightAt(solid.x, solid.z);
-    if (above > solid.top) return false;
+    // 땅의 높이를 재는 일이 무거워, 옆으로 벗어난 것부터 거릅니다.
     const awayX = Math.abs(x - solid.x);
     const awayZ = Math.abs(z - solid.z);
-    if (solid.kind === 'circle')
-      return (
-        solid.crown !== undefined &&
-        Math.hypot(awayX, awayZ, above - solid.crown.at) < solid.crown.radius
-      );
-    const { halfX, halfZ } = above > solid.roof.from ? solid.roof : solid;
+    if (solid.kind === 'box') {
+      const { roof, top } = solid;
+      if (awayX >= roof.halfX || awayZ >= roof.halfZ) return false;
+      const above = y - heightAt(solid.x, solid.z);
+      const { halfX, halfZ } = above > roof.from ? roof : solid;
 
-    return awayX < halfX && awayZ < halfZ;
+      return above <= top && awayX < halfX && awayZ < halfZ;
+    }
+
+    const { crown } = solid;
+    if (!crown || Math.hypot(awayX, awayZ) > crown.reach) return false;
+    const above = y - heightAt(solid.x, solid.z);
+
+    return crown.leaves.some(
+      ({ at, halfHeight, radius }) =>
+        Math.hypot(
+          (x - solid.x - at[0]) / radius,
+          (above - at[1]) / halfHeight,
+          (z - solid.z - at[2]) / radius,
+        ) < 1,
+    );
   });
 };
