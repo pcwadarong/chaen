@@ -19,7 +19,6 @@ import { createVillage } from '@/widgets/village/model/playcanvas/create-village
 import {
   createFollowCamera,
   dragCamera,
-  HIDE_WALKER_WITHIN,
   lookWithKeys,
   stepCamera,
   toGround,
@@ -199,10 +198,9 @@ export const startVillage = async ({
       delta,
     );
     figure.pose(walker, delta, isReducedMotion);
-    const { x, y, z } = stepCamera(follow, walker, delta, !isReducedMotion);
-    figure.root.enabled = follow.distance > HIDE_WALKER_WITHIN;
+    const { pitch, x, y, z } = stepCamera(follow, walker, delta, !isReducedMotion);
     camera.setPosition(x, y, z);
-    camera.setEulerAngles((-follow.pitch * 180) / Math.PI, (follow.yaw * 180) / Math.PI, 0);
+    camera.setEulerAngles((-pitch * 180) / Math.PI, (follow.yaw * 180) / Math.PI, 0);
     sky.setPosition(x, y, z);
     shadeFeet(walker);
     river.surround(walker, walker.wade);

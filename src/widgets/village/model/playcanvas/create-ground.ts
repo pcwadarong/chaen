@@ -178,8 +178,8 @@ const paintContact = (context: CanvasRenderingContext2D, perMeter: number) => {
       context.rect(x - halfX, z - halfZ, halfX * 2, halfZ * 2);
     } else {
       // 잎이 넓은 나무는 그늘도 넓고 옅습니다.
-      const radius = Math.max(solid.radius + CONTACT_SPREAD / 2, solid.cover * 0.8);
-      context.shadowColor = solid.cover > 0 ? '#0000ff98' : '#0000ffb0';
+      const radius = Math.max(solid.radius + CONTACT_SPREAD / 2, (solid.crown?.reach ?? 0) * 0.65);
+      context.shadowColor = solid.crown ? '#0000ff98' : '#0000ffb0';
       context.shadowBlur = Math.max(0.3, radius) * perMeter;
       context.arc(x, z, radius * perMeter, 0, Math.PI * 2);
     }
