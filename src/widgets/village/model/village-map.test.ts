@@ -168,9 +168,9 @@ describe('isCovered', () => {
   it('땅속과 건물 속이면 가린 것이고, 그 위의 하늘이면 트인 것이어야 한다', () => {
     const [{ floor, height, x, z }] = VILLAGE_PLACES;
 
-    expect(isCovered(VILLAGE_SPAWN.x, -1, VILLAGE_SPAWN.z, 0.2)).toBe(true);
-    expect(isCovered(x, floor + 2, z, 0.2)).toBe(true);
-    expect(isCovered(x, floor + height + 1, z, 0.2)).toBe(false);
+    expect(isCovered(VILLAGE_SPAWN.x, -1, VILLAGE_SPAWN.z)).toBe(true);
+    expect(isCovered(x, floor + 2, z)).toBe(true);
+    expect(isCovered(x, floor + height + 1, z)).toBe(false);
   });
 
   it('벽 밖으로 나온 지붕 속이면 가린 것이고, 그 처마 밑이면 트인 것이어야 한다', () => {
@@ -178,9 +178,17 @@ describe('isCovered', () => {
       ({ floor, roof, x, z }) => {
         const eaves = x + roof.halfX - 0.02;
 
-        expect(isCovered(eaves, floor + roof.from + 0.1, z, 0)).toBe(true);
-        expect(isCovered(eaves, floor + 1.25, z, 0)).toBe(false);
+        expect(isCovered(eaves, floor + roof.from + 0.1, z)).toBe(true);
+        expect(isCovered(eaves, floor + 1.25, z)).toBe(false);
       },
     );
+  });
+
+  it('나뭇잎 속이면 가린 것이고, 잎 밑의 줄기 옆이면 트인 것이어야 한다', () => {
+    const [{ scale, x, z }] = VILLAGE_TREES;
+    const ground = heightAt(x, z);
+
+    expect(isCovered(x, ground + 2.5 * scale, z)).toBe(true);
+    expect(isCovered(x + 0.8, ground + 1.25, z)).toBe(false);
   });
 });

@@ -21,23 +21,25 @@ import { RIVER_ROCKS } from '@/widgets/village/model/village-rocks';
 export type Solid = Spot &
   (
     | { halfX: number; halfZ: number; kind: 'box'; roof: VillagePlace['roof']; top: number }
-    | { cover: number; kind: 'circle'; radius: number; top: number }
+    | {
+        /** 나뭇잎 덩이의 반지름과, 그 가운데의 높이입니다. 잎 밑은 트여 있습니다. */
+        crown?: { at: number; radius: number };
+        kind: 'circle';
+        radius: number;
+        top: number;
+      }
   );
 
 export const VILLAGE_SOLIDS: readonly Solid[] = [
   ...VILLAGE_PLACES.map(
     ({ height, roof, size, x, z }): Solid => ({ ...size, kind: 'box', roof, top: height, x, z }),
   ),
-  { cover: 0, kind: 'circle', radius: 0.2, top: 2.4, ...VILLAGE_SIGNPOST },
-  ...VILLAGE_LAMPS.map(
-    (lamp): Solid => ({ cover: 0, kind: 'circle', radius: 0.1, top: 2.3, ...lamp }),
-  ),
-  ...VILLAGE_BENCHES.map(
-    ({ x, z }): Solid => ({ cover: 0, kind: 'circle', radius: 0.7, top: 0.9, x, z }),
-  ),
+  { kind: 'circle', radius: 0.2, top: 2.4, ...VILLAGE_SIGNPOST },
+  ...VILLAGE_LAMPS.map((lamp): Solid => ({ kind: 'circle', radius: 0.1, top: 2.3, ...lamp })),
+  ...VILLAGE_BENCHES.map(({ x, z }): Solid => ({ kind: 'circle', radius: 0.7, top: 0.9, x, z })),
   ...VILLAGE_TREES.map(
     ({ scale, x, z }): Solid => ({
-      cover: 1.1 * scale,
+      crown: { at: 2.55 * scale, radius: 1.1 * scale },
       kind: 'circle',
       radius: 0.3 * scale,
       top: TREE_HEIGHT * scale,
@@ -46,7 +48,7 @@ export const VILLAGE_SOLIDS: readonly Solid[] = [
     }),
   ),
   ...RIVER_ROCKS.map(
-    ({ size, x, z }): Solid => ({ cover: 0, kind: 'circle', radius: size, top: size, x, z }),
+    ({ size, x, z }): Solid => ({ kind: 'circle', radius: size, top: size, x, z }),
   ),
 ];
 
@@ -127,25 +129,27 @@ export const pushOut = ({ x, z }: Spot, radius: number, y = floorAt(x, z)): Spot
 };
 
 /**
- * 그 점이 땅속이나 건물, 나뭇잎 속인지 확인합니다. 카메라를 그 앞으로 당길 때 씁니다.
+ * 그 점이 땅속이나 건물, 나뭇잎 속인지 확인합니다. 카메라가 캐릭터를 볼 수 있는지 살필 때 씁니다.
  *
  * @param x 동쪽으로 간 거리입니다.
  * @param y 높이입니다.
  * @param z 남쪽으로 간 거리입니다.
- * @param margin 이만큼 가까워도 가린 것으로 봅니다.
  */
-export const isCovered = (x: number, y: number, z: number, margin: number) => {
-  if (y < heightAt(x, z) + margin) return true;
+export const isCovered = (x: number, y: number, z: number) => {
+  if (y < heightAt(x, z)) return true;
 
   return VILLAGE_SOLIDS.some(solid => {
     const above = y - heightAt(solid.x, solid.z);
-    if (above > solid.top + margin) return false;
+    if (above > solid.top) return false;
     const awayX = Math.abs(x - solid.x);
     const awayZ = Math.abs(z - solid.z);
     if (solid.kind === 'circle')
-      return solid.cover > 0 && Math.hypot(awayX, awayZ) < solid.cover + margin;
-    const { halfX, halfZ } = above > solid.roof.from - margin ? solid.roof : solid;
+      return (
+        solid.crown !== undefined &&
+        Math.hypot(awayX, awayZ, above - solid.crown.at) < solid.crown.radius
+      );
+    const { halfX, halfZ } = above > solid.roof.from ? solid.roof : solid;
 
-    return awayX < halfX + margin && awayZ < halfZ + margin;
+    return awayX < halfX && awayZ < halfZ;
   });
 };
