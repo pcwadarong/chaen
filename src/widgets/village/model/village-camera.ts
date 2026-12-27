@@ -186,7 +186,8 @@ export const stepCamera = (
     camera.lift += clamp(turn, -LIFT_SPEED * delta, LIFT_SPEED * delta);
   }
 
-  const pitch = Math.min(LIFT.top, camera.pitch + camera.lift);
+  // 나뭇잎 밑에서는 `lift`가 음수라, 더 낮게 끌면 하늘을 볼 수 있습니다.
+  const pitch = clamp(camera.pitch + camera.lift, PITCH.min, LIFT.top);
   const { position } = lookFrom(camera, target, pitch);
 
   return {

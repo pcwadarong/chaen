@@ -113,6 +113,20 @@ describe('stepCamera', () => {
     });
   });
 
+  it('나뭇잎 밑에서 낮아진 채로 더 낮게 끌어도, 하늘을 올려다보지 않아야 한다', () => {
+    const [{ x, z }] = VILLAGE_TREES;
+    const spot = { x: x + 0.8, z };
+    const walker = { ...createWalker(), ...spot, heading: Math.PI, y: heightAt(spot.x, spot.z) };
+    const camera = createFollowCamera(walker);
+    dragCamera(camera, 0, 9999, 800);
+    const { pitch } = stepCamera(camera, walker, FRAME, false);
+    // 위가 잎으로 막혀, 고른 각도보다 낮아져 있습니다.
+    expect(pitch).toBeLessThan(camera.pitch);
+
+    dragCamera(camera, 0, -9999, 800);
+    expect(stepCamera(camera, walker, FRAME, false).pitch).toBeGreaterThan(0);
+  });
+
   it('손으로 끌면, 그 각도로 바로 따라야 한다', () => {
     const walker = createWalker();
     const camera = createFollowCamera(walker);
