@@ -12,6 +12,7 @@ import {
 } from '@/widgets/village/model/playcanvas/start-village';
 import type { VillageInput } from '@/widgets/village/model/village-input';
 import type { VillagePlaceId } from '@/widgets/village/model/village-map';
+import { villageSound } from '@/widgets/village/model/village-sound';
 
 type VillageCanvasProps = VillageProps & {
   /** 주소의 `?time=`으로 때를 골라도 되는지입니다. */
@@ -41,6 +42,12 @@ export const VillageCanvas = (props: VillageCanvasProps) => {
   });
 
   useEffect(() => {
+    villageSound.setPresent(isVisible);
+
+    return () => villageSound.setPresent(false);
+  }, [isVisible]);
+
+  useEffect(() => {
     // 앱을 지우며 GPU 연결을 끊은 캔버스는 다시 쓸 수 없어, 들어올 때마다 새로 만듭니다.
     const element = document.createElement('canvas');
     const controller = new AbortController();
@@ -48,6 +55,11 @@ export const VillageCanvas = (props: VillageCanvasProps) => {
     element.setAttribute('aria-hidden', 'true');
     containerRef.current?.append(element);
     setCanvas(element);
+    const time = resolveDayTime(
+      new Date().getHours(),
+      canPickTime ? new URLSearchParams(window.location.search).get('time') : null,
+    );
+    villageSound.setTime(time);
 
     startVillage({
       canvas: element,
@@ -59,10 +71,8 @@ export const VillageCanvas = (props: VillageCanvasProps) => {
       onLabel,
       onReady,
       signal: controller.signal,
-      time: resolveDayTime(
-        new Date().getHours(),
-        canPickTime ? new URLSearchParams(window.location.search).get('time') : null,
-      ),
+      sound: villageSound,
+      time,
     }).catch((reason: unknown) => {
       if (!controller.signal.aborted) setError(reason);
     });

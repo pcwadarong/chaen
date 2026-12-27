@@ -1,0 +1,19 @@
+Village sounds. All sources are CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+Built with scripts/build-village-sound.mjs.
+
+village_steps.v3.wav
+  Impact Sounds, Kenney            https://kenney.nl/assets/impact-sounds
+  Fantozzi's Footsteps (Grass/Sand & Stone), Fantozzi
+                                   https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+  40 CC0 water / splash / slime SFX, rubberduck
+                                   https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+  Splashing Footsteps Shallow Water, ChristopherJngs
+                                   https://freesound.org/s/861369/
+village_birds.v1.mp3
+  Forest birds - ambient seamless loop, Magnesus
+                                   https://freesound.org/s/723913/
+village_creek.v1.mp3
+  Creek 06 (loop), VKProduktion    https://freesound.org/s/231536/
+village_crickets.v1.mp3
+  Crickets At Night - Raw sound, Defelozedd94
+                                   https://freesound.org/s/522299/
