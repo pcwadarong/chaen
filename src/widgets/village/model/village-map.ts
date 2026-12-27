@@ -4,6 +4,8 @@ export type VillagePlaceId = 'board' | 'gallery' | 'lab' | 'office' | 'studio';
 
 /** 마을의 건물입니다. 정면은 모두 남쪽입니다. */
 export type VillagePlace = Spot & {
+  /** 앞벽에서 문이 있는 자리입니다. 건물 가운데에서 옆으로 `x`만큼 떨어졌고, 폭의 절반이 `halfWidth`입니다. */
+  door: { halfWidth: number; x: number };
   /** 바닥의 높이입니다. 건물 둘레의 땅을 이 높이로 고릅니다. */
   floor: number;
   /** 땅에서 지붕 끝까지의 높이입니다. 이름표를 그 위에 띄웁니다. */
@@ -32,6 +34,7 @@ export const VILLAGE_BOUNDS = { radius: 25, x: 1, z: -1 } as const;
 /** 광장을 빙 두르지 않게, 거리와 방향을 저마다 다르게 두었습니다. 광장에서 걸어서 3~5초입니다. */
 export const VILLAGE_PLACES: readonly VillagePlace[] = [
   {
+    door: { halfWidth: 4.7, x: 0 },
     floor: 2.25,
     height: 7.4,
     id: 'gallery',
@@ -41,6 +44,7 @@ export const VILLAGE_PLACES: readonly VillagePlace[] = [
     z: -20,
   },
   {
+    door: { halfWidth: 0.65, x: 0 },
     floor: 0.9,
     height: 5.6,
     id: 'office',
@@ -50,6 +54,7 @@ export const VILLAGE_PLACES: readonly VillagePlace[] = [
     z: 2.4,
   },
   {
+    door: { halfWidth: 0.75, x: 1.6 },
     floor: 0.5,
     height: 5.2,
     id: 'studio',
@@ -59,6 +64,7 @@ export const VILLAGE_PLACES: readonly VillagePlace[] = [
     z: 1,
   },
   {
+    door: { halfWidth: 1.6, x: 0 },
     floor: 0.6,
     height: 3.1,
     id: 'board',
@@ -68,6 +74,7 @@ export const VILLAGE_PLACES: readonly VillagePlace[] = [
     z: 1.6,
   },
   {
+    door: { halfWidth: 0.75, x: 0 },
     floor: 2.1,
     height: 4.6,
     id: 'lab',

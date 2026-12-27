@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { type ComponentProps, useCallback, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
@@ -13,6 +13,8 @@ import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-avai
 import type { PlaceLabel } from '@/widgets/village/model/playcanvas/start-village';
 import { createVillageInput } from '@/widgets/village/model/village-input';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
+import { PlaceEntrance } from '@/widgets/village/ui/place-entrance';
+import { VillageDirectory } from '@/widgets/village/ui/village-directory';
 import { WalkStick } from '@/widgets/village/ui/walk-stick';
 
 const VillageCanvas = dynamic(
@@ -21,15 +23,29 @@ const VillageCanvas = dynamic(
 );
 
 /**
- * 캐릭터로 걸어 다니는 마을입니다. 아직 건물에 들어갈 수 없고, 걷기와 둘러보기만 됩니다.
+ * 브라우저 막대 뒤까지 그리는 마을입니다. 스크롤을 가운데에 붙들기 때문에 3D를 그리는 동안에만 둡니다.
+ * 목록이 대신 보일 때도 붙들면 아래쪽 링크까지 내려갈 수 없습니다.
  */
-export const VillageWorld = () => {
+const BleedingCanvas = (props: Omit<ComponentProps<typeof VillageCanvas>, 'bleed'>) => (
+  <VillageCanvas {...props} bleed={useSceneBleed()} />
+);
+
+type VillageWorldProps = {
+  /** 주소의 `?time=`으로 때를 골라도 되는지입니다. */
+  canPickTime: boolean;
+};
+
+/**
+ * 캐릭터로 걸어 다니는 마을입니다. 문 앞에 서면 건물에 들어갈 수 있습니다.
+ * 3D를 그릴 수 없으면 같은 곳으로 가는 목록을 보여줍니다.
+ */
+export const VillageWorld = ({ canPickTime }: VillageWorldProps) => {
   const t = useTranslations('Village');
   const isWebglAvailable = useSceneWebglAvailability();
   const isReducedMotion = usePrefersReducedMotion();
-  const bleed = useSceneBleed();
   const [input] = useState(createVillageInput);
   const [isReady, setIsReady] = useState(false);
+  const [entrance, setEntrance] = useState<VillagePlaceId | null>(null);
   const [hasWalked, setHasWalked] = useState(false);
   const labelsRef = useRef(new Map<VillagePlaceId, HTMLElement>());
 
@@ -45,7 +61,7 @@ export const VillageWorld = () => {
     label.style.transform = `translate(calc(${x.toFixed(1)}px - 50%), max(0px, calc(${(y - top).toFixed(1)}px - 100%)))`;
   }, []);
 
-  const unavailable = <p className={unavailableClass}>{t('unavailable')}</p>;
+  const unavailable = <VillageDirectory />;
 
   if (isWebglAvailable === false) return unavailable;
 
@@ -53,10 +69,11 @@ export const VillageWorld = () => {
     <SceneErrorBoundary fallback={unavailable}>
       <section aria-label={t('name')} className={worldClass} data-app-immersive="">
         {isWebglAvailable ? (
-          <VillageCanvas
-            bleed={bleed}
+          <BleedingCanvas
+            canPickTime={canPickTime}
             input={input}
             isReducedMotion={isReducedMotion}
+            onEntrance={setEntrance}
             onFirstStep={handleFirstStep}
             onLabel={handleLabel}
             onReady={handleReady}
@@ -83,6 +100,7 @@ export const VillageWorld = () => {
               <span className={keyHintClass}>{t('keyHint')}</span>
               <span className={touchHintClass}>{t('touchHint')}</span>
             </p>
+            <PlaceEntrance placeId={entrance} />
             <WalkStick onMove={input.setStick} />
             <button
               className={jumpClass}
@@ -113,16 +131,6 @@ const worldClass = css({
   userSelect: 'none',
   WebkitTouchCallout: 'none',
   background: '[#14151a]',
-});
-
-const unavailableClass = css({
-  position: 'absolute',
-  inset: '0',
-  display: 'grid',
-  placeItems: 'center',
-  padding: '6',
-  textAlign: 'center',
-  wordBreak: 'keep-all',
 });
 
 const loadingClass = css({ position: 'absolute', inset: '0', pointerEvents: 'none' });

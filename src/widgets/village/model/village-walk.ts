@@ -53,17 +53,24 @@ const MAX_STRIDE = 0.2;
 /** 착지의 흔들림이 다 가라앉은 시간입니다. 무한대로 두면 자세를 계산할 때 NaN이 됩니다. */
 const LONG_LANDED = 60;
 
-/** 마을 입구에 갤러리를 보고 선 사람입니다. */
-export const createWalker = (): Walker => ({
-  ...VILLAGE_SPAWN,
+/**
+ * 멈춰 선 사람입니다.
+ *
+ * @param from 서는 자리와 보는 쪽입니다. 없으면 광장에서 갤러리를 봅니다.
+ */
+export const createWalker = (
+  { heading, x, z }: Pick<Walker, 'heading' | 'x' | 'z'> = { ...VILLAGE_SPAWN, heading: Math.PI },
+): Walker => ({
   gait: 0,
-  heading: Math.PI,
+  heading,
   isGrounded: true,
   jumpWait: 0,
   landed: LONG_LANDED,
   velocity: { x: 0, y: 0, z: 0 },
   wade: 0,
-  y: floorAt(VILLAGE_SPAWN.x, VILLAGE_SPAWN.z),
+  x,
+  y: floorAt(x, z),
+  z,
 });
 
 /** 두 각도의 가장 짧은 차이입니다. */
