@@ -38,6 +38,7 @@ const nextConfig: NextConfig = {
 
     return [
       { source: '/models/:path*', headers: immutable },
+      { source: '/sounds/:path*', headers: immutable },
       { source: '/textures/:path*', headers: immutable },
       { source: '/decoders/:path*', headers: immutable },
       { source: '/fonts/:path*', headers: immutable },

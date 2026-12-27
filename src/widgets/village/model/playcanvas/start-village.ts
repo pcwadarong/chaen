@@ -26,14 +26,18 @@ import {
   zoomCamera,
 } from '@/widgets/village/model/village-camera';
 import { findEntrance } from '@/widgets/village/model/village-entrance';
+import { footingAt } from '@/widgets/village/model/village-footing';
 import type { VillageInput } from '@/widgets/village/model/village-input';
 import { listenLook } from '@/widgets/village/model/village-look';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
+import { findRiver } from '@/widgets/village/model/village-river';
+import type { VillageSound } from '@/widgets/village/model/village-sound';
 import {
   createWalker,
   speedOf,
   stepWalker,
+  WALK_SPEED,
   type Walker,
 } from '@/widgets/village/model/village-walk';
 
@@ -73,6 +77,7 @@ type StartVillageParams = {
   onFirstStep: () => void;
   onReady: () => void;
   signal: AbortSignal;
+  sound: VillageSound;
   time: DayTime;
 };
 
@@ -104,6 +109,7 @@ export const startVillage = async ({
   onLabel,
   onReady,
   signal,
+  sound,
   time,
 }: StartVillageParams) => {
   const [device, detail] = await Promise.all([
@@ -166,7 +172,10 @@ export const startVillage = async ({
   if (hasStepped) onFirstStep();
   // 다시 시작한 마을과 화면의 입장 안내가 어긋나지 않게 맞춥니다.
   onEntrance(entrance);
-  let steps = 0;
+  /** 발을 디딘 횟수입니다. 다리가 가장 벌어져 앞발이 땅에 닿는 때마다 하나씩 늡니다. */
+  const countSteps = () => Math.floor(walker.gait / Math.PI + 0.5);
+  let steps = countSteps();
+  sound.setCreekDistance(findRiver(walker).distance);
 
   /** 건물의 이름표를 화면 자리로 옮깁니다. */
   const placeLabels = () =>
@@ -197,14 +206,18 @@ export const startVillage = async ({
     sky.setPosition(x, y, z);
     shadeFeet(walker);
     river.surround(walker, walker.wade);
-    if (!isReducedMotion) {
-      const isLanding = walker.landed === 0;
-      const taken = Math.floor(walker.gait / Math.PI);
-      if (walker.wade > 0 && (isLanding || taken !== steps))
+    const isLanding = walker.landed === 0;
+    const taken = countSteps();
+    if (isLanding || taken !== steps) {
+      const footing = footingAt(walker);
+      if (isLanding) sound.land(footing);
+      else sound.step(footing, speedOf(walker) > WALK_SPEED * 1.2);
+      sound.setCreekDistance(findRiver(walker).distance);
+      if (walker.wade > 0 && !isReducedMotion)
         river.ring(walker, isLanding ? RIPPLE.landing : RIPPLE.step);
-      steps = taken;
-      river.flow(delta);
     }
+    steps = taken;
+    if (!isReducedMotion) river.flow(delta);
     if (camera.camera) {
       const { clientHeight, clientWidth } = canvas;
       const visibleHeight = Math.max(1, clientHeight - bleed * 2);

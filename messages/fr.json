@@ -355,6 +355,7 @@
     "keyHint": "Marchez avec les flèches ou ZQSD, courez avec Maj, sautez avec Espace. Glissez ou appuyez sur W et X pour regarder autour, + et - pour zoomer",
     "touchHint": "Poussez le joystick à fond pour courir. Glissez sur l’écran pour regarder autour",
     "jump": "Sauter",
+    "sound": "Son",
     "unavailable": "Le village 3D ne peut pas s’ouvrir sur cet appareil. Vous pouvez entrer directement ici",
     "places": {
       "gallery": "Galerie",

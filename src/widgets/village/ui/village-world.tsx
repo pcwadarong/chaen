@@ -14,6 +14,7 @@ import type { PlaceLabel } from '@/widgets/village/model/playcanvas/start-villag
 import { createVillageInput } from '@/widgets/village/model/village-input';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { PlaceEntrance } from '@/widgets/village/ui/place-entrance';
+import { SoundToggle } from '@/widgets/village/ui/sound-toggle';
 import { VillageDirectory } from '@/widgets/village/ui/village-directory';
 import { WalkStick } from '@/widgets/village/ui/walk-stick';
 
@@ -100,6 +101,7 @@ export const VillageWorld = ({ canPickTime }: VillageWorldProps) => {
               <span className={keyHintClass}>{t('keyHint')}</span>
               <span className={touchHintClass}>{t('touchHint')}</span>
             </p>
+            <SoundToggle />
             <PlaceEntrance placeId={entrance} />
             <WalkStick onMove={input.setStick} />
             <button
@@ -174,9 +176,10 @@ const labelClass = css({
   willChange: 'transform',
 });
 
+/* 이름표와 소리 버튼 아래입니다. */
 const hintClass = css({
   position: 'absolute',
-  top: '[calc(var(--scene-bleed, 0px) + var(--global-nav-height, 5.5rem) + var(--spacing-10))]',
+  top: '[calc(var(--scene-bleed, 0px) + var(--global-nav-height, 5.5rem) + var(--spacing-16))]',
   insetInline: '0',
   width: 'fit',
   maxWidth: '[calc(100% - var(--spacing-8))]',
