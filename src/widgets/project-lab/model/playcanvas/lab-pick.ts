@@ -1,6 +1,11 @@
 import { BoundingBox, type CameraComponent, Ray, Vec3 } from 'playcanvas';
 
-import { DISK_RACK, DISK_SCALE, RACK_CENTER } from '@/widgets/project-lab/model/disk-motion';
+import {
+  DISK_RACK,
+  DISK_SCALE,
+  diskLayout,
+  RACK_CENTER,
+} from '@/widgets/project-lab/model/disk-motion';
 import { DESK, type Station } from '@/widgets/project-lab/model/lab-walk';
 
 export type LabTarget = Station | number | 'eject' | 'open';
@@ -41,8 +46,9 @@ const devices: [LabTarget, BoundingBox][] = [
 const pickDisk = (ray: Ray, count: number) => {
   const { origin: o, direction: d } = ray;
   const scale = DESK.scale * DISK_SCALE;
-  for (let i = Math.min(count, DISK_RACK.length) - 1; i >= 0; i--) {
-    const { x, y, z, pitch } = DISK_RACK[i];
+  const { slots } = diskLayout(count);
+  for (let i = slots.length - 1; i >= 0; i--) {
+    const { x, y, z, pitch } = DISK_RACK[slots[i]];
     // 종이가 위로 오게 반 바퀴 돌린 뒤 라벨 표면까지의 두께를 더합니다.
     const slope = -Math.tan(pitch);
     const surface = (0.04 * scale) / Math.cos(pitch);

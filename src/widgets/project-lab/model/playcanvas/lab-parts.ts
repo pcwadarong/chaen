@@ -66,6 +66,12 @@ const fillet = (size: Point, radius: number) => {
 /** 같은 물체에 붙는 고정 장식들을 모읍니다. 좌표는 부품 한가운데 기준입니다. */
 export const deskBatch = () => {
   const batch = createShapeBatch(DESK.scale);
+  let count = 0;
+  /** 꽂이의 단마다 그리기를 멈출 위치를 알 수 있도록 꼭짓점 인덱스 수를 셉니다. */
+  const add: typeof batch.add = (shape, placement) => {
+    batch.add(shape, placement);
+    count += shape.indices.length;
+  };
   /** 큰 곡면에만 정점을 더 쓰고, 가는 조각은 한 번만 모서리를 깎습니다. */
   const block = (at: Point, size: Point, color: string, radius = 0.018, wood = false) => {
     const [w, h, d] = size;
@@ -73,13 +79,13 @@ export const deskBatch = () => {
     const shape = smooth
       ? fillet(size, Math.min(radius, Math.min(...size) * 0.49))
       : box(w, h, d, radius);
-    batch.add(shape, {
+    add(shape, {
       at: smooth ? at : [at[0], at[1] - h / 2, at[2]],
       color,
       surface: wood ? 'wood' : undefined,
     });
   };
-  return { ...batch, block };
+  return { ...batch, add, block, indexCount: () => count };
 };
 
 export type DeskBatch = ReturnType<typeof deskBatch>;

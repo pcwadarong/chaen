@@ -19,6 +19,17 @@ export const DISK_RACK = Array.from({ length: 8 }, (_, index) => {
   };
 });
 
+// 앞줄부터 두 칸씩 채웁니다. 홀수일 때 맨 뒷줄 오른쪽을 비워 목록의 첫 장은 항상 왼쪽에 둡니다.
+const layouts = Array.from({ length: DISK_RACK.length + 1 }, (_, count) => {
+  const rows = Math.ceil(count / 2);
+  const start = DISK_RACK.length - rows * 2;
+  const slots = Array.from({ length: count }, (_, i) => start + i + (i === 0 ? 0 : count % 2));
+  return { rows, slots };
+});
+
+/** 화면에 보이는 묶음의 목록 순서를 실제 꽂이 위치로 바꿉니다. 터치와 삽입 경로가 공유합니다. */
+export const diskLayout = (count: number) => layouts[Math.min(count, DISK_RACK.length)];
+
 /** 앞턱을 넘은 뒤 이웃한 칸과 본체를 비켜 가며 슬롯 앞에서 수평으로 맞춥니다. */
 const PATHS = DISK_RACK.map(home => [
   { at: 0, ...home },

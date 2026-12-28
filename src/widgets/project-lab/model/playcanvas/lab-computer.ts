@@ -6,6 +6,7 @@ import {
   createDiskMotion,
   DISK_RACK,
   DISK_SCALE,
+  diskLayout,
   diskPose,
   RACK_CENTER,
 } from '@/widgets/project-lab/model/disk-motion';
@@ -59,11 +60,26 @@ const addComputer = ({ block, add }: DeskBatch) => {
     block([-0.88 + i * 0.22, 4.294, -1.67], [0.076, 0.018, 0.41], '#9c704c', 0.006);
 };
 
-/** 두 줄 사이에 낮은 칸막이만 두어 디스켓의 겹친 모서리가 보이게 합니다. */
-const addTray = ({ block, add }: DeskBatch) => {
+/** 책상 메시 끝에 앞턱부터 뒷줄 순으로 붙여, 한 번에 필요한 단까지만 그립니다. */
+const addTray = ({ block, add, indexCount }: DeskBatch) => {
+  const counts = [indexCount()];
   const { x: center } = RACK_CENTER;
   const s = DISK_SCALE;
-  for (let i = 0; i < DISK_RACK.length; i += 2) {
+  const front = DISK_RACK[DISK_RACK.length - 1].z + 0.38 * s;
+  block([center, 0.22 * s, front], [2.97 * s, 0.44 * s, 0.16 * s], '#a05a31', 0.048 * s, true);
+  block(
+    [center, 0.1 * s, front + 0.067 * s],
+    [3 * s, 0.14 * s, 0.114 * s],
+    '#804525',
+    0.032 * s,
+    true,
+  );
+  for (const side of [-1, 1])
+    add(ball(0.043 * s, 7), {
+      at: [center + side * 1.34 * s, 0.295 * s, front + 0.08 * s],
+      color: '#f5bd62',
+    });
+  for (let i = DISK_RACK.length - 2; i >= 0; i -= 2) {
     const { y, z } = DISK_RACK[i];
     const h = y - 0.65 * s;
     block([center, h / 2, z], [2.92 * s, h, 0.86 * s], '#8a4e2d', 0.03 * s, true);
@@ -83,28 +99,16 @@ const addTray = ({ block, add }: DeskBatch) => {
         true,
       );
     }
+    counts.push(indexCount());
   }
-  const front = DISK_RACK[7].z + 0.38 * s;
-  block([center, 0.22 * s, front], [2.97 * s, 0.44 * s, 0.16 * s], '#a05a31', 0.048 * s, true);
-  block(
-    [center, 0.1 * s, front + 0.067 * s],
-    [3 * s, 0.14 * s, 0.114 * s],
-    '#804525',
-    0.032 * s,
-    true,
-  );
-  for (const side of [-1, 1])
-    add(ball(0.043 * s, 7), {
-      at: [center + side * 1.34 * s, 0.295 * s, front + 0.08 * s],
-      color: '#f5bd62',
-    });
+  return counts;
 };
 
 /** 금속 셔터와 잠금 홈은 본체와 같은 메시에, 갈아 끼우는 종이 라벨만 별도 그림판에 담습니다. */
-const createDisk = (app: AppBase, parent: Entity, material: Material, slot: number) => {
+const createDisk = (app: AppBase, parent: Entity, material: Material, index: number) => {
   const batch = deskBatch();
   const { block } = batch;
-  block([0, 0, 0], [1.325, 1.36, 0.067], DISK_INKS[slot], 0.029);
+  block([0, 0, 0], [1.325, 1.36, 0.067], DISK_INKS[index], 0.029);
   block([0, 0.392, 0.033], [0.937, 0.573, 0.017], '#39342c', 0.008);
   const metal = '#d8d3bf';
   block([-0.143, 0.408, 0.042], [0.565, 0.538, 0.011], metal);
@@ -113,22 +117,24 @@ const createDisk = (app: AppBase, parent: Entity, material: Material, slot: numb
   block([0.227, 0.633, 0.042], [0.165, 0.088, 0.011], metal);
   for (const side of [-1, 1])
     block([side * 0.577, -0.54, 0.034], [0.085, 0.097, 0.012], '#412c22', 0.005);
-  const disk = mountPart(app, parent, 'disk-' + slot, batch.build(app.graphicsDevice), material);
+  const disk = mountPart(app, parent, 'disk-' + index, batch.build(app.graphicsDevice), material);
   disk.setLocalScale(DISK_SCALE, DISK_SCALE, DISK_SCALE);
   const label = createDecal(app, disk, 'label', [0, -0.433, 0.04], 1.13, 0.36, 512);
   label.entity.setLocalEulerAngles(0, 0, 180);
   let lastTitle: string | undefined;
   let lastProgress = -1;
+  let lastSlot = -1;
   disk.enabled = false;
-  /** 디스크가 움직일 때만 변환을 바꾸고 번역된 제목이 달라졌을 때만 다시 그립니다. */
-  return (item: ProjectListItem | undefined, progress: number) => {
+  /** 디스크가 움직이거나 꽂힌 칸이 바뀔 때만 변환을 바꾸고 번역된 제목이 달라졌을 때만 다시 그립니다. */
+  return (item: ProjectListItem | undefined, slot: number, progress: number) => {
     disk.enabled = !!item;
     if (!item) return;
     if (lastTitle !== item.title) {
       lastTitle = item.title;
       label.draw(c => drawDiskLabel(c, item.title));
     }
-    if (lastProgress === progress) return;
+    if (lastProgress === progress && lastSlot === slot) return;
+    lastSlot = slot;
     lastProgress = progress;
     const pose = diskPose(slot, progress);
     disk.setLocalPosition(pose.x, pose.y, pose.z);
@@ -144,7 +150,9 @@ export const createLabComputer = (
   batch: DeskBatch,
 ) => {
   addComputer(batch);
-  addTray(batch);
+  const trayCounts = addTray(batch);
+  const desktop = batch.build(app.graphicsDevice);
+  mountPart(app, root, 'desktop', desktop, material);
   const monitor = createDecal(app, root, 'monitor', [0, 3.19, 0.219], 3.12, 1.95, 768, true);
   const key = deskBatch();
   key.block([0, 0, 0], [0.48, 0.29, 0.123], '#ffeac6', 0.044);
@@ -189,7 +197,10 @@ export const createLabComputer = (
       selected,
       reducedMotion,
     );
-    disks.forEach((place, i) => place(items[i], index === i ? progress : 0));
+    const { rows, slots } = diskLayout(items.length);
+    if (desktop.primitive[0].count !== trayCounts[rows])
+      desktop.primitive[0].count = trayCounts[rows];
+    disks.forEach((place, i) => place(items[i], slots[i], index === i ? progress : 0));
     const down = ejecting && progress > 0.88;
     if (down !== pressed) {
       eject.setLocalPosition(1.285, 0.87, down ? 0.194 : 0.244);

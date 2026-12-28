@@ -64,7 +64,8 @@ test.describe('세로로 든 터치 기기', () => {
     }
     await next.tap();
     await expect(menu.getByRole('option', { name: 'Photo Diary' })).toHaveCount(0);
-    await menu.selectOption({ label: 'Overlook' });
+    // 마지막 한 장은 줄어든 꽂이의 맨 앞 왼쪽에서 고를 수 있어야 합니다.
+    await page.touchscreen.tap(73, 478);
     await expect(page.getByRole('link', { name: /Overlook/ })).toHaveAttribute(
       'href',
       '/ko/project/overlook',

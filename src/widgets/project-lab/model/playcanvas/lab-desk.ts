@@ -271,6 +271,5 @@ export const createLabDesk = (app: AppBase, material: Material) => {
   addMouse(batch);
   addPencils(batch);
   const update = createLabComputer(app, root, material, batch);
-  mountPart(app, root, 'desktop', batch.build(app.graphicsDevice), material);
   return { root, update };
 };

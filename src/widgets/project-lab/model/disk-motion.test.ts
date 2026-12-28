@@ -1,7 +1,29 @@
 /* @vitest-environment node */
 import { describe, expect, it } from 'vitest';
 
-import { createDiskMotion, DISK_SCALE, diskPose } from '@/widgets/project-lab/model/disk-motion';
+import {
+  createDiskMotion,
+  DISK_SCALE,
+  diskLayout,
+  diskPose,
+} from '@/widgets/project-lab/model/disk-motion';
+
+it.each([
+  { count: 0, rows: 0, slots: [] },
+  { count: 1, rows: 1, slots: [6] },
+  { count: 2, rows: 1, slots: [6, 7] },
+  { count: 3, rows: 2, slots: [4, 6, 7] },
+  { count: 4, rows: 2, slots: [4, 5, 6, 7] },
+  { count: 5, rows: 3, slots: [2, 4, 5, 6, 7] },
+  { count: 6, rows: 3, slots: [2, 3, 4, 5, 6, 7] },
+  { count: 7, rows: 4, slots: [0, 2, 3, 4, 5, 6, 7] },
+  { count: 8, rows: 4, slots: [0, 1, 2, 3, 4, 5, 6, 7] },
+])(
+  '프로젝트가 $count개면 꽂이는 앞쪽 $rows단만 쓰고 맨 뒷줄 오른쪽만 빌 수 있다',
+  ({ count, rows, slots }) => {
+    expect(diskLayout(count)).toEqual({ rows, slots });
+  },
+);
 
 const tray = Array.from({ length: 8 }, (_, i) => ({ id: String(i) }));
 
