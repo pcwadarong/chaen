@@ -26,7 +26,7 @@ The project follows FSD principles integrated with Next.js App Router best pract
 
 1. **같은 재질은 재사용한다.** 나무, 쿠션과 천, 풀과 잎, 철과 황동 등 금속, 돌을 포함해 기존 모델과 재질 설정부터 찾는다. 색이나 크기, 렌더러가 달라져도 같은 원본을 쓴다. 기존 재질로 표현하기 어려운 경우에만 새로 만들고, 그 이유와 적용 범위를 공통 재질표에 남긴다.
 2. **이미지 시안 생성 → 디테일까지 3D 구현 → 삼각형 최적화** 순서로 작업한다. 이미 선택한 시안은 그대로 쓰고, 기존 장면을 다듬을 때는 변경 전 화면부터 찍는다.
-3. **최적화까지 마쳐야 제작이 끝난다.** 같은 시간, 구도, 화면 크기에서 전경과 근접 화면을 비교한다. 가려진 면과 중복 형상부터 줄이고, 실루엣과 베벨이 무너지면 복원한다. 전후 삼각형 수와 드로우콜, 눈에 보이는 차이를 함께 남긴다.
+3. **새 에셋과 기존 에셋 모두 최적화한다.** 어느 각도와 동작에서도 보이지 않고 그림자나 반사에도 쓰이지 않는 뒷면·내부 면과 중복 형상부터 걷어낸다. 실제 화면 크기와 배치 개수에 비해 삼각형이 적절한지, 같은 수로 실루엣과 베벨을 더 잘 살릴 수 있는지 본다. 같은 시간, 구도, 화면 크기에서 전경과 근접 화면을 비교하고 전후 삼각형 수, 드로우콜, 눈에 보이는 차이를 남긴다.
 
 ### 3D 가구 치수
 
@@ -68,6 +68,12 @@ The project follows FSD principles integrated with Next.js App Router best pract
 - **Composition**: Merge styles using the `cx(localRecipe, props.className)` pattern.
   - `cx` only concatenates class names. When both sides set the same property, the stylesheet order decides, not the argument order, and nothing warns. Merge style objects with `css(base, override)`, or raise the specificity with `'&&'` when only a class name is available.
 - **Layout**: Do not add layout props (e.g., `margin`, `gap`) to components; handle offsets via `className`.
+
+### 페이지 진입과 캐시
+
+- **진입할 때는 첫 화면을 그리고 첫 조작을 받는 데 필요한 코드, 데이터, 에셋만 요청한다.** 나머지는 영역별 `Suspense`와 가벼운 대기 화면으로 나눈다. 요청 시점은 [component의 진입 점검](.claude/skills/component/SKILL.md#첫-화면의-요청을-나눈다)에 따라 따로 제어한다.
+- **다시 쓸 데이터와 에셋은 캐시한다.** 조회 조건과 사용자별 접근 범위에 맞춰 키, 유효 시간, 변경 후 갱신 방법을 정한다([data-flow](.claude/skills/data-flow/SKILL.md)). 장기 캐시하는 공개 에셋은 내용이 바뀌면 URL의 버전이나 해시를 바꾼다.
+- **브라우저의 Network에서 확인한다.** 캐시를 비운 채 주소로 직접 들어가 첫 조작 전 요청과 전송량을 본다. 캐시를 켜고 다시 들어가 같은 파일을 중복 전송하지 않는지, 변경한 내용은 새로 보이는지 확인한다.
 
 ### Client/Server Strategy
 
