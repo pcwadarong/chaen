@@ -23,19 +23,28 @@ export type Solid = Spot &
   (
     | { halfX: number; halfZ: number; kind: 'box'; roof: VillagePlace['roof']; top: number }
     | {
-        /** 나뭇잎과, 잎이 줄기에서 가장 멀리 나온 거리입니다. 잎 밑은 트여 있습니다. */
-        crown?: { leaves: readonly Leaf[]; reach: number };
+        /** 나뭇잎이나 이정표의 판과, 그것이 기둥에서 가장 멀리 나온 거리입니다. 그 밑은 트여 있습니다. */
+        crown?: {
+          leaves: readonly Pick<Leaf, 'at' | 'halfHeight' | 'radius'>[];
+          reach: number;
+        };
         kind: 'circle';
         radius: number;
         top: number;
       }
   );
 
+/** 이정표의 판 세 장이 차지하는 덩어리입니다. 기둥은 가늘어 캐릭터를 가리지 않습니다. */
+const SIGN_BOARDS = {
+  leaves: [{ at: [0, 1.65, 0], halfHeight: 0.75, radius: 0.65 }],
+  reach: 0.65,
+} as const;
+
 export const VILLAGE_SOLIDS: readonly Solid[] = [
   ...VILLAGE_PLACES.map(
     ({ height, roof, size, x, z }): Solid => ({ ...size, kind: 'box', roof, top: height, x, z }),
   ),
-  { kind: 'circle', radius: 0.2, top: 2.4, ...VILLAGE_SIGNPOST },
+  { crown: SIGN_BOARDS, kind: 'circle', radius: 0.2, top: 2.4, ...VILLAGE_SIGNPOST },
   ...VILLAGE_LAMPS.map((lamp): Solid => ({ kind: 'circle', radius: 0.1, top: 2.3, ...lamp })),
   ...VILLAGE_BENCHES.map(({ x, z }): Solid => ({ kind: 'circle', radius: 0.7, top: 0.9, x, z })),
   ...VILLAGE_TREES.map(
@@ -130,7 +139,7 @@ export const pushOut = ({ x, z }: Spot, radius: number, y = floorAt(x, z)): Spot
 };
 
 /**
- * 그 점이 땅속이나 건물, 나뭇잎 속인지 확인합니다. 카메라가 캐릭터를 볼 수 있는지 살필 때 씁니다.
+ * 그 점이 땅속이나 건물, 나뭇잎, 이정표의 판 속인지 확인합니다. 카메라가 캐릭터를 볼 수 있는지 살필 때 씁니다.
  *
  * @param x 동쪽으로 간 거리입니다.
  * @param y 높이입니다.
