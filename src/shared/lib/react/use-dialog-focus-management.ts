@@ -3,6 +3,8 @@ import { type RefObject, useEffect, useRef } from 'react';
 import { getFocusableElements } from '@/shared/lib/a11y/get-focusable-elements';
 
 type UseDialogFocusManagementParams = {
+  /** 포털 밖에 남는 트리거입니다. 패널과 상위 창의 소속 관계를 확인할 때 씁니다. */
+  anchorRef?: RefObject<HTMLElement | null>;
   containerRef: RefObject<HTMLElement | null>;
   initialFocusRef?: RefObject<HTMLElement | null>;
   isEnabled: boolean;
@@ -11,6 +13,7 @@ type UseDialogFocusManagementParams = {
 };
 
 type ActiveDialog = {
+  anchor: HTMLElement;
   container: HTMLElement;
   handleKeydown: (event: KeyboardEvent) => void;
   previous: HTMLElement | null;
@@ -27,6 +30,7 @@ const handleDialogKeydown = (event: KeyboardEvent) => dialogs.at(-1)?.handleKeyd
  * 열릴 때 초기 포커스를 이동하고, `Tab` 순환을 강제하며, 닫힐 때 이전 포커스를 복원합니다.
  */
 export const useDialogFocusManagement = ({
+  anchorRef,
   containerRef,
   initialFocusRef,
   isEnabled,
@@ -93,13 +97,14 @@ export const useDialogFocusManagement = ({
     };
 
     const dialog: ActiveDialog = {
+      anchor: anchorRef?.current ?? container,
       container,
       handleKeydown,
       previous: document.activeElement instanceof HTMLElement ? document.activeElement : null,
       requestFocus,
     };
-    // 동시에 마운트하면 자식의 effect가 먼저 실행됩니다. 포털은 열린 순서대로 쌓습니다.
-    const child = dialogs.findIndex(active => container.contains(active.container));
+    // 자식 effect가 먼저 실행돼도 포털 트리거의 위치로 부모를 자식 아래에 넣습니다.
+    const child = dialogs.findIndex(active => container.contains(active.anchor));
     dialogs.splice(child < 0 ? dialogs.length : child, 0, dialog);
     if (dialogs.length === 1) window.addEventListener('keydown', handleDialogKeydown);
     const rafId = window.requestAnimationFrame(requestFocus);
@@ -123,5 +128,5 @@ export const useDialogFocusManagement = ({
         restoreFocusRef.current = true;
       }
     };
-  }, [containerRef, initialFocusRef, isEnabled, restoreFocusRef]);
+  }, [anchorRef, containerRef, initialFocusRef, isEnabled, restoreFocusRef]);
 };

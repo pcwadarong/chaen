@@ -18,7 +18,10 @@ vi.mock('@/widgets/village/model/playcanvas/start-village', () => ({
   startVillage: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('@/entities/scene/lib/use-scene-bleed', () => ({ useSceneBleed: vi.fn(() => 0) }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('next-intl', () => ({
+  useLocale: () => 'ko',
+  useTranslations: () => (key: string) => key,
+}));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>
@@ -84,6 +87,22 @@ describe('VillageWorld', () => {
     expect(startVillage).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(trigger);
     expect(screen.getByRole('button', { name: 'links.guest' })).toBe(trigger);
+  });
+
+  it('방명록 모듈을 받지 못해도 대화상자를 닫고 원래 마을에서 계속 걸을 수 있어야 한다', async () => {
+    const BrokenGuestbook = React.lazy(async () => {
+      throw new Error('chunk unavailable');
+    });
+    const { getProps, onEntrance } = openVillage(<BrokenGuestbook />);
+    act(() => onEntrance('board'));
+    const trigger = screen.getByRole('button', { name: 'links.guest' });
+    fireEvent.click(trigger);
+    expect((await screen.findByRole('alert')).textContent).toContain('loadError');
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/guest');
+    fireEvent.click(screen.getByRole('button', { name: 'close' }));
+    expect(getProps().isPaused).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+    expect(startVillage).toHaveBeenCalledTimes(1);
   });
 
   it('점프 버튼은, 손가락이 닿을 때 한 번만 뛰고 키보드로도 뛰어야 한다', () => {

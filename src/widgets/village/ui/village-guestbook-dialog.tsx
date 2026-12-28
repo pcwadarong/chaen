@@ -1,10 +1,13 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
-import React, { type PropsWithChildren, Suspense, useEffect, useId, useRef } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import React, { type PropsWithChildren, Suspense, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { css } from 'styled-system/css';
 
+import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
+import { Link } from '@/i18n/navigation';
+import { useBodyScrollLock } from '@/shared/lib/react/use-body-scroll-lock';
 import { useDialogFocusManagement } from '@/shared/lib/react/use-dialog-focus-management';
 import { XButton } from '@/shared/ui/x-button/x-button';
 
@@ -14,19 +17,15 @@ export const VillageGuestbookDialog = ({
   onClose,
 }: PropsWithChildren<{ onClose: () => void }>) => {
   const t = useTranslations('Guest');
+  const locale = useLocale();
   const title = useId();
   const frame = useRef<HTMLElement>(null);
   useDialogFocusManagement({ containerRef: frame, isEnabled: true, onEscape: onClose });
-  useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, []);
+  useBodyScrollLock(true);
 
   return createPortal(
     <div
+      lang={locale}
       className={backdropClass}
       onClick={event => {
         if (event.target === event.currentTarget) onClose();
@@ -63,15 +62,26 @@ export const VillageGuestbookDialog = ({
           </h2>
           <XButton ariaLabel={t('close')} className={closeClass} onClick={onClose} />
         </header>
-        <Suspense
+        <SceneErrorBoundary
           fallback={
-            <p className={loadingClass} role="status">
-              {t('loading')}
+            <p className={loadingClass} role="alert">
+              {t('loadError')}{' '}
+              <Link href="/guest" prefetch={false} className={css({ textDecoration: 'underline' })}>
+                {t('title')}
+              </Link>
             </p>
           }
         >
-          {children}
-        </Suspense>
+          <Suspense
+            fallback={
+              <p className={loadingClass} role="status">
+                {t('loading')}
+              </p>
+            }
+          >
+            {children}
+          </Suspense>
+        </SceneErrorBoundary>
       </section>
     </div>,
     document.body,

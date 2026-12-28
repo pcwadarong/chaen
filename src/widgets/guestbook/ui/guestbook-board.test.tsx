@@ -91,6 +91,16 @@ describe('GuestbookBoard', () => {
     useBrowseGuestbookSpy.mockReturnValue(hookState);
   });
 
+  it('마을 방명록의 첫 페이지가 비어 있어도 다음 커서가 있으면 목록을 유지해야 한다', () => {
+    useBrowseGuestbookSpy.mockReturnValue({ ...hookState, hasMore: true });
+    const { rerender } = render(<GuestbookBoard variant="village" />);
+    expect(guestbookFeedProps).toHaveBeenCalledWith(expect.objectContaining({ hasMore: true }));
+    expect(screen.queryByText('villageEmpty')).toBeNull();
+    useBrowseGuestbookSpy.mockReturnValue(hookState);
+    rerender(<GuestbookBoard variant="village" />);
+    expect(screen.getByText('villageEmpty')).toBeTruthy();
+  });
+
   it('마을에서 안부 남기기를 선택하면 작성 폼을 열고 취소하면 목록으로 돌아가야 한다', () => {
     render(<GuestbookBoard variant="village" />);
     expect(screen.queryByTestId('comment-compose-form')).toBeNull();

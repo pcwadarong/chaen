@@ -51,6 +51,28 @@ describe('GuestbookFeed', () => {
     });
   });
 
+  it('더 읽을 페이지가 있으면 빈 페이지에서도 비어 있다는 안내를 표시하지 않아야 한다', () => {
+    render(
+      <GuestbookFeed
+        canReply={false}
+        errorMessage={null}
+        hasMore
+        isInitialLoading={false}
+        isLoadingMore={false}
+        items={[]}
+        onDeleteReply={vi.fn()}
+        onDelete={vi.fn()}
+        onEditReply={vi.fn()}
+        onEdit={vi.fn()}
+        onLoadMore={vi.fn()}
+        onRevealSecretSuccess={vi.fn()}
+        onReply={vi.fn()}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('비어 있음')).toBeNull();
+  });
+
   it('마지막 안내 문구를 스크린리더 전용 상태 텍스트로 렌더링한다', () => {
     render(
       <GuestbookFeed
