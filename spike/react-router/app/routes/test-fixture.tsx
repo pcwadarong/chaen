@@ -3,6 +3,7 @@ import { data, type LoaderFunctionArgs, useLoaderData } from 'react-router';
 import ActionPopoverTestPage from '@/app/[locale]/test/action-popover/page';
 import CommentComposeTestPage from '@/app/[locale]/test/comment-compose/page';
 import DetailArchiveTestPage from '@/app/[locale]/test/detail-archive/page';
+import GalleryLobbyTestPage from '@/app/[locale]/test/gallery-lobby/page';
 import GalleryRoomTestPage from '@/app/[locale]/test/gallery-room/page';
 import GlobalNavScrollTestPage from '@/app/[locale]/test/global-nav-scroll/page';
 import HomeHeroInteractionHintTestPage from '@/app/[locale]/test/home-hero-interaction-hint/page';
@@ -26,6 +27,7 @@ const FIXTURES = {
   'action-popover': ActionPopoverTestPage,
   'comment-compose': CommentComposeTestPage,
   'detail-archive': DetailArchiveTestPage,
+  'gallery-lobby': GalleryLobbyTestPage,
   'gallery-room': GalleryRoomTestPage,
   'global-nav-scroll': GlobalNavScrollTestPage,
   'home-hero-interaction-hint': HomeHeroInteractionHintTestPage,

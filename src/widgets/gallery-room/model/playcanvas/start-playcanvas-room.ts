@@ -1,22 +1,7 @@
-import { MeshoptDecoder } from 'meshoptimizer/decoder';
-import {
-  AppBase,
-  AppOptions,
-  CameraComponentSystem,
-  ContainerHandler,
-  createGraphicsDevice,
-  DEVICETYPE_WEBGL2,
-  type GraphicsDevice,
-  LightComponentSystem,
-  Mat4,
-  meshoptInitialize,
-  RenderComponentSystem,
-  RenderHandler,
-  RESOLUTION_AUTO,
-  Vec3,
-} from 'playcanvas';
+import { Mat4, Vec3 } from 'playcanvas';
 
 import { createPlaycanvasRoom } from '@/widgets/gallery-room/model/playcanvas/create-playcanvas-room';
+import { createRoomApp } from '@/widgets/gallery-room/model/playcanvas/create-room-app';
 import { hangArtworks } from '@/widgets/gallery-room/model/playcanvas/hang-artworks';
 import {
   createDrawnTexture,
@@ -31,9 +16,6 @@ import { resolveRoomMood } from '@/widgets/gallery-room/model/room-lights';
 import type { RoomTime } from '@/widgets/gallery-room/model/room-spec';
 import { drawTabletScreen } from '@/widgets/gallery-room/model/room-textures';
 import type { CameraPose } from '@/widgets/gallery-room/model/room-view';
-
-/** 지금 three.js 갤러리와 같은 상한입니다. */
-const MAX_PIXEL_RATIO = 1.75;
 
 type StartRoomParams = {
   canvas: HTMLCanvasElement;
@@ -54,31 +36,6 @@ const throwIfAborted = (signal: AbortSignal) => {
 };
 
 /**
- * 필요한 것만 넣은 앱을 만듭니다. `Application`은 물리와 소리까지 모두 들어 있어 받는 코드가 커집니다.
- */
-const createApp = (canvas: HTMLCanvasElement, device: GraphicsDevice) => {
-  const options = new AppOptions();
-  options.graphicsDevice = device;
-  options.componentSystems = [RenderComponentSystem, CameraComponentSystem, LightComponentSystem];
-  options.resourceHandlers = [ContainerHandler, RenderHandler];
-  const app = new AppBase(canvas);
-  app.init(options);
-  // 엔진은 못 받은 모델을 다섯 번 더 받아 봅니다. 그동안 로딩 화면에 머물러, 바로 글 목록을 보여주게 끕니다.
-  app.loader.disableRetry();
-  app.setCanvasResolution(RESOLUTION_AUTO);
-  // 움직이는 것이 있을 때만 그립니다.
-  app.autoRender = false;
-
-  return app;
-};
-
-/** 앱을 지우고 GPU를 돌려줍니다. 브라우저가 동시에 열어 두는 WebGL 수에 한도가 있어 바로 놓습니다. */
-const destroyApp = (app: AppBase, canvas: HTMLCanvasElement) => {
-  app.destroy();
-  canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
-};
-
-/**
  * 방을 PlayCanvas로 그리기 시작합니다. 방이 먼저 나타나고, 작품과 장식이 차례로 뒤따릅니다.
  *
  * @returns 방을 다시 그리는 함수와 액자의 화면 자리를 재는 함수입니다.
@@ -94,22 +51,8 @@ export const startPlaycanvasRoom = async ({
 }: StartRoomParams) => {
   const { spec, works } = getProps();
   const { decor: decorSpec, maps: mapSpecs, model } = spec.assets;
-  const device = await createGraphicsDevice(canvas, {
-    alpha: false,
-    antialias: true,
-    // 셰이더를 GLSL로만 적어 WebGL2로 고정합니다.
-    deviceTypes: [DEVICETYPE_WEBGL2],
-    stencil: false,
-  });
-  if (signal.aborted) {
-    device.destroy();
-    throw signal.reason;
-  }
-
-  device.maxPixelRatio = Math.max(1, Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio));
-  meshoptInitialize({ decoder: MeshoptDecoder });
-  const app = createApp(canvas, device);
-  signal.addEventListener('abort', () => destroyApp(app, canvas), { once: true });
+  const app = await createRoomApp(canvas, signal);
+  const device = app.graphicsDevice;
 
   const [source, { backdrop, ...maps }] = await Promise.all([
     loadModel(app, model, signal),

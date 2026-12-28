@@ -72,7 +72,8 @@ type AddRoomLightsParams = {
   /** 조명이 비추는 층입니다. 방의 물건이 있는 층을 모두 넣지 않으면 그 층만 어둡습니다. */
   layers: number[];
   mood: RoomMood;
-  spec: RoomSpec;
+  /** 액자가 없는 곳은 조명만 있으면 됩니다. */
+  spec: Partial<Pick<RoomSpec, 'lightBar' | 'slots'>> & Pick<RoomSpec, 'lighting'>;
   time: RoomTime;
 };
 
@@ -150,7 +151,7 @@ export const addRoomLights = ({ app, layers, mood, spec, time }: AddRoomLightsPa
 
   lights.forEach(addLight);
   if (pictures)
-    createPictureLights(spec.slots, spec.lightBar?.groups ?? [], pictures).forEach(addLight);
+    createPictureLights(spec.slots ?? [], spec.lightBar?.groups ?? [], pictures).forEach(addLight);
 
   return {
     /** 다음 프레임에 그림자를 다시 그립니다. */

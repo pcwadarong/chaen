@@ -1,0 +1,63 @@
+/* @vitest-environment node */
+
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { GALLERY_SHOWN_HALL_IDS } from '@/entities/gallery/model/halls';
+import { LOBBY_SPEC } from '@/widgets/gallery-room/model/rooms/lobby-spec';
+
+type GltfJson = {
+  meshes: { primitives: { attributes: Record<string, number> }[] }[];
+  nodes: { mesh?: number; name?: string }[];
+};
+
+const toPublicPath = (file: string) => path.join(process.cwd(), 'public', file);
+
+/** GLB의 첫 덩어리는 압축하지 않은 JSON이라 바로 읽을 수 있습니다. */
+const readMeshes = () => {
+  const glb = readFileSync(toPublicPath(LOBBY_SPEC.assets.model));
+  const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8')) as GltfJson;
+
+  return new Map(
+    json.nodes.flatMap(({ mesh, name = '' }) =>
+      mesh === undefined ? [] : [[name, json.meshes[mesh].primitives[0].attributes] as const],
+    ),
+  );
+};
+
+describe('로비', () => {
+  it('받는 파일이 모두 public에 있어야 한다', () => {
+    [
+      LOBBY_SPEC.assets.model,
+      ...Object.values(LOBBY_SPEC.assets.maps).map(map => map.path),
+      ...Object.values(LOBBY_SPEC.backdrop.maps),
+    ].forEach(file => expect(existsSync(toPublicPath(file)), file).toBe(true));
+  });
+
+  it('여는 관마다 문이 하나씩 있고, 모델에 그 문의 유리와 줄과 테두리가 있어야 한다', () => {
+    const meshes = readMeshes();
+
+    expect(LOBBY_SPEC.doors.map(({ hallId }) => hallId).sort()).toEqual(
+      [...GALLERY_SHOWN_HALL_IDS].sort(),
+    );
+    LOBBY_SPEC.doors.forEach(({ hallId }) =>
+      ['glow_door_', 'rope_', 'focus_'].forEach(prefix =>
+        expect(meshes.has(`${prefix}${hallId}`), `${prefix}${hallId}`).toBe(true),
+      ),
+    );
+    expect(meshes.has('focus_booth')).toBe(true);
+  });
+
+  it('모델의 칠마다 정한 값이 있어야 한다. 없으면 로비가 열리지 않는다', () => {
+    [...readMeshes().keys()]
+      .filter(name => name.startsWith('props__'))
+      .forEach(name => expect(LOBBY_SPEC.finishes).toHaveProperty(name.slice('props__'.length)));
+  });
+
+  it('모든 메시에 면의 방향이 있고, 나무에는 그림 좌표가 있어야 한다', () => {
+    const meshes = readMeshes();
+
+    meshes.forEach((attributes, name) => expect(attributes, name).toHaveProperty('NORMAL'));
+    expect(meshes.get('wood__tex')).toHaveProperty('TEXCOORD_0');
+  });
+});

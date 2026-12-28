@@ -5,7 +5,7 @@ description: chaen 갤러리의 구운 로비를 다시 굽고, 앱에 넣고, �
 
 # 구운 방: 굽기, 넣기, 결함 잡기
 
-> **세 전시실(Commercial, Illustration, Photography)은 더 굽지 않는다.** PlayCanvas가 실시간으로 비춘다. 조명은 `*-room-spec.ts`의 `lighting`에서, 모델은 `scripts/optimize-rooms.mjs`로 고친다(`3d-scene`의 `references/playcanvas-migration.md`). 배치 도구와 소품 손질은 세 방에도 그대로 쓴다. 로비는 지금 앱에 구운 파일이 없고 코드로 만든 three.js 장면이다. 아래 굽기와 넣기 절차는 로비를 굽기로 정했을 때만 쓴다.
+> **세 전시실(Commercial, Illustration, Photography)과 로비는 더 굽지 않는다.** PlayCanvas가 실시간으로 비춘다. 조명은 `*-room-spec.ts`의 `lighting`과 `lobby-spec.ts`에서, 모델은 `scripts/optimize-rooms.mjs`로 고친다(`3d-scene`의 `references/playcanvas-migration.md`). 배치 도구와 소품 손질은 세 방에도 그대로 쓴다. 아래 굽기와 넣기 절차는 앞으로 새 공간을 굽기로 정했을 때만 쓴다.
 
 한 줄 요약: **바뀐 것이 어느 단계인지 먼저 가르고, 그 단계부터만 다시 돌린다.** 한 시간 굽기는 모양이나 빛이 바뀔 때만 한다. 결함은 휴대폰으로 찾지 말고 블렌더 참고 그림과 앱 화면을 나란히 놓고 찾는다.
 

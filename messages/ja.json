@@ -348,7 +348,14 @@
     "openHalls": "入場できる展示館",
     "addTicket": "他のコードをお持ちですか？",
     "artworkLabel": "作品 {index}",
-    "boothSign": "券売所"
+    "boothSign": "券売所",
+    "lobbyHint": "ドアを選ぶと入れます。矢印キーでも選べます",
+    "lobbyHintTouch": "ドアをタップすると入れます。横にスワイプすると見回せます",
+    "lobbyEnter": "{name} · Enterで入ります",
+    "lobbyLocked": "{name} · 入るにはコードが必要です。Enterでコードを入力します",
+    "lobbyBooth": "{name} · Enterで入場コードを入力します",
+    "lobbyEntering": "展示室に入っています",
+    "closeTicket": "閉じる"
   },
   "Village": {
     "name": "村",

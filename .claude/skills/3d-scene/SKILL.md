@@ -17,7 +17,7 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 | --------------------------------------------------- | ----------------------- | -------------- | ------------------------- |
 | 홈 히어로 `home-hero-stage-canvas.tsx`              | stacked 1.25, wide 2    | always / never | wide만                    |
 | contact `contact-scene-canvas.tsx`                  | 좁으면 1.35, 넓으면 1.5 | always / never | 켬                        |
-| 갤러리 로비 `gallery-lobby-canvas.tsx`              | 1.75                    | always / never | 켬                        |
+| 갤러리 로비(PlayCanvas) `lobby-canvas.tsx`          | 1.75                    | demand / never | 천장빛과 볕, 한 번만 그림 |
 | 갤러리 방(코드로 만든 방) `gallery-room-canvas.tsx` | 1.75                    | always / never | 켬                        |
 | 갤러리 방(PlayCanvas) `lit-room-canvas.tsx`         | 1.75                    | demand / never | 천장빛과 볕, 한 번만 그림 |
 
@@ -57,7 +57,7 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 
 ## 장면 전환
 
-지금은 로비에서 문 앞까지 카메라가 다가간 뒤 `router.push`로 방 페이지에 간다. 캔버스가 바뀌는 전환이라 다음을 지킨다.
+지금은 로비에서 문을 고르면 `router.push`로 방 페이지에 간다. 캔버스가 바뀌는 전환이라 다음을 지킨다.
 
 - 이전 화면에서 새 화면까지 배경이 끊기지 않게 한다. 로비는 하늘 그라데이션을, 방은 `SceneLoadingShell`을 먼저 깐다. 비우면 페이지 배경이 번쩍인다
 - 도착 처리는 한 번만 한다(`gallery-lobby-canvas.tsx`의 `hasArrivedRef`). 매 프레임 거리로 판정해서 막지 않으면 여러 번 이동한다

@@ -4,6 +4,7 @@ import { createEmptyGalleryState } from '@/entities/gallery/lib/create-empty-gal
 import {
   canViewArtwork,
   canViewPhoto,
+  getLobbyHallAccess,
   getOpenHallIds,
 } from '@/entities/gallery/lib/gallery-access';
 import type { GalleryTicket } from '@/entities/gallery/model/schema';
@@ -138,5 +139,41 @@ describe('사진관', () => {
 
   it('처음에는, 켜기 전까지 닫혀 있어야 한다', () => {
     expect(createEmptyGalleryState().halls.photo).toEqual({ enabled: false, isPublic: false });
+  });
+});
+
+describe('getLobbyHallAccess', () => {
+  /** 커머셜이 켜진 설정입니다. 빈 설정은 사진관만 꺼져 있습니다. */
+  const withCommission = () => createVisitor();
+
+  it('켜진 관의 코드가 있으면, 로비의 그 문은 열려 있어야 한다', () => {
+    const visitor = {
+      ...withCommission(),
+      heldTickets: [createTicket([{ artworkIds: null, hallId: 'commission' }])],
+    };
+
+    expect(getLobbyHallAccess(visitor, 'commission')).toBe('open');
+  });
+
+  it('켜진 관의 코드가 없으면, 로비의 그 문은 줄로 막혀 있어야 한다', () => {
+    expect(getLobbyHallAccess(withCommission(), 'commission')).toBe('locked');
+  });
+
+  it('관리자가 끈 관이면, 코드가 있어도 로비의 그 문은 닫혀 있어야 한다', () => {
+    const visitor = createVisitor([{ artworkIds: null, hallId: 'illustration' }]);
+    visitor.state.halls.illustration.enabled = false;
+
+    expect(getLobbyHallAccess(visitor, 'illustration')).toBe('closed');
+  });
+
+  it('설정을 읽지 못하면, 모든 문이 닫혀 있어야 한다', () => {
+    expect(getLobbyHallAccess({ ...createVisitor(), state: null }, 'commission')).toBe('closed');
+  });
+
+  it('관리자는 끈 관도 들어갈 수 있어, 모든 문이 열려 있어야 한다', () => {
+    const visitor = createVisitor([], true);
+    visitor.state.halls.illustration.enabled = false;
+
+    expect(getLobbyHallAccess(visitor, 'illustration')).toBe('open');
   });
 });

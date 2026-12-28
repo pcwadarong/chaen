@@ -20,6 +20,7 @@ const OUTPUTS = {
   commercial_room: 'v5',
   illustration_decor: 'v3',
   illustration_room: 'v3',
+  lobby: 'v1',
   photo_decor: 'v4',
   photo_room: 'v4',
 };
@@ -38,6 +39,8 @@ const TARGETS = {
     props__woven: 6000,
     wood__tex: 9000,
   },
+  // 로비는 처음부터 웹에 맞는 수로 만들어 더 줄이지 않는다.
+  lobby: {},
   photo_decor: { decor__paint: 18000 },
   photo_room: {
     C02__cloth: 3000,
