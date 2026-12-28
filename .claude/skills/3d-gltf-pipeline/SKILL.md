@@ -5,6 +5,8 @@ description: chaen의 3D 장면에서 GLB 모델·텍스처를 수정·최적화
 
 # Gltf-Pipeline — GLB/텍스처 수정 시 이름 조회 안전 규칙
 
+공간이나 소품을 바꿀 때는 [공통 재질표](../3d-scene/references/materials.md)에서 재사용할 재질을 먼저 찾고, [제작과 최적화 순서](../3d-scene/SKILL.md#3d-제작과-최적화)에 따라 디테일 구현 후 삼각형을 줄이고 화면을 비교한다.
+
 chaen 런타임은 GLB 안의 메시/노드를 **정확한 이름 문자열로 조회**한다. gltf-transform 같은 최적화 도구는 기본적으로 노드를 병합·리네임하므로, 절차를 따르지 않으면 빌드는 성공하는데 런타임에서 조용히 머티리얼이 안 붙거나 메시가 사라진다.
 
 > chaen GLB의 이름과 금지 함수는 이 문서가 단일 출처다. 삼각형 예산, 압축 방식 고르기처럼 어느 레포에서나 같은 기준은 전역 `3d-build` 스킬의 `references/assets.md`에 있다. 엔진을 PlayCanvas로 바꿔도 이름으로 찾는 규칙은 그대로다(`3d-scene`의 `references/playcanvas-migration.md`).
