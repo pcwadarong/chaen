@@ -198,8 +198,8 @@ describe('카메라', () => {
 
   it('범위를 벗어나 옮기거나 확대하면, 한계에서 멈춰야 한다', () => {
     expect(clampPan(COMMERCIAL_PAN_LIMIT, 9, -9)).toEqual({ x: 2.3, z: -1.3 });
-    expect(clampZoom(COMMERCIAL_CAMERA, 100)).toBe(2.6);
-    expect(clampZoom(COMMERCIAL_CAMERA, 0)).toBe(0.72);
+    expect(clampZoom(COMMERCIAL_ROOM_SPEC, 1, 100)).toBeGreaterThan(2.6);
+    expect(clampZoom(COMMERCIAL_ROOM_SPEC, 1, 0)).toBe(0.72);
   });
 });
 
@@ -228,8 +228,57 @@ describe('resolveFollowTarget', () => {
   const view = {
     aspect: 16 / 9,
     distance: resolveOverviewDistance(COMMERCIAL_ROOM_SPEC, 16 / 9, 1),
+    pitch: COMMERCIAL_ROOM_SPEC.camera.pitch,
     yaw: 0,
   };
+
+  it.each(Object.values(ROOM_SPECS))(
+    '가로와 세로 모두 $hall 전시실을 최대한 당겨도 입구에 선 사람의 머리와 발이 보여야 한다',
+    spec => {
+      const { camera, walk } = spec;
+      for (const aspect of [16 / 9, 9 / 19.5]) {
+        const distance = resolveOverviewDistance(spec, aspect, clampZoom(spec, aspect, 100));
+        expect(distance).toBeLessThan(3);
+        for (const pitch of [0.04, camera.pitch, 1.15]) {
+          const yaw = camera.maxYaw;
+          const target = resolveFollowTarget(spec, walk.spawn, { aspect, distance, pitch, yaw });
+          const pose = resolvePose({ distance, pitch, target, yaw });
+          for (const y of [0, 1.16]) {
+            const point = projectPoint(pose, { aspect, fov: camera.fov }, [
+              walk.spawn.x,
+              y,
+              walk.spawn.z,
+            ]);
+            expect(point.y).toBeGreaterThan(0);
+            expect(point.y).toBeLessThan(1);
+          }
+        }
+      }
+    },
+  );
+
+  it.each(Object.values(ROOM_SPECS))(
+    '기본 배율에서 $hall 입구 양쪽 모서리를 비스듬히 내려다봐도 사람의 머리와 발이 보여야 한다',
+    spec => {
+      const { bounds, camera, walk } = spec;
+      const aspect = 16 / 9;
+      const distance = resolveOverviewDistance(spec, aspect, 1);
+      for (const side of [-1, 1]) {
+        const x = side < 0 ? bounds.left + 0.24 : bounds.right - 0.24;
+        const walker = { x, z: walk.front };
+        const yaw = side * camera.maxYaw;
+        for (const pitch of [0.7, 1.15]) {
+          const target = resolveFollowTarget(spec, walker, { aspect, distance, pitch, yaw });
+          const pose = resolvePose({ distance, pitch, target, yaw });
+          for (const y of [0, 1.16]) {
+            const point = projectPoint(pose, { aspect, fov: camera.fov }, [x, y, walker.z]);
+            expect(point.y).toBeGreaterThan(0);
+            expect(point.y).toBeLessThan(1);
+          }
+        }
+      }
+    },
+  );
 
   it('방이 한눈에 보이는 화면에서는, 걷는 사람보다 조금만 따라가야 한다', () => {
     const { x } = resolveFollowTarget(COMMERCIAL_ROOM_SPEC, { x: -3, z: 0 }, view);
@@ -250,16 +299,20 @@ describe('resolveFollowTarget', () => {
       const { bounds, camera, walk } = spec;
       const aspect = 9 / 19.5;
 
-      [1, 1.6, camera.maxZoom].forEach(zoom =>
+      [1, 1.6, clampZoom(spec, aspect, 100)].forEach(zoom =>
         [-camera.maxYaw, 0, camera.maxYaw].forEach(yaw =>
           [bounds.left + 0.24, 0, bounds.right - 0.24].forEach(x =>
             [bounds.back + 0.24, walk.front].forEach(z => {
               const distance = resolveOverviewDistance(spec, aspect, zoom);
-              const target = resolveFollowTarget(spec, { x, z }, { aspect, distance, yaw });
+              const target = resolveFollowTarget(
+                spec,
+                { x, z },
+                { aspect, distance, pitch: camera.pitch, yaw },
+              );
               const pose = resolvePose({
                 distance,
                 pitch: camera.pitch,
-                target: { ...target, y: camera.home[1] },
+                target,
                 yaw,
               });
               const screen = projectPoint(pose, { aspect, fov: camera.fov }, [x, 0.6, z]);

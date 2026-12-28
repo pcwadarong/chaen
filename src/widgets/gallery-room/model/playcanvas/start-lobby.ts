@@ -2,18 +2,23 @@ import { BoundingBox, type CameraComponent, Ray, Vec3 } from 'playcanvas';
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
+import {
+  dragRadians,
+  KEY_TURN_SPEED,
+  KEY_ZOOM_SPEED,
+  wheelFactor,
+} from '@/entities/walker/model/camera-input';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
 import type { DrawTexture } from '@/shared/lib/three/use-canvas-texture';
 import {
+  clampLobbyLook,
   clampLobbyYaw,
   type LobbyDoorAccess,
   type LobbySpec,
   type LobbyTarget,
-  mixLobbyCameras,
-  resolveLobbyCamera,
-  resolveWalkCamera,
+  resolveLobbyView,
 } from '@/widgets/gallery-room/model/lobby';
 import {
   createLobbyGround,
@@ -33,16 +38,10 @@ import type { Point } from '@/widgets/gallery-room/model/room-view';
 import { ROOM_PACE } from '@/widgets/gallery-room/model/room-walk';
 import { stepSpring } from '@/widgets/gallery-room/model/spring';
 
-/** 끌어서 고개를 돌리는 세기(라디안/픽셀)입니다. */
-const YAW_PER_PIXEL = 0.0016;
-/** 캐릭터를 따라갈 때는 카메라가 가까워 더 많이 돌립니다. */
-const WALK_YAW_PER_PIXEL = 0.0032;
 /** 이보다 멀리 끌면 누른 것으로 보지 않습니다. */
 const TAP_DISTANCE = 6;
 const TURN_RATE = 9;
 const SETTLED_YAW = 0.0002;
-/** Z와 X로 둘러보는 빠르기(라디안/초)입니다. */
-const KEY_YAW = 0.9;
 /** 카메라가 캐릭터를 뒤따르는 빠르기와, 처음 걸을 때 홀 전체에서 다가가는 빠르기입니다. */
 const FOLLOW_RATE = 7;
 const APPROACH_RATE = 2.6;
@@ -152,6 +151,9 @@ export const startLobby = async ({
   const camera = lobby.camera.camera as CameraComponent;
   const yaw = { value: 0, velocity: 0 };
   let goalYaw = 0;
+  const tilt = { value: 0, velocity: 0 };
+  const zoom = { value: 1, velocity: 0 };
+  let goal = { tilt: 0, zoom: 1 };
   let isDirty = true;
   const ground = createLobbyGround(spec, accessOf);
   const upstairs = ground.floorAt(0, spec.bounds.back);
@@ -165,14 +167,8 @@ export const startLobby = async ({
   let rested = 0;
   /** 화면에서 민 방향을 땅의 방향으로 바꿀, 지금 카메라의 각도입니다. */
   let shownYaw = 0;
-  let drag: {
-    /** 한 번이라도 누른 자리에서 벗어났는지입니다. 제자리로 돌아와 놓아도 누른 것이 아닙니다. */
-    hasMoved: boolean;
-    pointerId: number;
-    startX: number;
-    startY: number;
-    yaw: number;
-  } | null = null;
+  const pointers = new Map<number, { x: number; y: number }>();
+  let tapStart: { x: number; y: number } | null = null;
   let isTap = false;
 
   /** 다음 프레임을 그리게 합니다. */
@@ -191,6 +187,12 @@ export const startLobby = async ({
     invalidate();
   };
 
+  /** 위아래 회전과 줌은 걷기 시작할 때도 같은 입력값을 이어받습니다. */
+  const adjust = (angle: number, factor: number) => {
+    goal = clampLobbyLook({ tilt: goal.tilt + angle, zoom: goal.zoom * factor }, spot.isFollowed);
+    invalidate();
+  };
+
   /** 막대에 가리지 않는 화면의 비율입니다. */
   const measureScreen = () => {
     const { clientHeight, clientWidth } = canvas;
@@ -206,8 +208,16 @@ export const startLobby = async ({
     const { isRunning, ...stick } = input.readMove();
     const jump = input.takeJump() && !isPaused;
     const isWalking = !isPaused && (stick.x !== 0 || stick.y !== 0);
-    const { turn } = input.readLook();
-    if (turn !== 0 && !isPaused) turnTo(goalYaw + turn * KEY_YAW * Math.min(delta, 0.05));
+    const { turn, zoom: keyZoom } = input.readLook();
+    if (isPaused) {
+      pointers.clear();
+      tapStart = null;
+      isTap = false;
+    } else {
+      const elapsed = Math.min(delta, 0.05);
+      if (turn !== 0) turnTo(goalYaw - turn * KEY_TURN_SPEED * elapsed);
+      if (keyZoom !== 0) adjust(0, Math.exp(keyZoom * KEY_ZOOM_SPEED * elapsed));
+    }
     if (isWalking || jump) rested = 0;
     if (!isDirty && rested >= REST_AFTER) return;
 
@@ -227,9 +237,13 @@ export const startLobby = async ({
     const step = Math.min(delta, 0.1);
     const goalCloseness = spot.isFollowed ? 1 : 0;
     if (reducedMotion) {
+      Object.assign(tilt, { value: goal.tilt, velocity: 0 });
+      Object.assign(zoom, { value: goal.zoom, velocity: 0 });
       Object.assign(yaw, { value: goalYaw, velocity: 0 });
       Object.assign(closeness, { value: goalCloseness, velocity: 0 });
     } else {
+      stepSpring(tilt, goal.tilt, TURN_RATE, step);
+      stepSpring(zoom, goal.zoom, TURN_RATE, step);
       stepSpring(yaw, goalYaw, TURN_RATE, step);
       stepSpring(closeness, goalCloseness, APPROACH_RATE, step);
     }
@@ -240,9 +254,13 @@ export const startLobby = async ({
       trail[axis] += (goalTrail[axis] - trail[axis]) * follow;
     });
     const feet: Point = [trail.x, trail.y, trail.z];
-    const { fov, position, target } = mixLobbyCameras(
-      resolveLobbyCamera(spec.camera, aspect, yaw.value),
-      resolveWalkCamera(spec.camera, aspect, yaw.value, feet),
+    const look = { tilt: tilt.value, zoom: zoom.value };
+    const { fov, position, target } = resolveLobbyView(
+      spec.camera,
+      aspect,
+      yaw.value,
+      feet,
+      look,
       closeness.value,
     );
     shownYaw = Math.atan2(position[0] - target[0], position[2] - target[2]);
@@ -254,6 +272,10 @@ export const startLobby = async ({
     const focused = targets[focusedIndex];
     lobby.setFocus(focused ? (focused.kind === 'booth' ? 'booth' : focused.door.hallId) : null);
     isDirty =
+      Math.abs(tilt.value - goal.tilt) > SETTLED_YAW ||
+      Math.abs(tilt.velocity) > SETTLED_YAW ||
+      Math.abs(zoom.value - goal.zoom) > SETTLED ||
+      Math.abs(zoom.velocity) > SETTLED ||
       Math.abs(yaw.value - goalYaw) > SETTLED_YAW ||
       Math.abs(yaw.velocity) > SETTLED_YAW ||
       Math.abs(closeness.value - goalCloseness) > SETTLED ||
@@ -286,40 +308,71 @@ export const startLobby = async ({
     type: K,
     handle: (event: HTMLElementEventMap[K]) => void,
   ) => canvas.addEventListener(type, handle, { signal });
+  /** 두 손가락의 간격입니다. 손가락을 바꿔 잡을 때는 이전 간격을 이어 쓰지 않습니다. */
+  const gap = () => {
+    const [a, b] = pointers.values();
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
   listen('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (getProps().isPaused || event.button !== 0) return;
     canvas.setPointerCapture(event.pointerId);
-    drag = {
-      hasMoved: false,
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      yaw: goalYaw,
-    };
+    const point = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, point);
+    isTap = false;
+    tapStart = pointers.size === 1 && event.isPrimary ? point : null;
   });
   listen('pointermove', event => {
-    if (!drag) {
-      if (event.pointerType === 'mouse') hover(pick(event));
+    if (getProps().isPaused) return;
+    const previous = pointers.get(event.pointerId);
+    if (!previous) {
+      if (event.pointerType === 'mouse' && !pointers.size) hover(pick(event));
       return;
     }
-    if (event.pointerId !== drag.pointerId) return;
-    drag.hasMoved ||=
-      Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > TAP_DISTANCE;
-    const perPixel = spot.isFollowed ? WALK_YAW_PER_PIXEL : YAW_PER_PIXEL;
-    turnTo(drag.yaw + (event.clientX - drag.startX) * perPixel);
+    const before = pointers.size === 2 ? gap() : 0;
+    const { clientX: x, clientY: y } = event;
+    pointers.set(event.pointerId, { x, y });
+    if (pointers.size !== 1) {
+      const after = pointers.size === 2 ? gap() : 0;
+      if (before > 0 && after > 0) adjust(0, after / before);
+      return;
+    }
+    const origin = tapStart ?? previous;
+    if (tapStart && Math.hypot(x - origin.x, y - origin.y) <= TAP_DISTANCE) return;
+    tapStart = null;
+    turnTo(goalYaw - dragRadians(x - origin.x, canvas.clientHeight));
+    adjust(dragRadians(y - origin.y, canvas.clientHeight), 1);
   });
   listen('pointerup', event => {
-    if (event.pointerId !== drag?.pointerId) return;
-    isTap = !drag.hasMoved;
-    drag = null;
+    if (!pointers.delete(event.pointerId)) return;
+    isTap =
+      !!tapStart &&
+      Math.hypot(event.clientX - tapStart.x, event.clientY - tapStart.y) <= TAP_DISTANCE;
+    tapStart = null;
   });
+  /** 정상적인 pointerup 뒤에도 캡처 해제가 오므로 이미 끝난 탭은 보존합니다. */
+  const cancel = (event: PointerEvent) => {
+    if (!pointers.delete(event.pointerId)) return;
+    tapStart = null;
+    isTap = false;
+  };
+  listen('pointercancel', cancel);
+  listen('lostpointercapture', cancel);
+  canvas.addEventListener(
+    'wheel',
+    event => {
+      if (getProps().isPaused) return;
+      event.preventDefault();
+      tapStart = null;
+      isTap = false;
+      adjust(0, wheelFactor(event, canvas.clientHeight));
+    },
+    { passive: false, signal },
+  );
   // 손을 뗄 때 창을 열면, 터치에서는 뒤따라오는 click이 창의 바탕에 떨어져 바로 닫힙니다.
   listen('click', event => {
-    const index = isTap ? pick(event) : -1;
+    const index = isTap && !getProps().isPaused ? pick(event) : -1;
+    isTap = false;
     if (index >= 0) getProps().onActivate(index);
-  });
-  listen('pointercancel', () => {
-    drag = null;
   });
   listen('pointerleave', () => hover(-1));
 
