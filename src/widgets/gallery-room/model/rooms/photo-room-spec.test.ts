@@ -4,7 +4,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { HALL_SLOT_IDS, HALL_WALL_HEIGHT, HALL_WALLS } from '@/entities/gallery/model/hall-walls';
-import { resolveFrame } from '@/widgets/gallery-room/model/room-layout';
+import { CUTAWAY_FADE_DEPTH } from '@/widgets/gallery-room/model/playcanvas/room-chunks';
+import {
+  resolveCutDistance,
+  resolveFocusDistance,
+  resolveFrame,
+} from '@/widgets/gallery-room/model/room-layout';
 import type { RoomSlot } from '@/widgets/gallery-room/model/room-spec';
 import { PHOTO_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/photo-room-spec';
 
@@ -51,6 +56,30 @@ describe('PHOTO_ROOM_SPEC', () => {
       .filter(({ id }) => id.startsWith('film'))
       .forEach(({ style }) => expect(style.backlit?.lamp).toBe('shelf'));
   });
+
+  it.each([390 / 844, 1232 / 776])(
+    '화면 비율이 %s일 때 아래 필름은 틀만 남기고 트롤리 위 소품을 걷어내며 위 필름은 벽등을 보존해야 한다',
+    aspect => {
+      // photo_room.v7, photo_decor.v6, gallery_props.v2에서 잰 방 좌표입니다.
+      const frameFront = -2.373;
+      const propBack = -2.089;
+      const lampFront = PHOTO_ROOM_SPEC.bounds.back + 0.188;
+      for (const id of ['film1', 'film2', 'film3']) {
+        const slot = slotById.get(id);
+        if (!slot) throw new Error(`${id} 자리가 없습니다.`);
+        const distance = resolveFocusDistance(
+          PHOTO_ROOM_SPEC.camera,
+          resolveFrame(slot, 1),
+          aspect,
+        );
+        const cameraZ = slot.position[2] + distance;
+        const cut = resolveCutDistance(slot, distance);
+        expect(cut).toBeLessThan(cameraZ - frameFront);
+        if (id === 'film1') expect(cut).toBeLessThan(cameraZ - lampFront);
+        if (id === 'film3') expect(cut - CUTAWAY_FADE_DEPTH).toBeGreaterThan(cameraZ - propBack);
+      }
+    },
+  );
 
   it('관리자가 자리를 고를 수 있게, 같은 벽의 전개도 자리끼리 겹치지 않아야 한다', () => {
     HALL_WALLS.photo.forEach(({ slots: boardSlots }) =>

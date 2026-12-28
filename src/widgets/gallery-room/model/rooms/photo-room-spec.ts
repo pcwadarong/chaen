@@ -38,8 +38,10 @@ const LEFT_CLEARANCE = 0.6;
 const RIGHT_CLEARANCE = 0.22;
 /** 사진 벽 앞의 탁자는 시선보다 낮아, 벽 가까이의 것만 걷어냅니다. */
 const PRINT_CLEARANCE = 0.6;
-/** 빛 상자 바로 앞의 필름 수레가 아래를 가려 걷어냅니다. */
+/** 위쪽 필름을 볼 때는 벽등이 점무늬로 잘리지 않도록 남깁니다. */
 const FILM_CLEARANCE = 0.3;
+/** 맨 아래 칸은 틀(2.7cm)을 남기고, 점무늬 전환 구간 밖으로 트롤리 위 소품을 걷어냅니다. */
+const BOTTOM_FILM_CLEARANCE = 0.06;
 
 const BACK_WALL = -2.45;
 /** 벽등이 벽에 붙는 자리, 비추는 쪽, 밝기, 색입니다. 빛 상자 위의 등만 더 따뜻합니다. */
@@ -100,9 +102,9 @@ const print = (id: string, size: number, x: number, y: number): RoomSlot => ({
 /**
  * 빛 상자의 필름 한 장입니다.
  */
-const film = (id: string, y: number): RoomSlot => ({
+const film = (id: string, y: number, clearance = FILM_CLEARANCE): RoomSlot => ({
   aspect: FILM_ASPECT,
-  clearance: FILM_CLEARANCE,
+  clearance,
   id,
   position: [2.72, y, FILM_DEPTH],
   rotationY: 0,
@@ -194,7 +196,7 @@ export const PHOTO_ROOM_SPEC = {
     { id: 'right1', style: FRAME, size: 1.25, position: [3.8, 1.62, -0.7], rotationY: FACING_LEFT, clearance: RIGHT_CLEARANCE },
     film('film1', 1.967),
     film('film2', 1.612),
-    film('film3', 1.257),
+    film('film3', 1.257, BOTTOM_FILM_CLEARANCE),
     print('wall1', 0.37, -2.95, 2.217),
     print('wall2', 0.28, -2.493, 2.249),
     print('wall3', 0.3, -2.15, 2.173),

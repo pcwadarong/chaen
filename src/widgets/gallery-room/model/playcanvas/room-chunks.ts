@@ -14,6 +14,9 @@ uniform float roomAppear;
 uniform samplerCube roomCube;
 `;
 
+/** 카메라 앞 물체를 점무늬로 걷어낼 때 완전히 사라지기까지 필요한 깊이입니다. */
+export const CUTAWAY_FADE_DEPTH = 0.15;
+
 /** 걷어낼 것과 아직 나타나지 않은 것을 버립니다. */
 export const ROOM_DISCARD = /* glsl */ `
 #if defined(CUTAWAY) || defined(APPEAR) || defined(WALLSIDE) || defined(WALLTRIM)
@@ -21,7 +24,7 @@ export const ROOM_DISCARD = /* glsl */ `
     /* 반투명으로 그리면 뒤의 그림과 순서가 엉켜, 점점이 버립니다. */
     float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
     #ifdef CUTAWAY
-      if (1. / gl_FragCoord.w < roomCut - dither * .15) discard;
+      if (1. / gl_FragCoord.w < roomCut - dither * ${CUTAWAY_FADE_DEPTH}) discard;
     #endif
     #ifdef APPEAR
       if (roomAppear * 1.02 < dither) discard;
