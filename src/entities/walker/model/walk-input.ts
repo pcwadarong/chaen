@@ -1,3 +1,4 @@
+import { zoomKey } from '@/entities/walker/model/camera-input';
 import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 
 /** 오른쪽과 위쪽이 양수인 방향입니다. 길이는 1을 넘지 않습니다. */
@@ -15,8 +16,6 @@ const KEY_MOVES: Record<string, readonly [x: number, y: number]> = {
 };
 /** 둘러보는 키입니다. 걷는 왼손 바로 아래에 있습니다. */
 const KEY_TURNS: Record<string, number> = { KeyX: 1, KeyZ: -1 };
-/** 다가가는 키입니다. 자판마다 자리가 달라, 자리가 아닌 글자로 찾습니다. */
-const KEY_ZOOMS: Record<string, number> = { '+': 1, '-': -1, '=': 1, _: -1 };
 /** 조이스틱을 이만큼 넘게 밀면 뜁니다. */
 const STICK_RUN = 0.9;
 /** 엄지를 얹기만 해도 걷지 않게 비워 두는 몫입니다. */
@@ -65,7 +64,7 @@ export const createWalkInput = () => {
       heldKeys.add(event.code);
     }
     const turn = KEY_TURNS[event.code] ?? 0;
-    const zoom = KEY_ZOOMS[event.key] ?? 0;
+    const zoom = zoomKey(event.key);
     if (turn !== 0 || zoom !== 0) heldLooks.set(event.code, { turn, zoom });
     // 버튼이나 링크에 초점이 있을 때의 Space는 그 버튼의 것입니다.
     const isOnControl = event.target instanceof Element && event.target.closest('a, button');

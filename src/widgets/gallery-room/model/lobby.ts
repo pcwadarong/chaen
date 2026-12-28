@@ -17,6 +17,18 @@ import type { Point } from '@/widgets/gallery-room/model/room-view';
  */
 const FOLLOW = { above: 1.2, ahead: 0.8, side: { landscape: 0.68, portrait: 0.9 } } as const;
 
+/** 첫 구도에 더하는 상하 각도(라디안)와 확대 배율입니다. */
+type LobbyLook = { tilt: number; zoom: number };
+const HOME = { tilt: 0, zoom: 1 };
+const MAX_ZOOM = 2;
+const LOOK_UP = 0.16;
+
+/** 경계에서 반대로 끌 때 바로 반응하도록 입력 목표 자체를 제한합니다. */
+export const clampLobbyLook = ({ tilt, zoom }: LobbyLook, isFollowed: boolean): LobbyLook => ({
+  tilt: Math.max(-LOOK_UP, Math.min(isFollowed ? 0.5 : 0.3, tilt)),
+  zoom: Math.max(0.88, Math.min(MAX_ZOOM, zoom)),
+});
+
 /** 축에 나란한 상자입니다. */
 type LobbyBox = { max: Point; min: Point };
 
@@ -156,12 +168,14 @@ export const clampLobbyYaw = ({ maxYaw }: LobbyCamera, aspect: number, yaw: numb
  * @param camera 로비의 카메라입니다.
  * @param aspect 화면의 가로/세로입니다.
  * @param yaw 고개를 돌린 각도입니다.
+ * @param look 전경에서 위아래를 둘러보고 확대할 양입니다.
  * @returns 카메라의 자리, 바라보는 점, 세로 시야각(도)입니다.
  */
 export const resolveLobbyCamera = (
   camera: LobbyCamera,
   aspect: number,
   yaw: number,
+  look: LobbyLook = HOME,
 ): { fov: number; position: Point; target: Point } => {
   const { fov, halfExtents, pitch, target } = camera;
   const slope = Math.tan((fov.landscape * Math.PI) / 360);
@@ -173,11 +187,27 @@ export const resolveLobbyCamera = (
   const ahead = Math.cos(pitch) * distance;
   const position: Point = [x, y + Math.sin(pitch) * distance, z + ahead];
   const turn = clampLobbyYaw(camera, aspect, yaw);
+  const { zoom, tilt } = clampLobbyLook(look, false);
+  const base = aspect < 1 ? fov.portrait : fov.landscape;
+  // 로비 모델 앞쪽(z=12)은 열려 있습니다. 화면 위아래가 천장과 바닥의 끝을 벗어나지 않게 합니다.
+  const front = Math.max(0, position[2] - 12) / Math.cos(turn);
+  const up = Math.atan2(7.2 - position[1], front);
+  const down = Math.atan2(position[1], front);
+  const half = Math.min(
+    Math.atan(Math.tan((base * Math.PI) / 360) / zoom),
+    up + pitch,
+    down - pitch,
+  );
+  const angle = Math.min(down - half, Math.max(half - up, pitch + tilt));
 
   return {
-    fov: aspect < 1 ? fov.portrait : fov.landscape,
+    fov: zoom === 1 ? base : (half * 360) / Math.PI,
     position,
-    target: [x - Math.sin(turn) * ahead, y, position[2] - Math.cos(turn) * ahead],
+    target: [
+      x - Math.sin(turn) * ahead,
+      y + ahead * (Math.tan(pitch) - Math.tan(angle)),
+      position[2] - Math.cos(turn) * ahead,
+    ],
   };
 };
 
@@ -188,6 +218,7 @@ export const resolveLobbyCamera = (
  * @param aspect 화면의 가로/세로입니다.
  * @param yaw 캐릭터의 둘레로 돌린 각도입니다. 양수면 왼쪽을 봅니다.
  * @param feet 캐릭터가 선 자리입니다.
+ * @param look 확대할수록 캐릭터를 화면 가운데로 옮기고 거리를 좁힙니다.
  * @returns 카메라의 자리, 바라보는 점, 세로 시야각(도)입니다.
  */
 export const resolveWalkCamera = (
@@ -195,12 +226,23 @@ export const resolveWalkCamera = (
   aspect: number,
   yaw: number,
   [x, y, z]: Point,
+  look: LobbyLook = HOME,
 ): ReturnType<typeof resolveLobbyCamera> => {
-  const { distance, fov, maxX, maxYaw, pitch } = walk;
+  const { fov, maxX, maxYaw } = walk;
+  const { tilt, zoom } = clampLobbyLook(look, true);
+  const distance = walk.distance / zoom;
+  const center = Math.max(0, (zoom - 1) / (MAX_ZOOM - 1));
   const turn = Math.min(maxYaw, Math.max(-maxYaw, yaw));
   const isPortrait = aspect < 1;
   const side = isPortrait ? FOLLOW.side.portrait : FOLLOW.side.landscape;
-  const target: Point = [x * side, y + FOLLOW.above, z - FOLLOW.ahead];
+  const target: Point = [
+    x * (side + (1 - side) * center),
+    y + FOLLOW.above - 0.42 * center,
+    z - FOLLOW.ahead * (1 - center),
+  ];
+  // 2층에서도 들보 아래에서만 회전하고, 발밑으로 내려가지 않습니다.
+  const ceiling = Math.asin(Math.min(1, (6.1 - target[1]) / distance));
+  const pitch = Math.min(ceiling, Math.max(0.03, walk.pitch + tilt));
   const away = Math.cos(pitch) * distance;
 
   return {
@@ -238,4 +280,28 @@ export const mixLobbyCameras = (
     position: mixPoints(from.position, to.position),
     target: mixPoints(from.target, to.target),
   };
+};
+
+/**
+ * 첫걸음 전에도 확대하면 캐릭터에게 다가갑니다. 위쪽 문을 보려고 고개를 들면 전경에서 확대합니다.
+ * 걷기 시작하면 남은 거리만큼만 따라가는 구도로 옮겨 갑니다.
+ */
+export const resolveLobbyView = (
+  camera: LobbyCamera,
+  aspect: number,
+  yaw: number,
+  feet: Point,
+  look: LobbyLook,
+  closeness: number,
+) => {
+  const { tilt, zoom } = clampLobbyLook(look, true);
+  const doors = Math.max(0, -tilt / LOOK_UP);
+  const towardWalker = Math.max(0, (zoom - 1) / (MAX_ZOOM - 1)) * (1 - doors);
+  const overviewZoom = zoom <= 1 ? zoom : 1 + (zoom - 1) * doors;
+
+  return mixLobbyCameras(
+    resolveLobbyCamera(camera, aspect, yaw, { tilt, zoom: overviewZoom }),
+    resolveWalkCamera(camera, aspect, yaw, feet, look),
+    closeness + (1 - closeness) * towardWalker,
+  );
 };

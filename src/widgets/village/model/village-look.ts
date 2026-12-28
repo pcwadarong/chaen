@@ -1,13 +1,11 @@
+import { wheelFactor } from '@/entities/walker/model/camera-input';
+
 type LookHandlers = {
   /** 한 손가락이나 마우스로 끈 거리(CSS 픽셀)입니다. */
   onDrag: (deltaX: number, deltaY: number) => void;
   /** 1보다 크면 다가갑니다. */
   onZoom: (factor: number) => void;
 };
-
-const WHEEL_ZOOM = 0.0015;
-/** 줄 단위로 굴리는 마우스의 한 줄을 픽셀로 바꾼 값입니다. */
-const WHEEL_LINE = 16;
 
 /**
  * 장면을 끌면 둘러보고, 두 손가락을 벌리거나 휠을 굴리면 다가갑니다.
@@ -56,8 +54,7 @@ export const listenLook = (element: HTMLElement, { onDrag, onZoom }: LookHandler
     'wheel',
     event => {
       event.preventDefault();
-      const pixels = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE : 1;
-      onZoom(Math.exp(-event.deltaY * pixels * WHEEL_ZOOM));
+      onZoom(wheelFactor(event, element.clientHeight));
     },
     { passive: false, signal },
   );

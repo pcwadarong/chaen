@@ -1,3 +1,4 @@
+import { dragRadians, KEY_TURN_SPEED, KEY_ZOOM_SPEED } from '@/entities/walker/model/camera-input';
 import { shortestTurn, speedOf, type Walker } from '@/entities/walker/model/walk';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import { isCovered } from '@/widgets/village/model/village-solids';
@@ -26,11 +27,6 @@ const LOOK_HEIGHT = 1.25;
 const START = { pitch: 0.2, zoom: 8 } as const;
 const PITCH = { max: 1.15, min: 0.04 } as const;
 const ZOOM = { max: 13, min: 3.2 } as const;
-/** 화면 높이만큼 끌면 도는 각도입니다. */
-const TURN_PER_HEIGHT = Math.PI * 1.1;
-/** 키보드로 1초 동안 도는 각도와 다가가는 빠르기입니다. */
-const KEY_TURN_SPEED = 1.9;
-const KEY_ZOOM_SPEED = 1.1;
 const HEIGHT_RESPONSE = 7;
 const AUTO_TURN_AFTER = 1.2;
 const AUTO_TURN_SPEED = 0.9;
@@ -73,9 +69,8 @@ export const dragCamera = (
   deltaY: number,
   viewHeight: number,
 ) => {
-  const perPixel = TURN_PER_HEIGHT / Math.max(viewHeight, 1);
-  camera.yaw -= deltaX * perPixel;
-  camera.pitch = clamp(camera.pitch + deltaY * perPixel, PITCH.min, PITCH.max);
+  camera.yaw -= dragRadians(deltaX, viewHeight);
+  camera.pitch = clamp(camera.pitch + dragRadians(deltaY, viewHeight), PITCH.min, PITCH.max);
   camera.idle = 0;
 };
 
