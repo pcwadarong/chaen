@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { SHARED_PROPS_MODEL } from '@/widgets/gallery-room/model/playcanvas/place-props';
 import type { RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 import { ROOM_SPECS } from '@/widgets/gallery-room/model/rooms/room-specs';
 
@@ -25,7 +26,7 @@ const readMeshes = (file: string) => {
 
 describe.each(Object.entries(ROOM_SPECS) as [string, RoomSpec][])('%s 방', (_, spec) => {
   const { decor, maps, model } = spec.assets;
-  const models = [model, ...(decor ? [decor.model] : [])];
+  const models = [model, SHARED_PROPS_MODEL, ...(decor ? [decor.model] : [])];
 
   it('받는 파일이 모두 public에 있어야 한다', () => {
     const files = [
@@ -57,5 +58,49 @@ describe.each(Object.entries(ROOM_SPECS) as [string, RoomSpec][])('%s 방', (_, 
     textured.forEach(({ attributes, name }) =>
       expect(attributes, name).toHaveProperty('TEXCOORD_0'),
     );
+  });
+
+  it('놓는 소품이 모두 소품 파일에 있어야 한다', () => {
+    const names = readMeshes(SHARED_PROPS_MODEL).map(({ name }) => name);
+
+    spec.props.forEach(({ kind }) =>
+      expect(
+        names.some(name => name.startsWith(`${kind}_`)),
+        kind,
+      ).toBe(true),
+    );
+  });
+
+  it('등, 전구, 물들일 색의 이름이 그 방에 놓인 메시와 맞아야 한다. 틀리면 등이 켜지지 않거나 색이 빠진다', () => {
+    const kinds = spec.props.map(({ kind }) => kind);
+    const names = [
+      ...readMeshes(model),
+      ...readMeshes(SHARED_PROPS_MODEL).filter(({ name }) =>
+        kinds.some(kind => name.startsWith(`${kind}_`)),
+      ),
+    ].map(({ name }) => name);
+
+    [spec.lamps, spec.glows, spec.tints]
+      .flatMap(record => Object.keys(record ?? {}))
+      .forEach(prefix =>
+        expect(
+          names.some(name => name.startsWith(prefix)),
+          prefix,
+        ).toBe(true),
+      );
+  });
+
+  it('칠이 붙은 메시마다, 방 정보에 그 칠이 있어야 한다', () => {
+    const kinds = spec.props.map(({ kind }) => kind);
+
+    [
+      ...readMeshes(model),
+      ...readMeshes(SHARED_PROPS_MODEL).filter(({ name }) =>
+        kinds.some(kind => name.startsWith(`${kind}_`)),
+      ),
+    ].forEach(({ name }) => {
+      const finish = /__(metal|satin|woven)$/.exec(name)?.[1];
+      if (finish) expect(Object.keys(spec.finishes ?? {}), name).toContain(finish);
+    });
   });
 });

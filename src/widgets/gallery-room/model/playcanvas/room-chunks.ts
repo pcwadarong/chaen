@@ -16,7 +16,7 @@ uniform samplerCube roomCube;
 
 /** 걷어낼 것과 아직 나타나지 않은 것을 버립니다. */
 export const ROOM_DISCARD = /* glsl */ `
-#if defined(CUTAWAY) || defined(APPEAR) || defined(WALLSIDE)
+#if defined(CUTAWAY) || defined(APPEAR) || defined(WALLSIDE) || defined(WALLTRIM)
   {
     /* 반투명으로 그리면 뒤의 그림과 순서가 엉켜, 점점이 버립니다. */
     float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
@@ -26,11 +26,17 @@ export const ROOM_DISCARD = /* glsl */ `
     #ifdef APPEAR
       if (roomAppear * 1.02 < dither) discard;
     #endif
-    #ifdef WALLSIDE
-      /* 카메라가 옆벽 밖으로 나가면 벽은 뒷면이라 사라지는데, 걸린 액자는 남아 허공에 뜹니다. */
+    #if defined(WALLSIDE) || defined(WALLTRIM)
+      /* 카메라가 옆벽 밖으로 나가면 벽은 뒷면이라 사라지는데, 걸린 액자와 띠는 남아 허공에 뜹니다. */
       float wallX = view_position.x > 0. ? roomBounds.y : roomBounds.x;
       float outside = smoothstep(abs(wallX) - .5, abs(wallX), abs(view_position.x));
-      if (abs(ROOM_POSITION.x - wallX) < .45 && outside > dither) discard;
+      #ifdef WALLTRIM
+        /* 방의 메시에는 뒷벽도 있어, 옆벽에 붙은 띠의 두께만 지우고 뒷벽은 남깁니다. */
+        bool isAttached = abs(ROOM_POSITION.x - wallX) < .1 && ROOM_POSITION.z > roomBounds.z + .1;
+      #else
+        bool isAttached = abs(ROOM_POSITION.x - wallX) < .45;
+      #endif
+      if (isAttached && outside > dither) discard;
     #endif
   }
 #endif

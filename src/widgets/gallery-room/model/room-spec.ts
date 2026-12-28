@@ -75,6 +75,17 @@ export type RoomFigure = {
   width: number;
 };
 
+/** 세 전시실이 돌려 쓰는 소품입니다. 원점은 놓이는 바닥, 벽등은 벽에 닿는 판의 가운데입니다. */
+export type RoomPropKind = 'cushion' | 'lamp' | 'plant' | 'pouf' | 'sconce';
+
+/** 방에 놓는 소품 하나입니다. */
+export type RoomProp = {
+  kind: RoomPropKind;
+  position: Vector3Tuple;
+  rotationY?: number;
+  scale?: number | Vector3Tuple;
+};
+
 /** 켜고 끄는 조명입니다. */
 export type RoomLamp = 'shelf' | 'stand';
 
@@ -259,12 +270,16 @@ export type RoomSpec = {
   lightBar?: RoomLightBar;
   lighting: RoomLighting;
   panLimit: RoomPanLimit;
+  /** 소품 파일에서 가져와 놓는 것입니다. */
+  props: readonly RoomProp[];
   /** 바닥에 비칠 방을 찍는 자리입니다. */
   reflectionOrigin: Vector3Tuple;
   /**
    * 액자 자리입니다. 순서가 작품을 넘겨 보는 순서입니다.
    */
   slots: readonly RoomSlot[];
+  /** 돌려 쓰는 소품에 이 방에서 칠할 색입니다. 메시 이름의 앞부분이 열쇠입니다. */
+  tints?: Readonly<Record<string, string>>;
   /** 벽도 그림자를 드리웁니다. 창으로만 볕이 들어야 하는 방에 씁니다. */
   wallsCastShadow?: boolean;
 };

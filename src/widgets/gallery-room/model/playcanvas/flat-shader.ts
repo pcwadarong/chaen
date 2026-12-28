@@ -15,13 +15,17 @@ import {
   ROOM_FADE,
 } from '@/widgets/gallery-room/model/playcanvas/room-chunks';
 
-/** 빛을 받지 않는 재질에 켜는 조각입니다. 전구, 화면, 빛 상자, 창밖 그림, 액자의 옅은 그림자가 씁니다. */
+/**
+ * 빛을 받지 않는 재질에 켜는 조각입니다. 전구, 화면, 빛 상자, 창밖 그림, 액자의 옅은 그림자가 씁니다.
+ * `SHADE`는 둥근 등갓처럼, 옆으로 돌아간 면을 어둡고 짙게 물들입니다.
+ */
 export type FlatPart =
   | 'APPEAR'
   | 'BACKLIT'
   | 'CUTAWAY'
   | 'FADE'
   | 'MAP'
+  | 'SHADE'
   | 'SHADOW'
   | 'SHEEN'
   | 'WALLSIDE';
@@ -52,8 +56,13 @@ varying vec3 vRoom;
   attribute vec4 aShadow;
   varying vec4 vShadow;
 #endif
-#ifdef SHEEN
+#if defined(SHADE) || defined(SHEEN)
   attribute vec3 aNormal;
+#endif
+#ifdef SHADE
+  varying vec3 vNormal;
+#endif
+#ifdef SHEEN
   varying vec3 vReflect;
 #endif
 
@@ -68,6 +77,9 @@ void main(void) {
   #endif
   #ifdef SHADOW
     vShadow = aShadow;
+  #endif
+  #ifdef SHADE
+    vNormal = mat3(model) * aNormal;
   #endif
   #ifdef SHEEN
     // 조명은 폭만 늘려 달아, 면의 방향은 늘어난 만큼 거꾸로 줄여야 맞습니다.
@@ -96,6 +108,9 @@ ${ROOM_DECLARATION}
   varying vec4 vShadow;
   uniform float uShadowSpread;
 #endif
+#ifdef SHADE
+  varying vec3 vNormal;
+#endif
 #ifdef SHEEN
   varying vec3 vReflect;
   uniform float uSheen;
@@ -113,6 +128,10 @@ void main(void) {
 
   #ifdef MAP
     color *= texture2D(uMap, vUv).rgb;
+  #endif
+  #ifdef SHADE
+    float facing = abs(dot(normalize(vNormal), normalize(view_position - vRoom)));
+    color *= mix(vec3(.74, .56, .34), vec3(1.), smoothstep(0., .85, facing));
   #endif
   #ifdef SHEEN
     color += textureCube(roomCube, vReflect).rgb * uSheen;

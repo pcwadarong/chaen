@@ -242,13 +242,23 @@ export const createPlaycanvasRoom = ({
     });
 
   /** 점의 색에 칠의 결과 윤기를 더한 재질을 만듭니다. */
-  const createFinishedMaterial = (name: string, { blur = 0, detail, sheen: shine }: RoomFinish) => {
+  const createFinishedMaterial = (
+    name: string,
+    { blur = 0, detail, sheen: shine }: RoomFinish,
+    { color, isOnWall = false }: { color?: LinearColor; isOnWall?: boolean } = {},
+  ) => {
     if (detail && !maps[detail.map])
       throw new Error(`칠 ${name}의 무늬 ${detail.map}이(가) 없습니다.`);
 
     return createLitMaterial(
-      ['CUTAWAY', ...(detail ? ['DETAIL' as const] : []), ...(shine ? ['SHEEN' as const] : [])],
+      [
+        'CUTAWAY',
+        ...(isOnWall ? ['WALLSIDE' as const] : []),
+        ...(detail ? ['DETAIL' as const] : []),
+        ...(shine ? ['SHEEN' as const] : []),
+      ],
       {
+        color,
         uniforms: {
           ...(detail
             ? {
@@ -378,6 +388,8 @@ export const createPlaycanvasRoom = ({
   collectMeshes(source).forEach(({ color, materialName, meshInstance, name, render }) => {
     const lampConfig = findByPrefix(spec.lamps, name);
     const glowColor = findByPrefix(spec.glows, name);
+    const tintHex = findByPrefix(spec.tints, name);
+    const tint = tintHex ? toLinear(tintHex) : undefined;
     const mapKey = resolveMapKey(name, '__tex');
     const finishName = name.split('__')[1];
     const finish = finishName ? spec.finishes?.[finishName] : undefined;
@@ -398,7 +410,7 @@ export const createPlaycanvasRoom = ({
     if (materialName.endsWith('glow') && lampConfig) {
       const off = toLinear(lampConfig.off);
       const on = toLinear(lampConfig.on);
-      const material = createFlatMaterial(['FADE'], { color: on });
+      const material = createFlatMaterial(['FADE', 'SHADE'], { color: on });
       // 등의 빛이 제 갓에 막히지 않게 합니다.
       render.castShadows = false;
       const [width, height, depth] = lampConfig.area;
@@ -416,18 +428,23 @@ export const createPlaycanvasRoom = ({
         lamp: lampConfig.lamp,
       });
     } else if (glowColor)
-      meshInstance.material = createFlatMaterial(['FADE'], { color: toLinear(glowColor) });
+      meshInstance.material = createFlatMaterial(['FADE', 'WALLSIDE'], {
+        color: toLinear(glowColor),
+      });
     else if (isFloor) meshInstance.material = createFloorMaterial(color);
     else if (name.endsWith('__cloth')) {
       const cloth = name.startsWith('rug') ? 'rug' : 'corduroy';
       const { gain = 1, repeat = 1 } = spec.assets.maps[cloth];
-      const [r, g, b] = color;
+      const [r, g, b] = tint ?? color;
       meshInstance.material = createLitMaterial(['CUTAWAY'], {
         color: [r * gain, g * gain, b * gain],
         map: { isValue: true, repeat, texture: maps[cloth] },
       });
     } else if (finish && finishName)
-      meshInstance.material = createFinishedMaterial(finishName, finish);
+      meshInstance.material = createFinishedMaterial(finishName, finish, {
+        color: tint,
+        isOnWall: name.startsWith('sconce'),
+      });
     else if (mapKey && maps[mapKey])
       meshInstance.material = createTexturedMaterial(
         maps[mapKey],
@@ -439,11 +456,12 @@ export const createPlaycanvasRoom = ({
       const castsAsWall = isRoom && spec.wallsCastShadow === true;
       const material = createLitMaterial(
         [
-          // 방은 넓게 그려지고 앞을 가리지 않아, 픽셀마다 버릴지 묻지 않습니다.
+          // 방은 앞을 가리지 않아 걷어내지 않습니다. 옆벽 밖에서 볼 때 남는 띠만 지웁니다.
+          ...(isRoom ? ['WALLTRIM' as const] : []),
           ...(isRoom && !spec.cutsRoom ? [] : ['CUTAWAY' as const]),
           ...(castsAsWall ? ['ONE_SIDED' as const] : []),
         ],
-        { usesVertexColor: true },
+        { color: tint, usesVertexColor: true },
       );
       // 벽은 안쪽 면만 있어, 밖에서 드는 볕은 뒷면이 막아야 합니다.
       if (castsAsWall) material.cull = CULLFACE_NONE;

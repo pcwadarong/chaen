@@ -9,6 +9,10 @@ import {
   loadTextures,
 } from '@/widgets/gallery-room/model/playcanvas/load-room-files';
 import {
+  placeProps,
+  SHARED_PROPS_MODEL,
+} from '@/widgets/gallery-room/model/playcanvas/place-props';
+import {
   createRoomControls,
   type RoomControlsProps,
 } from '@/widgets/gallery-room/model/room-controls';
@@ -54,8 +58,9 @@ export const startPlaycanvasRoom = async ({
   const app = await createRoomApp(canvas, signal);
   const device = app.graphicsDevice;
 
-  const [source, { backdrop, ...maps }] = await Promise.all([
+  const [source, sharedProps, { backdrop, ...maps }] = await Promise.all([
     loadModel(app, model, signal),
+    loadModel(app, SHARED_PROPS_MODEL, signal),
     loadTextures(
       device,
       {
@@ -67,6 +72,8 @@ export const startPlaycanvasRoom = async ({
   ]);
   throwIfAborted(signal);
 
+  placeProps(app, source, sharedProps, spec.props);
+  sharedProps.destroy();
   const room = createPlaycanvasRoom({
     app,
     aspects: Object.fromEntries(works.map(({ item, slot }) => [slot.id, item.aspect])),

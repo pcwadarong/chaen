@@ -165,6 +165,14 @@ describe('pushOut', () => {
 });
 
 describe('isCovered', () => {
+  it('이정표의 판은 뒤를 가리고, 판 밑의 기둥 옆은 트여 있어야 한다', () => {
+    const { x, z } = VILLAGE_SIGNPOST;
+    const ground = heightAt(x, z);
+
+    expect(isCovered(x, ground + 1.65, z)).toBe(true);
+    expect(isCovered(x + 0.4, ground + 0.6, z)).toBe(false);
+  });
+
   it('땅속과 건물 속이면 가린 것이고, 그 위의 하늘이면 트인 것이어야 한다', () => {
     const [{ floor, height, x, z }] = VILLAGE_PLACES;
 

@@ -1,5 +1,6 @@
 import { createWallLight } from '@/widgets/gallery-room/model/room-lights';
 import type { FrameStyle, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
+import type { Point } from '@/widgets/gallery-room/model/room-view';
 
 const FACING_LEFT = -Math.PI / 2;
 const FACING_INTO_ROOM = Math.PI / 2;
@@ -16,6 +17,18 @@ const FRAME: FrameStyle = {
   mat: 0.06,
   width: 0.034,
 };
+/** 벽등이 벽에 붙는 자리와 비추는 쪽입니다. */
+const WALL_LAMPS: readonly (readonly [position: Point, rotationY: number])[] = [
+  [[3.9, 2.58, -1.75], FACING_LEFT],
+  [[3.9, 2.58, -0.45], FACING_LEFT],
+  [[3.9, 2.58, 0.75], FACING_LEFT],
+  [[2.6, 2.2, -5.34], 0],
+  [[-2.5, 2.58, -2.6], 0],
+  [[-1.2, 2.58, -2.6], 0],
+  [[0.2, 2.58, -2.6], 0],
+];
+/** 창가 긴 의자의 방석 다섯 장입니다. */
+const SEAT_CUSHIONS = [-1.31, -0.83, -0.35, 0.13, 0.61];
 /** 창밖 그림의 비율입니다. */
 const WINDOW_ASPECT = 1344 / 1164;
 const WINDOW_WIDTH = 5.8;
@@ -53,19 +66,18 @@ export const ILLUSTRATION_ROOM_SPEC = {
     decor: {
       maps: {
         check: { color: true, path: '/textures/illustration_check.v2.webp', repeat: 1 },
-        leafA: { color: true, path: '/textures/illustration_leafA.v2.webp', repeat: 1 },
       },
-      model: '/models/illustration_decor.v3.glb',
+      model: '/models/illustration_decor.v5.glb',
     },
     maps: {
       floor: { color: true, path: '/textures/illustration_floor.v2.webp', repeat: 1 },
       /** 그림 그대로는 블렌더 미리보기보다 짙어, 회색 쪽으로 조금 뺍니다. */
-      rug: { color: true, path: '/textures/illustration_rug.v2.webp', repeat: 1, soften: 0.3 },
+      rug: { color: true, path: '/textures/illustration_rug.v3.webp', repeat: 1, soften: 0.3 },
       /** 방석 천의 직조 무늬입니다. 평균 밝기를 1로 맞추는 값은 커머셜과 같습니다. */
-      weave: { color: false, gain: 1.09, path: '/textures/illustration_weave.v2.webp', repeat: 1 },
-      wood: { color: true, path: '/textures/illustration_wood.v2.webp', repeat: 1 },
+      weave: { color: false, gain: 1.09, path: '/textures/gallery_weave.v1.webp', repeat: 1 },
+      wood: { color: true, path: '/textures/gallery_wood.v1.webp', repeat: 1 },
     },
-    model: '/models/illustration_room.v3.glb',
+    model: '/models/illustration_room.v4.glb',
   },
   /** 왼쪽 벽 창 너머의 풍경입니다. 그림의 지평선이 창턱 바로 위에 오게 세웁니다. */
   backdrop: {
@@ -100,6 +112,7 @@ export const ILLUSTRATION_ROOM_SPEC = {
    */
   finishes: {
     metal: { blur: 1.5, sheen: 0.75 },
+    paint: { blur: 4, sheen: 0.05 },
     woven: { detail: { map: 'weave', perMeter: 6 } },
   },
   /**
@@ -116,12 +129,12 @@ export const ILLUSTRATION_ROOM_SPEC = {
   },
   frameColor: '#a8683a',
   /** 벽등의 전구입니다. 늘 켜져 있습니다. */
-  glows: { wl_bulb: '#ffe9c4' },
+  glows: { sconce_bulb: '#ffe9c4' },
   hall: 'illustration',
   halfExtents: { height: 2.95, width: 4.15 },
   /** 탁자 위 버섯 램프입니다. */
   lamps: {
-    lampM: { area: [0.36, 0.4, 0.36], lamp: 'stand', off: '#cdc5b9', on: '#ffe6bf' },
+    lamp: { area: [0.36, 0.4, 0.36], lamp: 'stand', off: '#cdc5b9', on: '#ffe6bf' },
   },
   lighting: {
     ambient: 1.05,
@@ -136,16 +149,28 @@ export const ILLUSTRATION_ROOM_SPEC = {
       { angle: 150, intensity: 2.3, kind: 'window', position: [-3.55, 1.8, -0.35], range: 7, target: [0, 0.6, -0.35] },
       { angle: 90, color: [1, 0.87, 0.7], intensity: 4.8, kind: 'wall', position: [2.2, 2.95, -4.1], range: 3.6, target: [2.2, 0, -4.3] },
       { color: [1, 0.76, 0.48], intensity: 0.3, kind: 'stand', position: [-0.16, 1, 0.62], range: 3 },
-      createWallLight([3.9, 2.58, -1.75], FACING_LEFT, 1.7),
-      createWallLight([3.9, 2.58, -0.45], FACING_LEFT, 1.7),
-      createWallLight([3.9, 2.58, 0.75], FACING_LEFT, 1.7),
-      createWallLight([2.6, 2.2, -5.34], 0, 1.7),
-      createWallLight([-2.5, 2.58, -2.6], 0, 1.7),
-      createWallLight([-1.2, 2.58, -2.6], 0, 1.7),
-      createWallLight([0.2, 2.58, -2.6], 0, 1.7),
+      ...WALL_LAMPS.map(([position, rotationY]) => createWallLight(position, rotationY, 1.7)),
     ],
   },
   panLimit: { maxX: 2.45, maxZ: 2.6, minX: -2.45, minZ: -1.55 },
+  props: [
+    { kind: 'lamp', position: [-0.16, 0.6, 0.62] },
+    { kind: 'plant', position: [-3.35, 0, 1.55] },
+    { kind: 'cushion', position: [2.08, 0.245, -4.65] },
+    { kind: 'cushion', position: [2.82, 0.245, -4.65] },
+    ...SEAT_CUSHIONS.map(
+      z =>
+        ({
+          kind: 'cushion',
+          position: [-3.57, 0.348, z],
+          rotationY: FACING_INTO_ROOM,
+          scale: [0.643, 0.85, 1.16],
+        }) as const,
+    ),
+    ...WALL_LAMPS.map(
+      ([position, rotationY]) => ({ kind: 'sconce', position, rotationY }) as const,
+    ),
+  ],
   reflectionOrigin: [0, 1.3, 0.4],
   // prettier-ignore
   slots: [
@@ -160,5 +185,6 @@ export const ILLUSTRATION_ROOM_SPEC = {
     { id: 'sub1', style: FRAME, size: 0.62, position: [2.27, 1.28, -5.34], rotationY: 0, clearance: SUB_CLEARANCE },
     { id: 'sub2', style: FRAME, size: 0.62, position: [2.96, 1.28, -5.34], rotationY: 0, clearance: SUB_CLEARANCE },
   ],
+  tints: { cushion: '#8b994b', sconce: '#6c4530' },
   wallsCastShadow: true,
 } as const satisfies RoomSpec;
