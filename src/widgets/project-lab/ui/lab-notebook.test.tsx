@@ -56,6 +56,7 @@ it('한 펼침면의 두 글은 각각의 썸네일과 상세 링크를 가져�
     '/articles/second',
   );
   expect(onPage).toHaveBeenLastCalledWith({
+    locale: 'ko',
     index: 0,
     left: {
       title: '첫 글',
@@ -83,6 +84,7 @@ it('한 펼침면의 두 글은 각각의 썸네일과 상세 링크를 가져�
     '/articles/third',
   );
   expect(onPage).toHaveBeenLastCalledWith({
+    locale: 'ko',
     index: 1,
     left: expect.objectContaining({ title: '셋째 글' }),
     right: null,

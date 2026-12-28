@@ -5,7 +5,6 @@ import {
   type NotebookEntry,
   notebookLines,
   type NotebookPage,
-  notebookTitle,
   paperEdge,
 } from '@/widgets/project-lab/model/notebook-page';
 import { createDecal } from '@/widgets/project-lab/model/playcanvas/lab-parts';
@@ -68,6 +67,22 @@ const makeSheet = (app: AppBase, parent: Entity, left: boolean) => {
   return { bend, draw: sheet.draw };
 };
 
+// 류류체에는 가나와 한자, 프랑스어 악센트가 없어 해당 언어는 한 면 전체에 같은 서체를 씁니다.
+const handwritingStyle = {
+  title: '59px Ryurue, sans-serif',
+  body: '45px Ryurue, sans-serif',
+  link: '58px Ryurue, sans-serif',
+};
+const french = '"Chalkboard SE", "Segoe Print", "Chaen Sans", sans-serif';
+const japanese = '"Chaen Sans JP", "Chaen Sans", "Hiragino Sans", "Yu Gothic", sans-serif';
+const styles = {
+  ko: handwritingStyle,
+  en: { ...handwritingStyle, title: '51px Ryurue, sans-serif', body: '42px Ryurue, sans-serif' },
+  ja: { title: '600 43px ' + japanese, body: '400 34px ' + japanese, link: '500 43px ' + japanese },
+  fr: { title: '500 44px ' + french, body: '400 34px ' + french, link: '500 43px ' + french },
+};
+type PaperStyle = typeof handwritingStyle;
+
 let handwriting: Promise<void> | undefined;
 let fontReady = false;
 
@@ -128,10 +143,10 @@ const photograph = (c: Pen, image: HTMLImageElement, left: boolean) => {
 };
 
 /** 글자 폭을 먼저 재어 화살표와 글자가 한 덩어리로 링크 가운데에 오도록 합니다. */
-const drawLink = (c: Pen, label: string) => {
+const drawLink = (c: Pen, label: string, font: string) => {
   c.save();
   c.translate(c.canvas.width / 2, c.canvas.height * NOTEBOOK.linkRatio);
-  c.font = '58px Ryurue, sans-serif';
+  c.font = font;
   const width = Math.min(520, c.measureText(label).width);
   c.translate(-(width + 74) / 2, 0);
   c.lineCap = 'round';
@@ -150,13 +165,18 @@ const drawLink = (c: Pen, label: string) => {
 };
 
 /** 한 장에 한 글을 인쇄합니다. 사진이 없으면 빈 액자를 그리지 않고 글에 더 많은 줄을 줍니다. */
-const writeEntry = (c: Pen, entry: NotebookEntry, left: boolean, image?: HTMLImageElement) => {
+const writeEntry = (
+  c: Pen,
+  entry: NotebookEntry,
+  left: boolean,
+  style: PaperStyle,
+  image?: HTMLImageElement,
+) => {
   if (image) photograph(c, image, left);
   const measure = (line: string) => c.measureText(line).width;
-  const titleFont = '59px Ryurue, sans-serif';
-  const bodyFont = '45px Ryurue, sans-serif';
+  const { title: titleFont, body: bodyFont } = style;
   c.font = titleFont;
-  const title = notebookTitle(entry.title, 578, measure);
+  const title = notebookLines(entry.title, 578, measure, 3);
   c.font = bodyFont;
   const summary = notebookLines(entry.summary, 562, measure, (image ? 7 : 11) - title.length);
 
@@ -185,7 +205,7 @@ const writeEntry = (c: Pen, entry: NotebookEntry, left: boolean, image?: HTMLIma
     y += 56;
   }
   c.restore();
-  if (entry.linkLabel) drawLink(c, entry.linkLabel);
+  if (entry.linkLabel) drawLink(c, entry.linkLabel, style.link);
 };
 
 /** 사진과 폰트가 다른 순서로 도착해도 현재 장만 다시 인쇄합니다. */
@@ -199,12 +219,14 @@ export const createSpread = (app: AppBase, parent: Entity, requestRender: () => 
   /** 두 쪽은 같은 글꼴을 기다리되, 각 썸네일은 도착 즉시 보여 줍니다. */
   const print = (page: NotebookPage | null) => {
     const current = ++revision;
+    const locale = page?.locale ?? 'ko';
+    const style = styles[locale];
     const paint = (sheet: typeof left, entry?: NotebookEntry | null) => {
       let image: HTMLImageElement | undefined;
       const draw = () =>
         sheet.draw(c => {
           paper(c, sheet === left);
-          if (entry) writeEntry(c, entry, sheet === left, image);
+          if (entry) writeEntry(c, entry, sheet === left, style, image);
         });
       draw();
       if (!entry) return;
@@ -213,11 +235,17 @@ export const createSpread = (app: AppBase, parent: Entity, requestRender: () => 
         draw();
         requestRender();
       };
-      // 두 번째 장부터는 첫 인쇄에 이미 손글씨가 적용돼 있습니다.
-      if (!fontReady)
-        void loadHandwriting().then(() => {
-          if (fontReady) refresh();
-        });
+      if (locale === 'ko' || locale === 'en') {
+        if (!fontReady)
+          void loadHandwriting().then(() => {
+            if (fontReady) refresh();
+          });
+      } else {
+        // 웹 글꼴은 글자별로 나뉘어 있습니다. 이 글에 필요한 조각이 도착하면 줄 너비를 다시 잽니다.
+        const text = entry.title + entry.summary + (entry.linkLabel ?? '');
+        if (!document.fonts.check(style.body, text))
+          void document.fonts.load(style.body, text).then(refresh, () => undefined);
+      }
       if (!entry.thumbnail) return;
       const photo = new Image();
       photo.crossOrigin = 'anonymous';

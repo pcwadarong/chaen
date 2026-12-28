@@ -8,6 +8,7 @@ import { css } from 'styled-system/css';
 import { isNotebookThumbnail } from '@/entities/article/lib/notebook-thumbnail';
 import type { ArticleListItem, ArticleListPage } from '@/entities/article/model/types';
 import { Link } from '@/i18n/navigation';
+import type { AppLocale } from '@/i18n/routing';
 import { dedupeById } from '@/shared/lib/array/dedupe-by-id';
 import { resolvePublicContentPathSegment } from '@/shared/lib/content/public-content';
 import { formatYearMonthDay } from '@/shared/lib/date/format-year-month-day';
@@ -92,7 +93,7 @@ export const LabNotebook = ({
   onPage?: (page: NotebookPage | null) => void;
 }) => {
   const t = useTranslations('Lab');
-  const locale = useLocale();
+  const locale = useLocale() as AppLocale;
   const [sound] = useState(createPageSound);
   useEffect(() => sound.close, [sound]);
   const panel = useRef<HTMLElement>(null);
@@ -151,9 +152,14 @@ export const LabNotebook = ({
   const spread = useMemo(
     () =>
       left
-        ? { index: current, left: entry(left, label), right: right ? entry(right, label) : null }
+        ? {
+            locale,
+            index: current,
+            left: entry(left, label),
+            right: right ? entry(right, label) : null,
+          }
         : null,
-    [left, right, current, label],
+    [left, right, current, label, locale],
   );
   useEffect(() => {
     onPage?.(spread);

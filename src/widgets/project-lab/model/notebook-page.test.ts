@@ -5,7 +5,6 @@ import {
   NOTEBOOK,
   notebookLines,
   notebookScale,
-  notebookTitle,
   paperEdge,
   turnDirection,
 } from '@/widgets/project-lab/model/notebook-page';
@@ -50,11 +49,45 @@ it('세로로 긴 화면에서는 한 쪽이 화면 너비의 90% 이상이고 �
 
 it('가운데에 쓸 제목은 줄 수를 늘리지 않고 끝에 한 단어만 남지 않게 폭을 조절해야 한다', () => {
   const measure = (text: string) => text.length;
-  expect(notebookTitle('밤의 작은 천문대 기록', 10, measure)).toEqual(['밤의 작은', '천문대 기록']);
-  expect(notebookTitle('짧은 기록', 10, measure)).toEqual(['짧은 기록']);
-  expect(notebookTitle('가나다라 마바사아 자차카타 파하', 4, measure)).toEqual([
+  expect(notebookLines('밤의 작은 천문대 기록', 10, measure, 3)).toEqual([
+    '밤의 작은',
+    '천문대 기록',
+  ]);
+  expect(notebookLines('짧은 기록', 10, measure, 3)).toEqual(['짧은 기록']);
+  expect(notebookLines('가나다라 마바사아 자차카타 파하', 4, measure, 3)).toEqual([
     '가나다라',
     '마바사아',
     '자차카…',
   ]);
+});
+
+it('짧은 마지막 줄이 남는 설명은 같은 줄 수 안에서 너비를 고르게 나눠야 한다', () => {
+  const measure = (text: string) => text.length;
+  expect(notebookLines('One two three four', 14, measure, 5)).toEqual(['One two', 'three four']);
+  expect(notebookLines('작은 별 하나를 관측한 날', 12, measure, 4)).toEqual([
+    '작은 별 하나를',
+    '관측한 날',
+  ]);
+});
+
+it('일본어는 공백이 없어도 단어 사이에서 줄을 고르고 닫는 문장 부호를 앞말에 붙여야 한다', () => {
+  const lines = notebookLines('明日は、晴れです。', 7, text => text.length, 3);
+  expect(lines).toEqual(['明日は、', '晴れです。']);
+  expect(
+    notebookLines('観測記録、星空。', 4, text => text.length, 3).every(
+      line => !/^([、。])/.test(line),
+    ),
+  ).toBe(true);
+});
+
+it('긴 영문이나 프랑스어가 잘려도 결합 문자를 분리하거나 말줄임표만 남기지 않아야 한다', () => {
+  const lines = notebookLines('e\u0301te\u0301baie', 3, text => text.normalize().length, 2);
+  expect(lines.map(line => line.normalize())).toEqual(['été', 'ba…']);
+  expect(notebookLines('A long word — still more', 12, text => text.length, 1)).toEqual([
+    'A long word…',
+  ]);
+});
+
+it('설명에 가운데점이 있어도 줄 첫머리에서 목록 기호처럼 보이지 않아야 한다', () => {
+  expect(notebookLines('MVC · MVP · Flux', 11, s => s.length, 4)).toEqual(['MVC ·', 'MVP · Flux']);
 });
