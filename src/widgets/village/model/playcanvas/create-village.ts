@@ -24,6 +24,7 @@ import {
   createGroundTexture,
 } from '@/widgets/village/model/playcanvas/create-ground';
 import { createRiver } from '@/widgets/village/model/playcanvas/create-river';
+import type { VillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
 import type { VillageMood } from '@/widgets/village/model/village-mood';
 import { VILLAGE_PACE } from '@/widgets/village/model/village-walk';
 
@@ -43,11 +44,13 @@ const createPaintedMaterial = () => {
   return material;
 };
 
-/** 빛과 상관없이 정한 색으로 보이는 재질입니다. */
-const createPlainMaterial = (color: Color, usesFog: boolean) => {
+/** 정점마다 담은 하늘과 등불의 색을 햇빛과 무관하게 보여 줍니다. */
+const createPlainMaterial = (usesFog: boolean) => {
   const material = new StandardMaterial();
   material.diffuse = new Color(0, 0, 0);
-  material.emissive = color;
+  material.emissive = new Color(1, 1, 1);
+  material.emissiveVertexColor = true;
+  material.vertexColorGamma = true;
   material.useLighting = false;
   material.useFog = usesFog;
   material.update();
@@ -82,9 +85,15 @@ const createSkyMesh = (device: GraphicsDevice, [top, middle, horizon]: VillageMo
  * @param app 마을을 놓을 앱입니다.
  * @param mood 그릴 때의 하늘과 빛입니다.
  * @param detail 받아 둔 겉면의 결입니다.
+ * @param exterior 건물별로 배치한 외관입니다. 없는 곳은 기본 도형으로 대신합니다.
  * @returns 카메라, 카메라를 따라다닐 하늘, 캐릭터와 그 발밑의 그늘, 흐르는 강입니다.
  */
-export const createVillage = (app: AppBase, mood: VillageMood, detail: Detail) => {
+export const createVillage = (
+  app: AppBase,
+  mood: VillageMood,
+  detail: Detail,
+  exterior: VillageExterior,
+) => {
   const { graphicsDevice: device, root, scene } = app;
   const painted = createPaintedMaterial();
   const applyDetail = createDetail(device, detail, mood);
@@ -102,7 +111,7 @@ export const createVillage = (app: AppBase, mood: VillageMood, detail: Detail) =
     return entity;
   };
 
-  const ground = new StandardMaterial();
+  const ground = createPaintedMaterial();
   applyDetail(ground, {
     kinds: createGroundKinds(device),
     painting: createGroundTexture(device),
@@ -112,22 +121,16 @@ export const createVillage = (app: AppBase, mood: VillageMood, detail: Detail) =
 
   const solid = createShapeBatch();
   const light = createShapeBatch();
-  addVillageBuildings(solid, light);
-  addVillageNature(solid);
+  exterior.models.forEach(model => root.addChild(model));
+  addVillageBuildings(solid, light, exterior.placed, mood.glow);
+  addVillageNature(solid, light);
   addMesh('buildings', solid.build(device), painted, true);
-  addMesh(
-    'windows',
-    light.build(device),
-    createPlainMaterial(new Color().fromString(mood.glow), true),
-    false,
-  );
+  addMesh('windows', light.build(device), createPlainMaterial(true), false);
 
   const river = createRiver(app, mood, [FOG.start, FOG.end]);
   root.addChild(river.water);
 
-  const skyMaterial = createPlainMaterial(new Color(1, 1, 1), false);
-  skyMaterial.emissiveVertexColor = true;
-  skyMaterial.vertexColorGamma = true;
+  const skyMaterial = createPlainMaterial(false);
   skyMaterial.cull = CULLFACE_NONE;
   skyMaterial.depthWrite = false;
   skyMaterial.update();
@@ -148,7 +151,7 @@ export const createVillage = (app: AppBase, mood: VillageMood, detail: Detail) =
     type: 'directional',
     // 기본값이면 발밑과 기둥 밑에 점이 생깁니다.
     vsmBias: 0.06,
-    vsmBlurSize: 7,
+    vsmBlurSize: 9,
   });
   // 빛은 기본으로 아래(-y)를 비춥니다. 해가 있는 쪽으로 기울인 뒤 방향을 돌립니다.
   sun.setEulerAngles(0, mood.sun.heading, 0);

@@ -6,16 +6,16 @@ const REACH = { enter: 2.2, leave: 2.8 } as const;
 
 export type VillageLinkId = 'articles' | 'gallery' | 'guest' | 'project' | 'resume';
 
-/** 건물마다 열리는 페이지입니다. 연구실은 아직 열지 않았습니다. */
+/** 건물마다 열리는 페이지입니다. 아틀리에는 아직 열지 않았습니다. */
 export const PLACE_LINKS: Record<VillagePlaceId, readonly { href: string; id: VillageLinkId }[]> = {
   board: [{ href: '/guest', id: 'guest' }],
   gallery: [{ href: '/gallery', id: 'gallery' }],
-  lab: [],
   office: [{ href: '/resume', id: 'resume' }],
-  studio: [
+  lab: [
     { href: '/articles', id: 'articles' },
     { href: '/project', id: 'project' },
   ],
+  studio: [],
 };
 
 /**

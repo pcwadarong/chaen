@@ -34,7 +34,10 @@ export const footingAt = ({ x, y, z }: Spot & { y: number }): Footing => {
       stairAt(ledge, x, z) !== null ||
       (Math.abs(x - ledge.x) <= ledge.halfX &&
         z <= ledge.front &&
-        z >= ledge.front - LEDGE_DEPTH &&
+        (z >= ledge.front - LEDGE_DEPTH ||
+          (ledge.landing &&
+            Math.abs(x - ledge.x) <= ledge.landing.halfWidth &&
+            z >= ledge.front - ledge.landing.depth)) &&
         y > ledge.top - STEP_UP),
   );
   const isOnPlaza = Math.hypot(x - VILLAGE_PLAZA.x, z - VILLAGE_PLAZA.z) <= VILLAGE_PLAZA.radius;

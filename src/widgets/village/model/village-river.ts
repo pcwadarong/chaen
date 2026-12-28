@@ -28,6 +28,9 @@ export const VILLAGE_RIVER = {
   points: readonly (readonly [number, number])[];
 };
 
+/** 수면 끝을 둑 안쪽에 묻어, 지형 격자와 강의 곡선 사이가 벌어지지 않게 합니다. */
+export const WATER_MESH_HALF_WIDTH = VILLAGE_RIVER.halfWidth + 0.24;
+
 type RiverPoint = Spot & {
   /** 물의 높이(m)입니다. */
   level: number;

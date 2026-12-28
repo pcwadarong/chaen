@@ -13,8 +13,8 @@ export const GROUND_GRID = { half: 56, step: 0.7 } as const;
 /** 격자 한 줄의 교차점 수입니다. */
 export const GRID_LINE = Math.round((GROUND_GRID.half * 2) / GROUND_GRID.step) + 1;
 
-/** 강가의 모양입니다. 물보다 조금 넓게 파야, 물의 가장자리가 격자의 모서리를 따라 삐뚤어지지 않습니다. */
-const BANK = { height: 0.55, inner: 0.35, outer: 2, reach: 6 } as const;
+/** 물가의 경사입니다. 물 안쪽부터 둑까지 같은 비탈을 유지해 격자 사이에서도 수면과 만나게 합니다. */
+const BANK = { height: 0.55, slope: 0.46, inner: 0.78, outer: 2, reach: 6 } as const;
 /** 무릎이 잠기는 깊이(m)입니다. */
 const RIVER_DEPTH = 0.27;
 /** 건물과 광장 둘레를 고르는 폭(m)입니다. */
@@ -85,7 +85,9 @@ const shapeGround = (x: number, z: number) => {
 
   height = shapeLedges({ x, z }, height);
 
-  return mix(river.level - RIVER_DEPTH, height, ramp(BANK.inner, BANK.outer, fromWater));
+  // 굽은 곳에서 삼각형 보간으로 둑이 조금 튀어나와도 물길을 가리지 않도록 5cm 여유를 둡니다.
+  const shore = river.level + Math.max(-RIVER_DEPTH, (fromWater - 0.05) * BANK.slope);
+  return mix(shore, height, ramp(BANK.inner, BANK.outer, fromWater));
 };
 
 /** 격자의 교차점마다 정한 땅의 높이입니다. 북서쪽부터 동쪽으로 한 줄씩입니다. */

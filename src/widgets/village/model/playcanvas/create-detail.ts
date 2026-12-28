@@ -15,7 +15,7 @@ import { heightAt } from '@/widgets/village/model/village-ground';
 import { LAMP_HEIGHT, VILLAGE_LAMPS } from '@/widgets/village/model/village-map';
 import type { VillageMood } from '@/widgets/village/model/village-mood';
 
-const DETAIL_URL = '/textures/village_detail.v2.webp';
+const DETAIL_URL = '/textures/village_detail.v3.webp';
 /** 칸마다 둘레에 덧그려 둔 폭입니다. `scripts/build-village-detail.mjs`의 `GUTTER`와 같아야 합니다. */
 const DETAIL_GUTTER = 16;
 
@@ -30,6 +30,18 @@ const SAMPLE = /* glsl */ `
 uniform mediump sampler2DArray uDetail;
 uniform vec3 material_diffuse;
 const float GLOSS[${GLOSS.length}] = float[${GLOSS.length}](${GLOSS.map(value => value.toFixed(2)).join(', ')});
+/* 물가에만 기존 풀 텍스처를 겹칩니다. 두 방향에서 읽어 가파른 돌에서도 결이 늘어지지 않게 합니다. */
+vec3 withMoss(vec3 base, float mask) {
+  if (mask < .025) return base;
+  vec2 at = vPositionW.xz;
+  vec2 slope = vPositionW.y * vec2(.48, .72);
+  float lod = log2(max(1., distance(view_position, vPositionW) * .55));
+  float grain = textureLod(uDetail, vec3((at + slope) / .81, 0.), lod).z
+              + textureLod(uDetail, vec3((at - slope) / .46, 0.), lod + .8).z - 1.;
+  float coverage = smoothstep(.25, .72, mask + grain * 3.);
+  vec3 moss = mix(vec3(.093, .146, .032), vec3(.258, .34, .083), clamp(.45 + grain * 6., 0., 1.));
+  return mix(base, moss, .83 * coverage);
+}
 /* 노멀의 두 축과 밝기입니다. 모두 0이 평평한 값입니다. */
 vec3 dDetail;
 float dSheen;
@@ -92,7 +104,9 @@ void getAlbedo() {
   float kind = floor(vVertexColor.a * 255. / 32. + .5);
   dDetail = readDetail(vUv0, max(0., kind - 1.)) * step(.5, kind);
   dSheen = GLOSS[int(kind)];
-  dAlbedo = material_diffuse * vVertexColor.rgb * (1. + dDetail.z);
+  /* 재질 번호는 32 간격입니다. 하위 15단계는 돌 위 이끼의 농도입니다. */
+  float mask = (vVertexColor.a * 255. - kind * 32.) / 15.;
+  dAlbedo = material_diffuse * withMoss(vVertexColor.rgb, mask) * (1. + dDetail.z);
 }
 `;
 
@@ -105,14 +119,25 @@ uniform vec3 uWalker;
 void getAlbedo() {
   vec2 at = vPositionW.xz;
   vec3 grass = readDetail(at / ${SURFACE_SIZE.grass.toFixed(2)}, 0.);
+  /* 잔 얼룩은 가까운 풀에만 남깁니다. 먼 언덕에서 반복 무늬가 드러나지 않게 합니다. */
+  float closeUp = 1. - smoothstep(11., 32., distance(view_position, vPositionW));
+  float fringe = readDetail(at.yx / 2.93, 0.).z;
+  grass.z = (grass.z + fringe * .64) * (.18 + .82 * closeUp);
   vec3 dirt = readDetail(at / ${SURFACE_SIZE.dirt.toFixed(2)}, 1.);
   vec3 stone = readDetail(at / ${SURFACE_SIZE.stone.toFixed(2)}, 2.);
-  vec3 kinds = texture(uKinds, vUv0).rgb;
+  /* 풀과 흙이 섞이는 길가만 흔듭니다. 그늘은 가구 밑에 고정합니다. */
+  vec2 grassUv = vUv0 + vec2(grass.z, fringe) * .011 * closeUp;
+  float dirtMask = texture(uKinds, grassUv).r;
+  vec2 groundMask = texture(uKinds, vUv0).gb;
+  float shade = groundMask.y;
+  float plaza = vVertexColor.a;
   /* 뛰어오르면 발밑의 그늘이 옅어집니다. */
   float foot = (1. - smoothstep(.08, .38, distance(at, uWalker.xz))) * .8 * max(0., 1. - abs(uWalker.y - vPositionW.y) * 1.6);
-  dDetail = mix(mix(grass, dirt, kinds.r), stone, kinds.g);
-  dAlbedo = material_diffuse * texture(uPainting, vUv0).rgb * (1. + dDetail.z) * mix(vec3(1.), vec3(.42, .4, .5), max(kinds.b, foot));
-  dSheen = mix(mix(GLOSS[1], GLOSS[2], kinds.r), GLOSS[3], kinds.g);
+  dDetail = mix(mix(grass, dirt, dirtMask), stone, plaza);
+  /* 광장은 메시의 색, 풀과 길은 바닥 그림의 색을 씁니다. */
+  vec3 base = mix(texture(uPainting, grassUv).rgb, vVertexColor.rgb, plaza);
+  dAlbedo = material_diffuse * withMoss(base, groundMask.x) * (1. + dDetail.z * mix(1.42, .92, plaza)) * mix(vec3(1.), vec3(.36, .33, .38), max(shade, foot));
+  dSheen = mix(mix(GLOSS[1], GLOSS[2], dirtMask), GLOSS[3], plaza);
 }
 `;
 
@@ -209,6 +234,7 @@ export const createDetail = (
 
   /** `ground`를 주면 땅으로 보고, 칠한 그림 위에 겉면의 종류대로 결을 섞습니다. */
   return (material: StandardMaterial, ground?: { kinds: Texture; painting: Texture }) => {
+    material.shaderChunksVersion = '2.25';
     material.normalMap = flat;
     const chunks = material.getShaderChunks(SHADERLANGUAGE_GLSL);
     // 윤기의 밝기입니다. 0이면 엔진이 윤기를 셈하지 않습니다.

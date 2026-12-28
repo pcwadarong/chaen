@@ -33,6 +33,13 @@ describe('footingAt', () => {
     },
   );
 
+  it('갤러리 문 앞 계단참은 돌이고, 양옆의 풀밭은 잔디여야 한다', () => {
+    const { front, x } = VILLAGE_LEDGES[1];
+
+    expect(footingAt(standAt(x, front - 1.3))).toBe('stone');
+    expect(footingAt(standAt(x + 5, front - 1.3))).toBe('grass');
+  });
+
   it.each(VILLAGE_LEDGES)('돌계단을 오르는 중이라면, 돌로 알려야 한다', ({ front }) => {
     expect(footingAt(standAt(LEDGE_STAIRS.x, front + LEDGE_STAIRS.run / 2))).toBe('stone');
   });

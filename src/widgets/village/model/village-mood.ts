@@ -35,10 +35,10 @@ export const VILLAGE_MOODS: Record<DayTime, VillageMood> = {
     sun: { color: '#a9b8ee', elevation: 48, heading: 34, intensity: 0.75 },
   },
   morning: {
-    ambient: '#9aa3b4',
+    ambient: '#939daf',
     glow: '#b9d6e2',
     lamp: 0,
-    sky: ['#4f9fd8', '#a9d7ec', '#e8f3ea'],
+    sky: ['#459ad9', '#9fd3f3', '#f6f3df'],
     sun: { color: '#ffedc8', elevation: 48, heading: 38, intensity: 1.12 },
   },
   sunset: {

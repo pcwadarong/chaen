@@ -1,17 +1,16 @@
 import { deckAt, toBridge, VILLAGE_BRIDGES } from '@/widgets/village/model/village-bridges';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import { LEDGE_DEPTH, LEDGE_STAIRS, VILLAGE_LEDGES } from '@/widgets/village/model/village-map';
-import { findRiver, VILLAGE_RIVER } from '@/widgets/village/model/village-river';
+import { findRiver, WATER_MESH_HALF_WIDTH } from '@/widgets/village/model/village-river';
 
 /** 돌계단의 높이입니다. 발이 튀지 않게, 칸마다가 아니라 비탈로 셉니다. 계단 밖이면 없습니다. */
 export const stairAt = (
-  { base, front, top }: (typeof VILLAGE_LEDGES)[number],
+  { base, front, stairHalfWidth, top }: (typeof VILLAGE_LEDGES)[number],
   x: number,
   z: number,
 ) => {
   const climbed = (front + LEDGE_STAIRS.run - z) / LEDGE_STAIRS.run;
-  if (Math.abs(x - LEDGE_STAIRS.x) > LEDGE_STAIRS.halfWidth || climbed < 0 || climbed > 1)
-    return null;
+  if (Math.abs(x - LEDGE_STAIRS.x) > stairHalfWidth || climbed < 0 || climbed > 1) return null;
 
   return base + (top - base) * climbed;
 };
@@ -51,5 +50,5 @@ export const floorAt = (x: number, z: number, reach = Number.POSITIVE_INFINITY) 
 export const waterDepthAt = (x: number, z: number, y: number) => {
   const { distance, level } = findRiver({ x, z });
 
-  return distance < VILLAGE_RIVER.halfWidth ? Math.max(0, level - y) : 0;
+  return distance < WATER_MESH_HALF_WIDTH ? Math.max(0, level - y) : 0;
 };

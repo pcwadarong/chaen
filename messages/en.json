@@ -372,9 +372,9 @@
     "places": {
       "gallery": "Gallery",
       "office": "Office",
-      "studio": "Studio",
+      "studio": "Atelier (coming soon)",
       "board": "Notice board",
-      "lab": "Lab (coming soon)"
+      "lab": "Lab"
     },
     "links": {
       "gallery": "Go in",

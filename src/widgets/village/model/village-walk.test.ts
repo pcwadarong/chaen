@@ -51,6 +51,21 @@ describe('stepInVillage', () => {
     expect(walker.y).toBeGreaterThan(0.8);
   });
 
+  it.each([2.5, 3.52])(
+    '갤러리 계단 중심에서 옆으로 %sm 떨어지면 위쪽 단만 점프 없이 오를 수 있어야 한다',
+    offset => {
+      const [lower, upper] = VILLAGE_LEDGES;
+      const x = LEDGE_STAIRS.x + offset;
+      for (const ledge of [lower, upper]) {
+        const z = ledge.front + LEDGE_STAIRS.run + 0.3;
+        const walker = createVillageWalker({ heading: Math.PI, x, z });
+        walk(walker, NORTH, 0.6);
+
+        expect(walker.y).toBeCloseTo(ledge === upper ? ledge.top : ledge.base, 1);
+      }
+    },
+  );
+
   it('벽에 막히면, 뚫지 않고 걸음도 멈춰야 한다', () => {
     const [{ size, z }] = VILLAGE_PLACES;
     const walker = createVillageWalker();
@@ -186,7 +201,8 @@ describe('물속 걷기', () => {
 describe.each(VILLAGE_LEDGES)('단', ledge => {
   /** 계단에서 떨어진 단의 앞에 선 사람입니다. */
   const createAhead = () => {
-    const spot = { x: ledge.x + 4, z: ledge.front + 0.8 };
+    // 위쪽 단의 중앙에서 4m 떨어진 곳은 새 돌 난간 안입니다. 난간이 없는 끝쪽을 사용합니다.
+    const spot = { x: ledge.x + ledge.halfX - 0.6, z: ledge.front + 0.8 };
 
     return { ...createVillageWalker(), ...spot, y: floorAt(spot.x, spot.z) };
   };
