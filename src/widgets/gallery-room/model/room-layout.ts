@@ -159,7 +159,7 @@ export const clampPan = ({ maxX, maxZ, minX, minZ }: RoomPanLimit, x: number, z:
  *
  * @param spec 방입니다.
  * @param walker 걷는 사람의 자리입니다.
- * @param view 카메라의 거리와 좌우로 돌린 각도, 화면 비율입니다.
+ * @param view 카메라의 거리, 상하·좌우 각도와 화면 비율입니다.
  * @returns 카메라가 바라볼 바닥의 점입니다.
  */
 export const resolveFollowTarget = (
@@ -170,7 +170,12 @@ export const resolveFollowTarget = (
     walk: { nook },
   }: Pick<RoomSpec, 'camera' | 'halfExtents' | 'panLimit' | 'walk'>,
   { x, z }: { x: number; z: number },
-  { aspect, distance, yaw }: { aspect: number; distance: number; yaw: number },
+  {
+    aspect,
+    distance,
+    pitch,
+    yaw,
+  }: { aspect: number; distance: number; pitch: number; yaw: number },
 ) => {
   const [homeX, homeY, homeZ] = camera.home;
   const halfWidthPerMeter = resolveTanHalfFov(camera) * aspect;
@@ -192,8 +197,10 @@ export const resolveFollowTarget = (
   const reach = Math.max(0, halfWidthPerMeter * (distance - closer) - WALKER_MARGIN);
   const excess = across - clamp(across, -reach, reach);
 
-  // 가까울수록 앞뒤로 걷거나 내려다봐도 캐릭터가 화면 아래로 잘리지 않게 합니다.
-  const t = clamp((7.5 - distance) / (7.5 - 4), 0, 1);
+  // 기본 구도는 유지하되, 가까이 당기거나 위에서 내려다볼수록 입구 모서리까지 따라갑니다.
+  const close = (7.5 - distance) / (7.5 - 4);
+  const overhead = (pitch - camera.pitch) / (Math.PI / 4 - camera.pitch);
+  const t = clamp(Math.max(close, overhead), 0, 1);
   const follow = t * t * (3 - 2 * t);
   const wideX = target.x + excess * cosYaw;
   const wideZ = target.z - excess * sinYaw;

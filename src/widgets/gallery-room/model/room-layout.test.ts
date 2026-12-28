@@ -228,6 +228,7 @@ describe('resolveFollowTarget', () => {
   const view = {
     aspect: 16 / 9,
     distance: resolveOverviewDistance(COMMERCIAL_ROOM_SPEC, 16 / 9, 1),
+    pitch: COMMERCIAL_ROOM_SPEC.camera.pitch,
     yaw: 0,
   };
 
@@ -240,7 +241,7 @@ describe('resolveFollowTarget', () => {
         expect(distance).toBeLessThan(3);
         for (const pitch of [0.04, camera.pitch, 1.15]) {
           const yaw = camera.maxYaw;
-          const target = resolveFollowTarget(spec, walk.spawn, { aspect, distance, yaw });
+          const target = resolveFollowTarget(spec, walk.spawn, { aspect, distance, pitch, yaw });
           const pose = resolvePose({ distance, pitch, target, yaw });
           for (const y of [0, 1.16]) {
             const point = projectPoint(pose, { aspect, fov: camera.fov }, [
@@ -248,6 +249,29 @@ describe('resolveFollowTarget', () => {
               y,
               walk.spawn.z,
             ]);
+            expect(point.y).toBeGreaterThan(0);
+            expect(point.y).toBeLessThan(1);
+          }
+        }
+      }
+    },
+  );
+
+  it.each(Object.values(ROOM_SPECS))(
+    '기본 배율에서 $hall 입구 양쪽 모서리를 비스듬히 내려다봐도 사람의 머리와 발이 보여야 한다',
+    spec => {
+      const { bounds, camera, walk } = spec;
+      const aspect = 16 / 9;
+      const distance = resolveOverviewDistance(spec, aspect, 1);
+      for (const side of [-1, 1]) {
+        const x = side < 0 ? bounds.left + 0.24 : bounds.right - 0.24;
+        const walker = { x, z: walk.front };
+        const yaw = side * camera.maxYaw;
+        for (const pitch of [0.7, 1.15]) {
+          const target = resolveFollowTarget(spec, walker, { aspect, distance, pitch, yaw });
+          const pose = resolvePose({ distance, pitch, target, yaw });
+          for (const y of [0, 1.16]) {
+            const point = projectPoint(pose, { aspect, fov: camera.fov }, [x, y, walker.z]);
             expect(point.y).toBeGreaterThan(0);
             expect(point.y).toBeLessThan(1);
           }
@@ -280,7 +304,11 @@ describe('resolveFollowTarget', () => {
           [bounds.left + 0.24, 0, bounds.right - 0.24].forEach(x =>
             [bounds.back + 0.24, walk.front].forEach(z => {
               const distance = resolveOverviewDistance(spec, aspect, zoom);
-              const target = resolveFollowTarget(spec, { x, z }, { aspect, distance, yaw });
+              const target = resolveFollowTarget(
+                spec,
+                { x, z },
+                { aspect, distance, pitch: camera.pitch, yaw },
+              );
               const pose = resolvePose({
                 distance,
                 pitch: camera.pitch,

@@ -68,7 +68,13 @@ const setup = (overrides: Partial<RoomControlsProps> = {}, height = HEIGHT) => {
   destroy = controls.destroy;
   controls.step(1 / 60, false);
 
-  return { controls, element, props, room, walker };
+  /** 같은 높이에 놓은 두 손가락의 간격만 바꿉니다. */
+  const touch = (type: string, pointerId: number, clientX: number) =>
+    element.dispatchEvent(
+      new PointerEvent(type, { pointerId, clientX, clientY: 300, pointerType: 'touch' }),
+    );
+
+  return { controls, element, props, room, touch, walker };
 };
 
 /** 첫 작품이 화면에서 보이는 자리의 가운데입니다. */
@@ -153,13 +159,8 @@ describe('createRoomControls', () => {
   });
 
   it('두 손가락을 벌리면 첫 움직임부터 다가가고 손을 떼어도 작품을 고르지 않아야 한다', () => {
-    const { controls, element, props } = setup({ reducedMotion: true });
+    const { controls, props, touch } = setup({ reducedMotion: true });
     const before = controls.step(1 / 60, false).pose.position[2];
-    /** 같은 높이에 놓은 두 손가락의 간격만 바꿉니다. */
-    const touch = (type: string, pointerId: number, clientX: number) =>
-      element.dispatchEvent(
-        new PointerEvent(type, { pointerId, clientX, clientY: 300, pointerType: 'touch' }),
-      );
     touch('pointerdown', 1, 300);
     touch('pointerdown', 2, 400);
     touch('pointermove', 2, 500);
@@ -169,19 +170,45 @@ describe('createRoomControls', () => {
     expect(props.onSelect).not.toHaveBeenCalled();
   });
 
+  it('한 번의 핀치로 작품을 줄이면 정면에서 멈추고 새 핀치에서만 방으로 돌아가야 한다', () => {
+    const { props, touch } = setup({ activeIndex: 0, reducedMotion: true });
+    touch('pointerdown', 1, 300);
+    touch('pointerdown', 2, 500);
+    for (const x of [700, 550, 500, 480, 460]) touch('pointermove', 2, x);
+    expect(props.onLeave).not.toHaveBeenCalled();
+    touch('pointerup', 2, 460);
+    touch('pointerdown', 2, 500);
+    touch('pointermove', 2, 480);
+    touch('pointermove', 2, 460);
+    expect(props.onLeave).toHaveBeenCalledOnce();
+  });
+
+  it('축소 키를 누르고 있어도 정면에서 멈추고 다시 눌러야 방으로 돌아가야 한다', () => {
+    const { props } = setup({ activeIndex: 0, reducedMotion: true });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '+' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '-' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '-', repeat: true }));
+    expect(props.onLeave).not.toHaveBeenCalled();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '-' }));
+    expect(props.onLeave).toHaveBeenCalledOnce();
+  });
+
   it('액자 앞에서 확대했다가 줄이면 먼저 액자 전체가 보이고 그다음에 방으로 돌아가야 한다', () => {
     const { controls, element, props } = setup({ activeIndex: 0, reducedMotion: true });
     /** 휠을 굴린 뒤 화면에서 작품이 차지하는 폭을 잽니다. */
-    const widthAfter = (deltaY: number) => {
-      element.dispatchEvent(new WheelEvent('wheel', { deltaY }));
+    const widthAfter = (deltaY: number, timeStamp: number) => {
+      const event = new WheelEvent('wheel', { deltaY });
+      Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+      element.dispatchEvent(event);
       controls.step(1 / 60, false);
       return controls.measureFrame(0)?.width ?? 0;
     };
-    const start = widthAfter(0);
-    expect(widthAfter(-1200)).toBeGreaterThan(start * 1.5);
-    expect(widthAfter(1200)).toBeCloseTo(start);
+    const start = widthAfter(0, 0);
+    expect(widthAfter(-1200, 20)).toBeGreaterThan(start * 1.5);
+    expect(widthAfter(1200, 400)).toBeCloseTo(start);
+    widthAfter(100, 425);
     expect(props.onLeave).not.toHaveBeenCalled();
-    widthAfter(100);
+    widthAfter(100, 800);
     expect(props.onLeave).toHaveBeenCalledOnce();
   });
 

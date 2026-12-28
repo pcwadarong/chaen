@@ -103,6 +103,8 @@ const TOUCH_OFFSETS = [
 ];
 /** 눈높이부터 내려다보기까지 돌립니다. 바닥 아래나 열린 방의 뒷면으로 넘어가지 않습니다. */
 const PITCH = { min: 0.04, max: 1.15 } as const;
+/** 트랙패드의 관성 스크롤을 같은 축소 동작으로 묶는 시간입니다. */
+const WHEEL_GAP_MS = 180;
 const FIGURE_YAW_PER_PIXEL = 0.008;
 const FIGURE_YAW_STEP = Math.PI / 18;
 /** 피규어 앞에 서서, 그보다 가까이 있는 것을 걷어냅니다. */
@@ -147,6 +149,8 @@ export const createRoomControls = ({
   const swipeTracker = createSwipeTracker();
   const pointers = new Map<string | number, { x: number; y: number }>();
   let movedDistance = 0;
+  let firstPinchMove = false;
+  let lastWheelAt = -Infinity;
   /** 두 번째 손가락이 닿은 순간부터 간격 변화를 잽니다. */
   const measureGap = () => {
     const [first, second] = pointers.values();
@@ -268,11 +272,14 @@ export const createRoomControls = ({
   const isFocused = () => getProps().activeIndex in getProps().slots || getProps().isFigureFocused;
 
   /** 작품 앞에서는 먼저 정면 구도로 돌아오고, 거기서 한 번 더 축소하면 방으로 물러납니다. */
-  const zoomBy = (factor: number) => {
+  const zoomBy = (factor: number, canLeave = false) => {
     const { isPaused, isFigureFocused, onLeave } = getProps();
     if (isPaused || factor === 1) return;
     if (isFocused()) {
-      if (factor < 1 && state.frameZoom === 1) return onLeave();
+      if (factor < 1 && state.frameZoom === 1) {
+        if (canLeave) onLeave();
+        return;
+      }
       if (isFigureFocused) return;
       const zoom = Math.min(2, Math.max(1, state.frameZoom * factor));
       goal.distance *= state.frameZoom / zoom;
@@ -368,6 +375,7 @@ export const createRoomControls = ({
 
     element.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    firstPinchMove = pointers.size === 2;
     movedDistance = pointers.size === 1 ? 0 : Number.POSITIVE_INFINITY;
   };
 
@@ -394,7 +402,10 @@ export const createRoomControls = ({
 
     if (pointers.size === 2) {
       const distance = measureGap();
-      if (pinchDistance > 0 && distance > 0) zoomBy(distance / pinchDistance);
+      if (pinchDistance > 0 && distance > 0 && distance !== pinchDistance) {
+        zoomBy(distance / pinchDistance, firstPinchMove);
+        firstPinchMove = false;
+      }
     } else if (pointers.size === 1 && movedDistance > TAP_DISTANCE) {
       if (getProps().isFigureFocused) lookAround(deltaX);
       else if (!isFocused()) look(deltaX, deltaY);
@@ -435,8 +446,10 @@ export const createRoomControls = ({
   /** 휠로 확대하거나 축소합니다. */
   const handleWheel = (event: WheelEvent) => {
     event.preventDefault();
-    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
-    zoomBy(wheelFactor(event, resolveVisibleHeight()));
+    if (!event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    const first = event.timeStamp - lastWheelAt > WHEEL_GAP_MS;
+    lastWheelAt = event.timeStamp;
+    zoomBy(wheelFactor(event, resolveVisibleHeight()), first);
   };
 
   /** 걷기 입력을 멈춘 동안 작품은 확대하고, 피규어 앞에서는 좌우 키로 둘레를 돕니다. */
@@ -445,7 +458,7 @@ export const createRoomControls = ({
     if (!isFocused() || getProps().isPaused) return;
     if (!getProps().isFigureFocused) {
       const zoom = zoomKey(event.key);
-      if (zoom !== 0) zoomBy(1.15 ** zoom);
+      if (zoom !== 0) zoomBy(1.15 ** zoom, !event.repeat);
       return;
     }
     if (event.shiftKey || !(event.code in AROUND_KEYS)) return;
@@ -537,6 +550,7 @@ export const createRoomControls = ({
           resolveFollowTarget(getProps().spec, walker, {
             aspect: resolveAspect(),
             distance: goal.distance,
+            pitch: goal.pitch,
             yaw: goal.yaw,
           }),
         );
