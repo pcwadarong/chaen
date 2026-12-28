@@ -1,12 +1,16 @@
+import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import {
   AppBase,
   AppOptions,
   CameraComponentSystem,
+  ContainerHandler,
   createGraphicsDevice,
   DEVICETYPE_WEBGL2,
   type GraphicsDevice,
   LightComponentSystem,
+  meshoptInitialize,
   RenderComponentSystem,
+  RenderHandler,
   RESOLUTION_AUTO,
   Vec3,
 } from 'playcanvas';
@@ -18,6 +22,9 @@ import { speedOf, toGround, type Walker } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { loadDetail } from '@/widgets/village/model/playcanvas/create-detail';
 import { createVillage } from '@/widgets/village/model/playcanvas/create-village';
+import { loadVillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
+import { createObservatory } from '@/widgets/village/model/playcanvas/observatory';
+import { createOfficeClock } from '@/widgets/village/model/playcanvas/office-clock';
 import {
   createFollowCamera,
   dragCamera,
@@ -31,6 +38,7 @@ import { listenLook } from '@/widgets/village/model/village-look';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
 import { findRiver } from '@/widgets/village/model/village-river';
+import { isLabelBehindBuilding } from '@/widgets/village/model/village-solids';
 import type { VillageSound } from '@/widgets/village/model/village-sound';
 import {
   createVillageWalker,
@@ -58,6 +66,8 @@ export type PlaceLabel = { opacity: number; x: number; y: number };
 export type VillageProps = {
   /** 막대 뒤로 위와 아래에 각각 더 그린 높이입니다. */
   bleed: number;
+  /** 방명록이 열리면 현재 위치와 카메라를 유지합니다. */
+  isPaused: boolean;
   isReducedMotion: boolean;
 };
 
@@ -78,13 +88,17 @@ type StartVillageParams = {
   time: DayTime;
 };
 
-/** 필요한 것만 넣은 앱을 만듭니다. 받을 파일이 없어 파일 처리기도 뺍니다. */
+/** 마을에 필요한 렌더링과 건물 모델 처리기만 등록합니다. */
 const createApp = (canvas: HTMLCanvasElement, device: GraphicsDevice) => {
   const options = new AppOptions();
   options.graphicsDevice = device;
   options.componentSystems = [RenderComponentSystem, CameraComponentSystem, LightComponentSystem];
+  options.resourceHandlers = [ContainerHandler, RenderHandler];
+  meshoptInitialize({ decoder: MeshoptDecoder });
   const app = new AppBase(canvas);
   app.init(options);
+  // 외관을 못 받으면 재시도하는 동안 기다리지 않고 기본 도형을 씁니다.
+  app.loader.disableRetry();
   app.setCanvasResolution(RESOLUTION_AUTO);
   app.autoRender = false;
 
@@ -109,39 +123,62 @@ export const startVillage = async ({
   sound,
   time,
 }: StartVillageParams) => {
-  const [device, detail] = await Promise.all([
-    createGraphicsDevice(canvas, {
-      alpha: false,
-      antialias: true,
-      deviceTypes: [DEVICETYPE_WEBGL2],
-      stencil: false,
-    }),
-    loadDetail(signal),
-  ]);
+  const loadingDetail = loadDetail(signal);
+  const device = await createGraphicsDevice(canvas, {
+    alpha: false,
+    antialias: true,
+    deviceTypes: [DEVICETYPE_WEBGL2],
+    stencil: false,
+  });
   if (signal.aborted) {
     device.destroy();
     throw signal.reason;
   }
 
   const app = createApp(canvas, device);
-  /** 캔버스의 크기가 바뀌면 화소 배율을 다시 정합니다. */
+  signal.addEventListener(
+    'abort',
+    () => {
+      app.destroy();
+      // 브라우저가 동시에 열어 두는 WebGL 수에 한도가 있어 바로 놓습니다.
+      canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+    },
+    { once: true },
+  );
+  const [detail, exterior] = await Promise.all([loadingDetail, loadVillageExterior(app, signal)]);
+  signal.throwIfAborted();
+
+  let framedBleed: number | undefined;
+  /** 캔버스 크기가 바뀌면 화소 배율을 다시 정하고 다음 프레임에 시야각도 맞춥니다. */
   const fitPixels = () => {
+    framedBleed = undefined;
     device.maxPixelRatio = resolveScenePixelRatio(
       { height: canvas.clientHeight, width: canvas.clientWidth },
       window.devicePixelRatio,
     );
   };
   fitPixels();
-  const { camera, figure, river, shadeFeet, sky } = createVillage(app, VILLAGE_MOODS[time], detail);
+  const { camera, figure, river, shadeFeet, sky } = createVillage(
+    app,
+    VILLAGE_MOODS[time],
+    detail,
+    exterior,
+  );
+  const updateClock = createOfficeClock(app.root);
+  const updateObservatory = createObservatory(app.root);
   const walker = createVillageWalker(left?.walker);
   const start = { x: walker.x, z: walker.z };
   let entrance = left?.entrance ?? null;
   const follow = createFollowCamera(walker);
   const stopLook = listenLook(canvas, {
-    onDrag: (deltaX, deltaY) => dragCamera(follow, deltaX, deltaY, canvas.clientHeight),
-    onZoom: factor => zoomCamera(follow, factor),
+    onDrag: (deltaX, deltaY) => {
+      if (!getProps().isPaused) dragCamera(follow, deltaX, deltaY, canvas.clientHeight);
+    },
+    onZoom: factor => {
+      if (!getProps().isPaused) zoomCamera(follow, factor);
+    },
   });
-  const stopKeys = input.listen();
+  const stopKeys = input.listen(() => getProps().isPaused);
   const resizeObserver = new ResizeObserver(fitPixels);
   resizeObserver.observe(canvas);
   signal.addEventListener(
@@ -152,9 +189,6 @@ export const startVillage = async ({
       stopLook();
       stopKeys();
       resizeObserver.disconnect();
-      app.destroy();
-      // 브라우저가 동시에 열어 두는 WebGL 수에 한도가 있어 바로 놓습니다.
-      canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
     },
     { once: true },
   );
@@ -180,14 +214,37 @@ export const startVillage = async ({
       camera.camera?.worldToScreen(point, screen);
       const away = Math.hypot(point.x - walker.x, point.z - walker.z);
       const near = (LABEL_FADE.end - away) / (LABEL_FADE.end - LABEL_FADE.start);
-      const opacity = screen.z > 0 ? Math.min(1, Math.max(0, near)) : 0;
+      // 다리를 건너면 갤러리의 입체 간판이 읽힙니다. 화면 위에 고정되는 이름표로 가리지 않습니다.
+      const label = id === 'gallery' && exterior.placed.has(id) ? (away - 16) / 5 : 1;
+      const visible = screen.z > 0 && !isLabelBehindBuilding(camera.getPosition(), point);
+      const opacity = visible ? Math.max(0, Math.min(1, near, label)) : 0;
       onLabel(id, { opacity, x: screen.x, y: screen.y });
     });
 
+  // PlayCanvas가 렌더링할 때 새 종횡비를 반영한 뒤 이름표를 옮깁니다.
+  app.on('postrender', placeLabels);
   app.on('update', (delta: number) => {
     if (!isVisible()) return;
+    updateClock();
 
-    const { bleed, isReducedMotion } = getProps();
+    const { bleed, isPaused, isReducedMotion } = getProps();
+    // 방명록이 열린 동안에도 기기를 돌리거나 브라우저 막대 높이가 바뀌면 한 번만 다시 그립니다.
+    if (camera.camera && framedBleed !== bleed) {
+      const { clientHeight, clientWidth } = canvas;
+      const visibleHeight = Math.max(1, clientHeight - bleed * 2);
+      const fov = clientWidth > visibleHeight ? FOV.landscape : FOV.portrait;
+      camera.camera.fov = widenFov(fov, clientHeight / visibleHeight);
+      framedBleed = bleed;
+      app.renderNextFrame = true;
+    }
+    if (isPaused) {
+      // 달리다가 방명록을 열어도 닫은 뒤에 관성으로 게시판을 지나치지 않게 합니다.
+      walker.velocity.x = 0;
+      walker.velocity.z = 0;
+      walker.jumpWait = 0;
+      return;
+    }
+    updateObservatory(delta, isReducedMotion);
     lookWithKeys(follow, input.readLook(), delta);
     const { isRunning, ...stick } = input.readMove();
     stepInVillage(
@@ -214,13 +271,6 @@ export const startVillage = async ({
     }
     steps = taken;
     if (!isReducedMotion) river.flow(delta);
-    if (camera.camera) {
-      const { clientHeight, clientWidth } = canvas;
-      const visibleHeight = Math.max(1, clientHeight - bleed * 2);
-      const fov = clientWidth > visibleHeight ? FOV.landscape : FOV.portrait;
-      camera.camera.fov = widenFov(fov, clientHeight / visibleHeight);
-    }
-    placeLabels();
     const nextEntrance = findEntrance(walker, entrance);
     if (nextEntrance !== entrance) {
       entrance = nextEntrance;

@@ -2,29 +2,26 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import React from 'react';
 
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
-import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
-import type { VillagePlaceId } from '@/widgets/village/model/village-map';
+import { startVillage } from '@/widgets/village/model/playcanvas/start-village';
 import { VillageWorld } from '@/widgets/village/ui/village-world';
 
-type CanvasProps = {
-  input: WalkInputSource;
-  onEntrance: (id: VillagePlaceId | null) => void;
-  onFirstStep: () => void;
-  onReady: () => void;
-};
+vi.mock('next/dynamic', async () => {
+  const { VillageCanvas } = await import('@/widgets/village/ui/village-canvas');
 
-const canvas = vi.hoisted(() => ({ props: null as unknown }));
-
-vi.mock('next/dynamic', () => ({
-  default: () => (props: CanvasProps) => {
-    canvas.props = props;
-
-    return null;
-  },
+  return { default: () => VillageCanvas };
+});
+vi.mock('@/shared/lib/three/use-render-when-visible', () => ({
+  useCanvasVisibilityFrameloop: () => 'always',
+}));
+vi.mock('@/widgets/village/model/playcanvas/start-village', () => ({
+  startVillage: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('@/entities/scene/lib/use-scene-bleed', () => ({ useSceneBleed: vi.fn(() => 0) }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('next-intl', () => ({
+  useLocale: () => 'ko',
+  useTranslations: () => (key: string) => key,
+}));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>
@@ -36,10 +33,10 @@ vi.mock('@/shared/lib/dom/use-scene-webgl-availability', () => ({
 }));
 
 /** 마을이 그려진 뒤의 화면을 엽니다. */
-const openVillage = () => {
+const openVillage = (guestbook?: React.ReactNode) => {
   vi.mocked(useSceneWebglAvailability).mockReturnValue(true);
-  render(<VillageWorld canPickTime={false} />);
-  const props = canvas.props as CanvasProps;
+  render(<VillageWorld canPickTime={false} guestbook={guestbook} />);
+  const [props] = vi.mocked(startVillage).mock.calls.at(-1)!;
   act(() => props.onReady());
 
   return props;
@@ -48,7 +45,7 @@ const openVillage = () => {
 describe('VillageWorld', () => {
   it('3D를 쓸 수 없는 기기라면, 안내와 함께 모든 페이지로 가는 링크를 보여줘야 한다', () => {
     vi.mocked(useSceneWebglAvailability).mockReturnValue(false);
-    render(<VillageWorld canPickTime={false} />);
+    render(<VillageWorld canPickTime={false} guestbook={<p>방명록 내용</p>} />);
 
     expect(screen.queryByText('unavailable')).not.toBeNull();
     expect(
@@ -68,6 +65,44 @@ describe('VillageWorld', () => {
     vi.mocked(useSceneWebglAvailability).mockReturnValue(false);
     render(<VillageWorld canPickTime={false} />);
     expect(useSceneBleed).not.toHaveBeenCalled();
+  });
+
+  it('게시판에서 방명록을 열면 걷기와 점프를 멈추고 닫을 때 같은 마을에서 조작을 재개해야 한다', () => {
+    const { getProps, input, onEntrance } = openVillage(<p>방명록 내용</p>);
+    expect(screen.queryByText('방명록 내용')).toBeNull();
+    act(() => onEntrance('board'));
+    input.setStick({ x: 1, y: 0 });
+    input.requestJump();
+    const trigger = screen.getByRole('button', { name: 'links.guest' });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog').textContent).toContain('방명록 내용');
+    expect(getProps().isPaused).toBe(true);
+    expect(input.readMove().x).toBe(0);
+    expect(input.takeJump()).toBe(false);
+    expect(screen.queryByRole('button', { hidden: true, name: 'jump' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(getProps().isPaused).toBe(false);
+    expect(startVillage).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(trigger);
+    expect(screen.getByRole('button', { name: 'links.guest' })).toBe(trigger);
+  });
+
+  it('방명록 모듈을 받지 못해도 대화상자를 닫고 원래 마을에서 계속 걸을 수 있어야 한다', async () => {
+    const BrokenGuestbook = React.lazy(async () => {
+      throw new Error('chunk unavailable');
+    });
+    const { getProps, onEntrance } = openVillage(<BrokenGuestbook />);
+    act(() => onEntrance('board'));
+    const trigger = screen.getByRole('button', { name: 'links.guest' });
+    fireEvent.click(trigger);
+    expect((await screen.findByRole('alert')).textContent).toContain('loadError');
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/guest');
+    fireEvent.click(screen.getByRole('button', { name: 'close' }));
+    expect(getProps().isPaused).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+    expect(startVillage).toHaveBeenCalledTimes(1);
   });
 
   it('점프 버튼은, 손가락이 닿을 때 한 번만 뛰고 키보드로도 뛰어야 한다', () => {

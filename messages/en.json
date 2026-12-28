@@ -35,6 +35,11 @@
     "wideText": "Scroll down or press the bass and camera."
   },
   "Guest": {
+    "villageTitle": "Village guestbook",
+    "villageWrite": "Leave a note",
+    "villageEmpty": "No notes yet",
+    "villageFirst": "Be the first to say hello.",
+    "villagePlaceholder": "How was your visit?",
     "title": "Guestbook",
     "description": "The password you enter is used to view, edit, and delete secret posts, and for secret admin replies.",
     "loading": "Loading guestbook entries.",
@@ -372,9 +377,9 @@
     "places": {
       "gallery": "Gallery",
       "office": "Office",
-      "studio": "Studio",
+      "studio": "Atelier (coming soon)",
       "board": "Notice board",
-      "lab": "Lab (coming soon)"
+      "lab": "Lab"
     },
     "links": {
       "gallery": "Go in",

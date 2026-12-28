@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { css } from 'styled-system/css';
 
 import { Link, useRouter } from '@/i18n/navigation';
@@ -15,43 +15,76 @@ const ENTER_KEYS = ['E', 'R'] as const;
 type PlaceEntranceProps = {
   /** 문 앞에 서 있는 건물입니다. */
   placeId: VillagePlaceId | null;
+  /** 마을 안에서 방명록을 열 수 있을 때만 넘깁니다. */
+  onOpenGuestbook?: () => void;
+  /** 방명록이 열린 동안에는 건물 단축키를 듣지 않습니다. */
+  isGuestbookOpen?: boolean;
 };
 
 /**
  * 문 앞에 서면 나타나는 입장 안내입니다. 누르거나 E 키로 들어가고, 갈 곳이 둘이면 R 키도 씁니다.
  */
-export const PlaceEntrance = ({ placeId }: PlaceEntranceProps) => {
+export const PlaceEntrance = ({
+  placeId,
+  onOpenGuestbook,
+  isGuestbookOpen,
+}: PlaceEntranceProps) => {
   const t = useTranslations('Village');
   const router = useRouter();
+  const guestbookRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!placeId) return;
+    if (!placeId || isGuestbookOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
       if (isTypingTarget(event.target)) return;
       // 한글 자판에서도 되도록 글자가 아닌 자리로 찾습니다.
       const link = PLACE_LINKS[placeId][ENTER_KEYS.findIndex(key => event.code === `Key${key}`)];
-      if (link) router.push(link.href);
+      if (link?.id === 'guest' && guestbookRef.current) guestbookRef.current.click();
+      else if (link) router.push(link.href);
     };
     window.addEventListener('keydown', handleKeyDown);
 
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [placeId, router]);
+  }, [isGuestbookOpen, placeId, router]);
 
   return (
-    <div aria-live="polite" className={areaClass}>
+    <div aria-live="polite" className={areaClass} data-covered={isGuestbookOpen}>
       {placeId ? (
         <nav aria-label={t(`places.${placeId}`)} className={cardClass} key={placeId}>
           <p className={nameClass}>{t(`places.${placeId}`)}</p>
-          {PLACE_LINKS[placeId].map(({ href, id }, index) => (
-            <Link className={linkClass} href={href} key={id} prefetch={false}>
-              <kbd aria-hidden="true" className={keyClass}>
-                {ENTER_KEYS[index]}
-              </kbd>
-              {t(`links.${id}`)}
-            </Link>
-          ))}
+          {PLACE_LINKS[placeId].map(({ href, id }, index) => {
+            const label = (
+              <>
+                <kbd aria-hidden="true" className={keyClass}>
+                  {ENTER_KEYS[index]}
+                </kbd>
+                {t(`links.${id}`)}
+              </>
+            );
+
+            return id === 'guest' && onOpenGuestbook ? (
+              <button
+                aria-haspopup="dialog"
+                className={linkClass}
+                key={id}
+                onClick={event => {
+                  // E로 연 경우에도 창을 닫으면 이 버튼으로 돌아옵니다.
+                  event.currentTarget.focus({ preventScroll: true });
+                  onOpenGuestbook();
+                }}
+                ref={guestbookRef}
+                type="button"
+              >
+                {label}
+              </button>
+            ) : (
+              <Link className={linkClass} href={href} key={id} prefetch={false}>
+                {label}
+              </Link>
+            );
+          })}
         </nav>
       ) : null}
     </div>
@@ -66,6 +99,7 @@ const areaClass = css({
   display: 'flex',
   justifyContent: 'center',
   pointerEvents: 'none',
+  '&[data-covered="true"]': { opacity: '0' },
   '@media (any-pointer: coarse)': {
     bottom:
       '[calc(var(--scene-bleed, 0px) + max(1.75rem, env(safe-area-inset-bottom)) + var(--spacing-28))]',

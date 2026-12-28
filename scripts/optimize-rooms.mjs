@@ -1,6 +1,7 @@
 // @ts-check
 /**
- * 갤러리 방의 GLB를 실시간 조명에 맞게 줄인다.  node scripts/optimize-rooms.mjs
+ * 갤러리와 마을의 GLB를 실시간 조명에 맞게 줄인다.  node scripts/optimize-rooms.mjs
+ * 한 파일만 처리하려면 확장자 없이 이름을 덧붙인다.  node scripts/optimize-rooms.mjs village_workshops
  *
  * 원본은 `assets-src/rooms`에 있다. 빛을 구울 때 쓰던 두 번째 UV를 지우고, 묶음마다 정한 삼각형 수까지 합친다.
  * 앱이 메시를 이름으로 찾으므로 합치거나 이름을 바꾸지 않는다. 결과를 바꿔 배포할 때는 `OUTPUTS`의 버전을 올린다.
@@ -19,12 +20,14 @@ const OUTPUTS = {
   commercial_decor: 'v6',
   commercial_room: 'v6',
   // 세 전시실이 돌려 쓰는 램프, 벽등, 화분, 의자, 방석이다. 놓는 자리는 방 정보의 `props`에 있다.
-  gallery_props: 'v1',
+  gallery_props: 'v2',
   illustration_decor: 'v5',
-  illustration_room: 'v4',
+  illustration_room: 'v5',
   lobby: 'v2',
   photo_decor: 'v6',
-  photo_room: 'v5',
+  photo_room: 'v7',
+  village_gallery: 'v1',
+  village_workshops: 'v1',
 };
 
 /**
@@ -46,6 +49,9 @@ const TARGETS = {
   // 로비는 처음부터 웹에 맞는 수로 만들어 더 줄이지 않는다.
   lobby: {},
   photo_decor: { decor__paint: 12200 },
+  // 마을 외관과 게시판은 내보낼 때 장식의 모서리를 줄이고 정점 색에 그늘을 담았다.
+  village_gallery: {},
+  village_workshops: {},
   photo_room: {
     props__paint: 5500,
     wood__tex: 1800,
@@ -121,7 +127,12 @@ const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 
+const requested = process.argv[2];
+if (requested && !Object.hasOwn(OUTPUTS, requested))
+  throw new Error(`등록되지 않은 모델: ${requested}`);
+
 for (const [name, version] of Object.entries(OUTPUTS)) {
+  if (requested && name !== requested) continue;
   const document = await io.read(resolve(ROOT, `assets-src/rooms/${name}.glb`));
   const before = countTriangles(document);
   document

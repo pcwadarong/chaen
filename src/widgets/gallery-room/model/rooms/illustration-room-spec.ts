@@ -1,6 +1,11 @@
 import { createWallLight } from '@/widgets/gallery-room/model/room-lights';
 import type { FrameStyle, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
+import {
+  GALLERY_FINISHES,
+  GALLERY_MAPS,
+  OAK_FLOOR,
+} from '@/widgets/gallery-room/model/rooms/gallery-materials';
 
 const FACING_LEFT = -Math.PI / 2;
 const FACING_INTO_ROOM = Math.PI / 2;
@@ -70,14 +75,13 @@ export const ILLUSTRATION_ROOM_SPEC = {
       model: '/models/illustration_decor.v5.glb',
     },
     maps: {
-      floor: { color: true, path: '/textures/illustration_floor.v2.webp', repeat: 1 },
+      floor: GALLERY_MAPS.floor,
       /** 그림 그대로는 블렌더 미리보기보다 짙어, 회색 쪽으로 조금 뺍니다. */
-      rug: { color: true, path: '/textures/illustration_rug.v3.webp', repeat: 1, soften: 0.3 },
-      /** 방석 천의 직조 무늬입니다. 평균 밝기를 1로 맞추는 값은 커머셜과 같습니다. */
-      weave: { color: false, gain: 1.09, path: '/textures/gallery_weave.v1.webp', repeat: 1 },
-      wood: { color: true, path: '/textures/gallery_wood.v1.webp', repeat: 1 },
+      rug: { color: true, path: '/textures/illustration_rug.v3.webp', repeat: 1, soften: 0.39 },
+      weave: GALLERY_MAPS.weave,
+      wood: GALLERY_MAPS.wood,
     },
-    model: '/models/illustration_room.v4.glb',
+    model: '/models/illustration_room.v5.glb',
   },
   /** 왼쪽 벽 창 너머의 풍경입니다. 그림의 지평선이 창턱 바로 위에 오게 세웁니다. */
   backdrop: {
@@ -107,26 +111,8 @@ export const ILLUSTRATION_ROOM_SPEC = {
   /** 아치 너머 그림 앞에 서면 뒷벽이 가리므로, 방의 벽도 걷어냅니다. */
   cutsRoom: true,
   fade: { y: [2.7, 3.8], z: [2.3, 4.9] },
-  /**
-   * 버섯 램프의 목과 받침은 금속, 올리브색 방석과 쿠션은 직조 천입니다. 값은 커머셜과 같습니다.
-   */
-  finishes: {
-    metal: { blur: 1.5, sheen: 0.75 },
-    paint: { blur: 4, sheen: 0.05 },
-    woven: { detail: { map: 'weave', perMeter: 6 } },
-  },
-  /**
-   * 블렌더의 나무 바닥과 같은 식입니다. 무늬를 회갈색과 반씩 섞고 바닥색 x1.45를 곱합니다.
-   * 되비침은 커머셜의 0.4배입니다. 0.2에서는 거의 보이지 않았습니다.
-   */
-  floor: {
-    kind: 'tinted',
-    map: 'floor',
-    sheen: 0.4,
-    tileMeters: 3.4,
-    tint: 1.45,
-    wash: { amount: 0.5, color: [0.62, 0.56, 0.5] },
-  },
+  finishes: GALLERY_FINISHES,
+  floor: OAK_FLOOR,
   frameColor: '#a8683a',
   /** 벽등의 전구입니다. 늘 켜져 있습니다. */
   glows: { sconce_bulb: '#ffe9c4' },
@@ -137,12 +123,12 @@ export const ILLUSTRATION_ROOM_SPEC = {
     lamp: { area: [0.36, 0.4, 0.36], lamp: 'stand', off: '#cdc5b9', on: '#ffe6bf' },
   },
   lighting: {
-    ambient: 1.05,
+    ambient: 0.96,
     bounce: [0.1, 0.07, 0.044],
     // prettier-ignore
     lights: [
       { angle: 80, color: [1, 0.93, 0.83], intensity: 12, kind: 'key', position: [-3.3, 5.4, 6.2], range: 24, target: [-0.2, 0.4, -0.2] },
-      { angle: 130, castsShadow: true, color: [0.9, 0.94, 1], hardness: 0.4, intensity: 5.7, kind: 'ceiling', position: [0, 4.8, 0.45], range: 12, target: [0, 0, 0.45] },
+      { angle: 130, castsShadow: true, color: [0.9, 0.94, 1], hardness: 0.4, intensity: 6.3, kind: 'ceiling', position: [0, 4.8, 0.45], range: 12, target: [0, 0, 0.45] },
       { angle: 80, color: [0.8, 0.87, 1], intensity: 6.4, kind: 'sky', position: [4.5, 3.2, 5.6], range: 18, target: [-0.4, 0.8, -0.4] },
       createSun('morning', [0.676, -0.643, 0.126]),
       createSun('sunset', [0.953, -0.225, 0.071]),

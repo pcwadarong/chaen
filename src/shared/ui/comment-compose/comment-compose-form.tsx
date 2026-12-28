@@ -27,7 +27,7 @@ import { CommentComposeProfileFields } from '@/shared/ui/comment-compose/comment
 import { CommentComposeReplyPreview } from '@/shared/ui/comment-compose/comment-compose-reply-preview';
 import { useCommentComposeFixedHeightVar } from '@/shared/ui/comment-compose/use-comment-compose-fixed-height-var';
 
-type CommentComposeFormLayout = 'embedded' | 'fixed';
+type CommentComposeFormLayout = 'embedded' | 'fixed' | 'panel';
 type CommentComposeAuthorMode = 'manual' | 'preset';
 
 type CommentComposeFormProps = {
@@ -156,7 +156,7 @@ export const CommentComposeForm = ({
 
   // 관리자(preset)의 하단 고정 폼은 답신 미리보기가 없으면 윗줄에 넣을 것이 없습니다.
   // 빈 줄을 남기면 grid gap만큼 폼이 두꺼워집니다.
-  const shouldRenderTopRow = !isFixedLayout || !isPresetAuthorMode || isReplyPreviewVisible;
+  const shouldRenderTopRow = layout === 'embedded' || !isPresetAuthorMode || isReplyPreviewVisible;
 
   useCommentComposeFixedHeightVar(formRef, isFixedLayout);
 
@@ -249,6 +249,7 @@ export const CommentComposeForm = ({
     () => (
       <CommentComposeActions
         allowSecretToggle={allowSecretToggle}
+        showLabels={layout === 'panel'}
         isSecret={isSecret}
         isSubmitting={resolvedIsSubmitting}
         onSecretChange={setIsSecret}
@@ -257,7 +258,15 @@ export const CommentComposeForm = ({
         submitLabel={submitLabel}
       />
     ),
-    [allowSecretToggle, isSecret, resolvedIsSubmitting, secretCheckboxId, secretLabel, submitLabel],
+    [
+      allowSecretToggle,
+      isSecret,
+      layout,
+      resolvedIsSubmitting,
+      secretCheckboxId,
+      secretLabel,
+      submitLabel,
+    ],
   );
 
   const topRow = shouldRenderTopRow ? (
@@ -291,7 +300,7 @@ export const CommentComposeForm = ({
           replyTargetResetLabel={replyTargetResetLabel}
         />
       ) : null}
-      {isFixedLayout ? null : composeActions}
+      {layout === 'embedded' ? composeActions : null}
     </div>
   ) : null;
 
@@ -325,6 +334,7 @@ export const CommentComposeForm = ({
         trailingActions={isFixedLayout ? composeActions : undefined}
         value={content}
       />
+      {layout === 'panel' ? composeActions : null}
       {submissionResult?.errorMessage ? (
         <p className={submitErrorClass} role="alert">
           {submissionResult.errorMessage}
@@ -455,6 +465,25 @@ const embeddedFormClass = css({
   width: 'full',
 });
 
+/* 패널은 데스크톱에서도 좁습니다. 본문 아래에 전송을 두고 선택 입력은 한 줄을 씁니다. */
+const panelFormClass = css({
+  width: 'full',
+  minWidth: '0',
+  gridTemplateColumns: '[minmax(0, 1fr)]',
+  '& [data-compose-slot="profile"]': {
+    minWidth: '0',
+    gridTemplateColumns: '[repeat(2, minmax(0, 1fr))]',
+    '& > label:last-child': { gridColumn: '[1 / -1]' },
+  },
+  '& [data-compose-slot="meta"]': { fontSize: 'xs' },
+  '& input:not([type="checkbox"]), & textarea': {
+    backgroundColor: 'surface',
+    borderRadius: 'xl',
+    minWidth: '0',
+    fontSize: 'md',
+  },
+});
+
 const topRowBaseClass = css({
   display: 'flex',
   gap: '3',
@@ -472,11 +501,13 @@ const embeddedTopRowClass = css({
 const layoutClassMap: Record<CommentComposeFormLayout, string> = {
   embedded: embeddedFormClass,
   fixed: fixedFormClass,
+  panel: panelFormClass,
 };
 
 const topRowLayoutClassMap: Record<CommentComposeFormLayout, string> = {
   embedded: embeddedTopRowClass,
   fixed: fixedTopRowClass,
+  panel: embeddedTopRowClass,
 };
 
 const submitErrorClass = css({

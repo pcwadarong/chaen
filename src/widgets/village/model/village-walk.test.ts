@@ -5,6 +5,7 @@ import { fromBridge, toBridge, VILLAGE_BRIDGES } from '@/widgets/village/model/v
 import { floorAt } from '@/widgets/village/model/village-floor';
 import { LEDGE_STAIRS, VILLAGE_LEDGES, VILLAGE_PLACES } from '@/widgets/village/model/village-map';
 import { RIVER_LINE } from '@/widgets/village/model/village-river';
+import { VILLAGE_SOLIDS } from '@/widgets/village/model/village-solids';
 import {
   BODY_RADIUS,
   createVillageWalker,
@@ -33,6 +34,22 @@ describe('stepInVillage', () => {
     expect(Math.sin(walker.heading)).toBeCloseTo(1, 1);
   });
 
+  it.each([
+    { label: '왼쪽', side: -1 },
+    { label: '오른쪽', side: 1 },
+  ])('광장 $label 벤치를 따라 걸을 때 발이 옆 화분 안으로 밀려들지 않아야 한다', ({ side }) => {
+    const walker = createVillageWalker({ heading: 0, x: side * 5.355, z: 8.89 });
+    const move = { x: -side, z: 0 };
+    for (let frame = 0; frame < 10; frame += 1) {
+      stepInVillage(walker, { ...STILL, move }, FRAME);
+      for (const solid of VILLAGE_SOLIDS) {
+        if (solid.kind !== 'circle') continue;
+        const distance = Math.hypot(walker.x - solid.x, walker.z - solid.z);
+        expect(distance).toBeGreaterThanOrEqual(solid.radius + BODY_RADIUS - 1e-6);
+      }
+    }
+  });
+
   it('뛰면, 뛰는 빠르기가 되고 놓으면 멈춰야 한다', () => {
     const walker = createVillageWalker();
     walk(walker, { ...NORTH, isRunning: true }, 1);
@@ -50,6 +67,21 @@ describe('stepInVillage', () => {
     }
     expect(walker.y).toBeGreaterThan(0.8);
   });
+
+  it.each([2.5, 3.52])(
+    '갤러리 계단 중심에서 옆으로 %sm 떨어지면 위쪽 단만 점프 없이 오를 수 있어야 한다',
+    offset => {
+      const [lower, upper] = VILLAGE_LEDGES;
+      const x = LEDGE_STAIRS.x + offset;
+      for (const ledge of [lower, upper]) {
+        const z = ledge.front + LEDGE_STAIRS.run + 0.3;
+        const walker = createVillageWalker({ heading: Math.PI, x, z });
+        walk(walker, NORTH, 0.6);
+
+        expect(walker.y).toBeCloseTo(ledge === upper ? ledge.top : ledge.base, 1);
+      }
+    },
+  );
 
   it('벽에 막히면, 뚫지 않고 걸음도 멈춰야 한다', () => {
     const [{ size, z }] = VILLAGE_PLACES;
@@ -186,7 +218,8 @@ describe('물속 걷기', () => {
 describe.each(VILLAGE_LEDGES)('단', ledge => {
   /** 계단에서 떨어진 단의 앞에 선 사람입니다. */
   const createAhead = () => {
-    const spot = { x: ledge.x + 4, z: ledge.front + 0.8 };
+    // 위쪽 단의 중앙에서 4m 떨어진 곳은 새 돌 난간 안입니다. 난간이 없는 끝쪽을 사용합니다.
+    const spot = { x: ledge.x + ledge.halfX - 0.6, z: ledge.front + 0.8 };
 
     return { ...createVillageWalker(), ...spot, y: floorAt(spot.x, spot.z) };
   };

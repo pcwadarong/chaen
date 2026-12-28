@@ -7,6 +7,7 @@ import {
   post,
   type ShapeBatch,
 } from '@/entities/walker/model/playcanvas/shape-batch';
+import { CLOSE_CROWN, DISTANT_CROWN } from '@/widgets/village/model/playcanvas/tree-crown';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import { placeLeaves } from '@/widgets/village/model/village-leaves';
 import {
@@ -127,26 +128,56 @@ const buildOffice: Builder = (put, glow) => {
   addStep(put, 0, 2.4, 1.8);
 };
 
-const buildStudio: Builder = (put, glow) => {
-  put(box(8, 3.2, 4.8), { color: '#f6cf9f', surface: 'plaster' });
-  // 북쪽 빛을 받는 작업실의 톱니지붕입니다.
-  [-2.67, 0, 2.67].forEach(x => {
-    addRoof(
-      put,
-      [
-        [-1.34, 0],
-        [1.34, 0],
-        [1.34, 1.9],
-      ],
-      5,
-      { at: [x, 3.2, 0], color: '#8a68b8', wall: '#f6cf9f' },
-    );
-    glow(box(0.06, 1.2, 4), { at: [x + 1.35, 3.5, 0], color: LIT });
+/** 모델을 받지 못해도 돔과 오른쪽 출입문으로 연구실을 찾을 수 있게 합니다. */
+const buildLab: Builder = (put, glow) => {
+  put(post(2.1, 4.1, 24), { at: [-1, 2.05, 0], color: WALL, surface: 'plaster' });
+  put(ball(2.1, 16), { at: [-1, 4.1, 0], color: '#71978f' });
+  put(post(0.42, 2.2, 16), { at: [-2.3, 5.65, 1.48], turn: [35, 0, 40], color: WALL });
+  put(box(3.7, 2.8, 4.6), { at: [1.86, 0, 0], color: WALL, surface: 'plaster' });
+  put(box(3.95, 0.24, 4.91), { at: [1.86, 2.8, 0], color: '#527e79' });
+  put(extrude(archOutline(1.45, 2.29), 0.18), {
+    at: [1.68, 0, 2.32],
+    color: '#32665c',
+    surface: 'wood',
   });
-  put(box(1.5, 2.3, 0.16), { at: [1.6, 0.05, 2.42], color: '#3f7298', surface: 'wood' });
-  put(ball(0.07, 6), { at: [1.1, 1.15, 2.54], color: '#f0cf7a' });
-  addWindow(put, glow, -1.7, 1.1, 2.42, 2.6);
-  addStep(put, 1.6, 2.4, 2);
+  for (const x of [0.61, 2.75]) glow(ball(0.17), { at: [x, 1.9, 2.41], color: LIT });
+};
+
+/** 방명록의 편지에 그린 병아리를 게시판 왼쪽 용마루에 앉힙니다. */
+const addBoardBird = (put: Put) => {
+  const x = -1.04;
+  const yellow = '#ffcf4e';
+  const orange = '#ed8735';
+  put(ball(1, 14), { at: [x, 3.34, 0], scale: [0.32, 0.29, 0.29], color: yellow });
+  put(ball(1, 14), { at: [x, 3.59, 0.055], scale: [0.31, 0.28, 0.29], color: yellow });
+  put(ball(1), { at: [x, 3.31, 0.15], scale: [0.245, 0.21, 0.165], color: '#ffe999' });
+  for (const side of [-1, 1]) {
+    put(ball(1, 8), {
+      at: [x + side * 0.13, 3.11, 0.12],
+      scale: [0.085, 0.048, 0.12],
+      color: orange,
+    });
+    put(ball(1), {
+      at: [x + side * 0.29, 3.36, 0],
+      scale: [0.09, 0.14, 0.18],
+      color: '#ffbb39',
+      turn: [-28, 0, side * 18],
+    });
+    put(ball(0.036, 8), { at: [x + side * 0.124, 3.63, 0.318], color: '#472f20' });
+    put(ball(1, 8), {
+      at: [x + side * 0.188, 3.555, 0.283],
+      scale: [0.055, 0.028, 0.023],
+      color: '#ff946c',
+      turn: [0, side * 36, 0],
+    });
+    put(ball(1, 8), {
+      at: [x + side * 0.046, 3.88, -0.018],
+      scale: [0.044, 0.091, 0.04],
+      color: yellow,
+      turn: [-25, 0, -side * 35],
+    });
+  }
+  put(ball(1), { at: [x, 3.56, 0.345], scale: [0.082, 0.047, 0.085], color: orange });
 };
 
 const buildBoard: Builder = put => {
@@ -178,22 +209,34 @@ const buildBoard: Builder = put => {
   );
 };
 
-/** 아직 열지 않은 연구실입니다. 다른 건물보다 빛바랜 색으로 두어 닫힌 것이 보이게 합니다. */
-const buildLab: Builder = put => {
-  put(post(3, 1.6, 24), { at: [0, 0.8, 0], color: '#b9bec2', surface: 'plaster' });
-  put(ball(2.9, 16), { at: [0, 1.6, 0], color: '#a5adb3', surface: 'plaster' });
-  put(box(0.5, 0.7, 5.9), {
-    at: [0, 1.6, 0],
-    color: '#8f979e',
-    surface: 'plaster',
-    scale: [1, 4.3, 0.02],
-  });
-  put(extrude(archOutline(1.5, 2.2), 0.5), {
-    at: [0, 0, 2.85],
-    color: '#7f878e',
-    surface: 'stone',
-  });
-  put(box(1.9, 0.16, 0.1), { at: [0, 1.1, 3.14], color: '#e3c16a', turn: [0, 0, 14] });
+/** 아틀리에의 미닫이문과 경사진 지붕만 남긴 대체 외관입니다. */
+const buildAtelier: Builder = (put, glow) => {
+  put(
+    extrude(
+      [
+        [-3, 0],
+        [3, 0],
+        [3, 5.3],
+        [-3, 3],
+      ],
+      6,
+    ),
+    { color: WALL, surface: 'plaster' },
+  );
+  put(
+    extrude(
+      [
+        [-3.25, 2.86],
+        [3.25, 5.35],
+        [3.25, 5.64],
+        [-3.25, 3.15],
+      ],
+      6.5,
+    ),
+    { color: '#cf6033', surface: 'roof' },
+  );
+  put(box(1.7, 2.4, 0.12), { at: [-0.9, 0, 3], color: '#bb5530', surface: 'wood' });
+  addWindow(put, glow, 1.46, 2.05, 3, 2.25);
 };
 
 const BUILDERS: Record<VillagePlaceId, Builder> = {
@@ -201,62 +244,213 @@ const BUILDERS: Record<VillagePlaceId, Builder> = {
   gallery: buildGallery,
   lab: buildLab,
   office: buildOffice,
-  studio: buildStudio,
+  studio: buildAtelier,
 };
 
 /** 길이 갈리는 곳의 이정표입니다. */
 const addSignpost = (put: Put) => {
+  const brass = '#d99742';
   put(post(0.1, 2.4, 12), { at: [0, 1.2, 0], color: DARK_WOOD, surface: 'wood' });
+  put(cone(0.19, 0.14, 0.32, 10), { at: [0, 0.13, 0], color: WOOD, surface: 'wood' });
+  put(post(0.16, 0.06, 12), { at: [0, 0.28, 0], color: brass });
+  put(post(0.13, 0.07, 12), { at: [0, 2.34, 0], color: brass });
   put(ball(0.15, 12), { at: [0, 2.45, 0], color: '#f0cf7a' });
-  const arrow = extrude(
-    [
-      [-0.55, 0],
-      [0.45, 0],
-      [0.75, 0.19],
-      [0.45, 0.38],
-      [-0.55, 0.38],
-    ],
-    0.1,
-  );
-  put(arrow, { at: [0.15, 1.9, 0], color: '#f5e3bf', surface: 'wood', turn: [0, 35, 0] });
-  put(arrow, { at: [-0.1, 1.45, 0], color: '#cfe3d4', surface: 'wood', turn: [0, 200, 0] });
-  put(arrow, { at: [0.05, 1, 0], color: '#f3cfc2', surface: 'wood', turn: [0, 80, 0] });
+  // 기둥 앞에 붙인 판입니다. 광장에서도 그림이 보이도록 맨 아래 판은 살짝 돌려 둡니다.
+  const boards = [
+    { x: 0.15, y: 2.09, yaw: 22, color: '#f5e3bf', icon: 'frame' },
+    { x: -0.1, y: 1.64, yaw: 5, color: '#cfe3d4', icon: 'letter' },
+    { x: 0.05, y: 1.19, yaw: 37, color: '#f3cfc2', icon: 'star' },
+  ];
+  for (const { x, y, yaw, color, icon } of boards) {
+    const angle = (yaw * Math.PI) / 180;
+    const direction = icon === 'letter' ? -1 : 1;
+    /** 화살촉을 향하는 축과 판에서 튀어나온 깊이를 기둥 기준 좌표로 바꿉니다. */
+    const place = (
+      shape: Shape,
+      u: number,
+      v: number,
+      depth: number,
+      tint: string,
+      surface?: 'wood',
+    ) => {
+      const across = x + u * direction;
+      put(shape, {
+        at: [
+          across * Math.cos(angle) + depth * Math.sin(angle),
+          y + v,
+          depth * Math.cos(angle) - across * Math.sin(angle),
+        ],
+        turn: [0, yaw + (direction < 0 ? 180 : 0), 0],
+        color: tint,
+        surface,
+      });
+    };
+    /** 바탕 나무와 색을 칠한 안쪽 판이 같은 폭의 테두리를 남기도록 깎습니다. */
+    const arrow = (inset: number, depth: number) => {
+      const half = 0.2 - inset;
+      const end = -0.56 + inset;
+      const neck = 0.46 - inset * 0.35;
+      return extrude(
+        [
+          [end, -half],
+          [neck, -half],
+          [0.76 - inset * 1.8, 0],
+          [neck, half],
+          [end, half],
+        ],
+        depth,
+        0.018,
+      );
+    };
+    place(arrow(0, 0.1), 0, 0, 0.14, WOOD, 'wood');
+    place(arrow(0.035, 0.04), 0, 0, 0.196, color, 'wood');
+    for (const end of [-0.425, 0.39]) place(ball(0.036, 5), end, 0, 0.219, brass);
+
+    if (icon === 'frame') {
+      const hill: Outline = [
+        [-0.16, 0],
+        [0.12, 0],
+        [-0.04, 0.13],
+      ];
+      place(box(0.39, 0.25, 0.025, 0.01), 0, -0.125, 0.225, DARK_WOOD);
+      place(box(0.32, 0.18, 0.012), 0, -0.09, 0.24, '#ffeecb');
+      place(extrude(hill, 0.012), 0, -0.09, 0.25, '#5a7942');
+      place(ball(0.043, 6), 0.09, 0.03, 0.246, '#df7937');
+    } else if (icon === 'letter') {
+      const flap: Outline = [
+        [-0.16, 0.09],
+        [0, -0.025],
+        [0.16, 0.09],
+      ];
+      place(box(0.38, 0.24, 0.024, 0.009), 0, -0.12, 0.225, '#42624a');
+      place(extrude(flap, 0.016), 0, 0, 0.24, '#fff1ce');
+      place(ball(0.04, 5), 0, -0.025, 0.25, '#c75734');
+    } else {
+      /** 반짝이는 별의 가로와 세로 빛줄기를 두 겹으로 새깁니다. */
+      const ray = (width: number, height: number, depth: number) =>
+        extrude(
+          [
+            [-width, 0],
+            [0, -height],
+            [width, 0],
+            [0, height],
+          ],
+          depth,
+        );
+      place(ray(0.18, 0.05, 0.02), 0, 0, 0.222, '#794734');
+      place(ray(0.065, 0.145, 0.025), 0, 0, 0.224, '#794734');
+      place(ball(0.042, 6), 0, 0, 0.24, '#ffca53');
+    }
+  }
 };
 
 /** 잎의 아래, 가운데, 위 색입니다. 위로 갈수록 볕을 받아 밝습니다. */
 const LEAVES = [
-  ['#4f9148', '#68ab50', '#86c25c'],
-  ['#5f9a3f', '#7db64a', '#9ccb5c'],
-  ['#3f8558', '#549d63', '#70b572'],
-  ['#74a03e', '#93ba4c', '#b0cd64'],
+  ['#598944', '#6a9e43', '#8db74d'],
+  ['#6d933f', '#82aa43', '#9ebe50'],
+  ['#48845a', '#5a9653', '#82b958'],
+  ['#789d43', '#93ba4c', '#acca58'],
 ] as const;
 
-/** 매끈하고 둥근 잎 덩이를 뭉친 나무입니다. */
-const addTree = (put: Put, { scale, x, z }: Tree, index: number) => {
-  const colors = LEAVES[index % LEAVES.length];
-  put(cone(0.27 * scale, 0.16 * scale, 1.8 * scale, 12), {
-    at: [0, 0.8 * scale, 0],
-    color: DARK_WOOD,
-    surface: 'wood',
+/** 땅에 닿는 곳에서 뿌리 다섯 갈래가 퍼지고, 올라갈수록 매끈해지는 줄기입니다. */
+const createTrunk = () => {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+  const wrap: number[] = [];
+  const shades: number[] = [];
+  // 높이, 반경, 뿌리가 뻗은 길이, 중심 이동, 표면의 경사, 밝기 순입니다.
+  const rings = [
+    [-0.11, 0.267, 0.129, 0, 0.28, 0.77],
+    [0.035, 0.244, 0.121, 0, 0.43, 0.93],
+    [0.165, 0.211, 0.064, 0.012, 0.26, 1.08],
+    [0.39, 0.194, 0.018, 0.021, 0.09, 1.13],
+    [0.94, 0.177, 0, -0.025, 0.03, 1.08],
+    [1.32, 0.164, 0, -0.004, 0.03, 1],
+    [2.12, 0.115, 0, 0.015, 0, 0.78],
+  ];
+  const sides = 15;
+  rings.forEach(([height, radius, spread, shift, slope, shade], row) => {
+    for (let i = 0; i <= sides; i += 1) {
+      const angle = (i / sides) * 2 * Math.PI;
+      const root = i % 3 === 0 ? 1 : 0;
+      const extent = radius + spread * root;
+      const s = Math.sin(angle);
+      const c = Math.cos(angle);
+      positions.push(extent * s + shift, height, extent * c);
+      normals.push(s, slope * (0.65 + root), c);
+      shades.push(shade + (root - 0.5) * spread);
+      wrap.push((i / sides) * 1.26, height);
+      if (!row || i === 0) continue;
+      const b = row * (sides + 1) + i;
+      const a = b - sides - 1;
+      indices.push(a - 1, a, b, a - 1, b, b - 1);
+    }
   });
-  // 멀리서만 보이는 둘레의 나무는 덜 둥글어도 티가 나지 않습니다.
-  const isFar = Math.hypot(x - VILLAGE_BOUNDS.x, z - VILLAGE_BOUNDS.z) > VILLAGE_BOUNDS.radius + 4;
-  const puff = ball(1, isFar ? 7 : 11);
-  placeLeaves({ scale }, index).forEach(({ at, halfHeight, radius, tint }) =>
-    put(puff, {
-      at,
-      color: colors[tint],
-      surface: 'plaster',
-      scale: [radius, halfHeight, radius],
-    }),
-  );
+  return { positions, normals, indices, wrap, shades };
 };
 
-/** 길가의 등 하나입니다. */
+const TRUNK = createTrunk();
+
+/** 아래쪽 잎 덩이마다 굵은 가지를 하나씩 뻗고, 줄기는 뿌리 쪽으로 넓어집니다. */
+const addTree = (put: Put, { scale, x, z }: Tree, index: number) => {
+  const colors = LEAVES[index % LEAVES.length];
+  const isFar = Math.hypot(x - VILLAGE_BOUNDS.x, z - VILLAGE_BOUNDS.z) > VILLAGE_BOUNDS.radius;
+  put(isFar ? cone(0.25, 0.138, 2.2, 10) : TRUNK, {
+    at: [0, isFar ? 1.02 * scale : 0, 0],
+    turn: [0, index * 137, 0],
+    color: DARK_WOOD,
+    surface: 'wood',
+    scale,
+  });
+  placeLeaves({ scale }, index).forEach(({ at, halfHeight, radius, tint }, group) => {
+    if (tint === 0) {
+      const [dx, dy, dz] = at;
+      const rise = dy - scale * 0.89;
+      const angle = (Math.atan2(dx, dz) * 180) / Math.PI;
+      const tilt = (Math.atan2(Math.hypot(dx, dz), rise) * 180) / Math.PI;
+      put(cone(scale * 0.117, scale * 0.063, Math.hypot(dx, rise, dz), 7), {
+        at: [dx / 2, dy - rise / 2, dz / 2],
+        color: DARK_WOOD,
+        surface: 'wood',
+        turn: [tilt, angle, 0],
+      });
+    }
+    put(isFar ? DISTANT_CROWN : CLOSE_CROWN, {
+      at,
+      color: colors[tint],
+      surface: 'grass',
+      turn: [0, index * 53 + group * 137, 0],
+      scale: [radius, halfHeight, radius],
+    });
+  });
+};
+
+/** 길가의 육각등입니다. 유리 한가운데가 주변을 비추는 광원의 높이와 일치합니다. */
 const addLamp: Builder = (put, glow) => {
-  put(post(0.06, 1.9, 8), { at: [0, 0.95, 0], color: '#4d5560' });
-  put(cone(0.26, 0.06, 0.16, 10), { at: [0, 2.24, 0], color: '#4d5560' });
-  glow(ball(0.17, 12), { at: [0, LAMP_HEIGHT, 0], color: LIT });
+  const iron = '#433e38';
+  const bronze = '#9a6a3d';
+  const stem = LAMP_HEIGHT - 0.21;
+  put(post(0.15, 0.1), { at: [0, 0.02, 0], color: iron });
+  put(cone(0.122, 0.078, 0.29), { at: [0, 0.21, 0], color: iron });
+  put(post(0.084, 0.036), { at: [0, 0.36, 0], color: bronze });
+  put(cone(0.067, 0.049, stem), { at: [0, stem / 2, 0], color: iron });
+  put(cone(0.05, 0.18, 0.1, 6), { at: [0, stem, 0], color: iron });
+  put(post(0.19, 0.032, 6), { at: [0, stem + 0.05, 0], color: bronze });
+
+  glow(cone(0.151, 0.217, 0.32, 6), { at: [0, LAMP_HEIGHT, 0], color: '#fff2c2' });
+  const rib = post(0.016, 0.34, 6);
+  for (let turn = 0; turn < 360; turn += 60) {
+    const angle = (turn * Math.PI) / 180;
+    put(rib, {
+      at: [0.184 * Math.sin(angle), LAMP_HEIGHT, 0.184 * Math.cos(angle)],
+      color: iron,
+      turn: [11.65, turn, 0],
+    });
+  }
+  put(post(0.279, 0.036, 6), { at: [0, LAMP_HEIGHT + 0.17, 0], color: iron });
+  put(cone(0.277, 0.052, 0.144, 6), { at: [0, LAMP_HEIGHT + 0.26, 0], color: '#524740' });
+  put(ball(0.049, 5), { at: [0, LAMP_HEIGHT + 0.35, 0], color: bronze });
 };
 
 /**
@@ -264,15 +458,38 @@ const addLamp: Builder = (put, glow) => {
  *
  * @param solid 빛을 받는 덩어리입니다.
  * @param light 스스로 빛나는 덩어리입니다.
+ * @param windowColor 시간대별 창의 색입니다. 가로등은 계단 등처럼 항상 따뜻한 빛입니다.
+ * @param placed 외관 모델을 배치해 기본 도형을 생략할 건물 ID입니다.
  */
-export const addVillageBuildings = (solid: ShapeBatch, light: ShapeBatch) => {
+export const addVillageBuildings = (
+  solid: ShapeBatch,
+  light: ShapeBatch,
+  placed: ReadonlySet<VillagePlaceId>,
+  windowColor: string,
+) => {
   /** 그 자리의 땅을 원점으로 삼아 놓습니다. */
   const putAt =
-    (batch: ShapeBatch, x: number, z: number): Put =>
-    (shape, { at = [0, 0, 0], ...placement }) =>
-      batch.add(shape, { ...placement, at: [at[0] + x, at[1] + heightAt(x, z), at[2] + z] });
+    (batch: ShapeBatch, x: number, z: number, factor = 1): Put =>
+    (shape, { at = [0, 0, 0], scale = 1, ...placement }) =>
+      batch.add(shape, {
+        ...placement,
+        at: [at[0] * factor + x, at[1] * factor + heightAt(x, z), at[2] * factor + z],
+        scale:
+          typeof scale === 'number'
+            ? scale * factor
+            : [scale[0] * factor, scale[1] * factor, scale[2] * factor],
+      });
 
-  VILLAGE_PLACES.forEach(({ id, x, z }) => BUILDERS[id](putAt(solid, x, z), putAt(light, x, z)));
+  VILLAGE_PLACES.forEach(({ id, x, z, scale }) => {
+    if (placed.has(id)) {
+      if (id === 'board') addBoardBird(putAt(solid, x, z));
+      return;
+    }
+    const glow = putAt(light, x, z, scale);
+    BUILDERS[id](putAt(solid, x, z, scale), (shape, placement) =>
+      glow(shape, { ...placement, color: windowColor }),
+    );
+  });
   addSignpost(putAt(solid, VILLAGE_SIGNPOST.x, VILLAGE_SIGNPOST.z));
   VILLAGE_LAMPS.forEach(({ x, z }) => addLamp(putAt(solid, x, z), putAt(light, x, z)));
   VILLAGE_TREES.forEach((tree, index) => addTree(putAt(solid, tree.x, tree.z), tree, index));

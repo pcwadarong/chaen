@@ -1,5 +1,9 @@
 import { createWallLight } from '@/widgets/gallery-room/model/room-lights';
 import type { FrameStyle, RoomSlot, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
+import {
+  GALLERY_FINISHES,
+  GALLERY_MAPS,
+} from '@/widgets/gallery-room/model/rooms/gallery-materials';
 
 const FACING_RIGHT = Math.PI / 2;
 const FACING_LEFT = -Math.PI / 2;
@@ -113,21 +117,11 @@ const film = (id: string, y: number): RoomSlot => ({
 export const PHOTO_ROOM_SPEC = {
   assets: {
     decor: {
-      maps: { wood: { color: true, path: '/textures/gallery_wood.v1.webp', repeat: 1 } },
+      maps: {},
       model: '/models/photo_decor.v6.glb',
     },
-    /** `gain`은 코듀로이의 평균 밝기(0.85)를 1로 맞춥니다. */
-    maps: {
-      corduroy: {
-        color: false,
-        gain: 1.17,
-        path: '/textures/gallery_corduroy.v1.webp',
-        repeat: 3.39 / 1.6,
-      },
-      tile: { color: false, path: '/textures/gallery_tile.v1.webp', repeat: 1 },
-      wood: { color: true, path: '/textures/gallery_wood.v1.webp', repeat: 1 },
-    },
-    model: '/models/photo_room.v5.glb',
+    maps: { tile: GALLERY_MAPS.tile, weave: GALLERY_MAPS.weave, wood: GALLERY_MAPS.wood },
+    model: '/models/photo_room.v7.glb',
   },
   background: '#14151a',
   bounds: { back: BACK_WALL, height: 4.2, left: -3.8, right: 3.8 },
@@ -142,9 +136,8 @@ export const PHOTO_ROOM_SPEC = {
     pitch: (18 * Math.PI) / 180,
   },
   fade: { y: [2.6, 3.7], z: [2.3, 4.9] },
-  /** 램프의 받침은 다른 방과 같은 금속이고, 수납장과 수레는 은은한 윤기를 냅니다. */
-  finishes: { metal: { blur: 1.5, sheen: 0.75 }, paint: { blur: 4, sheen: 0.05 } },
-  floor: { kind: 'reflective', map: 'tile', tileMeters: 2.18 },
+  finishes: GALLERY_FINISHES,
+  floor: { kind: 'reflective', map: 'tile', tileMeters: 1.72 },
   frameColor: '#c08a55',
   /** 벽등의 전구입니다. 늘 켜져 있습니다. */
   glows: { sconce_bulb: '#ffe9c4' },

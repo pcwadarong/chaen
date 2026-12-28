@@ -35,6 +35,11 @@
     "wideText": "Faites défiler ou appuyez sur la basse et l'appareil photo."
   },
   "Guest": {
+    "villageTitle": "Livre d’or du village",
+    "villageWrite": "Laisser un mot",
+    "villageEmpty": "Aucun message pour le moment",
+    "villageFirst": "Laissez le premier petit mot.",
+    "villagePlaceholder": "Racontez votre visite au village.",
     "title": "Livre d'or",
     "description": "Le mot de passe saisi sert a consulter, modifier et supprimer les messages secrets, ainsi qu'aux reponses secretes de l'administrateur.",
     "loading": "Chargement du livre d'or.",
@@ -372,9 +377,9 @@
     "places": {
       "gallery": "Galerie",
       "office": "Bureau",
-      "studio": "Atelier",
+      "studio": "Atelier (bientôt)",
       "board": "Panneau d’affichage",
-      "lab": "Labo (bientôt)"
+      "lab": "Labo"
     },
     "links": {
       "gallery": "Entrer",

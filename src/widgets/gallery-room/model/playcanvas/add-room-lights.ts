@@ -26,6 +26,8 @@ import type {
 
 /** 한 장을 조명 넷까지 나눠 씁니다. 더 크게 잡으면 그림자의 가장자리가 또렷해져 그늘처럼 보이지 않습니다. */
 const SHADOW_ATLAS_SIZE = 1024;
+/** 전시실은 창살 그림자가 가구와 바닥에서 부드럽게 퍼지도록 같은 필터의 표본 간격을 넓힙니다. */
+const EXHIBIT_SHADOW_ATLAS_SIZE = 768;
 /** 볕을 가리는 창틀을 조명 앞 이만큼에 세웁니다. */
 const PANES_DISTANCE = 1.2;
 /** 원뿔의 폭에 견준 창살의 굵기입니다. */
@@ -146,7 +148,7 @@ export const addRoomLights = ({ app, layers, mood, spec, time }: AddRoomLightsPa
   lighting.shadowsEnabled = true;
   lighting.cookiesEnabled = false;
   lighting.maxLightsPerCell = MAX_LIGHTS_PER_CELL;
-  lighting.shadowAtlasResolution = SHADOW_ATLAS_SIZE;
+  lighting.shadowAtlasResolution = spec.slots ? EXHIBIT_SHADOW_ATLAS_SIZE : SHADOW_ATLAS_SIZE;
   lighting.shadowType = SHADOW_PCF3_32F;
 
   lights.forEach(addLight);

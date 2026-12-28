@@ -4,7 +4,7 @@
  * 세로로 겉면 여섯 개, 가로로 세 칸(노멀 x, 노멀 y, 밝기)입니다. 노멀과 밝기를 한 픽셀의 RGB에 섞으면
  * webp가 색을 뭉개면서 요철이 망가져서, 회색 그림으로 나란히 놓습니다.
  *
- * 쓰는 법: node scripts/build-village-detail.mjs public/textures/village_detail.v2.webp
+ * 쓰는 법: node scripts/build-village-detail.mjs public/textures/village_detail.v3.webp
  */
 import sharp from 'sharp';
 
@@ -59,12 +59,39 @@ const scales = (u, v, { columns, reach, rows, seed, tip }) => {
   }
 };
 
+/**
+ * 풀잎 모양의 짧은 붓 자국입니다. 칸마다 방향, 길이, 색을 바꾸고 무늬 끝에서 다시 이어집니다.
+ * 넓은 색면 사이로 짧고 밝은 잎과 그 바로 아래의 그늘만 보이게 합니다.
+ */
+const brush = (u, v, count, seed) => {
+  const x = u * count;
+  const y = v * count;
+  const col = wrap(Math.floor(x), count);
+  const row = wrap(Math.floor(y), count);
+  const angle = random(col, row, seed) * Math.PI;
+  const dx = x - Math.floor(x) - 0.5;
+  const dy = y - Math.floor(y) - 0.5;
+  const along = dx * Math.cos(angle) + dy * Math.sin(angle);
+  const across = dy * Math.cos(angle) - dx * Math.sin(angle);
+  const length = 0.19 + 0.25 * random(col, row, seed + 1);
+  const t = along / length;
+  const mark = offset =>
+    1 - smooth(0.34, 1, t * t + ((across + offset + 0.05 * t * t) / (0.39 * length)) ** 2);
+  return mark(0) * (0.06 + 0.15 * random(col, row, seed + 2)) - mark(0.09) * 0.105;
+};
+
 /** 순서는 `create-detail.ts`의 `DETAIL_LAYERS`와 같아야 합니다. `height`는 요철, `tone`은 밝기(-1~1)입니다. */
 const SURFACES = {
-  /** 볕이 고르지 않게 든 풀밭입니다. 되풀이되는 무늬를 넣지 않습니다. */
+  /** 겹쳐 칠한 넓은 풀빛과 방향이 다른 두 크기의 잔풀입니다. */
   grass: (u, v) => ({
     height: 0,
-    tone: noise(u, v, 2, 3, 5) * 0.08 + noise(u, v, 5, 4, 7) * 0.07,
+    tone:
+      noise(u, v, 2, 3, 5) * 0.088 +
+      noise(u, v, 5, 4, 7) * 0.065 +
+      noise(u, v, 19, 15, 13) * 0.065 +
+      noise(u, v, 45, 51, 31) * 0.045 +
+      brush(u, v, 29, 15) +
+      brush(u + 0.17, v + 0.34, 53, 20) * 0.68,
   }),
   /** 밟혀서 다져진 흙입니다. */
   dirt: (u, v) => ({

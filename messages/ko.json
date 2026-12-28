@@ -35,6 +35,11 @@
     "wideText": "스크롤을 내리거나 기타, 카메라를 눌러보세요"
   },
   "Guest": {
+    "villageTitle": "마을 방명록",
+    "villageWrite": "안부 남기기",
+    "villageEmpty": "아직 도착한 안부가 없어요",
+    "villageFirst": "첫 번째 쪽지를 남겨 주세요.",
+    "villagePlaceholder": "마을에 다녀간 이야기를 적어 주세요.",
     "title": "안부게시판",
     "description": "입력한 비밀번호는 비밀글 열람·수정·삭제와 관리자 비밀 답글에 사용됩니다.",
     "loading": "방명록을 불러오는 중입니다.",
@@ -372,9 +377,9 @@
     "places": {
       "gallery": "갤러리",
       "office": "사무실",
-      "studio": "작업실",
+      "studio": "아틀리에 (준비 중)",
       "board": "게시판",
-      "lab": "연구실 (준비 중)"
+      "lab": "연구실"
     },
     "links": {
       "gallery": "들어가기",

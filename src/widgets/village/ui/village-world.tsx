@@ -17,6 +17,7 @@ import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/vil
 import { PlaceEntrance } from '@/widgets/village/ui/place-entrance';
 import { SoundToggle } from '@/widgets/village/ui/sound-toggle';
 import { VillageDirectory } from '@/widgets/village/ui/village-directory';
+import { VillageGuestbookDialog } from '@/widgets/village/ui/village-guestbook-dialog';
 
 const VillageCanvas = dynamic(
   () => import('@/widgets/village/ui/village-canvas').then(module => module.VillageCanvas),
@@ -34,22 +35,32 @@ const BleedingCanvas = (props: Omit<ComponentProps<typeof VillageCanvas>, 'bleed
 type VillageWorldProps = {
   /** 주소의 `?time=`으로 때를 골라도 되는지입니다. */
   canPickTime: boolean;
+  /** 게시판 앞에서 열 방명록입니다. 없으면 방명록 페이지로 연결합니다. */
+  guestbook?: React.ReactNode;
 };
 
 /**
  * 캐릭터로 걸어 다니는 마을입니다. 문 앞에 서면 건물에 들어갈 수 있습니다.
  * 3D를 그릴 수 없으면 같은 곳으로 가는 목록을 보여줍니다.
  */
-export const VillageWorld = ({ canPickTime }: VillageWorldProps) => {
+export const VillageWorld = ({ canPickTime, guestbook }: VillageWorldProps) => {
   const t = useTranslations('Village');
   const isWebglAvailable = useSceneWebglAvailability();
   const isReducedMotion = usePrefersReducedMotion();
   const [input] = useState(createWalkInput);
+  const [isGuestbookOpen, setIsGuestbookOpen] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [entrance, setEntrance] = useState<VillagePlaceId | null>(null);
   const [hasWalked, setHasWalked] = useState(false);
   const labelsRef = useRef(new Map<VillagePlaceId, HTMLElement>());
 
+  /** 방명록을 열기 전 누르고 있던 방향과 아직 처리하지 않은 점프를 비웁니다. */
+  const openGuestbook = () => {
+    input.release();
+    input.takeJump();
+    setIsGuestbookOpen(true);
+  };
+  const closeGuestbook = useCallback(() => setIsGuestbookOpen(false), []);
   const handleReady = useCallback(() => setIsReady(true), []);
   const handleFirstStep = useCallback(() => setHasWalked(true), []);
   /** 프레임마다 불려서, 상태를 거치지 않고 이름표를 바로 옮깁니다. */
@@ -73,6 +84,7 @@ export const VillageWorld = ({ canPickTime }: VillageWorldProps) => {
           <BleedingCanvas
             canPickTime={canPickTime}
             input={input}
+            isPaused={isGuestbookOpen}
             isReducedMotion={isReducedMotion}
             onEntrance={setEntrance}
             onFirstStep={handleFirstStep}
@@ -102,24 +114,35 @@ export const VillageWorld = ({ canPickTime }: VillageWorldProps) => {
               <span className={touchHintClass}>{t('touchHint')}</span>
             </p>
             <SoundToggle />
-            <PlaceEntrance placeId={entrance} />
-            <WalkStick onMove={input.setStick} />
-            <button
-              className={jumpClass}
-              // 손가락이 닿자마자 뜁니다. 키보드와 스크린리더의 누르기는 `detail`이 0입니다.
-              onClick={event => {
-                if (event.detail === 0) input.requestJump();
-              }}
-              onPointerDown={input.requestJump}
-              type="button"
-            >
-              {t('jump')}
-            </button>
+            <PlaceEntrance
+              isGuestbookOpen={isGuestbookOpen}
+              onOpenGuestbook={guestbook ? openGuestbook : undefined}
+              placeId={entrance}
+            />
+            {!isGuestbookOpen ? (
+              <>
+                <WalkStick onMove={input.setStick} />
+                <button
+                  className={jumpClass}
+                  // 손가락이 닿자마자 뜁니다. 키보드와 스크린리더의 누르기는 `detail`이 0입니다.
+                  onClick={event => {
+                    if (event.detail === 0) input.requestJump();
+                  }}
+                  onPointerDown={input.requestJump}
+                  type="button"
+                >
+                  {t('jump')}
+                </button>
+              </>
+            ) : null}
           </>
         ) : (
           <SceneLoadingShell className={loadingClass} />
         )}
       </section>
+      {isGuestbookOpen && (
+        <VillageGuestbookDialog onClose={closeGuestbook}>{guestbook}</VillageGuestbookDialog>
+      )}
     </SceneErrorBoundary>
   );
 };

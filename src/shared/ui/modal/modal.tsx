@@ -4,6 +4,7 @@ import React, { type ReactNode, type RefObject, useEffect, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import { css, cx } from 'styled-system/css';
 
+import { useBodyScrollLock } from '@/shared/lib/react/use-body-scroll-lock';
 import { useDialogFocusManagement } from '@/shared/lib/react/use-dialog-focus-management';
 import { XButton } from '@/shared/ui/x-button/x-button';
 
@@ -42,17 +43,7 @@ export const Modal = ({
     setIsMounted(true);
   }, []);
 
-  useEffect(() => {
-    if (!isOpen || !isMounted) return;
-
-    const bodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    return () => {
-      document.body.style.overflow = bodyOverflow;
-    };
-  }, [isMounted, isOpen]);
-
+  useBodyScrollLock(isOpen && isMounted);
   useDialogFocusManagement({
     containerRef: frameRef,
     initialFocusRef,

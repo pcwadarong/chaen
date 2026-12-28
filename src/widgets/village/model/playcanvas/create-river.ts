@@ -9,11 +9,19 @@ import {
   ShaderMaterial,
 } from 'playcanvas';
 
+import { deckAt, VILLAGE_BRIDGES } from '@/widgets/village/model/village-bridges';
 import type { VillageMood } from '@/widgets/village/model/village-mood';
-import { RIVER_LINE, type Spot, VILLAGE_RIVER } from '@/widgets/village/model/village-river';
+import {
+  findRiver,
+  RIVER_LINE,
+  type Spot,
+  VILLAGE_RIVER,
+  WATER_MESH_HALF_WIDTH,
+} from '@/widgets/village/model/village-river';
 
-/** 물의 폭을 나누는 자리입니다. 가운데가 0, 양 끝이 1입니다. */
-const ACROSS = [-1, -0.5, 0, 0.5, 1] as const;
+/** 물결의 기준 폭은 그대로 두고 양 끝의 면만 강둑 속으로 연장합니다. */
+const BANK_U = WATER_MESH_HALF_WIDTH / VILLAGE_RIVER.halfWidth;
+const ACROSS = [-BANK_U, -0.5, 0, 0.5, BANK_U] as const;
 /** 한꺼번에 보이는 물결 고리의 수입니다. 넘치면 가장 오래된 것부터 자리를 내줍니다. */
 const RING_COUNT = 8;
 /** 고리가 퍼져 사라지는 시간(초)입니다. */
@@ -56,6 +64,8 @@ uniform vec3 uDeep;
 uniform vec3 uFoam;
 uniform vec3 uSky;
 uniform vec3 uLight;
+/* 다리 그림자의 중심과 반폭으로 나눈 가로 방향입니다. */
+uniform vec4 uBridges[${VILLAGE_BRIDGES.length}];
 uniform vec3 uFog;
 uniform vec2 uFogRange;
 /* 자리(x, z), 사라진 정도(0~1), 퍼지는 거리입니다. */
@@ -105,18 +115,25 @@ void main(void) {
   float streak = (1. - smoothstep(.02, .02 + fwidth(wave * 4.) * 1.5 + .05, line));
   color = mix(color, uFoam, streak * .3 * smoothstep(.05, .4, edge));
 
+  /* 잔물결 두 겹이 만나 밝아지는 얕은 물의 무늬입니다. */
+  float pool = noise(slow * 2. + vec2(bend, wave));
+  float glint = 1. - smoothstep(.01, .085 + fwidth(pool), abs(pool - .5));
+  color += uFoam * glint * .13 * (1. - depth * .62);
+  color *= .87 + wave * .26;
+
   /* 비스듬히 볼수록 하늘이 비칩니다. */
   vec3 toEye = view_position - vWorld;
   float away = length(toEye);
   float slant = pow(1. - clamp(toEye.y / away, 0., 1.), 3.);
-  color = mix(color, uSky, slant * .5);
+  color = mix(color, uSky, slant * .32);
 
-  /* 강가의 거품입니다. 안쪽의 가는 줄이 드나듭니다. */
-  float lap = noise(vec2(across * 2., vRiver.y * 1.6 - uTime * ${drift(0.25)})) * .09;
-  float shore = 1. - smoothstep(.05 + lap, .08 + lap, edge);
-  float ring = .2 + lap + sin(uTime * ${sway(1.1)} + vRiver.y * .5) * .025;
-  shore = max(shore, (1. - smoothstep(.0, .025, abs(edge - ring))) * .55);
-  color = mix(color, uFoam, shore * .85);
+  /* 둑에 닿는 흰 띠는 끊기지 않게 두고, 그 안쪽에 가는 물결 하나가 따라 흐릅니다. */
+  float lap = noise(vec2(across * 1.3, vRiver.y * 1.25 - uTime * ${drift(0.44)})) * .105;
+  float foam = 1. - smoothstep(.015 + lap, .067 + lap, edge);
+  float crest = .17 + lap + sin(uTime * ${sway(1.1)} + vRiver.y * .5) * .025;
+  float inner = 1. - smoothstep(0., .025, abs(edge - crest));
+  inner *= 1. - smoothstep(.016, .055, fwidth(edge));
+  color = mix(color, uFoam, max(foam, inner * .55));
 
   /* 물을 헤친 자리에서 퍼지는 고리와, 다리를 두른 거품입니다. */
   float ripple = 0.;
@@ -139,6 +156,15 @@ void main(void) {
   float dot_ = 1. - smoothstep(.1, .28, length(fract(grid) - .5));
   color += uFoam * uLight * twinkle * dot_ * .8;
 
+  /* 물은 자체 셰이더를 써서 지형의 그림자를 받지 않습니다. 다리 아래에만 햇빛을 덜어냅니다. */
+  float shade = 0.;
+  for (int i = 0; i < ${VILLAGE_BRIDGES.length}; i++) {
+    vec2 local = vWorld.xz - uBridges[i].xy;
+    float side = abs(dot(local, uBridges[i].zw));
+    float nearDeck = 1. - smoothstep(10., 20., dot(local, local));
+    shade = max(shade, nearDeck * (1. - smoothstep(.82, 1.24, side)));
+  }
+  color *= mix(vec3(1.), vec3(.41, .48, .57), shade);
   color = mix(color, uFog, smoothstep(uFogRange.x, uFogRange.y, away));
   gl_FragColor = vec4(toGamma(color), 1.);
 }
@@ -201,14 +227,29 @@ export const createRiver = (
   const sun = toLinear(mood.sun.color);
   const horizon = toLinear(mood.sky[2]);
   Object.entries({
-    uDeep: toLinear('#3f9fb5'),
+    uDeep: toLinear('#238da8'),
     uFoam: toLinear('#f4fbf6'),
     uFog: horizon,
     uFogRange: [...fogRange],
     uLight: ambient.map((value, index) => value + sun[index] * mood.sun.intensity ** 2.2 * 0.68),
-    uShallow: toLinear('#8fd6cf'),
+    uShallow: toLinear('#76d5bc'),
     uSky: toLinear(mood.sky[1]),
   }).forEach(([name, value]) => material.setParameter(name, value));
+  // 태양 반대쪽으로 상판의 그림자를 옮깁니다. 시간대를 바꿀 때만 계산합니다.
+  const heading = (mood.sun.heading * Math.PI) / 180;
+  const elevation = (mood.sun.elevation * Math.PI) / 180;
+  const bridges = VILLAGE_BRIDGES.flatMap(bridge => {
+    const angle = (bridge.turn * Math.PI) / 180;
+    const away = (deckAt(bridge, 0) - findRiver(bridge).level) / Math.tan(elevation);
+    const width = bridge.halfWidth + 0.15;
+    return [
+      bridge.x - Math.sin(heading) * away,
+      bridge.z - Math.cos(heading) * away,
+      Math.cos(angle) / width,
+      -Math.sin(angle) / width,
+    ];
+  });
+  material.setParameter('uBridges[0]', bridges);
   material.setParameter('uTime', 0);
   material.update();
 

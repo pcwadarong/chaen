@@ -26,6 +26,10 @@ type Shape = {
   positions: number[];
   /** 깎은 모서리의 점입니다. 빛이 걸린 것처럼 조금 밝게 칠합니다. */
   rims?: ReadonlySet<number>;
+  /** 잎, 돌처럼 부드러운 명암을 넣을 때 기본 모서리 밝기 대신 쓸 꼭짓점별 배율입니다. */
+  shades?: readonly number[];
+  /** 기본 재질에 다른 결을 섞을 비율(0~1)입니다. 재질 번호 사이의 빈 값 15칸을 씁니다. */
+  surfaceMask?: readonly number[];
   /** 둥근 도형에서 겉면을 펼친 자리(m)입니다. 평평한 도형은 면의 방향으로 구합니다. */
   wrap?: number[];
 };
@@ -297,8 +301,9 @@ export const createShapeBatch = () => {
       uvs.push((isTurned ? tall : wide) / tile + shift, (isTurned ? wide : tall) / tile + shift);
       rotation.transformVector(point, point);
       normals.push(point.x, point.y, point.z);
-      const lift = shape.rims?.has(vertex) ? RIM : 1;
-      colors.push(...rgb.map(value => Math.min(255, value * lift)), encodeSurface(surface));
+      const lift = shape.shades?.[vertex] ?? (shape.rims?.has(vertex) ? RIM : 1);
+      const mask = shape.surfaceMask ? Math.round(shape.surfaceMask[vertex] * 15) : 0;
+      colors.push(...rgb.map(value => Math.min(255, value * lift)), encodeSurface(surface) + mask);
     }
     shape.indices.forEach(index => indices.push(start + index));
   };
