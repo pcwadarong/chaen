@@ -8,7 +8,8 @@ import {
 } from 'playcanvas';
 
 import type { DrawTexture } from '@/shared/lib/three/use-canvas-texture';
-import type { RoomMap } from '@/widgets/gallery-room/model/room-spec';
+
+type RoomMap = { color: boolean; path: string; repeat?: number };
 
 type TextureOptions = { anisotropy: number; isColor: boolean; repeats: boolean };
 
@@ -44,7 +45,7 @@ export const createTexture = (
 export const ART_TEXTURE = { anisotropy: 8, isColor: true, repeats: false } as const;
 
 /** 그림 파일을 받아 풉니다. 색을 바꾸지 않고 파일의 값 그대로 읽습니다. */
-const loadBitmap = async (path: string, signal: AbortSignal) => {
+export const loadBitmap = async (path: string, signal: AbortSignal) => {
   const response = await fetch(path, { signal });
   if (!response.ok) throw new Error(`그림을 받지 못했습니다: ${path} ${response.status}`);
 

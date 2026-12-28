@@ -1,3 +1,4 @@
+import { WINDOW_VIEWS } from '@/entities/scene/model/interior-maps';
 import type { LobbyDoor, LobbySpec } from '@/widgets/gallery-room/model/lobby';
 import { createWallLight } from '@/widgets/gallery-room/model/room-lights';
 import type { RoomBackdrop, RoomLight, RoomSolid } from '@/widgets/gallery-room/model/room-spec';
@@ -96,12 +97,7 @@ export const LOBBY_SPEC = {
     model: '/models/lobby.v2.glb',
   },
   backdrop: {
-    maps: {
-      dawn: '/textures/illustration_window_dawn.v2.webp',
-      evening: '/textures/illustration_window_evening.v2.webp',
-      morning: '/textures/illustration_window_morning.v2.webp',
-      sunset: '/textures/illustration_window_sunset.v2.webp',
-    },
+    maps: WINDOW_VIEWS,
     panels: [windowPanel(-1), windowPanel(1)],
   },
   background: '#14151a',

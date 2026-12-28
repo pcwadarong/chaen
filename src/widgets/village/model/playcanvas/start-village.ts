@@ -18,9 +18,10 @@ import {
 import type { DayTime } from '@/entities/scene/model/day-time';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { resolveScenePixelRatio } from '@/entities/scene/model/scene-render-quality';
+import { listenLook } from '@/entities/walker/model/listen-look';
+import { loadDetail } from '@/entities/walker/model/playcanvas/create-detail';
 import { speedOf, toGround, type Walker } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
-import { loadDetail } from '@/widgets/village/model/playcanvas/create-detail';
 import { createVillage } from '@/widgets/village/model/playcanvas/create-village';
 import { loadVillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
 import { createObservatory } from '@/widgets/village/model/playcanvas/observatory';
@@ -34,7 +35,6 @@ import {
 } from '@/widgets/village/model/village-camera';
 import { findEntrance } from '@/widgets/village/model/village-entrance';
 import { footingAt } from '@/widgets/village/model/village-footing';
-import { listenLook } from '@/widgets/village/model/village-look';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
 import { findRiver } from '@/widgets/village/model/village-river';

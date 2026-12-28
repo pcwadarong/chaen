@@ -1,6 +1,10 @@
 import { BoundingBox, type CameraComponent, Ray, Vec3 } from 'playcanvas';
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
+import {
+  createDrawnTexture,
+  loadTextures,
+} from '@/entities/scene/model/playcanvas/load-room-files';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import {
   dragRadians,
@@ -8,6 +12,7 @@ import {
   KEY_ZOOM_SPEED,
   wheelFactor,
 } from '@/entities/walker/model/camera-input';
+import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
@@ -27,11 +32,6 @@ import {
   type LobbySpot,
 } from '@/widgets/gallery-room/model/lobby-walk';
 import { createLobby } from '@/widgets/gallery-room/model/playcanvas/create-lobby';
-import { createRoomApp } from '@/widgets/gallery-room/model/playcanvas/create-room-app';
-import {
-  createDrawnTexture,
-  loadTextures,
-} from '@/widgets/gallery-room/model/playcanvas/load-room-files';
 import { resolveRoomMood } from '@/widgets/gallery-room/model/room-lights';
 import type { RoomTime } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';

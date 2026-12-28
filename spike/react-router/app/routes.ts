@@ -32,6 +32,7 @@ export default [
     route('resume/edit', 'routes/admin-resume-edit.tsx'),
   ]),
   route('api/articles', 'routes/api-articles.ts'),
+  route('api/articles/:articleId/thumbnail', 'routes/api-article-thumbnail.ts'),
   route('api/og', 'routes/api-og.ts'),
   route('api/attachments/download', 'routes/api-attachment-download.ts'),
   route('api/projects', 'routes/api-projects.ts'),

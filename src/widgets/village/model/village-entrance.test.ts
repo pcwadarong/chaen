@@ -14,7 +14,12 @@ const inFrontOf = ({ door, size, x, z }: (typeof VILLAGE_PLACES)[number], ahead:
 describe('findEntrance', () => {
   // 건물 이름이 바뀌어도 기존 길에서 도착하는 곳과 이용할 수 있는 페이지는 그대로입니다.
   it.each([
-    { direction: '동쪽', spot: { x: 21.1, z: 4.4 }, id: 'lab', paths: ['/articles', '/project'] },
+    {
+      direction: '동쪽',
+      spot: { x: 21.1, z: 4.4 },
+      id: 'lab',
+      paths: ['/project?lab=1', '/articles'],
+    },
     { direction: '북동쪽', spot: { x: 13.5, z: -10.5 }, id: 'studio', paths: [] },
   ] as const)(
     '$direction 길의 기존 입구에서는 $id 건물과 이용 가능한 링크를 유지해야 한다',

@@ -12,12 +12,12 @@ import {
   StandardMaterial,
 } from 'playcanvas';
 
+import { createDetail, type Detail } from '@/entities/walker/model/playcanvas/create-detail';
 import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { ball, createShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
 import type { Walker } from '@/entities/walker/model/walk';
 import { addVillageBuildings } from '@/widgets/village/model/playcanvas/add-village-buildings';
 import { addVillageNature } from '@/widgets/village/model/playcanvas/add-village-nature';
-import { createDetail, type Detail } from '@/widgets/village/model/playcanvas/create-detail';
 import {
   createGroundKinds,
   createGroundMesh,
@@ -25,6 +25,8 @@ import {
 } from '@/widgets/village/model/playcanvas/create-ground';
 import { createRiver } from '@/widgets/village/model/playcanvas/create-river';
 import type { VillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
+import { heightAt } from '@/widgets/village/model/village-ground';
+import { LAMP_HEIGHT, VILLAGE_LAMPS } from '@/widgets/village/model/village-map';
 import type { VillageMood } from '@/widgets/village/model/village-mood';
 import { VILLAGE_PACE } from '@/widgets/village/model/village-walk';
 
@@ -96,7 +98,12 @@ export const createVillage = (
 ) => {
   const { graphicsDevice: device, root, scene } = app;
   const painted = createPaintedMaterial();
-  const applyDetail = createDetail(device, detail, mood);
+  const applyDetail = createDetail(
+    device,
+    detail,
+    mood,
+    VILLAGE_LAMPS.map(({ x, z }) => [x, heightAt(x, z) + LAMP_HEIGHT, z]),
+  );
   applyDetail(painted);
 
   /** 메시 하나를 장면에 놓습니다. */

@@ -13,6 +13,7 @@
 - **쿼리 키는 반드시 `{domain}.all` prefix로 시작하고, 실제 조회 함수의 정규화 로직과 한 글자도 다르지 않아야 한다.** (`src/shared/lib/query/query-keys.ts` 기준 — `data-flow` 스킬 참조)
 - **뮤테이션 후 캐시 갱신은 낙관적 업데이트가 기본이 아니다.** 서버가 id를 생성하거나 페이지를 clamp하는 도메인은 성공 후 결정적 재조회 → `setQueryData`(정확한 키) → `scope()` prefix `invalidateQueries({refetchType:'none'})`(형제 키) 패턴을 쓴다. 재조회 실패 시엔 `invalidateQueries`(기본 refetchType)로 자동 복구하는 경로를 반드시 둔다.
 - **캐릭터 GLB(`character.glb`)에 대해 gltf-transform의 `flatten()`, `join()`, `palette()`, `instance()`, `simplify()`, `weld()`, 단독 `quantize()`는 절대 실행하지 않는다.** 런타임이 메시/노드를 정확한 이름으로 조회하기 때문이다(`use-character-materials.ts`, `prepare-character-instance.ts`). 이름이 바뀌거나 병합되면 조용히 깨진다(에러 없이 잘못된 메시에 적용).
+- **3D 공간과 소품은 [AGENTS.md의 제작 순서](AGENTS.md#3d-제작-순서)와 [3d-scene의 공통 재질표](.claude/skills/3d-scene/references/materials.md)를 먼저 확인한다.** 나무, 쿠션과 천, 풀과 잎, 철과 황동 등은 기존 재질을 재사용한다. 새 재질은 이유와 범위를 기록한 예외에만 쓴다.
 - **3D 에셋 파일은 내용이 바뀔 때마다 `.vN` 접미사를 올린다** (`character.v4.glb` 등). `/public/` 파일은 콘텐츠 해싱이 안 되므로 immutable 캐시 헤더의 전제가 파일명 버전이다.
 - **`⚡ perf:`는 유효한 커밋 타입이다(`.cz-config.js`/`commit-msg` 훅에 등록됨). 단, variation selector가 붙은 `⚡️`(U+26A1 U+FE0F)가 아니라 순수 `⚡`(U+26A1)여야 훅 정규식이 매치한다** — 시각적으로 구분이 안 되므로 이모지를 직접 타이핑하지 말고 `pnpm commit`(cz)으로 생성하거나 이 문서/`.cz-config.js`에서 복사한다.
 - **이 저장소용 `gh` 명령은 기본 계정이 아니라 `env -u GITHUB_TOKEN gh`로 실행해 `pcwadarong` 개인 계정을 쓴다.**
@@ -64,6 +65,8 @@
 
 **3D 장면 변경**
 
+- [ ] 소품별로 어떤 재질을 재사용했는지 확인했고, 새 재질이 필요했다면 근거를 공통 재질표에 남겼다.
+- [ ] 시안에 맞게 디테일을 구현한 뒤 삼각형을 최적화했다. 같은 구도의 전후 화면, 삼각형 수와 드로우콜을 비교했다.
 - [ ] 새 캔버스가 `dpr`과 `frameloop`을 둘 다 정하고, 화면 밖에서 멈춘다.
 - [ ] `3d-scene` 스킬의 「확인」을 했다. 안 본 기기는 "미실행"으로 적었다.
 

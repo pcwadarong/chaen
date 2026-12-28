@@ -20,6 +20,29 @@ The project follows FSD principles integrated with Next.js App Router best pract
   - _Technical utils_ (e.g., `apply-materials`) live here (e.g., `entities/character/lib`) or in `shared/lib`.
 - **`src/shared/`**: Reusable UI (Atomic), generic utilities, types, and assets.
 
+### 3D 제작 순서
+
+마을, 갤러리, 연구실의 공간과 소품을 만들거나 고칠 때는 [3d-scene](.claude/skills/3d-scene/SKILL.md)과 [공통 재질표](.claude/skills/3d-scene/references/materials.md)를 먼저 읽는다. 스킬이 자동으로 표시되지 않아도 이 경로에서 읽는다.
+
+1. **같은 재질은 재사용한다.** 나무, 쿠션과 천, 풀과 잎, 철과 황동 등 금속, 돌을 포함해 기존 모델과 재질 설정부터 찾는다. 색이나 크기, 렌더러가 달라져도 같은 원본을 쓴다. 기존 재질로 표현하기 어려운 경우에만 새로 만들고, 그 이유와 적용 범위를 공통 재질표에 남긴다.
+2. **이미지 시안 생성 → 디테일까지 3D 구현 → 삼각형 최적화** 순서로 작업한다. 이미 선택한 시안은 그대로 쓰고, 기존 장면을 다듬을 때는 변경 전 화면부터 찍는다.
+3. **최적화까지 마쳐야 제작이 끝난다.** 같은 시간, 구도, 화면 크기에서 전경과 근접 화면을 비교한다. 가려진 면과 중복 형상부터 줄이고, 실루엣과 베벨이 무너지면 복원한다. 전후 삼각형 수와 드로우콜, 눈에 보이는 차이를 함께 남긴다.
+
+### 3D 가구 치수
+
+걸어 다니는 캐릭터가 쓰는 의자와 책상은 골반과 어깨 높이에 맞춘다. 기준값은 [figure-dimensions.ts](src/entities/walker/model/figure-dimensions.ts)에서 관리한다. 새 가구에는 아래 숫자를 복사하지 말고 `SEAT_HEIGHT`와 `DESK_HEIGHT`를 가져와 쓴다.
+
+기본 배율에서 발바닥이 닿는 바닥을 0으로 잡는다. 골반은 `FIGURE.hip`(0.38), 어깨는 `FIGURE.shoulder`(0.72)다.
+
+| 측정 위치            | 계산식                                                              | 기본 높이 |
+| -------------------- | ------------------------------------------------------------------- | --------: |
+| 좌판 윗면(쿠션 포함) | `SEAT_HEIGHT = FIGURE.hip + 0.08`                                   |      0.46 |
+| 책상 상판 윗면       | `DESK_HEIGHT = SEAT_HEIGHT + (FIGURE.shoulder - FIGURE.hip) + 0.08` |      0.88 |
+
+- **배율**은 캐릭터와 가구를 같은 좌표계로 맞춰 한 번만 적용한다. 예를 들어 갤러리처럼 캐릭터에만 0.8배를 적용한 장면에서 새 가구의 목표 높이는 좌판 0.368, 상판 0.704다. 둘이 같은 부모의 배율을 물려받으면 다시 곱하지 않는다.
+- **배치**할 때는 모델 원점을 확인한다. [마을 벤치](src/widgets/village/model/playcanvas/add-village-nature.ts)는 널 아랫면이 원점이라 바닥에서 `SEAT_HEIGHT - 널 두께`만큼 올린다. [연구실 책상](src/widgets/project-lab/model/lab-walk.ts)은 상판 윗면이 원점이라 바닥에서 `DESK_HEIGHT`만큼 올린다.
+- **검수**할 때는 캐릭터를 가구 옆에 세워 높이를 보고, 좌판과 충돌 경계가 맞는지 확인한다. 앉는 자세를 구현할 때는 엉덩이가 좌판에 닿고 무릎이 상판 아래에 들어가며 손이 작업면에 닿는지 확인한다.
+
 ---
 
 ## 2. Frontend & Styling Rules
