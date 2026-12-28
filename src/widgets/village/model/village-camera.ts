@@ -1,11 +1,7 @@
+import { shortestTurn, speedOf, type Walker } from '@/entities/walker/model/walk';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import { isCovered } from '@/widgets/village/model/village-solids';
-import {
-  RUN_SPEED,
-  shortestTurn,
-  speedOf,
-  type Walker,
-} from '@/widgets/village/model/village-walk';
+import { VILLAGE_PACE } from '@/widgets/village/model/village-walk';
 
 /** 걷는 사람을 뒤따르는 카메라입니다. 각도는 라디안이고, `yaw`가 0이면 남쪽에서 북쪽을 봅니다. */
 export type FollowCamera = {
@@ -106,17 +102,6 @@ export const lookWithKeys = (
   camera.idle = 0;
 };
 
-/**
- * 화면에서 민 방향을 땅의 방향으로 바꿉니다.
- *
- * @param yaw 카메라의 좌우 각도입니다.
- * @param stick 오른쪽과 위쪽이 양수인 방향입니다.
- */
-export const toGround = (yaw: number, { x, y }: { x: number; y: number }) => ({
-  x: x * Math.cos(yaw) - y * Math.sin(yaw),
-  z: -x * Math.sin(yaw) - y * Math.cos(yaw),
-});
-
 /** 그 각도로 내려다볼 때의 카메라 자리와, 캐릭터까지 트였는지입니다. */
 const lookFrom = ({ pitch, yaw, zoom }: FollowCamera, target: Point, viewPitch: number) => {
   const lift = clamp((viewPitch - pitch) / (LIFT.top - pitch), 0, 1);
@@ -168,7 +153,8 @@ export const stepCamera = (
   if (canAutoTurn && camera.idle > AUTO_TURN_AFTER) {
     // 옆으로 걸을 때만 천천히 돕니다. 카메라 쪽으로 걸을 때 뒤로 휙 돌지 않습니다.
     const side = Math.sin(shortestTurn(camera.yaw + Math.PI, walker.heading));
-    camera.yaw += side * AUTO_TURN_SPEED * Math.min(1, speedOf(walker) / RUN_SPEED) * delta;
+    camera.yaw +=
+      side * AUTO_TURN_SPEED * Math.min(1, speedOf(walker) / VILLAGE_PACE.run.speed) * delta;
   }
 
   camera.targetY +=

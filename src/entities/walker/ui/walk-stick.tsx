@@ -3,7 +3,7 @@
 import React, { type PointerEvent, useCallback, useEffect, useRef } from 'react';
 import { css } from 'styled-system/css';
 
-import { isStickRunning, type StickMove } from '@/widgets/village/model/village-input';
+import { isStickRunning, type StickMove } from '@/entities/walker/model/walk-input';
 
 type WalkStickProps = {
   /** 민 방향과 세기를 알립니다. 손을 떼면 0입니다. 바뀌지 않는 함수여야 합니다. */

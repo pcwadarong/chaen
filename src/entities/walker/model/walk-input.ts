@@ -30,7 +30,7 @@ export const isStickRunning = ({ x, y }: StickMove) => Math.hypot(x, y) >= STICK
  *
  * @returns 조작을 읽고 쓰는 함수와, 키보드를 듣기 시작하는 `listen`입니다.
  */
-export const createVillageInput = () => {
+export const createWalkInput = () => {
   const heldKeys = new Set<string>();
   const heldLooks = new Map<string, { turn: number; zoom: number }>();
   let isShiftHeld = false;
@@ -142,4 +142,4 @@ export const createVillageInput = () => {
   };
 };
 
-export type VillageInput = ReturnType<typeof createVillageInput>;
+export type WalkInputSource = ReturnType<typeof createWalkInput>;

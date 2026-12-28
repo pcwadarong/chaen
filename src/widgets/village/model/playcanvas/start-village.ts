@@ -14,6 +14,8 @@ import {
 import type { DayTime } from '@/entities/scene/model/day-time';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { resolveScenePixelRatio } from '@/entities/scene/model/scene-render-quality';
+import { speedOf, toGround, type Walker } from '@/entities/walker/model/walk';
+import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { loadDetail } from '@/widgets/village/model/playcanvas/create-detail';
 import { createVillage } from '@/widgets/village/model/playcanvas/create-village';
 import {
@@ -21,23 +23,19 @@ import {
   dragCamera,
   lookWithKeys,
   stepCamera,
-  toGround,
   zoomCamera,
 } from '@/widgets/village/model/village-camera';
 import { findEntrance } from '@/widgets/village/model/village-entrance';
 import { footingAt } from '@/widgets/village/model/village-footing';
-import type { VillageInput } from '@/widgets/village/model/village-input';
 import { listenLook } from '@/widgets/village/model/village-look';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
 import { findRiver } from '@/widgets/village/model/village-river';
 import type { VillageSound } from '@/widgets/village/model/village-sound';
 import {
-  createWalker,
-  speedOf,
-  stepWalker,
-  WALK_SPEED,
-  type Walker,
+  createVillageWalker,
+  stepInVillage,
+  VILLAGE_PACE,
 } from '@/widgets/village/model/village-walk';
 
 /** 세로 화면은 좁아, 옆 건물이 보이도록 더 넓게 봅니다. */
@@ -66,7 +64,7 @@ export type VillageProps = {
 type StartVillageParams = {
   canvas: HTMLCanvasElement;
   getProps: () => VillageProps;
-  input: VillageInput;
+  input: WalkInputSource;
   isVisible: () => boolean;
   /** 문 앞에 서거나 떠날 때 부릅니다. 떠나면 null입니다. */
   onEntrance: (id: VillagePlaceId | null) => void;
@@ -135,7 +133,7 @@ export const startVillage = async ({
   };
   fitPixels();
   const { camera, figure, river, shadeFeet, sky } = createVillage(app, VILLAGE_MOODS[time], detail);
-  const walker = createWalker(left?.walker);
+  const walker = createVillageWalker(left?.walker);
   const start = { x: walker.x, z: walker.z };
   let entrance = left?.entrance ?? null;
   const follow = createFollowCamera(walker);
@@ -192,7 +190,7 @@ export const startVillage = async ({
     const { bleed, isReducedMotion } = getProps();
     lookWithKeys(follow, input.readLook(), delta);
     const { isRunning, ...stick } = input.readMove();
-    stepWalker(
+    stepInVillage(
       walker,
       { isRunning, jump: input.takeJump(), move: toGround(follow.yaw, stick) },
       delta,
@@ -209,7 +207,7 @@ export const startVillage = async ({
     if (isLanding || taken !== steps) {
       const footing = footingAt(walker);
       if (isLanding) sound.land(footing);
-      else sound.step(footing, speedOf(walker) > WALK_SPEED * 1.2);
+      else sound.step(footing, speedOf(walker) > VILLAGE_PACE.walk.speed * 1.2);
       sound.setCreekDistance(findRiver(walker).distance);
       if (walker.wade > 0 && !isReducedMotion)
         river.ring(walker, isLanding ? RIPPLE.landing : RIPPLE.step);

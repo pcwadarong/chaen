@@ -3,9 +3,6 @@ import { heightAt } from '@/widgets/village/model/village-ground';
 import { LEDGE_DEPTH, LEDGE_STAIRS, VILLAGE_LEDGES } from '@/widgets/village/model/village-map';
 import { findRiver, VILLAGE_RIVER } from '@/widgets/village/model/village-river';
 
-/** 땅에 붙어 걸을 때 그대로 오르내리는 턱의 높이(m)입니다. 이보다 높으면 막히거나 떨어집니다. */
-export const STEP_UP = 0.3;
-
 /** 돌계단의 높이입니다. 발이 튀지 않게, 칸마다가 아니라 비탈로 셉니다. 계단 밖이면 없습니다. */
 export const stairAt = (
   { base, front, top }: (typeof VILLAGE_LEDGES)[number],

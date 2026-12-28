@@ -1,13 +1,13 @@
 import { fireEvent } from '@testing-library/react';
 
-import { createVillageInput } from '@/widgets/village/model/village-input';
+import { createWalkInput } from '@/entities/walker/model/walk-input';
 
-describe('createVillageInput', () => {
-  let input: ReturnType<typeof createVillageInput>;
+describe('createWalkInput', () => {
+  let input: ReturnType<typeof createWalkInput>;
   let stop: () => void;
 
   beforeEach(() => {
-    input = createVillageInput();
+    input = createWalkInput();
     stop = input.listen();
   });
   afterEach(() => {

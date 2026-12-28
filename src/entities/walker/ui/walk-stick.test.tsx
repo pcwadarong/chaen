@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { WalkStick } from '@/widgets/village/ui/walk-stick';
+import { WalkStick } from '@/entities/walker/ui/walk-stick';
 
 /** 가운데가 (100, 100)이고 손잡이가 26px 움직이는 조이스틱을 엽니다. */
 const openStick = () => {

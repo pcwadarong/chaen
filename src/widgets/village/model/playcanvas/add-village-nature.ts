@@ -5,7 +5,7 @@ import {
   pill,
   post,
   type ShapeBatch,
-} from '@/widgets/village/model/playcanvas/shape-batch';
+} from '@/entities/walker/model/playcanvas/shape-batch';
 import {
   type Bridge,
   deckAt,
