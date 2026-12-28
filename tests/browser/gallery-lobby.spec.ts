@@ -41,3 +41,35 @@ test.describe('갤러리 로비 브라우저 테스트', () => {
     await expect(page.getByRole('dialog', { name: '입장 코드' })).toBeVisible();
   });
 });
+
+test.describe('갤러리 로비 걷기 브라우저 테스트', () => {
+  test.use({ hasTouch: false, isMobile: false, viewport: { height: 720, width: 1280 } });
+
+  // 테스트 브라우저는 한 프레임이 느려 조금만 걷습니다. 계단을 끝까지 오르는 것은 `lobby-walk.test.ts`가 봅니다.
+  test('문 앞에서 걸어 나가면 안내가 사라지고, 돌아와 E를 누르면 입장 코드 창이 열려야 한다', async ({
+    page,
+  }) => {
+    test.slow();
+    await page.goto('/ko/test/gallery-lobby?time=morning&from=commercial');
+    const prompt = page.getByRole('button', { name: /Commercial.*입장 코드 넣기/ });
+    await expect(prompt).toBeVisible({ timeout: 60_000 });
+
+    await page.keyboard.down('ArrowDown');
+    await expect(prompt).toHaveCount(0, { timeout: 30_000 });
+    await page.keyboard.up('ArrowDown');
+    await page.keyboard.down('ArrowUp');
+    await expect(prompt).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.up('ArrowUp');
+    await page.keyboard.press('e');
+
+    await expect(page.getByRole('dialog', { name: '입장 코드' })).toBeVisible();
+  });
+
+  test('관에서 돌아오면, 그 관의 문 앞에 서 있어야 한다', async ({ page }) => {
+    await page.goto('/ko/test/gallery-lobby?time=morning&from=illustration');
+
+    await expect(page.getByRole('button', { name: /Illustration.*들어가기/ })).toBeVisible({
+      timeout: 60_000,
+    });
+  });
+});

@@ -1,6 +1,6 @@
 import type { LobbyDoor, LobbySpec } from '@/widgets/gallery-room/model/lobby';
 import { createWallLight } from '@/widgets/gallery-room/model/room-lights';
-import type { RoomBackdrop, RoomLight } from '@/widgets/gallery-room/model/room-spec';
+import type { RoomBackdrop, RoomLight, RoomSolid } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
 
 /** 2층 바닥의 높이와 뒷벽, 옆벽의 자리입니다. */
@@ -16,6 +16,26 @@ const WINDOW_ASPECT = 1344 / 1164;
 const BACKDROP_WIDTH = 7.6;
 /** 둥근 등과 벽등의 색입니다. */
 const LAMP_COLOR = [1, 0.74, 0.44] as const;
+
+/** 걸어서 지나갈 수 없는 것입니다. */
+const SOLIDS: readonly RoomSolid[] = [
+  // 계단의 난간과, 위아래 끝의 기둥입니다.
+  ...[-1, 1].flatMap((side): RoomSolid[] => [
+    { halfX: 0.14, halfZ: 2.2, x: side * 1.67, z: 1.2 },
+    { radius: 0.22, x: side * 1.67, z: 3.32 },
+    { radius: 0.22, x: side * 1.67, z: -0.98 },
+    // 1층에서는 뒷벽, 2층에서는 난간입니다.
+    { halfX: 1.9, halfZ: 0.1, x: side * 3.52, z: -1.02 },
+  ]),
+  // 매표소와, 매표소 뒤의 벽입니다.
+  { halfX: 1.56, halfZ: 1.07, rotationY: 0.96, x: -4.74, z: 3.58 },
+  { halfX: 0.9, halfZ: 0.1, x: -4.42, z: 2.48 },
+  // 화분 둘, 모금함, 긴 의자입니다.
+  { radius: 0.4, x: -2.68, z: -0.12 },
+  { radius: 0.4, x: 4.36, z: -0.08 },
+  { halfX: 0.3, halfZ: 0.26, x: 3, z: -0.45 },
+  { halfX: 0.4, halfZ: 0.92, x: 4.9, z: 2.6 },
+];
 
 /** 아치 문 하나입니다. 가로 자리만 다릅니다. */
 const door = (hallId: LobbyDoor['hallId'], x: number): LobbyDoor => ({
@@ -73,7 +93,7 @@ export const LOBBY_SPEC = {
       tile: { color: false, path: '/textures/gallery_tile.v1.webp', repeat: 1 },
       weave: { color: false, gain: 1.09, path: '/textures/gallery_weave.v1.webp', repeat: 1 },
     },
-    model: '/models/lobby.v1.glb',
+    model: '/models/lobby.v2.glb',
   },
   backdrop: {
     maps: {
@@ -86,7 +106,10 @@ export const LOBBY_SPEC = {
   },
   background: '#14151a',
   /** 매표소는 비스듬히 서 있어, 계산대까지 덮는 상자로 누릅니다. */
-  booth: { pick: { max: [-2.9, 3, 5.3], min: [-SIDE, 0, 2.5] } },
+  booth: {
+    pick: { max: [-2.9, 3, 5.3], min: [-SIDE, 0, 2.5] },
+    stand: { x: -3.62, z: 4.37 },
+  },
   bounds: { back: BACK, height: 7.2, left: -SIDE, right: SIDE },
   camera: {
     far: 80,
@@ -96,6 +119,13 @@ export const LOBBY_SPEC = {
     near: 0.2,
     pitch: (2.6 * Math.PI) / 180,
     target: [0, 3, 0.4],
+    walk: {
+      distance: 7.4,
+      fov: { landscape: 40, portrait: 50 },
+      maxX: 4.2,
+      maxYaw: (35 * Math.PI) / 180,
+      pitch: (11 * Math.PI) / 180,
+    },
   },
   doors: [door('illustration', -2.9), door('commission', 0), door('photo', 2.9)],
   finishes: {
@@ -107,8 +137,9 @@ export const LOBBY_SPEC = {
   },
   floor: { color: '#d3a479', tileMeters: 1.6 },
   glows: {
-    door: { closed: '#3a3029', locked: '#a9824f', open: '#ffd89a' },
+    door: { closed: '#3a3029', locked: '#e0aa62' },
     globe: '#ffeccb',
+    hall: '#ffd89a',
     shade: '#ffe3ad',
   },
   ground: [0.3, 0.22, 0.15],
@@ -145,4 +176,12 @@ export const LOBBY_SPEC = {
   reflectionOrigin: [0, 1.6, 4.5],
   shine: 0.3,
   sky: [0.34, 0.31, 0.28],
+  walk: {
+    exit: 5.8,
+    front: 6.6,
+    rope: { halfX: 0.85, halfZ: 0.3, z: BACK + 0.3 },
+    solids: SOLIDS,
+    spawn: { x: 0, z: 4.3 },
+    stairs: { foot: 3.24, halfWidth: 1.62, rise: MEZZANINE / 16, run: 0.265, top: -1 },
+  },
 } as const satisfies LobbySpec;

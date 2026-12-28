@@ -6,9 +6,16 @@ import type {
   RoomFinish,
   RoomLighting,
   RoomMap,
+  RoomSolid,
   RoomTime,
 } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
+
+/**
+ * 따라가는 카메라가 바라보는 점입니다. 캐릭터의 가슴 높이에서 조금 앞입니다.
+ * 옆벽과 창틀이 화면을 덮지 않게 홀의 가운데로 당기고, 폭이 좁은 세로 화면은 캐릭터가 벗어나지 않게 덜 당깁니다.
+ */
+const FOLLOW = { above: 1.2, ahead: 0.8, side: { landscape: 0.68, portrait: 0.9 } } as const;
 
 /** 축에 나란한 상자입니다. */
 type LobbyBox = { max: Point; min: Point };
@@ -35,27 +42,58 @@ export type LobbyCamera = {
   pitch: number;
   /** 바라보는 한 점입니다. */
   target: Point;
+  /** 걷는 캐릭터를 뒤에서 따라갈 때의 값입니다. */
+  walk: {
+    /** 바라보는 점에서 물러난 거리입니다. */
+    distance: number;
+    fov: { landscape: number; portrait: number };
+    /** 옆벽을 뚫고 나가지 않게, 카메라가 이보다 옆으로 가지 않습니다. */
+    maxX: number;
+    maxYaw: number;
+    pitch: number;
+  };
+};
+
+/** 로비에서 걷는 데 필요한 값입니다. */
+export type LobbyWalk = {
+  /** 이보다 앞으로 나오면 마을로 나갈 수 있습니다. */
+  exit: number;
+  front: number;
+  /** 관리자가 닫은 문 앞의 줄입니다. 문의 가운데가 원점입니다. */
+  rope: { halfX: number; halfZ: number; z: number };
+  /** 두 층에서 함께 막힙니다. 한 자리에는 바닥이 하나뿐이라 층을 나누지 않습니다. */
+  solids: readonly RoomSolid[];
+  spawn: { x: number; z: number };
+  /** 계단입니다. `foot`에서 `top`(z)까지 오르면 2층입니다. */
+  stairs: { foot: number; halfWidth: number; rise: number; run: number; top: number };
 };
 
 /**
  * 갤러리 로비입니다. 2층 뒷벽에 관마다 아치 문이 있고, 1층 왼쪽에 매표소가 있습니다.
  *
- * 모델의 메시 이름이 재질을 정합니다. `props__<칠>`은 `finishes`의 칠을 더하고, `glow_door_<관>`은 문의 유리,
- * `rope_<관>`은 들어갈 수 없는 문 앞의 줄, `focus_<관 또는 booth>`는 고른 것의 테두리입니다.
+ * 모델의 메시 이름이 재질을 정합니다. `props__<칠>`은 `finishes`의 칠을 더하고, `focus_<관 또는 booth>`는 고른 것의
+ * 테두리입니다. `chandelier__metal`과 `glow_chandelier`는 2층에서 걷어내는 샹들리에입니다. 문은 상태마다 다른 메시를 보입니다. `door_open__<칠>_<관>`과 `glow_hall_<관>`(문 안쪽의 빛)은 열린 문,
+ * `door_shut__<칠>_<관>`과 `glow_door_<관>`(유리)은 닫힌 문, `rope_<관>`은 관리자가 닫은 문 앞의 줄입니다.
  */
 export type LobbySpec = {
   assets: { maps: Readonly<Record<'grain' | 'tile' | 'weave', RoomMap>>; model: string };
   /** 양쪽 창밖에 세우는 같은 그림입니다. */
   backdrop: { maps: Readonly<Record<RoomTime, string>>; panels: readonly RoomBackdrop[] };
   background: string;
-  booth: { pick: LobbyBox };
+  /** `stand`는 계산대 앞에 서는 자리입니다. */
+  booth: { pick: LobbyBox; stand: { x: number; z: number } };
   bounds: RoomBounds;
   camera: LobbyCamera;
   doors: readonly LobbyDoor[];
   finishes: Readonly<Record<string, RoomFinish>>;
   floor: { color: string; tileMeters: number };
-  /** 빛을 받지 않고 제 색으로 빛나는 것의 색입니다. 문의 유리는 들어갈 수 있을 때만 밝습니다. */
-  glows: { door: Readonly<Record<LobbyDoorAccess, string>>; globe: string; shade: string };
+  /** 빛을 받지 않고 제 색으로 빛나는 것의 색입니다. `door`는 닫힌 문의 유리, `hall`은 열린 문의 안쪽입니다. */
+  glows: {
+    door: Readonly<Record<Exclude<LobbyDoorAccess, 'open'>, string>>;
+    globe: string;
+    hall: string;
+    shade: string;
+  };
   label: { color: string; height: number; width: number };
   lighting: RoomLighting;
   /** 바닥에 비칠 로비를 찍는 자리입니다. */
@@ -64,11 +102,12 @@ export type LobbySpec = {
   shine: number;
   sky: LinearColor;
   ground: LinearColor;
+  walk: LobbyWalk;
 };
 
 /**
- * 방문자에게 문이 어떤지입니다. 코드가 있어 들어갈 수 있으면 `open`, 코드가 없으면 `locked`(줄과 입장 코드 창),
- * 관리자가 닫아 어떤 코드로도 못 들어가면 `closed`(불 꺼진 문)입니다.
+ * 방문자에게 문이 어떤지입니다. 코드가 있어 들어갈 수 있으면 `open`(활짝 열린 문), 코드가 없으면 `locked`(불 켜진 닫힌 문),
+ * 관리자가 닫아 어떤 코드로도 못 들어가면 `closed`(불 꺼진 문과 줄)입니다.
  */
 export type LobbyDoorAccess = 'closed' | 'locked' | 'open';
 
@@ -78,7 +117,7 @@ export type LobbyTarget =
   | { kind: 'booth' };
 
 /**
- * 고를 수 있는 것을 방향키로 넘기는 순서대로 늘어놓습니다. 매표소가 맨 왼쪽이고, 관리자가 닫은 문은 뺍니다.
+ * 고를 수 있는 것을 왼쪽부터 늘어놓습니다. 매표소가 맨 왼쪽이고, 관리자가 닫은 문은 뺍니다.
  *
  * @param doors 로비의 문입니다. 왼쪽부터입니다.
  * @param accessOf 관마다 방문자에게 문이 어떤지입니다. 모르는 관은 닫힌 것으로 봅니다.
@@ -95,20 +134,6 @@ export const listLobbyTargets = (
     return access === 'closed' ? [] : [{ access, door, kind: 'door' as const }];
   }),
 ];
-
-/**
- * 방향키로 이웃한 것을 고릅니다. 끝에서는 반대쪽 끝으로 넘어갑니다.
- *
- * @param index 지금 고른 번호입니다. 고르지 않았으면 -1이고, 그때는 처음이나 끝에서 시작합니다.
- * @param step 오른쪽이면 1, 왼쪽이면 -1입니다.
- * @param count 고를 수 있는 것의 수입니다.
- * @returns 다음 번호입니다.
- */
-export const resolveNextLobbyIndex = (index: number, step: -1 | 1, count: number) => {
-  if (index < 0) return step === 1 ? 0 : count - 1;
-
-  return (index + step + count) % count;
-};
 
 /**
  * 고개를 돌린 각도를 화면에 맞는 한계 안으로 맞춥니다.
@@ -153,5 +178,64 @@ export const resolveLobbyCamera = (
     fov: aspect < 1 ? fov.portrait : fov.landscape,
     position,
     target: [x - Math.sin(turn) * ahead, y, position[2] - Math.cos(turn) * ahead],
+  };
+};
+
+/**
+ * 걷는 캐릭터를 뒤에서 따라가는 카메라입니다. 캐릭터가 화면 아래쪽에 서고 앞이 넓게 보입니다.
+ *
+ * @param camera 로비의 카메라입니다.
+ * @param aspect 화면의 가로/세로입니다.
+ * @param yaw 캐릭터의 둘레로 돌린 각도입니다. 양수면 왼쪽을 봅니다.
+ * @param feet 캐릭터가 선 자리입니다.
+ * @returns 카메라의 자리, 바라보는 점, 세로 시야각(도)입니다.
+ */
+export const resolveWalkCamera = (
+  { walk }: LobbyCamera,
+  aspect: number,
+  yaw: number,
+  [x, y, z]: Point,
+): ReturnType<typeof resolveLobbyCamera> => {
+  const { distance, fov, maxX, maxYaw, pitch } = walk;
+  const turn = Math.min(maxYaw, Math.max(-maxYaw, yaw));
+  const isPortrait = aspect < 1;
+  const side = isPortrait ? FOLLOW.side.portrait : FOLLOW.side.landscape;
+  const target: Point = [x * side, y + FOLLOW.above, z - FOLLOW.ahead];
+  const away = Math.cos(pitch) * distance;
+
+  return {
+    fov: isPortrait ? fov.portrait : fov.landscape,
+    position: [
+      Math.min(maxX, Math.max(-maxX, target[0] + Math.sin(turn) * away)),
+      target[1] + Math.sin(pitch) * distance,
+      target[2] + Math.cos(turn) * away,
+    ],
+    target,
+  };
+};
+
+/**
+ * 홀 전체를 보는 카메라에서 따라가는 카메라로 옮겨 가는 중간입니다.
+ *
+ * @param from 떠나는 카메라입니다.
+ * @param to 다가갈 카메라입니다.
+ * @param amount 0이면 `from`, 1이면 `to`입니다.
+ */
+export const mixLobbyCameras = (
+  from: ReturnType<typeof resolveLobbyCamera>,
+  to: ReturnType<typeof resolveLobbyCamera>,
+  amount: number,
+): ReturnType<typeof resolveLobbyCamera> => {
+  const mix = (start: number, end: number) => start + (end - start) * amount;
+  const mixPoints = (start: Point, end: Point): Point => [
+    mix(start[0], end[0]),
+    mix(start[1], end[1]),
+    mix(start[2], end[2]),
+  ];
+
+  return {
+    fov: mix(from.fov, to.fov),
+    position: mixPoints(from.position, to.position),
+    target: mixPoints(from.target, to.target),
   };
 };

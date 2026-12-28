@@ -3,20 +3,38 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
+import { findGalleryHallBySlug } from '@/entities/gallery/model/halls';
 import { resolveDayTime } from '@/entities/scene/model/day-time';
+import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
+import {
+  type LobbyNearby,
+  type LobbySpot,
+  resolveLobbyEntry,
+} from '@/widgets/gallery-room/model/lobby-walk';
 import { type LobbyProps, startLobby } from '@/widgets/gallery-room/model/playcanvas/start-lobby';
 
-export type LobbyCanvasProps = LobbyProps & { onReady: () => void };
+export type LobbyCanvasProps = LobbyProps & {
+  input: WalkInputSource;
+  onNearby: (nearby: LobbyNearby) => void;
+  onReady: () => void;
+};
 
 /**
  * PlayCanvas로 그린 로비입니다. 보조 기술에는 노출하지 않습니다. 같은 동작을 하는 링크와 버튼이 바깥에 있습니다.
  */
 export const LobbyCanvas = (props: LobbyCanvasProps) => {
-  const { accessOf, nameOf, onReady } = props;
+  const { accessOf, input, nameOf, onNearby, onReady, spec } = props;
   // 들어올 때 한 번만 고릅니다. 머무는 동안 빛이 바뀌면 로비를 다시 만들어야 합니다.
   const [time] = useState(() =>
     resolveDayTime(new Date().getHours(), new URLSearchParams(window.location.search).get('time')),
+  );
+  // 문의 상태가 바뀌어 로비를 다시 만들어도, 걷던 자리는 그대로 씁니다.
+  const [spot] = useState<LobbySpot>(() =>
+    resolveLobbyEntry(
+      spec,
+      findGalleryHallBySlug(new URLSearchParams(window.location.search).get('from') ?? ''),
+    ),
   );
   const containerRef = useRef<HTMLDivElement>(null);
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
@@ -45,9 +63,12 @@ export const LobbyCanvas = (props: LobbyCanvasProps) => {
     startLobby({
       canvas: element,
       getProps: () => propsRef.current,
+      input,
       isVisible: () => isVisibleRef.current,
+      onNearby,
       onReady,
       signal: controller.signal,
+      spot,
       time,
     }).then(
       ({ invalidate }) => {
@@ -64,7 +85,7 @@ export const LobbyCanvas = (props: LobbyCanvasProps) => {
       element.remove();
     };
     // 문의 상태나 이름이 바뀌면 이름판과 줄이 달라져 로비를 다시 만듭니다.
-  }, [accessOf, nameOf, onReady, time]);
+  }, [accessOf, input, nameOf, onNearby, onReady, spot, time]);
 
   // 그리는 중에 던져야 바깥의 오류 경계가 링크와 폼으로 바꿉니다.
   if (error) throw error;

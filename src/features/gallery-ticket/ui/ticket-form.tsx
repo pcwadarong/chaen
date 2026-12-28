@@ -10,25 +10,34 @@ import { loadDocument } from '@/shared/lib/dom/load-document';
 import { Button } from '@/shared/ui/button/button';
 import { Input } from '@/shared/ui/input/input';
 
-/**
- * 코드를 확인하고, 맞으면 열린 관으로 이동합니다.
- * 입장권이 생기면 이 화면이 먼저 관으로 바뀌어 폼이 사라질 수 있어, 효과가 아니라 여기서 이동합니다.
- */
-const enterAndLoad = async (previousResult: ActionResult<string>, formData: FormData) => {
-  const result = await enterGallery(previousResult, formData);
-  if (result.ok && result.data) loadDocument(result.data);
-
-  return result;
+type TicketFormProps = {
+  className?: string;
+  /** 코드가 맞아 이동하기 직전에, 갈 주소를 알립니다. */
+  onEnter?: (path: string) => void;
 };
 
 /**
  * 코드를 받는 매표소입니다.
  */
-export const TicketForm = ({ className }: { className?: string }) => {
+export const TicketForm = ({ className, onEnter }: TicketFormProps) => {
   const t = useTranslations('Gallery');
   const locale = useLocale();
   const inputId = useId();
   const errorId = useId();
+
+  /**
+   * 코드를 확인하고, 맞으면 열린 관으로 이동합니다.
+   * 입장권이 생기면 이 화면이 먼저 관으로 바뀌어 폼이 사라질 수 있어, 효과가 아니라 여기서 이동합니다.
+   */
+  const enterAndLoad = async (previousResult: ActionResult<string>, formData: FormData) => {
+    const entered = await enterGallery(previousResult, formData);
+    if (entered.ok && entered.data) {
+      onEnter?.(entered.data);
+      loadDocument(entered.data);
+    }
+
+    return entered;
+  };
   const [result, formAction, isPending] = useActionState(
     enterAndLoad,
     createInitialActionResult<string>(),

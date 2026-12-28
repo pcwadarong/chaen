@@ -10,7 +10,6 @@ import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
-import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
@@ -23,7 +22,8 @@ import { ArtworkProgress } from '@/widgets/gallery-room/ui/artwork-progress';
 import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
 import { GalleryReadingList } from '@/widgets/gallery-room/ui/gallery-reading-list';
 import { GalleryRoomBar } from '@/widgets/gallery-room/ui/gallery-room-bar';
-import { NearbyPrompt } from '@/widgets/gallery-room/ui/lit-room/nearby-prompt';
+import { NearbyPrompt } from '@/widgets/gallery-room/ui/nearby-prompt';
+import { WalkOverlay } from '@/widgets/gallery-room/ui/walk-overlay';
 
 const LitRoomCanvas = dynamic(
   () =>
@@ -291,24 +291,18 @@ export const LitGalleryRoom = ({
           ) : null}
         </div>
         {isReady && isWalking ? (
-          <>
-            <div aria-live="polite" className={promptAreaClass}>
-              {nearbyTitle ? (
-                <NearbyPrompt
-                  action={t('viewNearby')}
-                  onView={handleViewNearby}
-                  title={nearbyTitle}
-                />
-              ) : null}
-              {isWalkHintShown ? (
-                <p aria-hidden="true" className={walkHintClass}>
-                  <span className={keyHintClass}>{t('walkHint')}</span>
-                  <span className={touchHintClass}>{t('walkHintTouch')}</span>
-                </p>
-              ) : null}
-            </div>
-            <WalkStick onMove={input.setStick} />
-          </>
+          <WalkOverlay
+            hint={isWalkHintShown ? { keys: t('walkHint'), touch: t('walkHintTouch') } : null}
+            onStick={input.setStick}
+          >
+            {nearbyTitle ? (
+              <NearbyPrompt
+                action={t('viewNearby')}
+                onView={handleViewNearby}
+                title={nearbyTitle}
+              />
+            ) : null}
+          </WalkOverlay>
         ) : null}
         <GalleryArtworkDialog
           index={activeIndex}
@@ -368,41 +362,6 @@ const captionClass = css({
   '&[data-visible="true"]': { opacity: '1' },
   _motionReduce: { transition: '[none]' },
   // 터치 기기에서는 조이스틱 위에 적습니다.
-});
-
-/* 터치 기기에서는 조이스틱 위에 두고, 가로로 들면 낮아서 조이스틱 옆에 둡니다. */
-const promptAreaClass = css({
-  position: 'absolute',
-  insetInline: '4',
-  bottom: '[calc(var(--scene-bleed, 0px) + max(1.75rem, env(safe-area-inset-bottom)))]',
-  display: 'flex',
-  justifyContent: 'center',
-  pointerEvents: 'none',
-  '@media (any-pointer: coarse)': {
-    bottom:
-      '[calc(var(--scene-bleed, 0px) + max(1.75rem, env(safe-area-inset-bottom)) + var(--spacing-28))]',
-  },
-  '@media (any-pointer: coarse) and (orientation: landscape)': {
-    bottom: '[calc(var(--scene-bleed, 0px) + max(1.75rem, env(safe-area-inset-bottom)))]',
-  },
-});
-
-const walkHintClass = css({
-  px: '4',
-  py: '2',
-  borderRadius: 'xl',
-  backgroundColor: '[rgb(20 21 26 / 0.62)]',
-  color: 'white',
-  fontSize: 'sm',
-  textAlign: 'center',
-  wordBreak: 'keep-all',
-});
-
-const keyHintClass = css({ '@media (pointer: coarse)': { display: 'none' } });
-
-const touchHintClass = css({
-  display: 'none',
-  '@media (pointer: coarse)': { display: 'inline' },
 });
 
 const titleClass = css({

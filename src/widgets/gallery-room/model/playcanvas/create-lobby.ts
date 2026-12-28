@@ -16,6 +16,8 @@ import {
 } from 'playcanvas';
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
+import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
+import type { Walker } from '@/entities/walker/model/walk';
 import type { LobbyDoorAccess, LobbySpec } from '@/widgets/gallery-room/model/lobby';
 import { addRoomLights } from '@/widgets/gallery-room/model/playcanvas/add-room-lights';
 import { FLAT_SHADER, type FlatPart } from '@/widgets/gallery-room/model/playcanvas/flat-shader';
@@ -26,12 +28,17 @@ import {
 import { createRoomReflection } from '@/widgets/gallery-room/model/playcanvas/room-reflection';
 import type { LinearColor, RoomMood, RoomTime } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
+import { ROOM_FIGURE_SCALE, ROOM_PACE } from '@/widgets/gallery-room/model/room-walk';
 
 /** 로비에는 어둠으로 덮는 끝이 없어, 덮는 구간을 보이지 않는 먼 곳에 둡니다. */
 const NO_FADE = [100, 101, 100, 101];
 /** 나무의 윤기입니다. */
 const WOOD_SHEEN = { blur: 3.5, sheen: 0.07 } as const;
 const FOCUS_COLOR = '#fff1c9';
+/** 캐릭터가 밟는 칠입니다. 발밑에 그늘이 집니다. */
+const TRODDEN = ['stone', 'woven'];
+/** 2층을 볼 때 카메라에서 샹들리에의 먼 쪽 끝까지보다 조금 먼 거리(m)입니다. */
+const CHANDELIER_REACH = 6;
 
 /** 화면에 적는 색을 셰이더가 계산하는 선형 색으로 바꿉니다. */
 const toLinear = (hex: string): LinearColor => {
@@ -57,7 +64,7 @@ type CreateLobbyParams = {
 /**
  * 로비를 PlayCanvas 장면에 조립하고 실시간 조명을 답니다. 앱을 지우면 로비도 함께 사라집니다.
  *
- * @returns 카메라, 그림자와 반사를 다시 그리는 함수, 고른 것에 테두리를 두르는 함수입니다.
+ * @returns 카메라, 그림자와 반사를 다시 그리는 함수, Tab으로 고른 것에 테두리를 두르는 함수입니다.
  */
 export const createLobby = ({
   accessOf,
@@ -102,7 +109,6 @@ export const createLobby = ({
   setShared('roomBackground', [background.r, background.g, background.b]);
   setShared('roomBounds', [bounds.left, bounds.right, bounds.back, bounds.height]);
   setShared('roomCube', reflection.cube);
-  setShared('roomCut', 0);
   setShared('roomFade', NO_FADE);
   setShared('roomFadeAmount', 0);
   setShared('roomGround', toAmbient(spec.ground));
@@ -118,9 +124,9 @@ export const createLobby = ({
   });
 
   /** 빛을 받지 않고 제 색으로 보이는 재질입니다. */
-  const createFlat = (color: LinearColor, map?: Texture) => {
+  const createFlat = (color: LinearColor, map?: Texture, extra: readonly FlatPart[] = []) => {
     const material = new ShaderMaterial(FLAT_SHADER);
-    const parts: FlatPart[] = map ? ['MAP'] : [];
+    const parts: FlatPart[] = [...(map ? ['MAP' as const] : []), ...extra];
     parts.forEach(part => material.setDefine(part, true));
     material.setParameter('uColor', [...color]);
     if (map) material.setParameter('uMap', map);
@@ -142,13 +148,18 @@ export const createLobby = ({
   };
 
   /** 이름이 `props__<칠>`인 것의 재질입니다. */
-  const createFinished = (name: string) => {
+  const createFinished = (name: string, extra: readonly LitPart[] = []) => {
     const finish = spec.finishes[name];
     if (!finish) throw new Error(`로비에 칠 ${name}이(가) 없습니다.`);
 
     const { blur = 0, detail, sheen } = finish;
     const material = createLit(
-      [...(detail ? ['DETAIL' as const] : []), ...(sheen ? ['SHEEN' as const] : [])],
+      [
+        ...(detail ? ['DETAIL' as const] : []),
+        ...(sheen ? ['SHEEN' as const] : []),
+        ...(TRODDEN.includes(name) ? ['FEET' as const] : []),
+        ...extra,
+      ],
       {
         ...(detail ? { uDetail: maps.weave, uDetailScale: [detail.perMeter, 1.09] } : {}),
         ...(sheen ? { uSheen: sheen, uSheenBlur: blur } : {}),
@@ -164,7 +175,7 @@ export const createLobby = ({
   };
 
   const createFloor = () => {
-    const material = createLit(['FLOOR_TILE', 'FLOOR_SHINE'], {
+    const material = createLit(['FLOOR_TILE', 'FLOOR_SHINE', 'FEET'], {
       uFloor: maps.tile,
       uTileMeters: spec.floor.tileMeters,
     });
@@ -175,7 +186,7 @@ export const createLobby = ({
   };
 
   const createWood = () => {
-    const material = createLit(['SHEEN'], {
+    const material = createLit(['SHEEN', 'FEET'], {
       uSheen: WOOD_SHEEN.sheen,
       uSheenBlur: WOOD_SHEEN.blur,
     });
@@ -210,15 +221,28 @@ export const createLobby = ({
       render.enabled = false;
       apply(createFlat(toLinear(FOCUS_COLOR)), unreflected, false);
     } else if (name.startsWith('rope_')) {
-      render.enabled = accessOf(hallOf('rope_')) === 'locked';
+      render.enabled = accessOf(hallOf('rope_')) === 'closed';
       apply(createLit([]), reflected, true);
-    } else if (name.startsWith('glow_door_'))
+    } else if (name.startsWith('glow_door_')) {
+      const access = accessOf(hallOf('glow_door_'));
+      render.enabled = access !== 'open';
       apply(
-        createFlat(toLinear(spec.glows.door[accessOf(hallOf('glow_door_'))])),
+        createFlat(toLinear(access === 'open' ? spec.glows.hall : spec.glows.door[access])),
         reflected,
         false,
       );
-    else if (name.startsWith('glow_'))
+    } else if (name.startsWith('glow_hall_')) {
+      render.enabled = accessOf(hallOf('glow_hall_')) === 'open';
+      apply(createFlat(toLinear(spec.glows.hall)), reflected, false);
+    } else if (name === 'chandelier__metal')
+      apply(createFinished('metal', ['CUTAWAY']), unreflected, true);
+    else if (name === 'glow_chandelier')
+      apply(createFlat(toLinear(spec.glows.globe), undefined, ['CUTAWAY']), reflected, false);
+    else if (group === 'door_open' || group === 'door_shut') {
+      const [paint, hallId] = finish.split('_');
+      render.enabled = (accessOf(hallId as GalleryHallId) === 'open') === (group === 'door_open');
+      apply(createFinished(paint), unreflected, true);
+    } else if (name.startsWith('glow_'))
       apply(
         createFlat(toLinear(name === 'glow_globe' ? spec.glows.globe : spec.glows.shade)),
         reflected,
@@ -275,10 +299,32 @@ export const createLobby = ({
     nearClip: spec.camera.near,
   });
   root.addChild(camera);
-  // 바닥에 비칠 로비를 찍을 때는 빛의 양 그대로 담습니다.
-  scene.on(EVENT_PRERENDER, ({ entity }: CameraComponent) =>
-    setShared('roomLinear', entity === camera ? 0 : 1),
-  );
+
+  const walkerMaterial = createLit([]);
+  // 캐릭터의 점은 화면에 보이는 색으로 칠해 두었습니다. 로비의 모델은 선형 색입니다.
+  walkerMaterial.vertexColorGamma = true;
+  walkerMaterial.update();
+  const figure = createFigure(app, walkerMaterial, ROOM_PACE.run.speed);
+  (figure.root.findComponents('render') as RenderComponent[]).forEach(render => {
+    // 그림자는 한 번만 그려 둡니다. 드리우게 하면 처음 선 자리에 그림자가 남습니다.
+    render.castShadows = false;
+    render.layers = [unreflected.id];
+  });
+  figure.root.setLocalScale(ROOM_FIGURE_SCALE, ROOM_FIGURE_SCALE, ROOM_FIGURE_SCALE);
+  root.addChild(figure.root);
+  /** 그늘이 질 발밑입니다. */
+  const feet = { x: 0, y: 0, z: 0 };
+  /** 이보다 카메라에 가까운 샹들리에를 걷어냅니다. */
+  let cut = 0;
+
+  scene.on(EVENT_PRERENDER, ({ entity }: CameraComponent) => {
+    const isCapturing = entity !== camera;
+    // 바닥에 비칠 로비를 찍을 때는 빛의 양 그대로, 발밑의 그늘 없이 담습니다.
+    setShared('roomCut', isCapturing ? 0 : cut);
+    setShared('roomLinear', isCapturing ? 1 : 0);
+    setShared('roomWalker', [feet.x, feet.z, isCapturing ? 0 : 1]);
+    setShared('roomWalkerHeight', feet.y);
+  });
 
   return {
     camera,
@@ -286,7 +332,16 @@ export const createLobby = ({
     captureReflection: reflection.capture,
     /** 다음 프레임에 그림자를 다시 드리웁니다. */
     castShadows,
-    /** 고른 것에만 테두리를 두릅니다. */
+    /** 캐릭터를 선 자리에 놓고 걷는 자세를 맞춥니다. */
+    poseWalker: (walker: Walker, delta: number, isCalm: boolean) => {
+      figure.pose(walker, delta, isCalm);
+      Object.assign(feet, { x: walker.x, y: walker.y, z: walker.z });
+    },
+    /** 샹들리에를 걷어낸 정도(0~1)입니다. 2층에서는 카메라가 샹들리에 바로 뒤에 있어 화면을 가립니다. */
+    clearChandelier: (amount: number) => {
+      cut = amount * CHANDELIER_REACH;
+    },
+    /** Tab으로 고른 것에만 테두리를 두릅니다. */
     setFocus: (key: 'booth' | GalleryHallId | null) =>
       focusRings.forEach((render, name) => {
         render.enabled = name === key;

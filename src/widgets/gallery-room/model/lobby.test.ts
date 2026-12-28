@@ -4,8 +4,9 @@ import {
   clampLobbyYaw,
   listLobbyTargets,
   type LobbyDoorAccess,
+  mixLobbyCameras,
   resolveLobbyCamera,
-  resolveNextLobbyIndex,
+  resolveWalkCamera,
 } from '@/widgets/gallery-room/model/lobby';
 import { LOBBY_SPEC } from '@/widgets/gallery-room/model/rooms/lobby-spec';
 
@@ -30,17 +31,6 @@ describe('listLobbyTargets', () => {
       { kind: 'booth' },
       { access: 'locked', door: doors[0], kind: 'door' },
     ]);
-  });
-});
-
-describe('resolveNextLobbyIndex', () => {
-  it.each([
-    { expected: 0, from: -1, step: 1 as const },
-    { expected: 3, from: -1, step: -1 as const },
-    { expected: 0, from: 3, step: 1 as const },
-    { expected: 3, from: 0, step: -1 as const },
-  ])('넷 중 $from에서 $step만큼 가면, $expected이어야 한다', ({ expected, from, step }) => {
-    expect(resolveNextLobbyIndex(from, step, 4)).toBe(expected);
   });
 });
 
@@ -80,5 +70,43 @@ describe('로비의 카메라', () => {
   it('한계보다 더 돌리면, 화면 방향에 맞는 한계에서 멈춰야 한다', () => {
     expect(clampLobbyYaw(camera, 1.6, 9)).toBe(camera.maxYaw.landscape);
     expect(clampLobbyYaw(camera, 0.5, -9)).toBe(-camera.maxYaw.portrait);
+  });
+});
+
+describe('따라가는 카메라', () => {
+  it.each([
+    ['가로 화면', 1.78],
+    ['세로 휴대폰', 390 / 844],
+  ])('%s에서 양쪽 벽에 붙어 서도, 캐릭터가 화면 안에 있어야 한다', (_, aspect) => {
+    [-5.06, 0, 5.06].forEach(x =>
+      [-0.6, 0, 0.6].forEach(yaw => {
+        const { fov, position, target } = resolveWalkCamera(camera, aspect, yaw, [x, 2.55, -2]);
+        const [toX, toZ] = [target[0] - position[0], target[2] - position[2]];
+        const length = Math.hypot(toX, toZ);
+        const [awayX, awayZ] = [x - position[0], -2 - position[2]];
+        const depth = (awayX * toX + awayZ * toZ) / length;
+        const side = (awayX * -toZ + awayZ * toX) / length;
+
+        expect(Math.abs(side) / (depth * Math.tan((fov * Math.PI) / 360) * aspect)).toBeLessThan(1);
+      }),
+    );
+  });
+
+  it('아무리 돌려도, 옆벽 밖으로 나가지 않아야 한다', () => {
+    [-9, 9].forEach(yaw => {
+      const { position } = resolveWalkCamera(camera, 1.78, yaw, [-Math.sign(yaw) * 5, 0, 4]);
+      expect(Math.abs(position[0])).toBeLessThan(LOBBY_SPEC.bounds.right);
+      const { position: near } = resolveWalkCamera(camera, 1.78, yaw, [Math.sign(yaw) * 5, 0, 4]);
+      expect(Math.abs(near[0])).toBeLessThan(LOBBY_SPEC.bounds.right);
+    });
+  });
+
+  it('홀 전체에서 다가가는 동안, 두 카메라의 사이를 지나야 한다', () => {
+    const whole = resolveLobbyCamera(camera, 1.78, 0);
+    const near = resolveWalkCamera(camera, 1.78, 0, [0, 0, 4]);
+    const half = mixLobbyCameras(whole, near, 0.5);
+
+    expect(mixLobbyCameras(whole, near, 0)).toEqual(whole);
+    expect(half.position[2]).toBeCloseTo((whole.position[2] + near.position[2]) / 2);
   });
 });

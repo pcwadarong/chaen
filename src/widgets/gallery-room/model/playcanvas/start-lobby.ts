@@ -2,14 +2,24 @@ import { BoundingBox, type CameraComponent, Ray, Vec3 } from 'playcanvas';
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
+import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
+import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import type { DrawTexture } from '@/shared/lib/three/use-canvas-texture';
 import {
   clampLobbyYaw,
   type LobbyDoorAccess,
   type LobbySpec,
   type LobbyTarget,
+  mixLobbyCameras,
   resolveLobbyCamera,
+  resolveWalkCamera,
 } from '@/widgets/gallery-room/model/lobby';
+import {
+  createLobbyGround,
+  findLobbyNearby,
+  type LobbyNearby,
+  type LobbySpot,
+} from '@/widgets/gallery-room/model/lobby-walk';
 import { createLobby } from '@/widgets/gallery-room/model/playcanvas/create-lobby';
 import { createRoomApp } from '@/widgets/gallery-room/model/playcanvas/create-room-app';
 import {
@@ -19,14 +29,27 @@ import {
 } from '@/widgets/gallery-room/model/playcanvas/load-room-files';
 import { resolveRoomMood } from '@/widgets/gallery-room/model/room-lights';
 import type { RoomTime } from '@/widgets/gallery-room/model/room-spec';
+import type { Point } from '@/widgets/gallery-room/model/room-view';
+import { ROOM_PACE } from '@/widgets/gallery-room/model/room-walk';
 import { stepSpring } from '@/widgets/gallery-room/model/spring';
 
 /** 끌어서 고개를 돌리는 세기(라디안/픽셀)입니다. */
 const YAW_PER_PIXEL = 0.0016;
+/** 캐릭터를 따라갈 때는 카메라가 가까워 더 많이 돌립니다. */
+const WALK_YAW_PER_PIXEL = 0.0032;
 /** 이보다 멀리 끌면 누른 것으로 보지 않습니다. */
 const TAP_DISTANCE = 6;
 const TURN_RATE = 9;
 const SETTLED_YAW = 0.0002;
+/** Z와 X로 둘러보는 빠르기(라디안/초)입니다. */
+const KEY_YAW = 0.9;
+/** 카메라가 캐릭터를 뒤따르는 빠르기와, 처음 걸을 때 홀 전체에서 다가가는 빠르기입니다. */
+const FOLLOW_RATE = 7;
+const APPROACH_RATE = 2.6;
+/** 카메라가 이만큼(m) 안으로 따라붙으면 멈춘 것으로 봅니다. */
+const SETTLED = 0.002;
+/** 멈춘 뒤 팔다리와 눌림이 가라앉을 때까지 더 그리는 시간(초)입니다. */
+const REST_AFTER = 0.7;
 /** 이름판 글자를 그리는 캔버스의 높이입니다. */
 const LABEL_PIXELS = 96;
 const LABEL_FONT = 'Georgia, "Times New Roman", serif';
@@ -36,8 +59,10 @@ export type LobbyProps = {
   accessOf: (hallId: GalleryHallId) => LobbyDoorAccess;
   /** 막대 뒤로 위와 아래에 각각 더 그린 높이입니다. */
   bleed: number;
-  /** 키보드로 고른 것의 번호입니다. 고르지 않았으면 -1입니다. */
+  /** Tab으로 고른 것의 번호입니다. 고르지 않았으면 -1입니다. */
   focusedIndex: number;
+  /** 입장 코드 창이 열려 있거나 관으로 가는 중이면 걷지 않습니다. */
+  isPaused: boolean;
   /** 문 위 이름판에 쓸 관 이름입니다. */
   nameOf: (hallId: GalleryHallId) => string;
   onActivate: (index: number) => void;
@@ -49,10 +74,15 @@ export type LobbyProps = {
 type StartLobbyParams = {
   canvas: HTMLCanvasElement;
   getProps: () => LobbyProps;
+  input: WalkInputSource;
   isVisible: () => boolean;
+  /** 바로 쓸 수 있는 것이 바뀌면 부릅니다. 멀어지면 null입니다. */
+  onNearby: (nearby: LobbyNearby) => void;
   /** 로비의 첫 프레임을 그린 뒤 부릅니다. */
   onReady: () => void;
   signal: AbortSignal;
+  /** 처음 설 자리입니다. 걸은 자리를 여기에 적어, 로비를 다시 만들어도 이어 걷습니다. */
+  spot: LobbySpot;
   time: RoomTime;
 };
 
@@ -79,9 +109,12 @@ const drawLabel =
 export const startLobby = async ({
   canvas,
   getProps,
+  input,
   isVisible,
+  onNearby,
   onReady,
   signal,
+  spot,
   time,
 }: StartLobbyParams) => {
   const { accessOf, nameOf, spec } = getProps();
@@ -119,10 +152,19 @@ export const startLobby = async ({
   const camera = lobby.camera.camera as CameraComponent;
   const yaw = { value: 0, velocity: 0 };
   let goalYaw = 0;
-  let hoveredIndex = -1;
   let isDirty = true;
-  /** 마지막으로 그린, 키보드로 고른 것입니다. */
-  let shownFocus = -1;
+  const ground = createLobbyGround(spec, accessOf);
+  const upstairs = ground.floorAt(0, spec.bounds.back);
+  const walker = createWalker(spot, ground.floorAt(spot.x, spot.z));
+  /** 카메라가 뒤따르는 발의 자리입니다. */
+  const trail = { x: walker.x, y: walker.y, z: walker.z };
+  /** 0이면 홀 전체를 보고, 1이면 캐릭터를 따라갑니다. */
+  const closeness = { value: spot.isFollowed ? 1 : 0, velocity: 0 };
+  let nearby: LobbyNearby = null;
+  /** 마지막으로 움직인 뒤 지난 시간입니다. */
+  let rested = 0;
+  /** 화면에서 민 방향을 땅의 방향으로 바꿀, 지금 카메라의 각도입니다. */
+  let shownYaw = 0;
   let drag: {
     /** 한 번이라도 누른 자리에서 벗어났는지입니다. 제자리로 돌아와 놓아도 누른 것이 아닙니다. */
     hasMoved: boolean;
@@ -138,6 +180,17 @@ export const startLobby = async ({
     isDirty = true;
   };
 
+  const stopKeys = input.listen(() => getProps().isPaused);
+
+  /** 좌우로 돌릴 각도를 정합니다. 따라갈 때는 캐릭터의 둘레로 더 돌아봅니다. */
+  const turnTo = (angle: number) => {
+    const { maxYaw } = spec.camera.walk;
+    goalYaw = spot.isFollowed
+      ? Math.min(maxYaw, Math.max(-maxYaw, angle))
+      : clampLobbyYaw(spec.camera, measureScreen().aspect, angle);
+    invalidate();
+  };
+
   /** 막대에 가리지 않는 화면의 비율입니다. */
   const measureScreen = () => {
     const { clientHeight, clientWidth } = canvas;
@@ -147,26 +200,64 @@ export const startLobby = async ({
   };
 
   app.on('update', (delta: number) => {
-    if (!isDirty || !isVisible()) return;
+    if (!isVisible()) return;
 
-    const { focusedIndex, reducedMotion, targets } = getProps();
+    const { focusedIndex, isPaused, reducedMotion, targets } = getProps();
+    const { isRunning, ...stick } = input.readMove();
+    const jump = input.takeJump() && !isPaused;
+    const isWalking = !isPaused && (stick.x !== 0 || stick.y !== 0);
+    const { turn } = input.readLook();
+    if (turn !== 0 && !isPaused) turnTo(goalYaw + turn * KEY_YAW * Math.min(delta, 0.05));
+    if (isWalking || jump) rested = 0;
+    if (!isDirty && rested >= REST_AFTER) return;
+
+    if (isWalking) spot.isFollowed = true;
+    const move = isWalking ? toGround(shownYaw, stick) : { x: 0, z: 0 };
+    stepWalker(walker, { isRunning, jump, move }, delta, ground, ROOM_PACE);
+    Object.assign(spot, { heading: walker.heading, x: walker.x, z: walker.z });
+    rested = isWalking || !walker.isGrounded || speedOf(walker) > 0.05 ? 0 : rested + delta;
+    lobby.poseWalker(walker, delta, reducedMotion);
+    const nextNearby = findLobbyNearby(spec, walker, nearby);
+    if (nextNearby !== nearby) {
+      nearby = nextNearby;
+      onNearby(nearby);
+    }
+
     const { aspect, stretch } = measureScreen();
+    const step = Math.min(delta, 0.1);
+    const goalCloseness = spot.isFollowed ? 1 : 0;
     if (reducedMotion) {
-      yaw.value = goalYaw;
-      yaw.velocity = 0;
-    } else stepSpring(yaw, goalYaw, TURN_RATE, Math.min(delta, 0.1));
-    const { fov, position, target } = resolveLobbyCamera(spec.camera, aspect, yaw.value);
+      Object.assign(yaw, { value: goalYaw, velocity: 0 });
+      Object.assign(closeness, { value: goalCloseness, velocity: 0 });
+    } else {
+      stepSpring(yaw, goalYaw, TURN_RATE, step);
+      stepSpring(closeness, goalCloseness, APPROACH_RATE, step);
+    }
+    // 뛰어오를 때 화면까지 튀지 않게, 높이는 발이 아니라 바닥을 따라갑니다.
+    const goalTrail = { x: walker.x, y: ground.floorAt(walker.x, walker.z), z: walker.z };
+    const follow = reducedMotion ? 1 : 1 - Math.exp(-FOLLOW_RATE * step);
+    (['x', 'y', 'z'] as const).forEach(axis => {
+      trail[axis] += (goalTrail[axis] - trail[axis]) * follow;
+    });
+    const feet: Point = [trail.x, trail.y, trail.z];
+    const { fov, position, target } = mixLobbyCameras(
+      resolveLobbyCamera(spec.camera, aspect, yaw.value),
+      resolveWalkCamera(spec.camera, aspect, yaw.value, feet),
+      closeness.value,
+    );
+    shownYaw = Math.atan2(position[0] - target[0], position[2] - target[2]);
+    lobby.clearChandelier(closeness.value * Math.min(1, trail.y / upstairs));
     lobby.camera.setPosition(...position);
     lobby.camera.lookAt(...target);
     camera.fov = widenFov(fov, stretch);
-    // 멈춰 있는 마우스보다 방금 키보드로 고른 것이 먼저입니다. 아니면 테두리와 Enter로 열리는 문이 어긋납니다.
-    if (focusedIndex !== shownFocus) {
-      shownFocus = focusedIndex;
-      if (focusedIndex >= 0) hoveredIndex = -1;
-    }
-    const focused = targets[hoveredIndex >= 0 ? hoveredIndex : focusedIndex];
-    lobby.setFocus(!focused ? null : focused.kind === 'booth' ? 'booth' : focused.door.hallId);
-    isDirty = Math.abs(yaw.value - goalYaw) > SETTLED_YAW || Math.abs(yaw.velocity) > SETTLED_YAW;
+    // 걸어서 앞에 섰을 때는 버튼이 알려 줍니다. Tab은 멀리 있는 문도 골라, 어느 문인지 테두리로 보입니다.
+    const focused = targets[focusedIndex];
+    lobby.setFocus(focused ? (focused.kind === 'booth' ? 'booth' : focused.door.hallId) : null);
+    isDirty =
+      Math.abs(yaw.value - goalYaw) > SETTLED_YAW ||
+      Math.abs(yaw.velocity) > SETTLED_YAW ||
+      Math.abs(closeness.value - goalCloseness) > SETTLED ||
+      Math.hypot(goalTrail.x - trail.x, goalTrail.y - trail.y, goalTrail.z - trail.z) > SETTLED;
     app.renderNextFrame = true;
   });
 
@@ -186,12 +277,9 @@ export const startLobby = async ({
     });
   };
 
-  /** 마우스가 가리키는 것을 바꿉니다. */
+  /** 누를 수 있는 것을 가리키면 마우스를 손 모양으로 바꿉니다. */
   const hover = (index: number) => {
-    if (index === hoveredIndex) return;
-    hoveredIndex = index;
     canvas.style.cursor = index >= 0 ? 'pointer' : '';
-    invalidate();
   };
 
   const listen = <K extends keyof HTMLElementEventMap>(
@@ -217,12 +305,8 @@ export const startLobby = async ({
     if (event.pointerId !== drag.pointerId) return;
     drag.hasMoved ||=
       Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > TAP_DISTANCE;
-    goalYaw = clampLobbyYaw(
-      spec.camera,
-      measureScreen().aspect,
-      drag.yaw + (event.clientX - drag.startX) * YAW_PER_PIXEL,
-    );
-    invalidate();
+    const perPixel = spot.isFollowed ? WALK_YAW_PER_PIXEL : YAW_PER_PIXEL;
+    turnTo(drag.yaw + (event.clientX - drag.startX) * perPixel);
   });
   listen('pointerup', event => {
     if (event.pointerId !== drag?.pointerId) return;
@@ -248,7 +332,14 @@ export const startLobby = async ({
   });
   const resizeObserver = new ResizeObserver(invalidate);
   resizeObserver.observe(canvas);
-  signal.addEventListener('abort', () => resizeObserver.disconnect(), { once: true });
+  signal.addEventListener(
+    'abort',
+    () => {
+      resizeObserver.disconnect();
+      stopKeys();
+    },
+    { once: true },
+  );
 
   lobby.captureReflection();
   void app.precompile();

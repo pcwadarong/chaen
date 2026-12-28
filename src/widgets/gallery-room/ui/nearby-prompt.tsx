@@ -5,16 +5,16 @@ type NearbyPromptProps = {
   /** 버튼에 적을 동작입니다. */
   action: string;
   onView: () => void;
-  /** 앞에 있는 것의 이름입니다. */
-  title: string;
+  /** 앞에 있는 것의 이름입니다. 동작만으로 뜻이 통하면 뺍니다. */
+  title?: string;
 };
 
 /**
- * 그림 앞에 서면 나타나는 버튼입니다. 누르거나 E, Enter 키로 다가갑니다. 키는 방이 듣습니다.
+ * 그림이나 문 앞에 서면 나타나는 버튼입니다. 누르거나 E, Enter 키로 씁니다. 키는 화면이 듣습니다.
  */
 export const NearbyPrompt = ({ action, onView, title }: NearbyPromptProps) => (
   <button className={promptClass} onClick={onView} type="button">
-    <span className={titleClass}>{title}</span>
+    {title ? <span className={titleClass}>{title}</span> : null}
     <span className={actionClass}>
       <kbd aria-hidden="true" className={keyClass}>
         E
@@ -30,7 +30,6 @@ const promptClass = css({
   gap: '3',
   maxWidth: 'full',
   p: '2',
-  pl: '5',
   borderRadius: '2xl',
   backgroundColor: '[rgb(20 21 26 / 0.72)]',
   color: 'white',
@@ -46,6 +45,7 @@ const promptClass = css({
 });
 
 const titleClass = css({
+  pl: '3',
   minWidth: '0',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
