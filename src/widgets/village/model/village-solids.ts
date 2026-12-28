@@ -40,6 +40,9 @@ export type Solid = Spot &
 
 type Point = Spot & { y: number };
 
+/** 이웃한 두 물체에서 번갈아 밀려나도 한 걸음의 보정 횟수에 한도를 둡니다. */
+const MAX_PUSHES = 8;
+
 /**
  * 카메라에서 이름표로 향하는 선이 앞 건물 안을 지나는지 추정합니다.
  * 건물마다 중심에 가장 가까운 한 점만 검사해 매 프레임 지형이나 메시를 훑지 않습니다.
@@ -122,14 +125,16 @@ const keepOffLedges = (spot: Spot, radius: number, reach: number) =>
 export const pushOut = ({ x, z }: Spot, radius: number, y = floorAt(x, z)): Spot => {
   const spot = { x, z };
 
-  VILLAGE_SOLIDS.forEach(solid => {
-    if (solid.kind === 'circle') {
-      pushOffCircle(spot, solid, radius);
-      return;
+  // 벤치에서 밀려난 몸이 옆 화분에 다시 겹칠 수 있습니다. 자리가 그대로면 한 번에 끝냅니다.
+  for (let pass = 0; pass < MAX_PUSHES; pass += 1) {
+    const beforeX = spot.x;
+    const beforeZ = spot.z;
+    for (const solid of VILLAGE_SOLIDS) {
+      if (solid.kind === 'circle') pushOffCircle(spot, solid, radius);
+      else pushOffBox(spot, solid, radius);
     }
-
-    pushOffBox(spot, solid, radius);
-  });
+    if (Math.abs(spot.x - beforeX) + Math.abs(spot.z - beforeZ) < 1e-7) break;
+  }
 
   keepOffLedges(spot, radius, y + STEP_UP);
   GALLERY_RAILS.forEach(rail => pushOffBox(spot, rail, radius));
