@@ -2,6 +2,7 @@ import { getGalleryVisitor } from '@/entities/gallery/api/get-gallery-visitor';
 import {
   canViewArtwork,
   canViewPhoto,
+  getLobbyHallAccess,
   getOpenHallIds,
 } from '@/entities/gallery/lib/gallery-access';
 import { getGalleryHallName } from '@/entities/gallery/lib/get-gallery-hall-name';
@@ -12,7 +13,7 @@ import {
   resolvePlacement,
 } from '@/entities/gallery/lib/placement';
 import { resolveArtworkText } from '@/entities/gallery/lib/resolve-artwork-text';
-import type { GalleryHallId } from '@/entities/gallery/model/halls';
+import { GALLERY_SHOWN_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
 import {
   buildGalleryImageUrl,
   type GalleryRoomItem,
@@ -25,14 +26,20 @@ import { buildPhotoImageUrl } from '@/entities/hero-photo/lib/build-photo-image-
 import 'server-only';
 
 /**
- * 방문자의 코드로 열리는 관 목록을 읽습니다.
+ * 로비에 문이 있는 관과, 방문자에게 그 문이 열렸는지, 코드가 없어 막혔는지, 닫혔는지를 읽습니다.
+ * 로비의 아치 문 위에 모든 관의 이름을 쓰므로 들어갈 수 없는 관의 이름도 내려보냅니다.
  */
-export const getGalleryLobbyPageData = async (locale: string) => ({
-  halls: getOpenHallIds(await getGalleryVisitor()).map(hallId => ({
-    hallId,
-    name: getGalleryHallName(hallId, locale),
-  })),
-});
+export const getGalleryLobbyPageData = async (locale: string) => {
+  const visitor = await getGalleryVisitor();
+
+  return {
+    halls: GALLERY_SHOWN_HALL_IDS.map(hallId => ({
+      access: getLobbyHallAccess(visitor, hallId),
+      hallId,
+      name: getGalleryHallName(hallId, locale),
+    })),
+  };
+};
 
 /** 자리를 정하기 전의 작품입니다. */
 type GalleryWorkItem = Omit<GalleryRoomItem, 'slotId'>;

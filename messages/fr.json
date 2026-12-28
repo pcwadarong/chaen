@@ -348,7 +348,14 @@
     "openHalls": "Salles accessibles",
     "addTicket": "Vous avez un autre code ?",
     "artworkLabel": "Œuvre {index}",
-    "boothSign": "Billets"
+    "boothSign": "Billets",
+    "lobbyHint": "Choisissez une porte pour entrer. Les flèches fonctionnent aussi",
+    "lobbyHintTouch": "Touchez une porte pour entrer. Glissez sur le côté pour regarder autour",
+    "lobbyEnter": "{name} · Appuyez sur Entrée pour entrer",
+    "lobbyLocked": "{name} · Un code est nécessaire. Appuyez sur Entrée pour en saisir un",
+    "lobbyBooth": "{name} · Appuyez sur Entrée pour saisir un code",
+    "lobbyEntering": "Entrée dans la salle",
+    "closeTicket": "Fermer"
   },
   "Village": {
     "name": "Village",

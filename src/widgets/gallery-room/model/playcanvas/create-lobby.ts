@@ -1,0 +1,295 @@
+import {
+  type AppBase,
+  type CameraComponent,
+  Color,
+  CULLFACE_NONE,
+  Entity,
+  EVENT_PRERENDER,
+  Layer,
+  type Material,
+  Mesh,
+  MeshInstance,
+  type RenderComponent,
+  ShaderMaterial,
+  type Texture,
+  Vec2,
+} from 'playcanvas';
+
+import type { GalleryHallId } from '@/entities/gallery/model/halls';
+import type { LobbyDoorAccess, LobbySpec } from '@/widgets/gallery-room/model/lobby';
+import { addRoomLights } from '@/widgets/gallery-room/model/playcanvas/add-room-lights';
+import { FLAT_SHADER, type FlatPart } from '@/widgets/gallery-room/model/playcanvas/flat-shader';
+import {
+  createLitSurface,
+  type LitPart,
+} from '@/widgets/gallery-room/model/playcanvas/lit-surface';
+import { createRoomReflection } from '@/widgets/gallery-room/model/playcanvas/room-reflection';
+import type { LinearColor, RoomMood, RoomTime } from '@/widgets/gallery-room/model/room-spec';
+import type { Point } from '@/widgets/gallery-room/model/room-view';
+
+/** 로비에는 어둠으로 덮는 끝이 없어, 덮는 구간을 보이지 않는 먼 곳에 둡니다. */
+const NO_FADE = [100, 101, 100, 101];
+/** 나무의 윤기입니다. */
+const WOOD_SHEEN = { blur: 3.5, sheen: 0.07 } as const;
+const FOCUS_COLOR = '#fff1c9';
+
+/** 화면에 적는 색을 셰이더가 계산하는 선형 색으로 바꿉니다. */
+const toLinear = (hex: string): LinearColor => {
+  const { b, g, r } = new Color().fromString(hex).linear();
+
+  return [r, g, b];
+};
+
+type CreateLobbyParams = {
+  accessOf: (hallId: GalleryHallId) => LobbyDoorAccess;
+  app: AppBase;
+  backdrop: Texture;
+  /** 문마다 이름판에 붙일 글자 그림입니다. */
+  labels: readonly Texture[];
+  maps: Readonly<Record<keyof LobbySpec['assets']['maps'], Texture>>;
+  mood: RoomMood;
+  /** 모델 파일에서 꺼낸 로비입니다. */
+  source: Entity;
+  spec: LobbySpec;
+  time: RoomTime;
+};
+
+/**
+ * 로비를 PlayCanvas 장면에 조립하고 실시간 조명을 답니다. 앱을 지우면 로비도 함께 사라집니다.
+ *
+ * @returns 카메라, 그림자와 반사를 다시 그리는 함수, 고른 것에 테두리를 두르는 함수입니다.
+ */
+export const createLobby = ({
+  accessOf,
+  app,
+  backdrop,
+  labels,
+  maps,
+  mood,
+  source,
+  spec,
+  time,
+}: CreateLobbyParams) => {
+  const { graphicsDevice: device, root, scene } = app;
+  // 바닥과 윤기 나는 것은 찍고 있는 텍스처를 읽어, 찍는 카메라가 보는 층에 넣지 않습니다.
+  const reflected = new Layer({ name: 'lobby-reflected' });
+  const unreflected = new Layer({ name: 'lobby-unreflected' });
+  scene.layers.pushOpaque(reflected);
+  scene.layers.pushOpaque(unreflected);
+  scene.layers.pushTransparent(unreflected);
+  const background = new Color().fromString(spec.background);
+  const reflection = createRoomReflection({
+    app,
+    background,
+    layer: reflected.id,
+    origin: spec.reflectionOrigin,
+  });
+
+  /** 로비 전체가 나눠 쓰는 값을 셰이더에 넣습니다. */
+  const setShared = (name: string, value: number | number[] | Texture) =>
+    device.scope.resolve(name).setValue(value);
+  const { bounds } = spec;
+  const { color: ambientColor, level: ambientLevel } = mood.ambient;
+  /** 고르게 받는 빛에 지금 때의 색을 입히고, 등에서 튄 빛을 더합니다. */
+  const toAmbient = (base: LinearColor) =>
+    base.map(
+      (channel, index) =>
+        channel * ambientColor[index] * ambientLevel * spec.lighting.ambient +
+        spec.lighting.bounce[index] * mood.wall,
+    );
+  setShared('roomAppear', 1);
+  setShared('roomArtLight', 1);
+  setShared('roomBackground', [background.r, background.g, background.b]);
+  setShared('roomBounds', [bounds.left, bounds.right, bounds.back, bounds.height]);
+  setShared('roomCube', reflection.cube);
+  setShared('roomCut', 0);
+  setShared('roomFade', NO_FADE);
+  setShared('roomFadeAmount', 0);
+  setShared('roomGround', toAmbient(spec.ground));
+  setShared('roomReflectionOrigin', [...spec.reflectionOrigin]);
+  setShared('roomShine', spec.shine);
+  setShared('roomSky', toAmbient(spec.sky));
+  const { castShadows } = addRoomLights({
+    app,
+    layers: [reflected.id, unreflected.id],
+    mood,
+    spec,
+    time,
+  });
+
+  /** 빛을 받지 않고 제 색으로 보이는 재질입니다. */
+  const createFlat = (color: LinearColor, map?: Texture) => {
+    const material = new ShaderMaterial(FLAT_SHADER);
+    const parts: FlatPart[] = map ? ['MAP'] : [];
+    parts.forEach(part => material.setDefine(part, true));
+    material.setParameter('uColor', [...color]);
+    if (map) material.setParameter('uMap', map);
+    material.update();
+
+    return material;
+  };
+
+  /** 조명을 받는 재질입니다. 모델의 점에 칠한 색을 바탕으로 씁니다. */
+  const createLit = (
+    parts: readonly LitPart[],
+    uniforms: Readonly<Record<string, number | number[] | Texture>> = {},
+  ) => {
+    const material = createLitSurface(device, parts);
+    material.diffuseVertexColor = true;
+    Object.entries(uniforms).forEach(([name, value]) => material.setParameter(name, value));
+
+    return material;
+  };
+
+  /** 이름이 `props__<칠>`인 것의 재질입니다. */
+  const createFinished = (name: string) => {
+    const finish = spec.finishes[name];
+    if (!finish) throw new Error(`로비에 칠 ${name}이(가) 없습니다.`);
+
+    const { blur = 0, detail, sheen } = finish;
+    const material = createLit(
+      [...(detail ? ['DETAIL' as const] : []), ...(sheen ? ['SHEEN' as const] : [])],
+      {
+        ...(detail ? { uDetail: maps.weave, uDetailScale: [detail.perMeter, 1.09] } : {}),
+        ...(sheen ? { uSheen: sheen, uSheenBlur: blur } : {}),
+      },
+    );
+    // 잎은 한 겹이라 뒷면도 보입니다.
+    if (name === 'leaf') {
+      material.cull = CULLFACE_NONE;
+      material.twoSidedLighting = true;
+    }
+
+    return material;
+  };
+
+  const createFloor = () => {
+    const material = createLit(['FLOOR_TILE', 'FLOOR_SHINE'], {
+      uFloor: maps.tile,
+      uTileMeters: spec.floor.tileMeters,
+    });
+    material.diffuseVertexColor = false;
+    material.diffuse = new Color().fromString(spec.floor.color);
+
+    return material;
+  };
+
+  const createWood = () => {
+    const material = createLit(['SHEEN'], {
+      uSheen: WOOD_SHEEN.sheen,
+      uSheenBlur: WOOD_SHEEN.blur,
+    });
+    material.diffuseMap = maps.grain;
+    material.diffuseMapChannel = 'rrr';
+    material.diffuseMapTiling = new Vec2(1, 1);
+
+    return material;
+  };
+
+  const focusRings = new Map<string, RenderComponent>();
+
+  /** 메시의 이름을 보고 재질, 층, 그림자를 정합니다. */
+  const dress = (render: RenderComponent) => {
+    const { name } = render.entity;
+    const [group, finish] = name.split('__');
+    /** 재질을 입히고 그릴 층을 정합니다. */
+    const apply = (material: Material, layer: Layer, castsShadow: boolean) => {
+      material.update();
+      render.meshInstances.forEach(meshInstance => {
+        meshInstance.material = material;
+      });
+      render.castShadows = castsShadow;
+      render.receiveShadows = true;
+      render.layers = [layer.id];
+    };
+    /** `앞이름_관`에서 관을 꺼냅니다. */
+    const hallOf = (prefix: string) => name.slice(prefix.length) as GalleryHallId;
+
+    if (name.startsWith('focus_')) {
+      focusRings.set(name.slice('focus_'.length), render);
+      render.enabled = false;
+      apply(createFlat(toLinear(FOCUS_COLOR)), unreflected, false);
+    } else if (name.startsWith('rope_')) {
+      render.enabled = accessOf(hallOf('rope_')) === 'locked';
+      apply(createLit([]), reflected, true);
+    } else if (name.startsWith('glow_door_'))
+      apply(
+        createFlat(toLinear(spec.glows.door[accessOf(hallOf('glow_door_'))])),
+        reflected,
+        false,
+      );
+    else if (name.startsWith('glow_'))
+      apply(
+        createFlat(toLinear(name === 'glow_globe' ? spec.glows.globe : spec.glows.shade)),
+        reflected,
+        false,
+      );
+    else if (name === 'room__floor') apply(createFloor(), unreflected, false);
+    else if (name === 'room__wall') apply(createLit([]), reflected, true);
+    else if (name === 'wood__tex') apply(createWood(), unreflected, true);
+    else if (group === 'props') apply(createFinished(finish), unreflected, true);
+    else throw new Error(`로비에서 쓰임을 모르는 메시입니다: ${name}`);
+  };
+  root.addChild(source);
+  (source.findComponents('render') as RenderComponent[]).forEach(dress);
+
+  /** 그림을 붙인 네모난 판을 세웁니다. */
+  const addPanel = (
+    name: string,
+    [x, y, z]: Point,
+    {
+      height,
+      map,
+      rotationY = 0,
+      width,
+    }: { height: number; map: Texture; rotationY?: number; width: number },
+  ) => {
+    const mesh = new Mesh(device);
+    const [right, top] = [width / 2, height / 2];
+    mesh.setPositions([-right, -top, 0, right, -top, 0, right, top, 0, -right, top, 0]);
+    mesh.setUvs(0, [0, 1, 1, 1, 1, 0, 0, 0]);
+    mesh.setIndices([0, 1, 2, 0, 2, 3]);
+    mesh.update();
+    const entity = new Entity(name, app);
+    entity.addComponent('render', {
+      castShadows: false,
+      layers: [unreflected.id],
+      meshInstances: [new MeshInstance(mesh, createFlat([1, 1, 1], map))],
+    });
+    root.addChild(entity);
+    entity.setPosition(x, y, z);
+    entity.setEulerAngles(0, (rotationY * 180) / Math.PI, 0);
+  };
+  spec.backdrop.panels.forEach(({ height, position, rotationY, width }, index) =>
+    addPanel(`backdrop_${index}`, position, { height, map: backdrop, rotationY, width }),
+  );
+  spec.doors.forEach(({ hallId, label }, index) =>
+    addPanel(`label_${hallId}`, label, { ...spec.label, map: labels[index] }),
+  );
+
+  const camera = new Entity('camera', app);
+  camera.addComponent('camera', {
+    clearColor: background,
+    farClip: spec.camera.far,
+    layers: [reflected.id, unreflected.id],
+    nearClip: spec.camera.near,
+  });
+  root.addChild(camera);
+  // 바닥에 비칠 로비를 찍을 때는 빛의 양 그대로 담습니다.
+  scene.on(EVENT_PRERENDER, ({ entity }: CameraComponent) =>
+    setShared('roomLinear', entity === camera ? 0 : 1),
+  );
+
+  return {
+    camera,
+    /** 다음 프레임에 바닥에 비칠 로비를 찍습니다. */
+    captureReflection: reflection.capture,
+    /** 다음 프레임에 그림자를 다시 드리웁니다. */
+    castShadows,
+    /** 고른 것에만 테두리를 두릅니다. */
+    setFocus: (key: 'booth' | GalleryHallId | null) =>
+      focusRings.forEach((render, name) => {
+        render.enabled = name === key;
+      }),
+  };
+};

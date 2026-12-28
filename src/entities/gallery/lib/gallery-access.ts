@@ -9,6 +9,23 @@ export type GalleryVisitor = {
 };
 
 /**
+ * 로비의 문이 방문자에게 어떤지 정합니다. 코드로 들어갈 수 있으면 `open`, 코드가 없어 막혔으면 `locked`,
+ * 관리자가 닫았거나 설정을 읽지 못해 어떤 코드로도 들어갈 수 없으면 `closed`입니다.
+ *
+ * @param visitor 방문자입니다.
+ * @param hallId 관입니다.
+ * @returns 문이 열렸는지, 코드가 없어 막혔는지, 닫혔는지입니다.
+ */
+export const getLobbyHallAccess = (
+  visitor: GalleryVisitor,
+  hallId: GalleryHallId,
+): 'closed' | 'locked' | 'open' => {
+  if (getOpenHallIds(visitor).includes(hallId)) return 'open';
+
+  return visitor.state?.halls[hallId].enabled ? 'locked' : 'closed';
+};
+
+/**
  * 방문자가 들어갈 수 있는 관 목록을 정합니다.
  * 설정을 읽지 못하면 아무 관도 열지 않고, 꺼진 관은 코드가 있어도 열리지 않습니다.
  */
