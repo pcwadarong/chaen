@@ -29,6 +29,10 @@ const FOLLOW_SLACK = 0.7;
 const FOLLOW_DEPTH = 0.4;
 /** 걷는 사람의 몸이 화면 옆에 잘리지 않게 남기는 폭(m)입니다. */
 const WALKER_MARGIN = 0.3;
+/** 30도 렌즈에 키 1.16m인 캐릭터의 머리와 발이 여유 있게 들어오는 가장 가까운 거리(m)입니다. */
+const CLOSE_DISTANCE = 2.85;
+/** 가까워지면 방 중심에서 몸통으로 시선을 옮깁니다. */
+const CLOSE_HEIGHT = 0.66;
 
 /**
  * 시야각의 절반에 대한 탄젠트입니다. 화면 높이의 절반이 거리의 몇 배인지입니다.
@@ -168,7 +172,7 @@ export const resolveFollowTarget = (
   { x, z }: { x: number; z: number },
   { aspect, distance, yaw }: { aspect: number; distance: number; yaw: number },
 ) => {
-  const [homeX, , homeZ] = camera.home;
+  const [homeX, homeY, homeZ] = camera.home;
   const halfWidthPerMeter = resolveTanHalfFov(camera) * aspect;
   const visibleHalfWidth = halfWidthPerMeter * distance;
   const roam = Math.max(0, halfExtents.width - visibleHalfWidth) + FOLLOW_SLACK;
@@ -188,7 +192,17 @@ export const resolveFollowTarget = (
   const reach = Math.max(0, halfWidthPerMeter * (distance - closer) - WALKER_MARGIN);
   const excess = across - clamp(across, -reach, reach);
 
-  return { x: target.x + excess * cosYaw, z: target.z - excess * sinYaw };
+  // 가까울수록 앞뒤로 걷거나 내려다봐도 캐릭터가 화면 아래로 잘리지 않게 합니다.
+  const t = clamp((7.5 - distance) / (7.5 - 4), 0, 1);
+  const follow = t * t * (3 - 2 * t);
+  const wideX = target.x + excess * cosYaw;
+  const wideZ = target.z - excess * sinYaw;
+
+  return {
+    x: wideX + (x - wideX) * follow,
+    y: homeY + (CLOSE_HEIGHT - homeY) * follow,
+    z: wideZ + (z - wideZ) * follow,
+  };
 };
 
 /**
@@ -207,12 +221,18 @@ export const resistYaw = (yaw: number, limit: number) => {
 };
 
 /**
- * 확대 배율을 허용 범위로 맞춥니다.
+ * 첫 구도가 먼 세로 화면에서도 가로 화면과 같은 거리까지 다가가도록 확대 한계를 구합니다.
  */
 export const clampZoom = (
-  { maxZoom, minZoom }: Pick<RoomCamera, 'maxZoom' | 'minZoom'>,
+  spec: Pick<RoomSpec, 'camera' | 'halfExtents'>,
+  aspect: number,
   zoom: number,
-) => clamp(zoom, minZoom, maxZoom);
+) =>
+  clamp(
+    zoom,
+    spec.camera.minZoom,
+    Math.max(1, resolveOverviewDistance(spec, aspect, 1) / CLOSE_DISTANCE),
+  );
 
 /**
  * 이웃한 작품의 번호입니다. 감상 중에는 작품 안에서, 방에서는 전체 시점(-1)과 걸린 작품 사이를 오갑니다.

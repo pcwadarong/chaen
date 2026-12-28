@@ -613,7 +613,7 @@ export const createPlaycanvasRoom = ({
       positions: [a, b, c, a, c, d].flat(),
       uvs: [0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0],
     });
-    const material = createFlatMaterial(['MAP'], { uniforms: { uMap: map } });
+    const material = createFlatMaterial(['MAP', 'WINDOW_VIEW'], { uniforms: { uMap: map } });
     addMesh('backdrop', new MeshInstance(mesh, material), unreflected);
   };
   if (spec.backdrop && backdrop) addBackdrop(backdrop, spec.backdrop);

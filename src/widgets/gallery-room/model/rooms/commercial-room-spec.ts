@@ -42,7 +42,6 @@ export const COMMERCIAL_ROOM_SPEC = {
     home: [-0.175, 0.95, 0.35],
     /** 더 돌리면 카메라가 옆벽 밖으로 나가 방의 뒤편이 보입니다. */
     maxYaw: Math.PI / 6,
-    maxZoom: 2.6,
     minZoom: 0.72,
     near: 0.1,
     pitch: (18 * Math.PI) / 180,

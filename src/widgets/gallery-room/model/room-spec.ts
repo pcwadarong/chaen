@@ -50,7 +50,6 @@ export type RoomCamera = {
   home: Vector3Tuple;
   /** 좌우로 돌릴 수 있는 각도입니다. */
   maxYaw: number;
-  maxZoom: number;
   minZoom: number;
   near: number;
   /** 방 전체를 내려다보는 각도입니다. */

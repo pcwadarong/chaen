@@ -103,7 +103,6 @@ export const ILLUSTRATION_ROOM_SPEC = {
     fov: 30,
     home: [0, 1, 0.2],
     maxYaw: Math.PI / 6,
-    maxZoom: 2.6,
     minZoom: 0.72,
     near: 0.1,
     pitch: (18 * Math.PI) / 180,

@@ -28,7 +28,8 @@ export type FlatPart =
   | 'SHADE'
   | 'SHADOW'
   | 'SHEEN'
-  | 'WALLSIDE';
+  | 'WALLSIDE'
+  | 'WINDOW_VIEW';
 
 const VERTEX = /* glsl */ `
 #include "transformCoreVS"
@@ -123,6 +124,16 @@ vec3 toGamma(vec3 color) {
 
 void main(void) {
   ${ROOM_DISCARD}
+  #ifdef WINDOW_VIEW
+    /* 낮은 시점이나 위에서 내려다볼 때도 창밖 그림은 시선이 옆벽을 통과한 곳에만 남깁니다. */
+    float wall = vRoom.x < 0. ? roomBounds.x : roomBounds.y;
+    float dx = vRoom.x - view_position.x;
+    if (abs(dx) < .0001) discard;
+    float t = (wall - view_position.x) / dx;
+    vec2 hit = mix(view_position.yz, vRoom.yz, t);
+    if (t <= 0. || t >= 1. || hit.x < 0. || hit.x > roomBounds.w ||
+        hit.y < roomBounds.z || hit.y > roomFade.z) discard;
+  #endif
   vec3 color = uColor;
   float alpha = 1.;
 

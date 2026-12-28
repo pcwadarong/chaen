@@ -136,6 +136,68 @@ describe('createRoomControls', () => {
     expect(controls.step(1 / 60, false).isMoving).toBe(true);
   });
 
+  it('세로로 끌어 고른 시점은 작품을 정면으로 보고 돌아와도 유지되어야 한다', () => {
+    const { controls, element, props } = setup({ reducedMotion: true });
+    const start = controls.step(1 / 60, false).pose;
+    fire(element, 'pointerdown', { clientX: 400, clientY: 300 });
+    fire(element, 'pointermove', { clientX: 400, clientY: 388 });
+    fire(element, 'pointerup', { clientX: 400, clientY: 388 });
+    const tilted = controls.step(1 / 60, false).pose;
+    expect(tilted.back[1]).toBeGreaterThan(start.back[1]);
+    expect(controls.getYaw()).toBe(0);
+    expect(props.onSelect).not.toHaveBeenCalled();
+    props.activeIndex = 0;
+    expect(controls.step(1 / 60, false).pose.back[1]).toBeCloseTo(0);
+    props.activeIndex = -1;
+    expect(controls.step(1 / 60, false).pose).toEqual(tilted);
+  });
+
+  it('두 손가락을 벌리면 첫 움직임부터 다가가고 손을 떼어도 작품을 고르지 않아야 한다', () => {
+    const { controls, element, props } = setup({ reducedMotion: true });
+    const before = controls.step(1 / 60, false).pose.position[2];
+    /** 같은 높이에 놓은 두 손가락의 간격만 바꿉니다. */
+    const touch = (type: string, pointerId: number, clientX: number) =>
+      element.dispatchEvent(
+        new PointerEvent(type, { pointerId, clientX, clientY: 300, pointerType: 'touch' }),
+      );
+    touch('pointerdown', 1, 300);
+    touch('pointerdown', 2, 400);
+    touch('pointermove', 2, 500);
+    touch('pointerup', 2, 500);
+    touch('pointerup', 1, 300);
+    expect(controls.step(1 / 60, false).pose.position[2]).toBeLessThan(before * 0.6);
+    expect(props.onSelect).not.toHaveBeenCalled();
+  });
+
+  it('액자 앞에서 확대했다가 줄이면 먼저 액자 전체가 보이고 그다음에 방으로 돌아가야 한다', () => {
+    const { controls, element, props } = setup({ activeIndex: 0, reducedMotion: true });
+    /** 휠을 굴린 뒤 화면에서 작품이 차지하는 폭을 잽니다. */
+    const widthAfter = (deltaY: number) => {
+      element.dispatchEvent(new WheelEvent('wheel', { deltaY }));
+      controls.step(1 / 60, false);
+      return controls.measureFrame(0)?.width ?? 0;
+    };
+    const start = widthAfter(0);
+    expect(widthAfter(-1200)).toBeGreaterThan(start * 1.5);
+    expect(widthAfter(1200)).toBeCloseTo(start);
+    expect(props.onLeave).not.toHaveBeenCalled();
+    widthAfter(100);
+    expect(props.onLeave).toHaveBeenCalledOnce();
+  });
+
+  it('액자를 보고 있을 때 키보드로 확대해도 방으로 돌아가면 원래의 구도를 유지해야 한다', () => {
+    const { controls, props } = setup({ reducedMotion: true });
+    const before = controls.step(1 / 60, false).pose;
+    props.activeIndex = 0;
+    controls.step(1 / 60, false);
+    const width = controls.measureFrame(0)?.width ?? 0;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '+', shiftKey: true }));
+    controls.step(1 / 60, false);
+    expect(controls.measureFrame(0)?.width).toBeGreaterThan(width);
+    props.activeIndex = -1;
+    expect(controls.step(1 / 60, false).pose).toEqual(before);
+  });
+
   it('작품 앞에 서면 작품이 화면 가운데에 오고 방의 빛을 걷어 원래 색으로 보여야 한다', () => {
     const { controls, room } = setup({ activeIndex: 0, reducedMotion: true });
 

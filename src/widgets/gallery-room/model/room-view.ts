@@ -54,6 +54,7 @@ export const isSettled = (now: RoomView, velocity: RoomView, goal: RoomView) =>
     SETTLED_DISTANCE &&
   Math.abs(velocity.distance) +
     Math.hypot(...AXES.map(axis => velocity.target[axis])) +
+    Math.abs(velocity.pitch) +
     Math.abs(velocity.yaw) <
     SETTLED_SPEED;
 
