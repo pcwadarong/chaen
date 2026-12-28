@@ -60,7 +60,7 @@ const ProjectRoute = async ({ params }: ProjectRouteProps) => {
   const { locale } = await params;
   const pageData = await getProjectListPageData({ locale });
 
-  return <ProjectListPage {...pageData} />;
+  return <ProjectListPage {...pageData} prerenderList />;
 };
 
 export default ProjectRoute;
