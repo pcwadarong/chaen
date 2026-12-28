@@ -1,0 +1,61 @@
+import { DESK_HEIGHT, SEAT_HEIGHT } from '@/entities/walker/model/figure-dimensions';
+import type { Spot, WalkGround } from '@/entities/walker/model/walk';
+
+export type Station = 'scope' | 'desk' | 'notes';
+export const LAB_PACE = { walk: { speed: 2.6, stride: 1.74 }, run: { speed: 4.7, stride: 2.3 } };
+export const DESK = { x: 1.35, y: DESK_HEIGHT, z: -2.75, scale: 0.4 };
+/** x, z와 반지름은 책상 모델 좌표이며 좌판 높이는 방 바닥을 기준으로 합니다. */
+export const STOOL = { x: 0.32, z: 4.05, radius: 0.76, height: SEAT_HEIGHT };
+const PLATFORM_X = -3.12;
+const PLATFORM_FRONT = 0.3;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** 관측대로 오르는 세 단의 높이입니다. 양쪽 난간 사이만 올라갈 수 있습니다. */
+const floorAt = (x: number, z: number) =>
+  Math.abs(x - PLATFORM_X) < 0.81 && z < PLATFORM_FRONT
+    ? Math.min(0.9, 0.3 * (1 + Math.floor((PLATFORM_FRONT - z) / 0.53)))
+    : 0;
+
+/** 책상 뒤로 넘어가거나 난간을 통과하지 않게, 가장 가까운 모서리 쪽으로 밀어냅니다. */
+const pushOut: WalkGround['pushOut'] = ({ x, z }, r, y) => {
+  z = clamp(z, -1.95, 3.6);
+  const wall = Math.sqrt((5.58 - r) ** 2 - z * z);
+  x = clamp(x, -wall, wall);
+  if (z < 0) x = Math.min(x, 4.8 - r);
+  const front = DESK.z + 3.3 * DESK.scale + r;
+  const left = DESK.x - 5 * DESK.scale - r;
+  const right = DESK.x + 5 * DESK.scale + r;
+  if (z < front && x > left && x < right) {
+    const side = x < DESK.x ? left : right;
+    if (Math.abs(x - side) < front - z) x = side;
+    else z = front;
+  }
+  // 책상과 의자 사이에는 들어갈 틈이 없으므로 좌판의 앞쪽 반원만 검사합니다.
+  const seatX = x - (DESK.x + DESK.scale * STOOL.x);
+  const reach = r + DESK.scale * STOOL.radius;
+  if (Math.abs(seatX) < reach)
+    z = Math.max(z, DESK.z + DESK.scale * STOOL.z + Math.sqrt(reach * reach - seatX * seatX));
+  const dx = x - PLATFORM_X;
+  const aisle = 1.03 - r;
+  if (y > 0.01 && z < PLATFORM_FRONT && Math.abs(dx) < 1.03)
+    x = PLATFORM_X + clamp(dx, -aisle, aisle);
+  else if (Math.abs(dx) > aisle && x < left) {
+    const clearance = 1.65 + r;
+    if (Math.abs(dx) < clearance) z = Math.max(z, -2.55 + Math.sqrt(clearance ** 2 - dx ** 2));
+    if (z < PLATFORM_FRONT && Math.abs(dx) < 1.03 + r) {
+      if (PLATFORM_FRONT - z < 1.03 + r - Math.abs(dx)) z = PLATFORM_FRONT;
+      else x = PLATFORM_X + Math.sign(dx) * (1.03 + r);
+    }
+  }
+  const plant = Math.hypot(x + 5.05, z - 0.65);
+  if (plant < 0.38 + r) x = -5.05 + Math.sqrt((0.38 + r) ** 2 - (z - 0.65) ** 2);
+  return { x, z };
+};
+export const LAB_GROUND: WalkGround = { floorAt, pushOut, radius: 0.24 };
+
+/** 책상 오른쪽은 기록 노트 앞입니다. 계단 위에서는 접안렌즈를 먼저 고릅니다. */
+export const nearbyStation = ({ x, z }: Spot): Station | null => {
+  if (z < 0.55 && Math.abs(x - PLATFORM_X) < 1.05) return 'scope';
+  if (z > 0.18 || x < -0.94 || x > 3.84) return null;
+  return x > 2.28 ? 'notes' : 'desk';
+};

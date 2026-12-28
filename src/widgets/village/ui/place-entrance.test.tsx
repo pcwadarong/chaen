@@ -20,11 +20,13 @@ describe('PlaceEntrance', () => {
     render(<PlaceEntrance placeId="lab" />);
 
     expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual([
+      '/project?lab=1',
       '/articles',
-      '/project',
     ]);
+    fireEvent.keyDown(window, { code: 'KeyE' });
+    expect(push).toHaveBeenCalledExactlyOnceWith('/project?lab=1');
     fireEvent.keyDown(window, { code: 'KeyR' });
-    expect(push).toHaveBeenCalledExactlyOnceWith('/project');
+    expect(push).toHaveBeenLastCalledWith('/articles');
   });
 
   it('방명록이 없는 마을의 게시판은 링크와 E 모두 기존 방명록 페이지로 연결해야 한다', () => {

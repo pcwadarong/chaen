@@ -46,6 +46,9 @@ export const articles = {
    * 이 네임스페이스의 모든 쿼리 키가 공유하는 최상위 접두사입니다.
    */
   all: ['articles'] as const,
+  /** 공개 글과 테스트 노트의 페이지 캐시를 언어별로 구분합니다. */
+  notebook: (locale: string, sample: boolean) =>
+    [...articles.all, 'notebook', locale, sample ? 'sample' : 'public'] as const,
   /**
    * locale/검색어/태그 조합에 대한 글 피드(무한 스크롤) 쿼리 키를 만듭니다.
    *

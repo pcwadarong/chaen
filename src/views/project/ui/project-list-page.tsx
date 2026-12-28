@@ -1,8 +1,11 @@
 import { useTranslations } from 'next-intl';
-import React from 'react';
+import React, { Suspense } from 'react';
+import { css } from 'styled-system/css';
 
 import type { ProjectListItem } from '@/entities/project/model/types';
+import { Link } from '@/i18n/navigation';
 import { DeferredPdfDownloadPopover } from '@/shared/ui/pdf-download-popover/deferred-pdf-download-popover';
+import { ProjectMode } from '@/views/project/ui/project-mode';
 import { PageHeader, PageSection, PageShell } from '@/widgets/page-shell/ui/page-shell';
 import { ProjectFeed } from '@/widgets/project-feed/ui/project-feed';
 
@@ -24,16 +27,31 @@ export const ProjectListPage = ({
 }: ProjectListPageProps) => {
   const t = useTranslations('Project');
 
-  return (
+  const lab = useTranslations('Lab');
+  const list = (
     <PageShell>
       <PageHeader
         action={
-          <DeferredPdfDownloadPopover
-            kind="portfolio"
-            label={portfolioButtonLabel}
-            source="project-page"
-            unavailableLabel={portfolioButtonUnavailableLabel}
-          />
+          <>
+            <Link
+              href="/project?lab=1"
+              prefetch={false}
+              className={css({
+                textDecoration: 'underline',
+                textUnderlineOffset: '[.2em]',
+                mr: '3',
+                whiteSpace: 'nowrap',
+              })}
+            >
+              {lab('visit')}
+            </Link>
+            <DeferredPdfDownloadPopover
+              kind="portfolio"
+              label={portfolioButtonLabel}
+              source="project-page"
+              unavailableLabel={portfolioButtonUnavailableLabel}
+            />
+          </>
         }
         description={t('showcaseDescription')}
         title={t('showcaseTitle')}
@@ -51,5 +69,12 @@ export const ProjectListPage = ({
         />
       </PageSection>
     </PageShell>
+  );
+  return (
+    <Suspense fallback={list}>
+      <ProjectMode initialCursor={initialCursor} initialItems={initialItems}>
+        {list}
+      </ProjectMode>
+    </Suspense>
   );
 };

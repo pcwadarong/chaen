@@ -14,6 +14,7 @@ import ModalTestPage from '@/app/[locale]/test/modal/page';
 import PdfDownloadPopoverTestPage from '@/app/[locale]/test/pdf-download-popover/page';
 import PopoverTestPage from '@/app/[locale]/test/popover/page';
 import ProjectDownloadPageTestRoute from '@/app/[locale]/test/project-download-page/page';
+import ProjectLabTestPage from '@/app/[locale]/test/project-lab/page';
 import ResumeDownloadPageTestRoute from '@/app/[locale]/test/resume-download-page/page';
 import SlideOverTestPage from '@/app/[locale]/test/slide-over/page';
 import TooltipTestPage from '@/app/[locale]/test/tooltip/page';
@@ -27,6 +28,7 @@ const FIXTURES = {
   'action-popover': ActionPopoverTestPage,
   'comment-compose': CommentComposeTestPage,
   'detail-archive': DetailArchiveTestPage,
+  'project-lab': ProjectLabTestPage,
   'gallery-lobby': GalleryLobbyTestPage,
   'gallery-room': GalleryRoomTestPage,
   'global-nav-scroll': GlobalNavScrollTestPage,

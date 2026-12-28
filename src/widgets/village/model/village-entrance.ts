@@ -12,8 +12,8 @@ export const PLACE_LINKS: Record<VillagePlaceId, readonly { href: string; id: Vi
   gallery: [{ href: '/gallery', id: 'gallery' }],
   office: [{ href: '/resume', id: 'resume' }],
   lab: [
+    { href: '/project?lab=1', id: 'project' },
     { href: '/articles', id: 'articles' },
-    { href: '/project', id: 'project' },
   ],
   studio: [],
 };

@@ -1,0 +1,216 @@
+import type { AppBase, Entity, StandardMaterial } from 'playcanvas';
+
+import {
+  NOTEBOOK,
+  type NotebookEntry,
+  notebookLines,
+  type NotebookPage,
+  paperEdge,
+} from '@/widgets/project-lab/model/notebook-page';
+import { createDecal } from '@/widgets/project-lab/model/playcanvas/lab-parts';
+
+const WIDTH = NOTEBOOK.pageWidth;
+const HEIGHT = NOTEBOOK.pageHeight;
+const STRIPS = 20;
+type Pen = CanvasRenderingContext2D;
+
+/** 공책 한 면을 책등에서 바깥으로 여러 띠로 나눠 구부립니다. 반대편에는 뒷면을 인쇄합니다. */
+const makeSheet = (app: AppBase, parent: Entity, left: boolean) => {
+  const sheet = createDecal(
+    app,
+    parent,
+    left ? 'notebook-left' : 'notebook-right',
+    [0, 0.286, 0],
+    WIDTH,
+    HEIGHT,
+    768,
+    true,
+  );
+  sheet.entity.setLocalEulerAngles(-90, 0, 0);
+  const surface = sheet.entity.render!.meshInstances[0];
+  const mesh = surface.mesh!;
+  const ink = surface.material as StandardMaterial;
+  ink.emissiveVertexColor = true;
+  ink.update();
+  const shades = new Float32Array((STRIPS + 1) * 8).fill(1);
+  const positions = new Float32Array((STRIPS + 1) * 6);
+  const uv: number[] = [],
+    indices: number[] = [],
+    normals: number[] = [];
+  for (let i = 0; i <= STRIPS; i++) {
+    const u = i / STRIPS;
+    uv.push(u, 1, u, 0);
+    normals.push(0, 0, 1, 0, 0, 1);
+    const j = 2 * i;
+    if (i) indices.push(j - 2, j, j + 1, j - 2, j + 1, j - 1);
+  }
+  mesh.clear(true, false);
+  mesh.setUvs(0, uv);
+  mesh.setIndices(indices);
+  mesh.setNormals(normals);
+  /** 앞뒷면은 서로 반대 방향으로 읽되 같은 책등을 기준으로 접습니다. */
+  const bend = (t: number, turning = false) => {
+    for (let i = 0; i <= STRIPS; i++) {
+      const u = left ? 1 - i / STRIPS : i / STRIPS;
+      const [x, h] = paperEdge(u, t);
+      // 휘어진 안쪽이 어두워지게 해 책장을 앞뒤에서 구별합니다.
+      const shade = 1 - 0.44 * Math.sin(Math.PI * t) * (0.3 + 0.7 * (1 - u));
+      for (const k of [i * 8, i * 8 + 4]) shades.fill(shade, k, k + 3);
+      const z = h * WIDTH + (turning ? 0.005 : 0);
+      positions.set([x * WIDTH, -HEIGHT / 2, z, x * WIDTH, HEIGHT / 2, z], i * 6);
+    }
+    mesh.setColors(shades);
+    mesh.setPositions(positions);
+    mesh.update();
+  };
+  bend(left ? 1 : 0);
+  return { bend, draw: sheet.draw };
+};
+
+let handwriting: Promise<void> | undefined;
+let fontReady = false;
+
+/** 책상에 놓인 동안에는 폰트를 요청하지 않습니다. 내려받지 못한 경우에도 기본 글꼴로 읽을 수 있습니다. */
+const loadHandwriting = () => {
+  handwriting ??= new FontFace(
+    'Ryurue',
+    "url('/typography/ownglyph-ryurue.v1.woff2') format('woff2')",
+  )
+    .load()
+    .then(face => {
+      document.fonts.add(face);
+      fontReady = true;
+    })
+    .catch(() => undefined);
+  return handwriting;
+};
+
+/** 책등에 살짝 생기는 그림자만 남긴 미색 종이입니다. */
+const paper = (c: Pen, left: boolean) => {
+  const { width: w, height: h } = c.canvas;
+  const grad = c.createLinearGradient(left ? w : 0, 0, left ? 0 : w, 0);
+  grad.addColorStop(0, '#d4bf9f');
+  grad.addColorStop(0.035, '#f5e9d2');
+  grad.addColorStop(0.115, '#fff9eb');
+  grad.addColorStop(1, '#fff6e5');
+  c.fillStyle = grad;
+  c.fillRect(0, 0, w, h);
+};
+
+/** 폭이 다른 블로그 사진도 가운데를 기준으로 자릅니다. 흰 인화지 가장자리를 얇게 남깁니다. */
+const photograph = (c: Pen, image: HTMLImageElement) => {
+  const w = 614,
+    h = 324;
+  const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
+  const sw = w / scale,
+    sh = h / scale;
+  c.save();
+  c.shadowBlur = 14;
+  c.shadowOffsetY = 6;
+  c.shadowColor = '#6f51383b';
+  c.fillStyle = '#fffefb';
+  c.fillRect(66, 59, w + 22, h + 22);
+  c.restore();
+  c.drawImage(
+    image,
+    (image.naturalWidth - sw) / 2,
+    (image.naturalHeight - sh) / 2,
+    sw,
+    sh,
+    77,
+    70,
+    w,
+    h,
+  );
+};
+
+/** 글자 폭을 먼저 재어 화살표와 글자가 한 덩어리로 링크 가운데에 오도록 합니다. */
+const drawLink = (c: Pen, label: string) => {
+  c.save();
+  c.translate(c.canvas.width / 2, c.canvas.height * NOTEBOOK.linkRatio);
+  c.font = '58px Ryurue, sans-serif';
+  const width = Math.min(520, c.measureText(label).width);
+  c.translate(-(width + 74) / 2, 0);
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.fillStyle = c.strokeStyle = '#326354';
+  c.lineWidth = 5;
+  c.beginPath();
+  c.moveTo(0, 2);
+  c.quadraticCurveTo(20, -2, 49, 0);
+  c.moveTo(32, -16);
+  c.lineTo(49, 0);
+  c.lineTo(32, 17);
+  c.stroke();
+  c.fillText(label, 74, 0, width);
+  c.restore();
+};
+
+/** 한 장에 한 글을 인쇄합니다. 사진이 없으면 빈 액자를 그리지 않고 글에 더 많은 줄을 줍니다. */
+const writeEntry = (c: Pen, entry: NotebookEntry, image?: HTMLImageElement) => {
+  if (image) photograph(c, image);
+  c.textBaseline = 'middle';
+  let y = image ? 492 : 226;
+  const measure = (line: string) => c.measureText(line).width;
+  c.font = '76px Ryurue, sans-serif';
+  c.fillStyle = c.strokeStyle = '#3b3028';
+  c.lineWidth = 1.4;
+  for (const line of notebookLines(entry.title, 624, measure, 2)) {
+    c.fillText(line, 72, y);
+    c.strokeText(line, 72, y);
+    y += 78;
+  }
+  y += 18;
+  c.font = '56px Ryurue, sans-serif';
+  c.fillStyle = '#584538';
+  for (const line of notebookLines(entry.summary, 624, measure, Math.floor((886 - y) / 65))) {
+    c.fillText(line, 72, y);
+    y += 65;
+  }
+  if (entry.linkLabel) drawLink(c, entry.linkLabel);
+};
+
+/** 사진과 폰트가 다른 순서로 도착해도 현재 장만 다시 인쇄합니다. */
+export const createSpread = (app: AppBase, parent: Entity, requestRender: () => void) => {
+  const left = makeSheet(app, parent, true);
+  const right = makeSheet(app, parent, false);
+  let revision = 0;
+  parent.once('destroy', () => {
+    revision++;
+  });
+  /** 두 쪽은 같은 글꼴을 기다리되, 각 썸네일은 도착 즉시 보여 줍니다. */
+  const print = (page: NotebookPage | null) => {
+    const current = ++revision;
+    const paint = (sheet: typeof left, entry?: NotebookEntry | null) => {
+      let image: HTMLImageElement | undefined;
+      const draw = () =>
+        sheet.draw(c => {
+          paper(c, sheet === left);
+          if (entry) writeEntry(c, entry, image);
+        });
+      draw();
+      if (!entry) return;
+      const refresh = () => {
+        if (current !== revision || !parent.enabled) return;
+        draw();
+        requestRender();
+      };
+      // 두 번째 장부터는 첫 인쇄에 이미 손글씨가 적용돼 있습니다.
+      if (!fontReady)
+        void loadHandwriting().then(() => {
+          if (fontReady) refresh();
+        });
+      if (!entry.thumbnail) return;
+      const photo = new Image();
+      photo.crossOrigin = 'anonymous';
+      photo.onload = () => {
+        image = photo;
+        refresh();
+      };
+      photo.src = entry.thumbnail;
+    };
+    paint(left, page?.left);
+    paint(right, page?.right);
+  };
+  return { left, right, print };
+};
