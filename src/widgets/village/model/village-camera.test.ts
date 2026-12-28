@@ -1,18 +1,22 @@
 /* @vitest-environment node */
 
+import { toGround } from '@/entities/walker/model/walk';
 import {
   createFollowCamera,
   dragCamera,
   lookWithKeys,
   stepCamera,
-  toGround,
   zoomCamera,
 } from '@/widgets/village/model/village-camera';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import { placeLeaves } from '@/widgets/village/model/village-leaves';
 import { VILLAGE_PLACES, VILLAGE_TREES } from '@/widgets/village/model/village-map';
 import { isCovered } from '@/widgets/village/model/village-solids';
-import { BODY_RADIUS, createWalker, WALK_SPEED } from '@/widgets/village/model/village-walk';
+import {
+  BODY_RADIUS,
+  createVillageWalker,
+  VILLAGE_PACE,
+} from '@/widgets/village/model/village-walk';
 
 const FRAME = 1 / 60;
 
@@ -35,7 +39,7 @@ describe('toGround', () => {
 
 describe('stepCamera', () => {
   it('처음에는, 걷는 사람의 뒤쪽 위에 있어야 한다', () => {
-    const walker = createWalker();
+    const walker = createVillageWalker();
     const position = stepCamera(createFollowCamera(walker), walker, FRAME, true);
 
     expect(position.z).toBeGreaterThan(walker.z + 4);
@@ -47,7 +51,7 @@ describe('stepCamera', () => {
     const [{ size, x, z }] = VILLAGE_PLACES;
     const spot = { x, z: z - size.halfZ - gap };
 
-    return { ...createWalker(), ...spot, heading: Math.PI, y: heightAt(spot.x, spot.z) };
+    return { ...createVillageWalker(), ...spot, heading: Math.PI, y: heightAt(spot.x, spot.z) };
   };
 
   it('건물이 가리면, 다가가지 않고 지붕 위로 올라가 내려다봐야 한다', () => {
@@ -67,7 +71,12 @@ describe('stepCamera', () => {
   it('벽에 붙어 처마 밑에 서도, 카메라에서 캐릭터까지 트여 있어야 한다', () => {
     VILLAGE_PLACES.forEach(({ size, x, z }) => {
       const spot = { x, z: z - size.halfZ - BODY_RADIUS };
-      const walker = { ...createWalker(), ...spot, heading: Math.PI, y: heightAt(spot.x, spot.z) };
+      const walker = {
+        ...createVillageWalker(),
+        ...spot,
+        heading: Math.PI,
+        y: heightAt(spot.x, spot.z),
+      };
       const eye = stepCamera(createFollowCamera(walker), walker, FRAME, true);
       const head = walker.y + 1.25;
 
@@ -83,7 +92,7 @@ describe('stepCamera', () => {
   });
 
   it('건물 뒤로 들어가면 바로 바뀌지 않고 이어서 올라가고, 나오면 고른 각도로 돌아와야 한다', () => {
-    const open = createWalker();
+    const open = createVillageWalker();
     const camera = createFollowCamera(open);
     const { pitch: chosen } = stepCamera(camera, open, FRAME, false);
     const hidden = standBehindGallery(1);
@@ -105,7 +114,7 @@ describe('stepCamera', () => {
   it('나무 밑에 서도, 캐릭터가 화면을 가릴 만큼 다가가지 않아야 한다', () => {
     VILLAGE_TREES.slice(0, 5).forEach(({ x, z }) => {
       const spot = { x: x + 0.7, z };
-      const walker = { ...createWalker(), ...spot, y: heightAt(spot.x, spot.z) };
+      const walker = { ...createVillageWalker(), ...spot, y: heightAt(spot.x, spot.z) };
       const position = stepCamera(createFollowCamera(walker), walker, FRAME, true);
 
       expect(
@@ -117,7 +126,12 @@ describe('stepCamera', () => {
   it('나뭇잎 밑에서 낮아진 채로 더 낮게 끌어도, 하늘을 올려다보지 않아야 한다', () => {
     const [{ x, z }] = VILLAGE_TREES;
     const spot = { x: x + 0.8, z };
-    const walker = { ...createWalker(), ...spot, heading: Math.PI, y: heightAt(spot.x, spot.z) };
+    const walker = {
+      ...createVillageWalker(),
+      ...spot,
+      heading: Math.PI,
+      y: heightAt(spot.x, spot.z),
+    };
     const camera = createFollowCamera(walker);
     dragCamera(camera, 0, 9999, 800);
     const { pitch } = stepCamera(camera, walker, FRAME, false);
@@ -138,7 +152,12 @@ describe('stepCamera', () => {
     const [edge] = placeLeaves(tree, 0);
     // 잎 덩이의 바깥쪽 끝이 머리 위에 걸치는 자리입니다.
     const spot = { x: tree.x + edge.at[0] + edge.radius * 0.8, z: tree.z };
-    const walker = { ...createWalker(), ...spot, heading: Math.PI, y: heightAt(spot.x, spot.z) };
+    const walker = {
+      ...createVillageWalker(),
+      ...spot,
+      heading: Math.PI,
+      y: heightAt(spot.x, spot.z),
+    };
     const camera = createFollowCamera(walker);
     dragCamera(camera, 0, 9999, 800);
     const eye = stepCamera(camera, walker, FRAME, false);
@@ -155,7 +174,7 @@ describe('stepCamera', () => {
   });
 
   it('손으로 끌면, 그 각도로 바로 따라야 한다', () => {
-    const walker = createWalker();
+    const walker = createVillageWalker();
     const camera = createFollowCamera(walker);
     const before = stepCamera(camera, walker, FRAME, false).pitch;
     dragCamera(camera, 0, 80, 800);
@@ -164,7 +183,7 @@ describe('stepCamera', () => {
   });
 
   it('제자리에서 뛰면, 화면이 함께 튀지 않아야 한다', () => {
-    const walker = createWalker();
+    const walker = createVillageWalker();
     const camera = createFollowCamera(walker);
     const { y } = stepCamera(camera, walker, FRAME, true);
     const jumping = { ...walker, isGrounded: false, y: walker.y + 0.9 };
@@ -174,11 +193,11 @@ describe('stepCamera', () => {
 
   it('옆으로 걸으면 따라 돌지만, 움직임 줄이기 설정이면 돌지 않아야 한다', () => {
     const walker = {
-      ...createWalker(),
+      ...createVillageWalker(),
       heading: Math.PI / 2,
-      velocity: { x: WALK_SPEED, y: 0, z: 0 },
+      velocity: { x: VILLAGE_PACE.walk.speed, y: 0, z: 0 },
     };
-    const following = { ...createFollowCamera(createWalker()) };
+    const following = { ...createFollowCamera(createVillageWalker()) };
     const calm = { ...following };
     stepCamera(following, walker, 0.1, true);
     stepCamera(calm, walker, 0.1, false);
@@ -189,11 +208,11 @@ describe('stepCamera', () => {
 
   it('손으로 돌린 직후에는, 저절로 되돌아가지 않아야 한다', () => {
     const walker = {
-      ...createWalker(),
+      ...createVillageWalker(),
       heading: Math.PI / 2,
-      velocity: { x: WALK_SPEED, y: 0, z: 0 },
+      velocity: { x: VILLAGE_PACE.walk.speed, y: 0, z: 0 },
     };
-    const camera = createFollowCamera(createWalker());
+    const camera = createFollowCamera(createVillageWalker());
     dragCamera(camera, 40, 0, 800);
     const { yaw } = camera;
     stepCamera(camera, walker, 0.1, true);
@@ -204,7 +223,7 @@ describe('stepCamera', () => {
 
 describe('lookWithKeys', () => {
   it('오른쪽 키를 누르고 있으면, 보는 쪽이 오른쪽으로 돌고 저절로 되돌아가지 않아야 한다', () => {
-    const camera = createFollowCamera(createWalker());
+    const camera = createFollowCamera(createVillageWalker());
     lookWithKeys(camera, { turn: 1, zoom: 0 }, 0.2);
 
     expect(toGround(camera.yaw, { x: 0, y: 1 }).x).toBeGreaterThan(0.1);
@@ -212,7 +231,7 @@ describe('lookWithKeys', () => {
   });
 
   it('확대 키를 누르고 있으면, 다가가되 돌지는 않아야 한다', () => {
-    const camera = createFollowCamera(createWalker());
+    const camera = createFollowCamera(createVillageWalker());
     const { yaw, zoom } = camera;
     lookWithKeys(camera, { turn: 0, zoom: 1 }, 0.2);
 
@@ -223,7 +242,7 @@ describe('lookWithKeys', () => {
 
 describe('dragCamera, zoomCamera', () => {
   it('아무리 끌거나 벌려도, 땅 밑으로 내려가거나 끝없이 멀어지지 않아야 한다', () => {
-    const camera = createFollowCamera(createWalker());
+    const camera = createFollowCamera(createVillageWalker());
     dragCamera(camera, 0, -9999, 800);
     zoomCamera(camera, 0.001);
     expect(camera.pitch).toBeGreaterThan(0);

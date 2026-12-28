@@ -5,8 +5,8 @@ import {
   createShapeBatch,
   pill,
   type ShapeBatch,
-} from '@/widgets/village/model/playcanvas/shape-batch';
-import { RUN_SPEED, speedOf, type Walker } from '@/widgets/village/model/village-walk';
+} from '@/entities/walker/model/playcanvas/shape-batch';
+import { speedOf, type Walker } from '@/entities/walker/model/walk';
 
 const SKIN = '#f6d3b8';
 const HAIR = '#5a4033';
@@ -29,9 +29,10 @@ const LAND_SQUASH = 0.16;
  *
  * @param app 캐릭터를 놓을 앱입니다.
  * @param material 점의 색과 겉면을 읽는 재질입니다.
+ * @param runSpeed 그곳에서 뛰는 빠르기(m/s)입니다. 이 빠르기에서 팔다리가 가장 크게 흔들립니다.
  * @returns 장면에 넣을 뿌리와, 프레임마다 자세를 맞추는 `pose`입니다.
  */
-export const createFigure = (app: AppBase, material: Material) => {
+export const createFigure = (app: AppBase, material: Material, runSpeed: number) => {
   const root = new Entity('walker', app);
   const body = new Entity('body', app);
   root.addChild(body);
@@ -99,7 +100,7 @@ export const createFigure = (app: AppBase, material: Material) => {
    */
   const pose = (walker: Walker, delta: number, isCalm: boolean) => {
     // 멈출 때 팔다리가 툭 끊기지 않게, 빠르기와 뜬 정도를 이어 줍니다.
-    pace += (speedOf(walker) / RUN_SPEED - pace) * (1 - Math.exp(-PACE_RESPONSE * delta));
+    pace += (speedOf(walker) / runSpeed - pace) * (1 - Math.exp(-PACE_RESPONSE * delta));
     air += ((walker.isGrounded ? 0 : 1) - air) * (1 - Math.exp(-AIR_RESPONSE * delta));
     breath += delta;
 

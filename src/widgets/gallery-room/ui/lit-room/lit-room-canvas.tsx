@@ -4,13 +4,17 @@ import React, { type RefObject, useEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
 import { resolveDayTime } from '@/entities/scene/model/day-time';
+import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
 import type { MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { startPlaycanvasRoom } from '@/widgets/gallery-room/model/playcanvas/start-playcanvas-room';
 import type { RoomControlsProps } from '@/widgets/gallery-room/model/room-controls';
+import type { NearbySubject } from '@/widgets/gallery-room/model/room-walk';
 
 type LitRoomCanvasProps = RoomControlsProps & {
+  input: WalkInputSource;
   measureFrameRef: RefObject<MeasureFrame | null>;
+  onNearby: (subject: NearbySubject) => void;
   onReady: () => void;
 };
 
@@ -19,7 +23,7 @@ type LitRoomCanvasProps = RoomControlsProps & {
  * 보조 기술에는 노출하지 않습니다. 같은 작품을 Lo-fi 목록에서 보고 열 수 있습니다.
  */
 export const LitRoomCanvas = (props: LitRoomCanvasProps) => {
-  const { measureFrameRef, onReady, works } = props;
+  const { input, measureFrameRef, onNearby, onReady, works } = props;
   // 들어올 때 한 번만 고릅니다. 머무는 동안 빛이 바뀌면 방을 다시 만들어야 합니다.
   const [time] = useState(() =>
     resolveDayTime(new Date().getHours(), new URLSearchParams(window.location.search).get('time')),
@@ -51,7 +55,9 @@ export const LitRoomCanvas = (props: LitRoomCanvasProps) => {
     startPlaycanvasRoom({
       canvas: element,
       getProps: () => propsRef.current,
+      input,
       isVisible: () => isVisibleRef.current,
+      onNearby,
       onReady,
       signal: controller.signal,
       time,
@@ -72,7 +78,7 @@ export const LitRoomCanvas = (props: LitRoomCanvasProps) => {
       measureFrameRef.current = null;
       element.remove();
     };
-  }, [measureFrameRef, onReady, time, works]);
+  }, [input, measureFrameRef, onNearby, onReady, time, works]);
 
   // 그리는 중에 던져야 바깥의 오류 경계가 글 목록으로 바꿉니다.
   if (error) throw error;

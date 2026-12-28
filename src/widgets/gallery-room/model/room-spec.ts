@@ -57,8 +57,25 @@ export type RoomCamera = {
   pitch: number;
 };
 
-/** 끌어서 옮길 수 있는 바닥의 범위입니다. */
+/** 카메라가 따라가며 바라볼 수 있는 바닥의 범위입니다. */
 export type RoomPanLimit = { maxX: number; maxZ: number; minX: number; minZ: number };
+
+/** 걸어서 지나갈 수 없는 가구입니다. 네모는 반폭과 반깊이, 둥근 것은 반지름입니다. */
+export type RoomSolid = { x: number; z: number } & (
+  | { halfX: number; halfZ: number }
+  | { radius: number }
+);
+
+/** 방에서 걷는 데 필요한 값입니다. */
+export type RoomWalk = {
+  /** 앞쪽으로 걸어 나올 수 있는 끝입니다. 더 앞은 어둠에 덮입니다. */
+  front: number;
+  /** 칸막이 너머입니다. `from`보다 오른쪽으로 들어가면 카메라가 `lookAt`(x)까지 가서 칸막이를 비켜 봅니다. */
+  nook?: { from: number; lookAt: number };
+  solids: readonly RoomSolid[];
+  /** 들어와서 서는 자리입니다. 뒷벽을 봅니다. */
+  spawn: { x: number; z: number };
+};
 
 /** 눌러서 다가가 볼 수 있는 작은 물건입니다. 서 있는 바닥의 가운데, 바라보는 방향, 키입니다. */
 export type RoomFigure = {
@@ -280,6 +297,7 @@ export type RoomSpec = {
   slots: readonly RoomSlot[];
   /** 돌려 쓰는 소품에 이 방에서 칠할 색입니다. 메시 이름의 앞부분이 열쇠입니다. */
   tints?: Readonly<Record<string, string>>;
+  walk: RoomWalk;
   /** 벽도 그림자를 드리웁니다. 창으로만 볕이 들어야 하는 방에 씁니다. */
   wallsCastShadow?: boolean;
 };

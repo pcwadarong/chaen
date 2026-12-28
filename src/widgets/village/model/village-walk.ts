@@ -1,161 +1,31 @@
-import { floorAt, STEP_UP, waterDepthAt } from '@/widgets/village/model/village-floor';
+import {
+  createWalker,
+  stepWalker,
+  type Walker,
+  type WalkGround,
+  type WalkInput,
+} from '@/entities/walker/model/walk';
+import { floorAt, waterDepthAt } from '@/widgets/village/model/village-floor';
 import { VILLAGE_SPAWN } from '@/widgets/village/model/village-map';
-import type { Spot } from '@/widgets/village/model/village-river';
 import { pushOut } from '@/widgets/village/model/village-solids';
 
-/** 걷는 사람입니다. 각도는 라디안이고, 0이면 남쪽을 봅니다. */
-export type Walker = Spot & {
-  /** 걸은 거리로 돌린 걸음의 위상입니다. 시간으로 돌리면 발이 미끄러집니다. */
-  gait: number;
-  heading: number;
-  isGrounded: boolean;
-  /** 눌린 점프를 기억하는 남은 시간입니다. 땅에 닿기 직전에 눌러도 뜁니다. */
-  jumpWait: number;
-  /** 착지한 뒤 지난 시간입니다. */
-  landed: number;
-  velocity: { x: number; y: number; z: number };
-  /** 물에 잠긴 정도입니다. 0이면 물 밖이고, 1이면 무릎까지 잠겼습니다. */
-  wade: number;
-  y: number;
-};
-
-export type WalkInput = {
-  isRunning: boolean;
-  /** 이번 프레임에 점프를 눌렀는지입니다. */
-  jump: boolean;
-  /** 가려는 방향과 세기입니다. 길이는 1을 넘지 않습니다. */
-  move: Spot;
-};
-
-/** 걷고 뛰는 빠르기(m/s)입니다. 1초에 키(1.45m)의 3배와 5.3배를 갑니다. 캐릭터의 키가 바뀌면 보폭과 함께 맞춥니다. */
-export const WALK_SPEED = 4.4;
-export const RUN_SPEED = 7.7;
 export const BODY_RADIUS = 0.32;
-const JUMP_SPEED = 5.4;
-const GRAVITY = 16;
-const JUMP_BUFFER = 0.12;
-/** 걷고 멈출 때의 빠르기입니다. 공중에서는 방향을 천천히 바꿉니다. */
-const GROUND_RESPONSE = 12;
-const AIR_RESPONSE = 3;
-const TURN_RESPONSE = 14;
-/** 이보다 느리면 몸을 돌리지 않아, 멈출 때 떨리지 않습니다. */
-const TURN_FROM = 0.2;
-/** 두 걸음에 나아가는 거리(m)입니다. 뛰면 넓어집니다. 짧으면 같은 빠르기에도 발을 종종거립니다. */
-const WALK_STRIDE = 2.24;
-const RUN_STRIDE = 2.86;
-/** 무릎까지 잠기는 깊이(m)와, 그때 남는 빠르기, 보폭, 점프의 몫입니다. */
-const WADE = { depth: 0.22, jump: 0.85, speed: 0.55, stride: 0.75 } as const;
-/** 공중에서 단의 모서리에 이만큼 못 미쳐도 올라섭니다. */
-const AIR_STEP = 0.12;
-/** 오래 쉰 프레임에서 벽을 뚫지 않게 자릅니다. */
-const MAX_DELTA = 0.05;
-/** 한 번에 옮기는 가장 긴 거리(m)입니다. 몸의 반지름보다 짧아야 난간처럼 얇은 것을 건너뛰지 않습니다. */
-const MAX_STRIDE = 0.2;
-/** 착지의 흔들림이 다 가라앉은 시간입니다. 무한대로 두면 자세를 계산할 때 NaN이 됩니다. */
-const LONG_LANDED = 60;
+/** 1초에 키(1.45m)의 3배를 걷고 5.3배를 뜁니다. 캐릭터의 키가 바뀌면 보폭과 함께 맞춥니다. */
+export const VILLAGE_PACE = {
+  run: { speed: 7.7, stride: 2.86 },
+  walk: { speed: 4.4, stride: 2.24 },
+} as const;
+const VILLAGE_GROUND: WalkGround = { floorAt, pushOut, radius: BODY_RADIUS, waterDepthAt };
 
 /**
- * 멈춰 선 사람입니다.
+ * 마을에 멈춰 선 사람입니다.
  *
  * @param from 서는 자리와 보는 쪽입니다. 없으면 광장에서 갤러리를 봅니다.
  */
-export const createWalker = (
-  { heading, x, z }: Pick<Walker, 'heading' | 'x' | 'z'> = { ...VILLAGE_SPAWN, heading: Math.PI },
-): Walker => ({
-  gait: 0,
-  heading,
-  isGrounded: true,
-  jumpWait: 0,
-  landed: LONG_LANDED,
-  velocity: { x: 0, y: 0, z: 0 },
-  wade: 0,
-  x,
-  y: floorAt(x, z),
-  z,
-});
+export const createVillageWalker = (
+  from: Pick<Walker, 'heading' | 'x' | 'z'> = { ...VILLAGE_SPAWN, heading: Math.PI },
+) => createWalker(from, floorAt(from.x, from.z));
 
-/** 두 각도의 가장 짧은 차이입니다. */
-export const shortestTurn = (from: number, to: number) =>
-  Math.atan2(Math.sin(to - from), Math.cos(to - from));
-
-/** 서 있는 자리에서 물에 잠긴 정도(0~1)입니다. */
-const wadeOf = ({ x, y, z }: Walker) => Math.min(1, waterDepthAt(x, z, y) / WADE.depth);
-
-/** 땅 위의 속도입니다. */
-export const speedOf = ({ velocity }: Walker) => Math.hypot(velocity.x, velocity.z);
-
-/**
- * 한 프레임을 걷습니다. `walker`를 그 자리에서 고칩니다. 화면 연출은 여기에 섞지 않습니다.
- *
- * @param walker 걷는 사람입니다.
- * @param input 이번 프레임의 조작입니다.
- * @param elapsed 지난 시간(초)입니다.
- */
-export const stepWalker = (walker: Walker, input: WalkInput, elapsed: number) => {
-  const delta = Math.min(elapsed, MAX_DELTA);
-  if (delta <= 0) return;
-
-  const { velocity } = walker;
-  /** 물에 잠긴 만큼 줄어드는 몫입니다. */
-  const drag = (left: number) => 1 - (1 - left) * walker.wade;
-  const speed = (input.isRunning ? RUN_SPEED : WALK_SPEED) * drag(WADE.speed);
-  const response = 1 - Math.exp(-(walker.isGrounded ? GROUND_RESPONSE : AIR_RESPONSE) * delta);
-  velocity.x += (input.move.x * speed - velocity.x) * response;
-  velocity.z += (input.move.z * speed - velocity.z) * response;
-
-  const steps = Math.max(1, Math.ceil((speedOf(walker) * delta) / MAX_STRIDE));
-  let next: Spot = walker;
-  for (let step = 0; step < steps; step += 1)
-    next = pushOut(
-      { x: next.x + (velocity.x * delta) / steps, z: next.z + (velocity.z * delta) / steps },
-      BODY_RADIUS,
-      walker.isGrounded ? walker.y : walker.y - STEP_UP + AIR_STEP,
-    );
-  const movedX = next.x - walker.x;
-  const movedZ = next.z - walker.z;
-  // 벽에 막힌 만큼 속도를 잃어, 제자리에서 달리는 모습이 나오지 않습니다.
-  velocity.x = movedX / delta;
-  velocity.z = movedZ / delta;
-  walker.x = next.x;
-  walker.z = next.z;
-
-  const moved = Math.hypot(movedX, movedZ);
-  const pace = moved / delta;
-  if (pace > TURN_FROM) {
-    const turn = shortestTurn(walker.heading, Math.atan2(movedX, movedZ));
-    walker.heading += turn * (1 - Math.exp(-TURN_RESPONSE * delta));
-  }
-
-  walker.jumpWait = input.jump ? JUMP_BUFFER : Math.max(0, walker.jumpWait - delta);
-  walker.landed += delta;
-  const ground = floorAt(walker.x, walker.z, walker.y + (walker.isGrounded ? STEP_UP : AIR_STEP));
-  if (walker.isGrounded && walker.jumpWait > 0) {
-    walker.isGrounded = false;
-    walker.jumpWait = 0;
-    velocity.y = JUMP_SPEED * drag(WADE.jump);
-  }
-
-  // 단 끝에서 발을 내디디면 내려앉지 않고 떨어집니다.
-  if (walker.isGrounded && ground < walker.y - STEP_UP) walker.isGrounded = false;
-
-  if (walker.isGrounded) {
-    const run = Math.min(1, Math.max(0, (pace - WALK_SPEED) / (RUN_SPEED - WALK_SPEED)));
-    const stride = (WALK_STRIDE + (RUN_STRIDE - WALK_STRIDE) * run) * drag(WADE.stride);
-    walker.gait += (moved / stride) * Math.PI * 2;
-    walker.y = ground;
-    walker.wade = wadeOf(walker);
-    return;
-  }
-
-  walker.wade = 0;
-  velocity.y -= GRAVITY * delta;
-  walker.y += velocity.y * delta;
-  // 오르막에서는 떠오르는 중에도 땅이 먼저 발에 닿습니다.
-  if (walker.y > ground) return;
-  walker.y = ground;
-  walker.isGrounded = true;
-  walker.landed = 0;
-  // 내려앉은 프레임부터 물에 잠겨야 첨벙하는 물결이 생깁니다.
-  walker.wade = wadeOf(walker);
-  velocity.y = 0;
-};
+/** 마을에서 한 프레임을 걷습니다. `walker`를 그 자리에서 고칩니다. */
+export const stepInVillage = (walker: Walker, input: WalkInput, elapsed: number) =>
+  stepWalker(walker, input, elapsed, VILLAGE_GROUND, VILLAGE_PACE);

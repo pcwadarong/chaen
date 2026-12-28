@@ -1,13 +1,13 @@
 import { fireEvent } from '@testing-library/react';
 
-import { createVillageInput } from '@/widgets/village/model/village-input';
+import { createWalkInput } from '@/entities/walker/model/walk-input';
 
-describe('createVillageInput', () => {
-  let input: ReturnType<typeof createVillageInput>;
+describe('createWalkInput', () => {
+  let input: ReturnType<typeof createWalkInput>;
   let stop: () => void;
 
   beforeEach(() => {
-    input = createVillageInput();
+    input = createWalkInput();
     stop = input.listen();
   });
   afterEach(() => {
@@ -105,5 +105,20 @@ describe('createVillageInput', () => {
     expect(input.takeJump()).toBe(false);
     expect(fireEvent.keyDown(field, { code: 'KeyW' })).toBe(true);
     expect(input.readMove()).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it('다른 화면을 보는 동안에는, 키를 가로채지 않고 걷지도 않아야 한다', () => {
+    // 먼저 듣던 입력이 키를 가로채면, 이 입력이 가로챘는지 알 수 없습니다.
+    stop();
+    const viewer = createWalkInput();
+    let isAway = false;
+    stop = viewer.listen(() => isAway);
+    fireEvent.keyDown(window, { code: 'KeyW' });
+    expect(viewer.readMove().y).toBe(1);
+
+    isAway = true;
+    // 누르고 있던 키와 서로 지우지 않는 방향이라, 하나라도 남으면 드러납니다.
+    expect(fireEvent.keyDown(window, { code: 'ArrowRight' })).toBe(true);
+    expect(viewer.readMove()).toMatchObject({ x: 0, y: 0 });
   });
 });

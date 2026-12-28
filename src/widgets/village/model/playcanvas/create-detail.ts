@@ -10,33 +10,14 @@ import {
   Texture,
 } from 'playcanvas';
 
+import { DETAIL_LAYERS, SURFACE_SIZE } from '@/entities/walker/model/playcanvas/surface';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import { LAMP_HEIGHT, VILLAGE_LAMPS } from '@/widgets/village/model/village-map';
 import type { VillageMood } from '@/widgets/village/model/village-mood';
 
 const DETAIL_URL = '/textures/village_detail.v2.webp';
-/** 순서는 `scripts/build-village-detail.mjs`의 `SURFACES`와 같아야 합니다. */
-const DETAIL_LAYERS = ['grass', 'dirt', 'stone', 'plaster', 'wood', 'roof'] as const;
-
 /** 칸마다 둘레에 덧그려 둔 폭입니다. `scripts/build-village-detail.mjs`의 `GUTTER`와 같아야 합니다. */
 const DETAIL_GUTTER = 16;
-
-/** 결을 입힐 겉면의 종류입니다. */
-export type Surface = (typeof DETAIL_LAYERS)[number];
-
-/** 텍스처 한 장이 덮는 길이(m)입니다. */
-export const SURFACE_SIZE: Record<Surface, number> = {
-  dirt: 3.2,
-  grass: 7,
-  plaster: 3,
-  roof: 2.6,
-  stone: 2.2,
-  wood: 1.5,
-};
-
-/** 점의 색에서 남는 네 번째 값에 겉면의 종류를 적습니다. 없으면 매끈합니다. */
-export const encodeSurface = (surface?: Surface) =>
-  surface ? (DETAIL_LAYERS.indexOf(surface) + 1) * 32 : 0;
 
 /**
  * 겉면마다의 윤기(0~1)입니다. 첫 값은 결이 없는 매끈한 겉면이고, 나머지는 `DETAIL_LAYERS` 순서입니다.

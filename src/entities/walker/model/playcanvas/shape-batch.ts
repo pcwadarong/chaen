@@ -15,7 +15,7 @@ import {
   encodeSurface,
   type Surface,
   SURFACE_SIZE,
-} from '@/widgets/village/model/playcanvas/create-detail';
+} from '@/entities/walker/model/playcanvas/surface';
 
 type Triple = readonly [x: number, y: number, z: number];
 

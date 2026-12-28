@@ -25,6 +25,8 @@ import {
   VertexFormat,
 } from 'playcanvas';
 
+import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
+import type { Walker } from '@/entities/walker/model/walk';
 import { addRoomLights } from '@/widgets/gallery-room/model/playcanvas/add-room-lights';
 import { FLAT_SHADER, type FlatPart } from '@/widgets/gallery-room/model/playcanvas/flat-shader';
 import {
@@ -52,6 +54,7 @@ import type {
   RoomTime,
 } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
+import { ROOM_FIGURE_SCALE, ROOM_PACE } from '@/widgets/gallery-room/model/room-walk';
 
 export type PlaycanvasRoom = ReturnType<typeof createPlaycanvasRoom>;
 
@@ -145,6 +148,7 @@ export const createPlaycanvasRoom = ({
     artLight: 0,
     cut: 0,
     lamps: { shelf: mood.lamp, stand: mood.lamp },
+    walker: 0,
   };
 
   // 바닥에 비칠 것과 비치지 않을 것을 나눕니다. 찍는 카메라는 앞의 것만 그립니다.
@@ -278,15 +282,18 @@ export const createPlaycanvasRoom = ({
     const { floor } = spec;
     const uniforms = { uFloor: maps[floor.map], uTileMeters: floor.tileMeters };
     if (floor.kind === 'reflective')
-      return createLitMaterial(['FLOOR_TILE', 'FLOOR_SHINE'], { color, uniforms });
+      return createLitMaterial(['FEET', 'FLOOR_TILE', 'FLOOR_SHINE'], { color, uniforms });
 
     const { sheen: floorSheen, tint, wash } = floor;
     const [r, g, b] = color.map(channel => Math.min(1, channel * tint));
 
-    return createLitMaterial(['FLOOR_TINT', ...(floorSheen ? ['FLOOR_SHINE' as const] : [])], {
-      color: [r, g, b],
-      uniforms: { ...uniforms, uWash: wash ? [...wash.color, wash.amount] : [0, 0, 0, 0] },
-    });
+    return createLitMaterial(
+      ['FEET', 'FLOOR_TINT', ...(floorSheen ? ['FLOOR_SHINE' as const] : [])],
+      {
+        color: [r, g, b],
+        uniforms: { ...uniforms, uWash: wash ? [...wash.color, wash.amount] : [0, 0, 0, 0] },
+      },
+    );
   };
 
   /** 뒤에서 빛을 받는 자리의 재질입니다. 작품이 없으면 빈 빛 상자처럼 그 색으로 빛납니다. */
@@ -395,6 +402,7 @@ export const createPlaycanvasRoom = ({
     const finish = finishName ? spec.finishes?.[finishName] : undefined;
     const isRoom = name.startsWith('room');
     const isFloor = name.startsWith('room__floor');
+    const rugParts = name.startsWith('rug') ? ['FEET' as const] : [];
 
     // 바닥 아래에는 그림자가 질 곳이 없습니다. 벽은 창으로 드는 볕을 가려야 하는 방에서만 드리웁니다.
     render.castShadows = isRoom ? !isFloor && spec.wallsCastShadow === true : !glowColor;
@@ -436,7 +444,7 @@ export const createPlaycanvasRoom = ({
       const cloth = name.startsWith('rug') ? 'rug' : 'corduroy';
       const { gain = 1, repeat = 1 } = spec.assets.maps[cloth];
       const [r, g, b] = tint ?? color;
-      meshInstance.material = createLitMaterial(['CUTAWAY'], {
+      meshInstance.material = createLitMaterial(['CUTAWAY', ...rugParts], {
         color: [r * gain, g * gain, b * gain],
         map: { isValue: true, repeat, texture: maps[cloth] },
       });
@@ -449,7 +457,7 @@ export const createPlaycanvasRoom = ({
       meshInstance.material = createTexturedMaterial(
         maps[mapKey],
         spec.assets.maps[mapKey].soften,
-        ['CUTAWAY'],
+        ['CUTAWAY', ...rugParts],
       );
     else {
       const isPartition = name.startsWith('part');
@@ -589,6 +597,21 @@ export const createPlaycanvasRoom = ({
   });
   root.addChild(camera);
 
+  const walkerMaterial = createLitMaterial(['PRESENCE'], { usesVertexColor: true });
+  // 캐릭터의 점은 화면에 보이는 색으로 칠해 두었습니다. 방의 모델은 선형 색입니다.
+  walkerMaterial.vertexColorGamma = true;
+  walkerMaterial.update();
+  const figure = createFigure(app, walkerMaterial, ROOM_PACE.run.speed);
+  (figure.root.findComponents('render') as RenderComponent[]).forEach(render => {
+    // 방의 그림자는 한 번만 그려 둡니다. 드리우게 하면 처음 선 자리에 그림자가 남습니다.
+    render.castShadows = false;
+    render.layers = [unreflected.id];
+  });
+  figure.root.setLocalScale(ROOM_FIGURE_SCALE, ROOM_FIGURE_SCALE, ROOM_FIGURE_SCALE);
+  root.addChild(figure.root);
+  /** 그늘이 질 발밑입니다. */
+  const feet = { x: 0, z: 0 };
+
   /** 움직이는 값을 셰이더에 넣습니다. */
   const setEffects = (isCapturing: boolean) => {
     setShared('roomAppear', effects.appear);
@@ -598,6 +621,7 @@ export const createPlaycanvasRoom = ({
     setShared('roomFadeAmount', isCapturing ? 0 : 1);
     setShared('roomLamps', [effects.lamps.stand, effects.lamps.shelf]);
     setShared('roomLinear', isCapturing ? 1 : 0);
+    setShared('roomWalker', [feet.x, feet.z, isCapturing ? 0 : effects.walker]);
   };
   setEffects(true);
   scene.on(EVENT_PRERENDER, ({ entity }: CameraComponent) => setEffects(entity !== camera));
@@ -702,6 +726,13 @@ export const createPlaycanvasRoom = ({
 
     /** 장식에 입히는 자리인지 확인합니다. 장식이 놓이기 전에는 고를 수 없습니다. */
     hasSurface: (slotId: string) => surfaces.has(slotId),
+
+    /** 캐릭터를 걷는 사람의 자리와 자세에 맞춥니다. */
+    poseWalker: (walker: Walker, delta: number, isCalm: boolean) => {
+      figure.pose(walker, delta, isCalm);
+      figure.root.enabled = effects.walker > 0.01;
+      Object.assign(feet, { x: walker.x, z: walker.z });
+    },
 
     /** 켜고 끄는 등의 빛과 전구의 색을 지금 밝기에 맞춥니다. */
     paintLamps: () => {

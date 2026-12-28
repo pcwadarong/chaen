@@ -12,19 +12,20 @@ import {
   StandardMaterial,
 } from 'playcanvas';
 
+import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
+import { ball, createShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
+import type { Walker } from '@/entities/walker/model/walk';
 import { addVillageBuildings } from '@/widgets/village/model/playcanvas/add-village-buildings';
 import { addVillageNature } from '@/widgets/village/model/playcanvas/add-village-nature';
 import { createDetail, type Detail } from '@/widgets/village/model/playcanvas/create-detail';
-import { createFigure } from '@/widgets/village/model/playcanvas/create-figure';
 import {
   createGroundKinds,
   createGroundMesh,
   createGroundTexture,
 } from '@/widgets/village/model/playcanvas/create-ground';
 import { createRiver } from '@/widgets/village/model/playcanvas/create-river';
-import { ball, createShapeBatch } from '@/widgets/village/model/playcanvas/shape-batch';
 import type { VillageMood } from '@/widgets/village/model/village-mood';
-import type { Walker } from '@/widgets/village/model/village-walk';
+import { VILLAGE_PACE } from '@/widgets/village/model/village-walk';
 
 const FAR = 220;
 const SKY_RADIUS = 180;
@@ -166,7 +167,7 @@ export const createVillage = (app: AppBase, mood: VillageMood, detail: Detail) =
   }
   root.addChild(camera);
 
-  const figure = createFigure(app, painted);
+  const figure = createFigure(app, painted, VILLAGE_PACE.run.speed);
   root.addChild(figure.root);
 
   return {

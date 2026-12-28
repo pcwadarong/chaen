@@ -1,5 +1,7 @@
+import { STEP_UP } from '@/entities/walker/model/walk';
+import { pushOffBox, pushOffCircle } from '@/entities/walker/model/walk-solids';
 import { keepOffRails } from '@/widgets/village/model/village-bridges';
-import { floorAt, stairAt, STEP_UP } from '@/widgets/village/model/village-floor';
+import { floorAt, stairAt } from '@/widgets/village/model/village-floor';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import { type Leaf, LEAF_REACH, placeLeaves } from '@/widgets/village/model/village-leaves';
 import {
@@ -62,21 +64,6 @@ export const VILLAGE_SOLIDS: readonly Solid[] = [
   ),
 ];
 
-/** 상자 안으로 들어온 자리를 가장 가까운 면 밖으로 옮깁니다. */
-const pushOffBox = (
-  spot: Spot,
-  { halfX, halfZ, x, z }: Spot & { halfX: number; halfZ: number },
-  radius: number,
-) => {
-  const deltaX = spot.x - x;
-  const deltaZ = spot.z - z;
-  const overlapX = halfX + radius - Math.abs(deltaX);
-  const overlapZ = halfZ + radius - Math.abs(deltaZ);
-  if (overlapX <= 0 || overlapZ <= 0) return;
-  if (overlapX < overlapZ) spot.x += overlapX * (Math.sign(deltaX) || 1);
-  else spot.z += overlapZ * (Math.sign(deltaZ) || 1);
-};
-
 /** 발이 닿지 않는 높이의 단과 계단 옆면에서 밀어냅니다. */
 const keepOffLedges = (spot: Spot, radius: number, reach: number) =>
   VILLAGE_LEDGES.forEach(ledge => {
@@ -108,16 +95,8 @@ export const pushOut = ({ x, z }: Spot, radius: number, y = floorAt(x, z)): Spot
   const spot = { x, z };
 
   VILLAGE_SOLIDS.forEach(solid => {
-    const deltaX = spot.x - solid.x;
-    const deltaZ = spot.z - solid.z;
-
     if (solid.kind === 'circle') {
-      const reach = solid.radius + radius;
-      const distance = Math.hypot(deltaX, deltaZ);
-      if (distance >= reach) return;
-      const scale = reach / Math.max(distance, 1e-6);
-      spot.x = solid.x + (distance > 0 ? deltaX * scale : reach);
-      spot.z = solid.z + deltaZ * scale;
+      pushOffCircle(spot, solid, radius);
       return;
     }
 

@@ -2,13 +2,13 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import React from 'react';
 
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
+import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
-import type { VillageInput } from '@/widgets/village/model/village-input';
 import type { VillagePlaceId } from '@/widgets/village/model/village-map';
 import { VillageWorld } from '@/widgets/village/ui/village-world';
 
 type CanvasProps = {
-  input: VillageInput;
+  input: WalkInputSource;
   onEntrance: (id: VillagePlaceId | null) => void;
   onFirstStep: () => void;
   onReady: () => void;

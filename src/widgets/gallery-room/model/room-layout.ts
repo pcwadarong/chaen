@@ -23,6 +23,12 @@ const EMPTY_ASPECT = 0.8;
 const FOCUS_MARGIN = { x: 0.12, y: 0.3 } as const;
 const FIGURE_MARGIN = { x: 0.5, y: 0.34 } as const;
 const MAX_OVERSHOOT = 0.08;
+/** 방이 다 보일 때도 걷는 느낌이 나게 카메라가 옆으로 따라가는 거리(m)입니다. */
+const FOLLOW_SLACK = 0.7;
+/** 앞뒤로 걸은 거리 가운데 카메라가 따라가는 몫입니다. */
+const FOLLOW_DEPTH = 0.4;
+/** 걷는 사람의 몸이 화면 옆에 잘리지 않게 남기는 폭(m)입니다. */
+const WALKER_MARGIN = 0.3;
 
 /**
  * 시야각의 절반에 대한 탄젠트입니다. 화면 높이의 절반이 거리의 몇 배인지입니다.
@@ -137,7 +143,7 @@ export const resolveCutDistance = ({ clearance }: Pick<RoomSlot, 'clearance'>, d
   Math.max(0, distance - clearance);
 
 /**
- * 끌어서 옮긴 시선을 방 안에 붙잡아 둡니다.
+ * 옮긴 시선을 방 안에 붙잡아 둡니다.
  */
 export const clampPan = ({ maxX, maxZ, minX, minZ }: RoomPanLimit, x: number, z: number) => ({
   x: clamp(x, minX, maxX),
@@ -145,20 +151,45 @@ export const clampPan = ({ maxX, maxZ, minX, minZ }: RoomPanLimit, x: number, z:
 });
 
 /**
- * 보고 있는 방향을 기준으로 바닥 위를 움직입니다. `right`는 오른쪽, `back`은 카메라 쪽입니다.
+ * 걷는 사람을 따라 바라볼 바닥의 점입니다. 방이 한눈에 보이면 조금만, 화면이 좁거나 확대했으면 끝까지 따라갑니다.
+ *
+ * @param spec 방입니다.
+ * @param walker 걷는 사람의 자리입니다.
+ * @param view 카메라의 거리와 좌우로 돌린 각도, 화면 비율입니다.
+ * @returns 카메라가 바라볼 바닥의 점입니다.
  */
-export const moveOnFloor = (
-  panLimit: RoomPanLimit,
-  target: { x: number; z: number },
-  right: number,
-  back: number,
-  yaw: number,
-) =>
-  clampPan(
+export const resolveFollowTarget = (
+  {
+    camera,
+    halfExtents,
     panLimit,
-    target.x + right * Math.cos(yaw) + back * Math.sin(yaw),
-    target.z - right * Math.sin(yaw) + back * Math.cos(yaw),
+    walk: { nook },
+  }: Pick<RoomSpec, 'camera' | 'halfExtents' | 'panLimit' | 'walk'>,
+  { x, z }: { x: number; z: number },
+  { aspect, distance, yaw }: { aspect: number; distance: number; yaw: number },
+) => {
+  const [homeX, , homeZ] = camera.home;
+  const halfWidthPerMeter = resolveTanHalfFov(camera) * aspect;
+  const visibleHalfWidth = halfWidthPerMeter * distance;
+  const roam = Math.max(0, halfExtents.width - visibleHalfWidth) + FOLLOW_SLACK;
+
+  const followedX = homeX + clamp(x - homeX, -roam, roam);
+
+  const target = clampPan(
+    panLimit,
+    nook && x > nook.from ? Math.max(followedX, nook.lookAt) : followedX,
+    homeZ + (z - homeZ) * FOLLOW_DEPTH,
   );
+
+  // 폰에서 확대하면 화면이 방의 한계보다 좁습니다. 벽 쪽으로 걸어도 화면 안에 남게, 벗어난 만큼 더 따라갑니다.
+  const [cosYaw, sinYaw] = [Math.cos(yaw), Math.sin(yaw)];
+  const across = (x - target.x) * cosYaw - (z - target.z) * sinYaw;
+  const closer = (x - target.x) * sinYaw + (z - target.z) * cosYaw;
+  const reach = Math.max(0, halfWidthPerMeter * (distance - closer) - WALKER_MARGIN);
+  const excess = across - clamp(across, -reach, reach);
+
+  return { x: target.x + excess * cosYaw, z: target.z - excess * sinYaw };
+};
 
 /**
  * 좌우로 돌린 각도를 허용 범위로 맞춥니다.

@@ -4,20 +4,20 @@ import React, { useEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
 import { resolveDayTime } from '@/entities/scene/model/day-time';
+import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
 import {
   type PlaceLabel,
   startVillage,
   type VillageProps,
 } from '@/widgets/village/model/playcanvas/start-village';
-import type { VillageInput } from '@/widgets/village/model/village-input';
 import type { VillagePlaceId } from '@/widgets/village/model/village-map';
 import { villageSound } from '@/widgets/village/model/village-sound';
 
 type VillageCanvasProps = VillageProps & {
   /** 주소의 `?time=`으로 때를 골라도 되는지입니다. */
   canPickTime: boolean;
-  input: VillageInput;
+  input: WalkInputSource;
   onEntrance: (id: VillagePlaceId | null) => void;
   onFirstStep: () => void;
   onLabel: (id: VillagePlaceId, label: PlaceLabel) => void;

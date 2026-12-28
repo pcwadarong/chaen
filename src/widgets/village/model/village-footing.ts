@@ -1,5 +1,6 @@
+import { STEP_UP } from '@/entities/walker/model/walk';
 import { deckAt, toBridge, VILLAGE_BRIDGES } from '@/widgets/village/model/village-bridges';
-import { stairAt, STEP_UP, waterDepthAt } from '@/widgets/village/model/village-floor';
+import { stairAt, waterDepthAt } from '@/widgets/village/model/village-floor';
 import { LEDGE_DEPTH, VILLAGE_LEDGES, VILLAGE_PLAZA } from '@/widgets/village/model/village-map';
 import type { Spot } from '@/widgets/village/model/village-river';
 

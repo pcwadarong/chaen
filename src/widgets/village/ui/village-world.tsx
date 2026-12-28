@@ -8,15 +8,15 @@ import { css } from 'styled-system/css';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
+import { createWalkInput } from '@/entities/walker/model/walk-input';
+import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import type { PlaceLabel } from '@/widgets/village/model/playcanvas/start-village';
-import { createVillageInput } from '@/widgets/village/model/village-input';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { PlaceEntrance } from '@/widgets/village/ui/place-entrance';
 import { SoundToggle } from '@/widgets/village/ui/sound-toggle';
 import { VillageDirectory } from '@/widgets/village/ui/village-directory';
-import { WalkStick } from '@/widgets/village/ui/walk-stick';
 
 const VillageCanvas = dynamic(
   () => import('@/widgets/village/ui/village-canvas').then(module => module.VillageCanvas),
@@ -44,7 +44,7 @@ export const VillageWorld = ({ canPickTime }: VillageWorldProps) => {
   const t = useTranslations('Village');
   const isWebglAvailable = useSceneWebglAvailability();
   const isReducedMotion = usePrefersReducedMotion();
-  const [input] = useState(createVillageInput);
+  const [input] = useState(createWalkInput);
   const [isReady, setIsReady] = useState(false);
   const [entrance, setEntrance] = useState<VillagePlaceId | null>(null);
   const [hasWalked, setHasWalked] = useState(false);

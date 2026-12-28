@@ -7,6 +7,7 @@ import React from 'react';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { koMessages } from '@/i18n/testing/ko-messages';
 import type { RoomControlsProps } from '@/widgets/gallery-room/model/room-controls';
+import type { NearbySubject } from '@/widgets/gallery-room/model/room-walk';
 import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
 import { ILLUSTRATION_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/illustration-room-spec';
 import { LitGalleryRoom } from '@/widgets/gallery-room/ui/lit-room/lit-gallery-room';
@@ -45,7 +46,11 @@ vi.mock('@/shared/lib/dom/use-prefers-reduced-motion', () => ({
 /**
  * 캔버스가 마지막으로 받은 값입니다.
  */
-const canvas = () => canvasState.props as RoomControlsProps;
+const canvas = () =>
+  canvasState.props as RoomControlsProps & {
+    onNearby: (subject: NearbySubject) => void;
+    onReady: () => void;
+  };
 
 const createItems = (count: number): GalleryRoomItem[] =>
   Array.from({ length: count }, (_, index) => ({
@@ -69,6 +74,13 @@ const renderRoom = (count = 3) =>
 
 const press = (key: string) => fireEvent.keyDown(window, { code: key, key });
 const select = (index: number) => React.act(() => canvas().onSelect(index));
+
+/** 방이 다 그려진 뒤 캐릭터가 그 앞에 섭니다. */
+const standBy = (subject: NearbySubject) =>
+  React.act(() => {
+    canvas().onReady();
+    canvas().onNearby(subject);
+  });
 
 describe('LitGalleryRoom', () => {
   beforeEach(() => {
@@ -109,11 +121,56 @@ describe('LitGalleryRoom', () => {
     expect(canvas().activeIndex).toBe(-1);
   });
 
-  it('방 전체를 볼 때 오른쪽 화살표를 누르면, 시선을 옮기는 키이므로 작품을 고르지 않아야 한다', () => {
+  it('방 전체를 볼 때 오른쪽 화살표를 누르면, 걷는 키이므로 작품을 고르지 않아야 한다', () => {
     renderRoom();
     press('ArrowRight');
 
     expect(canvas().activeIndex).toBe(-1);
+  });
+
+  it.each(['KeyE', 'Enter'])(
+    '그림 앞에 서서 %s를 누르면, 첫 작품이 아니라 그 그림 앞으로 가야 한다',
+    code => {
+      renderRoom();
+      standBy(2);
+      fireEvent.keyDown(window, { code, key: code === 'Enter' ? 'Enter' : 'ㄷ' });
+
+      expect(canvas().activeIndex).toBe(2);
+    },
+  );
+
+  it('그림 앞에 서면 제목이 적힌 버튼이 나타나고, 누르면 다가가야 한다', () => {
+    renderRoom();
+    standBy(1);
+    fireEvent.click(screen.getByRole('button', { name: /작품 제목 2/ }));
+
+    expect(canvas().activeIndex).toBe(1);
+    expect(screen.queryByRole('button', { name: /작품 제목 2/ })).not.toBeInTheDocument();
+  });
+
+  it('피규어 앞에서 E를 누르면, 피규어로 다가가야 한다', () => {
+    renderRoom();
+    standBy('figure');
+    press('KeyE');
+
+    expect(canvas().isFigureFocused).toBe(true);
+  });
+
+  it('앞에 아무것도 없을 때 E를 누르면, 아무 데도 가지 않아야 한다', () => {
+    renderRoom();
+    standBy(null);
+    press('KeyE');
+
+    expect(canvas().activeIndex).toBe(-1);
+  });
+
+  it('작품 앞에서 E를 다시 누르면, 감상 화면을 열어야 한다', () => {
+    renderRoom();
+    standBy(1);
+    press('KeyE');
+    press('KeyE');
+
+    expect(screen.getByRole('dialog', { name: '작품 제목 2' })).toBeInTheDocument();
   });
 
   it('작품 앞에서 오른쪽 화살표를 누르면, 다음 작품으로 가야 한다', () => {

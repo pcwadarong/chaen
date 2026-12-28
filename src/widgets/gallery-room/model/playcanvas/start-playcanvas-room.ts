@@ -1,5 +1,7 @@
 import { Mat4, Vec3 } from 'playcanvas';
 
+import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
+import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { createPlaycanvasRoom } from '@/widgets/gallery-room/model/playcanvas/create-playcanvas-room';
 import { createRoomApp } from '@/widgets/gallery-room/model/playcanvas/create-room-app';
 import { hangArtworks } from '@/widgets/gallery-room/model/playcanvas/hang-artworks';
@@ -20,12 +22,24 @@ import { resolveRoomMood } from '@/widgets/gallery-room/model/room-lights';
 import type { RoomTime } from '@/widgets/gallery-room/model/room-spec';
 import { drawTabletScreen } from '@/widgets/gallery-room/model/room-textures';
 import type { CameraPose } from '@/widgets/gallery-room/model/room-view';
+import {
+  createNearbyFinder,
+  createRoomGround,
+  type NearbySubject,
+  ROOM_PACE,
+} from '@/widgets/gallery-room/model/room-walk';
+
+/** 멈춘 뒤 팔다리와 눌림이 가라앉을 때까지 더 그리는 시간(초)입니다. */
+const REST_AFTER = 0.7;
 
 type StartRoomParams = {
   canvas: HTMLCanvasElement;
   getProps: () => RoomControlsProps;
+  input: WalkInputSource;
   /** 캔버스가 화면에 보이는지 묻습니다. 안 보이는 동안에는 계산도 그리기도 하지 않습니다. */
   isVisible: () => boolean;
+  /** 바로 볼 수 있는 그림이나 피규어가 바뀌면 부릅니다. 멀어지면 null입니다. */
+  onNearby: (subject: NearbySubject) => void;
   /** 방의 첫 프레임을 그린 뒤 부릅니다. */
   onReady: () => void;
   /** 떠나면 받기를 멈추고 앱을 지우는 신호입니다. */
@@ -48,7 +62,9 @@ const throwIfAborted = (signal: AbortSignal) => {
 export const startPlaycanvasRoom = async ({
   canvas,
   getProps,
+  input,
   isVisible,
+  onNearby,
   onReady,
   signal,
   time,
@@ -93,7 +109,17 @@ export const startPlaycanvasRoom = async ({
   const invalidate = () => {
     isDirty = true;
   };
-  const controls = createRoomControls({ element: canvas, getProps, invalidate, room });
+  const walker = createWalker({ ...spec.walk.spawn, heading: Math.PI }, 0);
+  const ground = createRoomGround(spec);
+  const findNearby = createNearbyFinder(
+    spec,
+    works.map(({ slot }) => slot),
+  );
+  let nearby: NearbySubject = null;
+  /** 마지막으로 움직인 뒤 지난 시간입니다. */
+  let rested = 0;
+  const stopKeys = input.listen(() => getProps().isPaused || controls.isFocused());
+  const controls = createRoomControls({ element: canvas, getProps, invalidate, room, walker });
   const artworks = hangArtworks({ device, onChange: invalidate, room, signal, works });
 
   /** 계산한 자리에 카메라를 둡니다. */
@@ -105,11 +131,31 @@ export const startPlaycanvasRoom = async ({
   };
 
   app.on('update', (delta: number) => {
-    if (!isDirty || !isVisible()) return;
+    if (!isVisible()) return;
 
+    const isStill = getProps().isPaused || controls.isFocused();
+    const { isRunning, ...stick } = input.readMove();
+    const jump = input.takeJump() && !isStill;
+    const isWalking = !isStill && (stick.x !== 0 || stick.y !== 0);
+    const look = input.readLook();
+    if (!isStill && (look.turn !== 0 || look.zoom !== 0))
+      controls.lookWithKeys(look, Math.min(delta, 0.05));
+    if (isWalking || jump) rested = 0;
+    if (!isDirty && rested >= REST_AFTER) return;
+
+    const { reducedMotion } = getProps();
+    const move = isWalking ? toGround(controls.getYaw(), stick) : { x: 0, z: 0 };
+    stepWalker(walker, { isRunning, jump, move }, delta, ground, ROOM_PACE);
+    rested = isWalking || !walker.isGrounded || speedOf(walker) > 0.05 ? 0 : rested + delta;
     artworks.focus(getProps().activeIndex);
     const { fov, isMoving, pose } = controls.step(delta, hasDecor);
     placeCamera(pose);
+    room.poseWalker(walker, delta, reducedMotion);
+    const nextNearby = findNearby(walker, nearby, hasDecor);
+    if (nextNearby !== nearby) {
+      nearby = nextNearby;
+      onNearby(nearby);
+    }
     if (room.camera.camera) room.camera.camera.fov = fov;
     room.paintLamps();
     isDirty = isMoving;
@@ -135,6 +181,7 @@ export const startPlaycanvasRoom = async ({
     () => {
       resizeObserver.disconnect();
       controls.destroy();
+      stopKeys();
     },
     { once: true },
   );

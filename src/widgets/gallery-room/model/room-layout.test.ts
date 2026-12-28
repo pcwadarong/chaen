@@ -6,16 +6,18 @@ import {
   clampYaw,
   clampZoom,
   hangWorks,
-  moveOnFloor,
   resistYaw,
   resolveCutDistance,
   resolveFigureDistance,
   resolveFocusDistance,
+  resolveFollowTarget,
   resolveFrame,
   resolveNextIndex,
   resolveOverviewDistance,
 } from '@/widgets/gallery-room/model/room-layout';
+import { projectPoint, resolvePose } from '@/widgets/gallery-room/model/room-view';
 import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
+import { ROOM_SPECS } from '@/widgets/gallery-room/model/rooms/room-specs';
 
 const {
   bounds: COMMERCIAL_BOUNDS,
@@ -220,13 +222,56 @@ describe('둘러보기', () => {
     expect(clampYaw(3, 1.2)).toBe(1.2);
     expect(resistYaw(1, 1.2)).toBeCloseTo(1);
   });
+});
 
-  it('돌린 채로 앞으로 가면, 방의 앞뒤가 아니라 보고 있는 쪽으로 가야 한다', () => {
-    const { x, z } = moveOnFloor(COMMERCIAL_PAN_LIMIT, { x: 0, z: 0 }, 0, -1, Math.PI / 6);
+describe('resolveFollowTarget', () => {
+  const view = {
+    aspect: 16 / 9,
+    distance: resolveOverviewDistance(COMMERCIAL_ROOM_SPEC, 16 / 9, 1),
+    yaw: 0,
+  };
 
-    expect(x).toBeCloseTo(-0.5);
-    expect(z).toBeCloseTo(-Math.cos(Math.PI / 6));
+  it('방이 한눈에 보이는 화면에서는, 걷는 사람보다 조금만 따라가야 한다', () => {
+    const { x } = resolveFollowTarget(COMMERCIAL_ROOM_SPEC, { x: -3, z: 0 }, view);
+
+    expect(x).toBeLessThan(0);
+    expect(x).toBeGreaterThan(-1);
   });
+
+  it('칸막이 너머로 들어가면, 칸막이에 가리지 않게 카메라가 그쪽으로 가야 한다', () => {
+    const { x } = resolveFollowTarget(COMMERCIAL_ROOM_SPEC, { x: 1.9, z: -1 }, view);
+
+    expect(x).toBeGreaterThan(COMMERCIAL_ROOM_SPEC.walk.nook?.from ?? 0);
+  });
+
+  it.each(Object.values(ROOM_SPECS))(
+    '세로로 든 폰에서 확대하고 돌려도, $hall 방의 걷는 사람이 화면 옆으로 나가지 않아야 한다',
+    spec => {
+      const { bounds, camera, walk } = spec;
+      const aspect = 9 / 19.5;
+
+      [1, 1.6, camera.maxZoom].forEach(zoom =>
+        [-camera.maxYaw, 0, camera.maxYaw].forEach(yaw =>
+          [bounds.left + 0.24, 0, bounds.right - 0.24].forEach(x =>
+            [bounds.back + 0.24, walk.front].forEach(z => {
+              const distance = resolveOverviewDistance(spec, aspect, zoom);
+              const target = resolveFollowTarget(spec, { x, z }, { aspect, distance, yaw });
+              const pose = resolvePose({
+                distance,
+                pitch: camera.pitch,
+                target: { ...target, y: camera.home[1] },
+                yaw,
+              });
+              const screen = projectPoint(pose, { aspect, fov: camera.fov }, [x, 0.6, z]);
+
+              expect(screen.x).toBeGreaterThan(0);
+              expect(screen.x).toBeLessThan(1);
+            }),
+          ),
+        ),
+      );
+    },
+  );
 });
 
 describe('resolveNextIndex', () => {
