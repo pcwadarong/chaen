@@ -14,6 +14,7 @@ import {
 /**
  * 빛을 받는 재질에 더하는 조각입니다.
  * `ART`는 가까이 보면 빛에 물들지 않는 작품, `BLANK`는 빈 액자, `ONE_SIDED`는 그림자는 양면으로 드리우고 뒷면은 그리지 않는 벽입니다.
+ * `FEET`는 캐릭터의 발밑에 옅은 그늘이 지는 바닥과 러그, `PRESENCE`는 작품 앞에서 사라지는 캐릭터입니다.
  * `WALLSIDE`는 옆벽에 걸린 것, `WALLTRIM`은 옆벽에 붙은 띠와 몰딩을 카메라가 그 벽 밖으로 나가면 지웁니다.
  */
 export type LitPart =
@@ -23,10 +24,12 @@ export type LitPart =
   | 'CUTAWAY'
   | 'DETAIL'
   | 'FADE'
+  | 'FEET'
   | 'FLOOR_SHINE'
   | 'FLOOR_TILE'
   | 'FLOOR_TINT'
   | 'ONE_SIDED'
+  | 'PRESENCE'
   | 'SHEEN'
   | 'SOFTEN'
   | 'WALLSIDE'
@@ -46,6 +49,10 @@ const DECLARATION = /* glsl */ `
   uniform vec3 roomGround;
   #ifdef SOFTEN
     uniform float uSoften;
+  #endif
+  #if defined(FEET) || defined(PRESENCE)
+    /* 발의 x, z와 보이는 정도입니다. */
+    uniform vec3 roomWalker;
   #endif
   #if defined(FLOOR_TILE) || defined(FLOOR_TINT)
     uniform sampler2D uFloor;
@@ -76,6 +83,9 @@ const MAIN_START = /* glsl */ `
     if (!gl_FrontFacing) discard;
   #endif
   ${ROOM_DISCARD}
+  #ifdef PRESENCE
+    if (roomWalker.z * 1.02 < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
+  #endif
 #endif
 `;
 
@@ -154,6 +164,10 @@ const END = /* glsl */ `
   #endif
   #ifdef SHEEN
     gl_FragColor.rgb += textureLod(roomCube, reflect(vPositionW - view_position, litArgs_worldNormal), uSheenBlur).rgb * uSheen;
+  #endif
+
+  #ifdef FEET
+    gl_FragColor.rgb *= 1. - .45 * roomWalker.z * (1. - smoothstep(.05, .34, distance(vPositionW.xz, roomWalker.xy)));
   #endif
 
   gl_FragColor.rgb = gammaCorrectOutput(min(gl_FragColor.rgb, vec3(1.)));

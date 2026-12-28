@@ -152,6 +152,18 @@ export const ILLUSTRATION_ROOM_SPEC = {
       ...WALL_LAMPS.map(([position, rotationY]) => createWallLight(position, rotationY, 1.7)),
     ],
   },
+  walk: {
+    front: 2.4,
+    solids: [
+      { halfX: 0.4, halfZ: 1.35, x: -3.5, z: -0.35 },
+      { radius: 0.24, x: -3.3, z: -2.2 },
+      { radius: 0.3, x: -3.35, z: 1.55 },
+      { radius: 0.68, x: -1.1, z: 0.8 },
+      { radius: 0.62, x: 0.42, z: 0.62 },
+      { radius: 0.6, x: -0.35, z: 0.6 },
+    ],
+    spawn: { x: 0, z: 2.1 },
+  },
   panLimit: { maxX: 2.45, maxZ: 2.6, minX: -2.45, minZ: -1.55 },
   props: [
     { kind: 'lamp', position: [-0.16, 0.6, 0.62] },

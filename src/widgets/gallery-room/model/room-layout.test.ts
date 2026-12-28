@@ -6,11 +6,11 @@ import {
   clampYaw,
   clampZoom,
   hangWorks,
-  moveOnFloor,
   resistYaw,
   resolveCutDistance,
   resolveFigureDistance,
   resolveFocusDistance,
+  resolveFollowTarget,
   resolveFrame,
   resolveNextIndex,
   resolveOverviewDistance,
@@ -220,12 +220,33 @@ describe('둘러보기', () => {
     expect(clampYaw(3, 1.2)).toBe(1.2);
     expect(resistYaw(1, 1.2)).toBeCloseTo(1);
   });
+});
 
-  it('돌린 채로 앞으로 가면, 방의 앞뒤가 아니라 보고 있는 쪽으로 가야 한다', () => {
-    const { x, z } = moveOnFloor(COMMERCIAL_PAN_LIMIT, { x: 0, z: 0 }, 0, -1, Math.PI / 6);
+describe('resolveFollowTarget', () => {
+  const distance = resolveOverviewDistance(COMMERCIAL_ROOM_SPEC, 16 / 9, 1);
 
-    expect(x).toBeCloseTo(-0.5);
-    expect(z).toBeCloseTo(-Math.cos(Math.PI / 6));
+  it('방이 한눈에 보이는 화면에서는, 걷는 사람보다 조금만 따라가야 한다', () => {
+    const { x } = resolveFollowTarget(COMMERCIAL_ROOM_SPEC, { x: -3, z: 0 }, distance, 16 / 9);
+
+    expect(x).toBeLessThan(0);
+    expect(x).toBeGreaterThan(-1);
+  });
+
+  it('칸막이 너머로 들어가면, 칸막이에 가리지 않게 카메라가 그쪽으로 가야 한다', () => {
+    const { x } = resolveFollowTarget(COMMERCIAL_ROOM_SPEC, { x: 1.9, z: -1 }, distance, 16 / 9);
+
+    expect(x).toBeGreaterThan(COMMERCIAL_ROOM_SPEC.walk.nook?.from ?? 0);
+  });
+
+  it('세로로 든 폰에서는, 걷는 사람이 화면 밖으로 나가지 않게 따라가야 한다', () => {
+    const aspect = 9 / 19.5;
+    const far = resolveOverviewDistance(COMMERCIAL_ROOM_SPEC, aspect, 1);
+    const halfWidth = Math.tan((COMMERCIAL_CAMERA.fov * Math.PI) / 360) * far * aspect;
+
+    [-3.5, 3.4].forEach(x => {
+      const target = resolveFollowTarget(COMMERCIAL_ROOM_SPEC, { x, z: 0 }, far, aspect);
+      expect(Math.abs(target.x - x)).toBeLessThan(halfWidth);
+    });
   });
 });
 

@@ -120,6 +120,22 @@ export const COMMERCIAL_ROOM_SPEC = {
     },
     pictures: 7.5,
   },
+  walk: {
+    front: 2.4,
+    nook: { from: 1.7, lookAt: 1.85 },
+    solids: [
+      { halfX: 0.3, halfZ: 0.85, x: -3.6, z: -0.1 },
+      { halfX: 1.37, halfZ: 0.38, x: -1.35, z: -1.05 },
+      { halfX: 0.1, halfZ: 1.25, x: 1.56, z: -0.05 },
+      { halfX: 0.34, halfZ: 0.82, x: 2.7, z: 1 },
+      { radius: 0.32, x: -1.53, z: 0.25 },
+      { radius: 0.56, x: -1.1, z: 0.88 },
+      { radius: 0.42, x: -0.45, z: 0.68 },
+      { radius: 0.44, x: 0.1, z: 0.52 },
+      { radius: 0.34, x: 0.47, z: 1.38 },
+    ],
+    spawn: { x: -0.4, z: 2.1 },
+  },
   panLimit: { maxX: 2.3, maxZ: 2.6, minX: -2.45, minZ: -1.3 },
   props: [
     { kind: 'lamp', position: [-1.725, 0.528, 0.255], scale: 0.75 },

@@ -52,21 +52,23 @@ const setup = (overrides: Partial<RoomControlsProps> = {}, height = HEIGHT) => {
     ...overrides,
   };
   const room = {
-    effects: { appear: 0, artLight: 0, cut: 0, lamps: { shelf: 1, stand: 1 } },
+    effects: { appear: 0, artLight: 0, cut: 0, lamps: { shelf: 1, stand: 1 }, walker: 1 },
     hasSurface: () => false,
     lampLevel: 1,
     pickTargets: [],
   };
+  const walker = { x: 0, z: 0 };
   const controls = createRoomControls({
     element,
     getProps: () => props,
     invalidate: vi.fn(),
     room,
+    walker,
   });
   destroy = controls.destroy;
   controls.step(1 / 60, false);
 
-  return { controls, element, props, room };
+  return { controls, element, props, room, walker };
 };
 
 /** 첫 작품이 화면에서 보이는 자리의 가운데입니다. */
@@ -142,6 +144,27 @@ describe('createRoomControls', () => {
     expect(clientX).toBeCloseTo(WIDTH / 2, 0);
     expect(clientY).toBeCloseTo(HEIGHT / 2, 0);
     expect(room.effects.artLight).toBe(0);
+  });
+
+  it('작품 앞에 서면 그림을 가리지 않게 캐릭터를 지우고, 물러나면 다시 보여야 한다', () => {
+    const { controls, props, room } = setup({ activeIndex: 0, reducedMotion: true });
+    expect(room.effects.walker).toBe(0);
+
+    props.activeIndex = -1;
+    controls.step(1 / 60, false);
+    expect(room.effects.walker).toBe(1);
+  });
+
+  it('걸으면 카메라가 따라가고, 작품 앞에서는 따라가지 않아야 한다', () => {
+    const { controls, props, walker } = setup({ reducedMotion: true });
+    const before = controls.step(1 / 60, false).pose.position[0];
+    walker.x = 2.5;
+    expect(controls.step(1 / 60, false).pose.position[0]).toBeGreaterThan(before);
+
+    props.activeIndex = 0;
+    const [focused] = controls.step(1 / 60, false).pose.position;
+    walker.x = -2.5;
+    expect(controls.step(1 / 60, false).pose.position[0]).toBeCloseTo(focused);
   });
 
   it('조작이 없으면 결국 멈춰, 더 그리지 않아야 한다', () => {

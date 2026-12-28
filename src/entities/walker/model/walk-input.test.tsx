@@ -106,4 +106,18 @@ describe('createWalkInput', () => {
     expect(fireEvent.keyDown(field, { code: 'KeyW' })).toBe(true);
     expect(input.readMove()).toMatchObject({ x: 0, y: 0 });
   });
+
+  it('다른 화면을 보는 동안에는, 키를 가로채지 않고 걷지도 않아야 한다', () => {
+    const viewer = createWalkInput();
+    let isAway = false;
+    const stop = viewer.listen(() => isAway);
+    fireEvent.keyDown(window, { code: 'KeyW' });
+    expect(viewer.readMove().y).toBe(1);
+
+    isAway = true;
+    // 처음 들은 입력도 같은 창을 듣고 있어, 이 입력만 남깁니다.
+    fireEvent.keyDown(window, { code: 'ArrowDown' });
+    expect(viewer.readMove()).toMatchObject({ x: 0, y: 0 });
+    stop();
+  });
 });

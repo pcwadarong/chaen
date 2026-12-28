@@ -55,7 +55,7 @@ export const createWalkInput = () => {
     stick = { x: 0, y: 0 };
   };
 
-  const handleKeyDown = (event: KeyboardEvent) => {
+  const pressKey = (event: KeyboardEvent) => {
     isShiftHeld = event.shiftKey;
     // 맥은 Command를 누른 동안 다른 키를 뗀 것을 알려 주지 않습니다.
     if (event.key === 'Meta') releaseKeys();
@@ -81,8 +81,16 @@ export const createWalkInput = () => {
   };
 
   return {
-    /** 키보드를 듣습니다. 돌려준 함수를 부르면 그칩니다. */
-    listen: () => {
+    /**
+     * 키보드를 듣습니다. 돌려준 함수를 부르면 그칩니다.
+     *
+     * @param isAway 참이면 키를 다른 화면에 넘깁니다. 걷지 않는 동안 스크롤을 막지 않게 합니다.
+     */
+    listen: (isAway: () => boolean = () => false) => {
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (isAway()) releaseKeys();
+        else pressKey(event);
+      };
       window.addEventListener('keydown', handleKeyDown);
       window.addEventListener('keyup', handleKeyUp);
       window.addEventListener('blur', release);

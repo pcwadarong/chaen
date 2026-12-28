@@ -1,4 +1,5 @@
 import { widenFov } from '@/entities/scene/model/scene-bleed';
+import type { Spot } from '@/entities/walker/model/walk';
 import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import type { MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { createSwipeTracker } from '@/widgets/gallery-room/model/resolve-swipe-step';
@@ -6,11 +7,11 @@ import { placeInSlot } from '@/widgets/gallery-room/model/room-frame-data';
 import {
   clampYaw,
   clampZoom,
-  moveOnFloor,
   resistYaw,
   resolveCutDistance,
   resolveFigureDistance,
   resolveFocusDistance,
+  resolveFollowTarget,
   resolveFrame,
   resolveOverviewDistance,
   type RoomWork,
@@ -37,6 +38,8 @@ export type RoomEffects = {
   /** 카메라에서 이 거리까지는 방을 뺀 나머지를 그리지 않습니다. */
   cut: number;
   lamps: Record<RoomLamp, number>;
+  /** 캐릭터가 얼마나 보이는지입니다. 작품 앞에서는 그림을 가리지 않게 사라집니다. */
+  walker: number;
 };
 
 export type RoomControlsProps = {
@@ -44,7 +47,7 @@ export type RoomControlsProps = {
   /** 브라우저 막대 뒤를 채우려고 캔버스의 위와 아래에 더 그린 높이입니다. */
   bleed: number;
   isFigureFocused: boolean;
-  /** 감상 화면이 열려 있으면 방향키로 시선을 옮기지 않습니다. */
+  /** 감상 화면이 열려 있으면 걷지 않습니다. */
   isPaused: boolean;
   lamps: Readonly<Record<RoomLamp, boolean>>;
   onLeave: () => void;
@@ -73,6 +76,8 @@ type RoomControlsParams = {
   /** 멈춰 있던 방을 다시 그려야 할 때 부릅니다. */
   invalidate: () => void;
   room: ControlledRoom;
+  /** 카메라가 따라갈 사람입니다. */
+  walker: Spot;
 };
 
 /** 손을 따라 움직일 때는 바짝 붙고, 작품을 오갈 때는 천천히 출발해 천천히 멈춥니다. */
@@ -81,7 +86,6 @@ const TRAVEL_RATE = 6.2;
 const EFFECT_DAMPING = 5;
 const LAMP_DAMPING = 9;
 const OVERVIEW_ART_LIGHT = 0.62;
-const PAN_SPEED = 4.4;
 const TAP_DISTANCE = 6;
 const TOUCH_OFFSETS = [
   [0, 0],
@@ -91,22 +95,15 @@ const TOUCH_OFFSETS = [
   [0, 12],
 ];
 const WHEEL_ZOOM_SPEED = 0.0016;
+/** 키보드로 1초에 돌리는 각도와 확대하는 정도입니다. */
+const KEY_LOOK = { yaw: 0.9, zoom: 0.9 } as const;
 const YAW_PER_PIXEL = 0.0032;
 const FIGURE_YAW_PER_PIXEL = 0.008;
 const FIGURE_YAW_STEP = Math.PI / 18;
 /** 피규어 앞에 서서, 그보다 가까이 있는 것을 걷어냅니다. */
 const FIGURE_CLEARANCE = 0.3;
 const FIGURE_LOOK_HEIGHT = 0.52;
-const PAN_KEYS: Record<string, readonly [number, number]> = {
-  ArrowDown: [0, 1],
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  KeyA: [-1, 0],
-  KeyD: [1, 0],
-  KeyS: [0, 1],
-  KeyW: [0, -1],
-};
+const AROUND_KEYS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, KeyA: -1, KeyD: 1 };
 /** 액자 안의 종이가 벽에서 나온 거리입니다. */
 const PAPER_DEPTH = 0.018;
 
@@ -115,7 +112,13 @@ const PAPER_DEPTH = 0.018;
  *
  * @returns 한 프레임을 진행하는 `step`, 액자의 화면 자리를 재는 `measureFrame`, 듣던 입력을 놓는 `destroy`입니다.
  */
-export const createRoomControls = ({ element, getProps, invalidate, room }: RoomControlsParams) => {
+export const createRoomControls = ({
+  element,
+  getProps,
+  invalidate,
+  room,
+  walker,
+}: RoomControlsParams) => {
   const { spec } = getProps();
   const goal = createView(spec.camera.home, spec.camera.pitch);
   const now = createView(spec.camera.home, spec.camera.pitch);
@@ -123,13 +126,10 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
   const state = {
     /** 피규어를 둘러본 각도입니다. 떠나면 잊습니다. */
     figureYaw: 0,
-    heldKeys: new Set<string>(),
     isMoving: false,
     isPlaced: false,
     /** 작품을 오가는 중입니다. 도중에 손으로 움직이면 손을 따릅니다. */
     isTraveling: false,
-    /** 작품에 다가가기 전에 보던 곳입니다. */
-    savedTarget: null as { x: number; y: number; z: number } | null,
     /** 마지막으로 맞춘 대상입니다. 대상이나 화면 비율이 바뀌면 목표를 다시 잡습니다. */
     subject: '',
     /** 방 전체를 볼 때 좌우로 돌린 각도입니다. 작품 앞에서도 잊지 않습니다. */
@@ -194,10 +194,6 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
 
     state.subject = subject;
     state.isTraveling = true;
-    if (slot || figure) {
-      state.savedTarget ??= { ...goal.target };
-      state.heldKeys.clear();
-    }
     if (slot) {
       const frame = resolveFrame(slot, works[activeIndex]?.item.aspect);
       const [x, y, z] = frame.position;
@@ -217,37 +213,13 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
         yaw: figure.rotationY,
       });
     } else {
-      if (state.savedTarget) goal.target = state.savedTarget;
-      state.savedTarget = null;
+      goal.target.y = spec.camera.home[1];
       Object.assign(goal, {
         distance: resolveOverviewDistance(spec, aspect, state.zoom),
         pitch: spec.camera.pitch,
         yaw: clampYaw(state.yaw, spec.camera.maxYaw),
       });
     }
-  };
-
-  /** 누르고 있는 키만큼 시선을 옮깁니다. */
-  const panByKeys = (delta: number) => {
-    if (state.heldKeys.size === 0) return;
-
-    let x = 0;
-    let z = 0;
-    state.heldKeys.forEach(code => {
-      x += PAN_KEYS[code][0];
-      z += PAN_KEYS[code][1];
-    });
-    const length = Math.hypot(x, z) || 1;
-    Object.assign(
-      goal.target,
-      moveOnFloor(
-        spec.panLimit,
-        goal.target,
-        (x / length) * PAN_SPEED * delta,
-        (z / length) * PAN_SPEED * delta,
-        now.yaw,
-      ),
-    );
   };
 
   /** 걷어내기, 작품의 빛, 장식, 조명을 목표로 한 걸음 옮기고 남은 차이를 돌려줍니다. */
@@ -270,6 +242,7 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
       effectStep,
     );
     effects.artLight = approach(effects.artLight, slot ? 0 : OVERVIEW_ART_LIGHT, effectStep);
+    effects.walker = approach(effects.walker, subject ? 0 : 1, effectStep);
     effects.appear = approach(effects.appear, hasDecor ? 1 : 0, effectStep);
     // 켜 둔 조명은 그 때의 세기까지 밝아집니다. 밤에는 낮보다 밝습니다.
     effects.lamps.stand = approach(effects.lamps.stand, lamps.stand ? lampLevel : 0, lampStep);
@@ -295,29 +268,12 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
     invalidate();
   };
 
-  /** 화면의 거리를 바닥의 거리로 바꿔, 손가락이 움직인 만큼 바닥을 끌어옵니다. */
-  const pan = (deltaX: number, deltaY: number) => {
-    const { camera: roomCamera, panLimit } = getProps().spec;
-    const metersPerPixel =
-      (2 * now.distance * Math.tan((roomCamera.fov * Math.PI) / 360)) / resolveVisibleHeight();
-    const { x, z } = moveOnFloor(
-      panLimit,
-      goal.target,
-      -deltaX * metersPerPixel,
-      (-deltaY * metersPerPixel) / Math.max(0.35, Math.sin(now.pitch)),
-      now.yaw,
-    );
-    state.isTraveling = false;
-    Object.assign(goal.target, { x, z });
-    invalidate();
-  };
-
-  /** 좌우로 끌면 둘러보고, 위아래로 끌면 앞뒤로 갑니다. */
-  const look = (deltaX: number, deltaY: number) => {
+  /** 좌우로 끌면 둘러봅니다. */
+  const look = (deltaX: number) => {
     state.isTraveling = false;
     state.yaw -= deltaX * YAW_PER_PIXEL;
     goal.yaw = resistYaw(state.yaw, getProps().spec.camera.maxYaw);
-    pan(0, deltaY);
+    invalidate();
   };
 
   /** 피규어 앞에서 좌우로 끌면 둘레를 돕니다. */
@@ -392,7 +348,7 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
     pinchDistance = 0;
   };
 
-  /** 한 손가락은 둘러보고, 두 손가락은 확대하면서 옮깁니다. */
+  /** 한 손가락은 둘러보고, 두 손가락은 확대합니다. */
   const handleMove = (event: PointerEvent) => {
     const last = pointers.get(event.pointerId);
     if (!last) {
@@ -416,12 +372,10 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
       const [first, second] = [...pointers.values()];
       const distance = Math.hypot(first.x - second.x, first.y - second.y);
       if (pinchDistance > 0 && distance > 0) zoomBy(distance / pinchDistance);
-      // 손가락마다 한 번씩 알려 오므로, 절반씩 더하면 두 손가락의 가운데가 움직인 거리입니다.
-      if (!isFocused()) pan(deltaX / 2, deltaY / 2);
       pinchDistance = distance;
     } else if (pointers.size === 1 && movedDistance > TAP_DISTANCE) {
       if (getProps().isFigureFocused) lookAround(deltaX);
-      else if (!isFocused()) look(deltaX, deltaY);
+      else if (!isFocused()) look(deltaX);
     }
   };
 
@@ -459,37 +413,22 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
     settleYaw();
   };
 
-  /** 휠로 확대하거나 축소합니다. 트랙패드를 가로로 쓸면 옆으로 갑니다. */
+  /** 휠로 확대하거나 축소합니다. */
   const handleWheel = (event: WheelEvent) => {
     event.preventDefault();
-    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
-      if (!isFocused()) pan(-event.deltaX, 0);
-      return;
-    }
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
     zoomBy(Math.exp(-event.deltaY * WHEEL_ZOOM_SPEED));
   };
 
-  /** 방향키와 WASD를 누르는 동안 시선을 옮깁니다. */
+  /** 피규어 앞에서는 걷는 대신 좌우 키로 둘레를 돕니다. */
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (!(event.code in PAN_KEYS) || getProps().isPaused) return;
-    if (isTypingTarget(event.target)) return;
-
-    const [side] = PAN_KEYS[event.code];
-    if (getProps().isFigureFocused && side !== 0) {
-      event.preventDefault();
-      stepAround(side);
-      return;
-    }
-    if (isFocused()) return;
+    if (!(event.code in AROUND_KEYS) || getProps().isPaused) return;
+    if (isTypingTarget(event.target) || !getProps().isFigureFocused) return;
 
     event.preventDefault();
-    state.isTraveling = false;
-    state.heldKeys.add(event.code);
-    invalidate();
+    stepAround(AROUND_KEYS[event.code]);
   };
-  const handleKeyUp = (event: KeyboardEvent) => state.heldKeys.delete(event.code);
-  const releaseKeys = () => state.heldKeys.clear();
 
   element.addEventListener('pointerdown', handleDown);
   element.addEventListener('pointermove', handleMove);
@@ -497,8 +436,6 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
   element.addEventListener('pointercancel', handleCancel);
   element.addEventListener('wheel', handleWheel, { passive: false });
   window.addEventListener('keydown', handleKeyDown);
-  window.addEventListener('keyup', handleKeyUp);
-  window.addEventListener('blur', releaseKeys);
 
   return {
     destroy: () => {
@@ -508,8 +445,27 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
       element.removeEventListener('pointercancel', handleCancel);
       element.removeEventListener('wheel', handleWheel);
       window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
-      window.removeEventListener('blur', releaseKeys);
+    },
+
+    /** 지금 카메라의 좌우 각도입니다. 화면에서 민 방향을 바닥의 방향으로 바꿀 때 씁니다. */
+    getYaw: () => now.yaw,
+
+    /** 작품이나 피규어 앞에 서 있는지입니다. */
+    isFocused,
+
+    /** 키보드로 둘러보고 확대합니다. */
+    lookWithKeys: ({ turn, zoom }: { turn: number; zoom: number }, delta: number) => {
+      if (isFocused()) return;
+      if (turn !== 0) {
+        state.isTraveling = false;
+        state.yaw = clampYaw(
+          state.yaw + turn * KEY_LOOK.yaw * delta,
+          getProps().spec.camera.maxYaw,
+        );
+        goal.yaw = state.yaw;
+      }
+      if (zoom !== 0) zoomBy(Math.exp(zoom * KEY_LOOK.zoom * delta));
+      invalidate();
     },
 
     /** 액자 안의 그림이 화면의 어디에 보이는지 잽니다. 감상 화면이 이 자리에서부터 커집니다. */
@@ -550,12 +506,16 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
       const isInstant = reducedMotion || !state.isPlaced;
 
       aim();
-      panByKeys(delta);
+      if (!isFocused())
+        Object.assign(
+          goal.target,
+          resolveFollowTarget(getProps().spec, walker, goal.distance, resolveAspect()),
+        );
       moveView(
         now,
         velocity,
         goal,
-        state.isTraveling ? TRAVEL_RATE : FOLLOW_RATE,
+        state.isTraveling || pointers.size === 0 ? TRAVEL_RATE : FOLLOW_RATE,
         isInstant ? Number.POSITIVE_INFINITY : delta,
       );
       state.isPlaced = true;
@@ -565,7 +525,7 @@ export const createRoomControls = ({ element, getProps, invalidate, room }: Room
         hasDecor,
       );
 
-      state.isMoving = state.heldKeys.size > 0 || !isSettled(now, velocity, goal) || rest >= 0.004;
+      state.isMoving = !isSettled(now, velocity, goal) || rest >= 0.004;
       if (!state.isMoving) state.isTraveling = false;
 
       return { fov: lens().fov, isMoving: state.isMoving, pose: resolvePose(now) };

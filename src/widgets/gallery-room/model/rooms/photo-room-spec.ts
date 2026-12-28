@@ -169,6 +169,17 @@ export const PHOTO_ROOM_SPEC = {
       ...WALL_LAMPS.map(lamp => createWallLight(...lamp)),
     ],
   },
+  walk: {
+    front: 2.4,
+    solids: [
+      { halfX: 0.36, halfZ: 1.08, x: -3.45, z: -0.05 },
+      { halfX: 1.42, halfZ: 0.27, x: -0.38, z: 0.55 },
+      { halfX: 0.54, halfZ: 0.38, x: 2.74, z: -1.95 },
+      { radius: 0.28, x: 3.35, z: -0.45 },
+      { radius: 0.36, x: 2.55, z: 1 },
+    ],
+    spawn: { x: 0, z: 1.9 },
+  },
   panLimit: { maxX: 2.4, maxZ: 2.6, minX: -2.4, minZ: -1.4 },
   props: [
     { kind: 'lamp', position: [-3.5, 0.6, -0.28], scale: 0.85 },

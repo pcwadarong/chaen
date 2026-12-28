@@ -9,6 +9,8 @@ import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
+import { createWalkInput } from '@/entities/walker/model/walk-input';
+import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
@@ -16,10 +18,12 @@ import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import type { FrameRect, MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { hangWorks, resolveNextIndex } from '@/widgets/gallery-room/model/room-layout';
 import type { RoomLamp, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
+import type { NearbySubject } from '@/widgets/gallery-room/model/room-walk';
 import { ArtworkProgress } from '@/widgets/gallery-room/ui/artwork-progress';
 import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
 import { GalleryReadingList } from '@/widgets/gallery-room/ui/gallery-reading-list';
 import { GalleryRoomBar } from '@/widgets/gallery-room/ui/gallery-room-bar';
+import { NearbyPrompt } from '@/widgets/gallery-room/ui/lit-room/nearby-prompt';
 
 const LitRoomCanvas = dynamic(
   () =>
@@ -31,8 +35,7 @@ const LitRoomCanvas = dynamic(
 
 const OVERVIEW_INDEX = -1;
 /**
- * 방 전체를 한 화면에서 내려다보는 관입니다.
- * 액자를 누르면 그 앞으로 가고, 앞에서 한 번 더 누르면 큰 그림과 설명이 열립니다.
+ * 캐릭터로 걸어 다니는 관입니다. 그림 앞에 서거나 액자를 누르면 다가가고, 앞에서 한 번 더 누르면 큰 그림과 설명이 열립니다.
  */
 export const LitGalleryRoom = ({
   items: visibleItems,
@@ -57,6 +60,9 @@ export const LitGalleryRoom = ({
   const [isArtworkOpen, setIsArtworkOpen] = useState(false);
   const [isFigureFocused, setIsFigureFocused] = useState(false);
   const [isReady, setIsReady] = useState(false);
+  const [input] = useState(createWalkInput);
+  /** 캐릭터가 앞에 서 있는 그림이나 피규어입니다. */
+  const [nearby, setNearby] = useState<NearbySubject>(null);
   const [lamps, setLamps] = useState({ shelf: true, stand: true });
   const [originRect, setOriginRect] = useState<FrameRect | null>(null);
   /** 한 번 해 본 조작은 더 안내하지 않습니다. */
@@ -151,12 +157,20 @@ export const LitGalleryRoom = ({
    */
   const handleReady = useCallback(() => setIsReady(true), []);
 
+  /**
+   * 캐릭터 앞에 있는 그림이나 피규어로 다가갑니다.
+   */
+  const handleViewNearby = useCallback(() => {
+    if (nearby === 'figure') handleSelectFigure();
+    else if (nearby !== null) handleSelect(nearby);
+  }, [handleSelect, handleSelectFigure, nearby]);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (isTypingTarget(event.target)) return;
 
-      // 방 전체를 볼 때의 방향키는 시선을 옮기는 데 씁니다.
+      // 방 전체를 볼 때의 방향키는 걷는 데 씁니다.
       const isViewing = isArtworkOpen || activeIndex !== OVERVIEW_INDEX;
       if (event.key === 'ArrowLeft' && isViewing) handleMove(-1);
       if (event.key === 'ArrowRight' && isViewing) handleMove(1);
@@ -164,14 +178,13 @@ export const LitGalleryRoom = ({
 
       // 링크에 초점이 있을 때의 Enter는 그 링크의 것입니다.
       const isOnControl = event.target instanceof Element && event.target.closest('a, button');
-      if (
-        event.key === 'Enter' &&
-        !event.repeat &&
-        !isArtworkOpen &&
-        !isOnControl &&
-        !isFigureFocused
-      ) {
-        if (works.length > 0) handleSelect(Math.max(0, activeIndex));
+      // 한글 자판에서도 되도록 E는 글자가 아닌 자리로 찾습니다.
+      const isAction = event.code === 'KeyE' || (event.key === 'Enter' && !isOnControl);
+      if (isAction && !event.repeat && !isArtworkOpen && !isFigureFocused) {
+        if (!isViewing && nearby !== null) handleViewNearby();
+        // E는 앞에 있는 것에만 씁니다. Enter는 걷지 않아도 첫 작품부터 볼 수 있게 합니다.
+        else if (event.code === 'KeyE' && !isViewing) return;
+        else if (works.length > 0) handleSelect(Math.max(0, activeIndex));
         else if (items.length > 0) openUnhung();
       }
       // 피규어와 조명은 눌러 보다 발견하는 것이라 버튼이 없습니다. 키보드로도 쓸 수 있게 합니다.
@@ -193,22 +206,28 @@ export const LitGalleryRoom = ({
     handleMove,
     handleSelect,
     handleSelectFigure,
+    handleViewNearby,
     hasFigure,
     isArtworkOpen,
     isFigureFocused,
     items.length,
+    nearby,
     openUnhung,
     works.length,
   ]);
 
   const activeSlot = slots[activeIndex] as (typeof slots)[number] | undefined;
+  const isWalking = !activeSlot && !isFigureFocused && !isArtworkOpen;
+  const nearbyTitle =
+    nearby === 'figure' ? t('figure') : works[nearby ?? OVERVIEW_INDEX]?.item.title;
   const title = activeItem?.title ?? (activeSlot ? t('emptyFrame') : '');
   const hint =
     items.length === 0 && !activeSlot
       ? t('empty')
       : activeItem
         ? !learned.open && t('openHint')
-        : !activeSlot && !isFigureFocused && !learned.focus && t('commercialHint');
+        : '';
+  const isWalkHintShown = !hint && isWalking && !nearbyTitle && !learned.focus;
 
   const readingList = (
     <div className={fallbackClass}>
@@ -226,12 +245,14 @@ export const LitGalleryRoom = ({
           <LitRoomCanvas
             activeIndex={activeIndex}
             bleed={bleed}
+            input={input}
             isFigureFocused={isFigureFocused}
             isPaused={isArtworkOpen}
             lamps={lamps}
             measureFrameRef={measureFrameRef}
             onLeave={handleLeave}
             onMove={handleMove}
+            onNearby={setNearby}
             onReady={handleReady}
             onSelect={handleSelect}
             onSelectFigure={handleSelectFigure}
@@ -249,7 +270,11 @@ export const LitGalleryRoom = ({
         />
         <div className={captionClass} data-visible={isReady && Boolean(activeSlot || hint)}>
           <p aria-live="polite" className={srOnlyClass}>
-            {[activeItem ? `${activeIndex + 1} / ${items.length}` : '', title, hint]
+            {[
+              activeItem ? `${activeIndex + 1} / ${items.length}` : '',
+              title,
+              hint || (isWalkHintShown && t('walkHint')),
+            ]
               .filter(Boolean)
               .join(' · ')}
           </p>
@@ -265,6 +290,26 @@ export const LitGalleryRoom = ({
             </p>
           ) : null}
         </div>
+        {isReady && isWalking ? (
+          <>
+            <div aria-live="polite" className={promptAreaClass}>
+              {nearbyTitle ? (
+                <NearbyPrompt
+                  action={t('viewNearby')}
+                  onView={handleViewNearby}
+                  title={nearbyTitle}
+                />
+              ) : null}
+              {isWalkHintShown ? (
+                <p aria-hidden="true" className={walkHintClass}>
+                  <span className={keyHintClass}>{t('walkHint')}</span>
+                  <span className={touchHintClass}>{t('walkHintTouch')}</span>
+                </p>
+              ) : null}
+            </div>
+            <WalkStick onMove={input.setStick} />
+          </>
+        ) : null}
         <GalleryArtworkDialog
           index={activeIndex}
           isOpen={isArtworkOpen}
@@ -322,6 +367,42 @@ const captionClass = css({
   transition: '[opacity 280ms cubic-bezier(0.23, 1, 0.32, 1)]',
   '&[data-visible="true"]': { opacity: '1' },
   _motionReduce: { transition: '[none]' },
+  // 터치 기기에서는 조이스틱 위에 적습니다.
+});
+
+/* 터치 기기에서는 조이스틱 위에 두고, 가로로 들면 낮아서 조이스틱 옆에 둡니다. */
+const promptAreaClass = css({
+  position: 'absolute',
+  insetInline: '4',
+  bottom: '[calc(var(--scene-bleed, 0px) + max(1.75rem, env(safe-area-inset-bottom)))]',
+  display: 'flex',
+  justifyContent: 'center',
+  pointerEvents: 'none',
+  '@media (any-pointer: coarse)': {
+    bottom:
+      '[calc(var(--scene-bleed, 0px) + max(1.75rem, env(safe-area-inset-bottom)) + var(--spacing-28))]',
+  },
+  '@media (any-pointer: coarse) and (orientation: landscape)': {
+    bottom: '[calc(var(--scene-bleed, 0px) + max(1.75rem, env(safe-area-inset-bottom)))]',
+  },
+});
+
+const walkHintClass = css({
+  px: '4',
+  py: '2',
+  borderRadius: 'xl',
+  backgroundColor: '[rgb(20 21 26 / 0.62)]',
+  color: 'white',
+  fontSize: 'sm',
+  textAlign: 'center',
+  wordBreak: 'keep-all',
+});
+
+const keyHintClass = css({ '@media (pointer: coarse)': { display: 'none' } });
+
+const touchHintClass = css({
+  display: 'none',
+  '@media (pointer: coarse)': { display: 'inline' },
 });
 
 const titleClass = css({
