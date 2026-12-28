@@ -114,7 +114,7 @@ export const PHOTO_ROOM_SPEC = {
   assets: {
     decor: {
       maps: { wood: { color: true, path: '/textures/gallery_wood.v1.webp', repeat: 1 } },
-      model: '/models/photo_decor.v5.glb',
+      model: '/models/photo_decor.v6.glb',
     },
     /** `gain`은 코듀로이의 평균 밝기(0.85)를 1로 맞춥니다. */
     maps: {

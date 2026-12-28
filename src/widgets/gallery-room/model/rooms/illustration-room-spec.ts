@@ -67,7 +67,7 @@ export const ILLUSTRATION_ROOM_SPEC = {
       maps: {
         check: { color: true, path: '/textures/illustration_check.v2.webp', repeat: 1 },
       },
-      model: '/models/illustration_decor.v4.glb',
+      model: '/models/illustration_decor.v5.glb',
     },
     maps: {
       floor: { color: true, path: '/textures/illustration_floor.v2.webp', repeat: 1 },

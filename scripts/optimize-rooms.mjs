@@ -20,15 +20,16 @@ const OUTPUTS = {
   commercial_room: 'v6',
   // 세 전시실이 돌려 쓰는 램프, 벽등, 화분, 의자, 방석이다. 놓는 자리는 방 정보의 `props`에 있다.
   gallery_props: 'v1',
-  illustration_decor: 'v4',
+  illustration_decor: 'v5',
   illustration_room: 'v4',
   lobby: 'v1',
-  photo_decor: 'v5',
+  photo_decor: 'v6',
   photo_room: 'v5',
 };
 
 /**
  * 메시마다 남길 삼각형 수다. 적지 않은 메시는 그대로 둔다.
+ * `round__paint`는 줄이면 각이 보이는 둥근 소품(걸린 화분, 렌즈)이라 일부러 적지 않는다.
  * 한 방의 소품을 모두 더해 6만 이하로 맞춘다(키트의 `전시장 3D 제작 규칙.md`).
  * @type {Record<string, Record<string, number>>}
  */
@@ -36,7 +37,7 @@ const TARGETS = {
   commercial_decor: { C13_figure: 8200, decor__paint: 7000 },
   commercial_room: { C01__cloth: 3600, props__satin: 3600, rug__cloth: 700 },
   gallery_props: { plant__paint: 4200, pouf__cloth: 1800 },
-  illustration_decor: { check__dtex: 1000, decor__paint: 13000 },
+  illustration_decor: { check__dtex: 1000, decor__paint: 4850 },
   illustration_room: {
     props__paint: 3000,
     props__woven: 3000,
@@ -44,7 +45,7 @@ const TARGETS = {
   },
   // 로비는 처음부터 웹에 맞는 수로 만들어 더 줄이지 않는다.
   lobby: {},
-  photo_decor: { decor__paint: 13000 },
+  photo_decor: { decor__paint: 12200 },
   photo_room: {
     props__paint: 5500,
     wood__tex: 1800,
