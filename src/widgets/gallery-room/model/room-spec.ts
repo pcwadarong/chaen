@@ -207,14 +207,14 @@ export type RoomMap = {
 export type RoomFloor =
   /** 명암 무늬를 깔고, 한 번 찍어 둔 방을 되비춥니다. */
   | { kind: 'reflective'; map: string; tileMeters: number }
-  /** 색 무늬를 깔고, 모델의 바닥색에 `tint`를 곱한 색(채널마다 1까지)으로 물들입니다. */
+  /** 마룻결에 공통 바탕색(선형)을 곱합니다. */
   | {
       kind: 'tinted';
       map: string;
-      /** 반사 바닥의 되비침에 견준 세기입니다. 1이면 같고, 없으면 되비추지 않습니다. */
+      /** 바닥에 비치는 방의 밝기입니다. 없으면 되비추지 않습니다. */
       sheen?: number;
       tileMeters: number;
-      tint: number;
+      tint: readonly [r: number, g: number, b: number];
       /** 무늬를 이 색(선형)과 `amount`만큼 섞어 결의 대비를 누그러뜨립니다. */
       wash?: { amount: number; color: readonly [r: number, g: number, b: number] };
     };
@@ -236,7 +236,7 @@ export type RoomFinish = {
   /** 되비친 방을 흐리는 정도입니다. 찍어 둔 방의 작은 그림 단계로, 클수록 무딘 윤기입니다. */
   blur?: number;
   /** 방의 좌표에 맞춰 1m에 `perMeter`번 되풀이해 곱하는 명암 무늬입니다. */
-  detail?: { map: string; perMeter: number };
+  detail?: { map: string; perMeter: number; strength?: number };
   /** 되비친 방을 더하는 세기입니다. */
   sheen?: number;
 };

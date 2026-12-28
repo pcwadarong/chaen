@@ -4,6 +4,7 @@ import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
+import { loadModel } from '@/shared/lib/playcanvas/load-model';
 import type { DrawTexture } from '@/shared/lib/three/use-canvas-texture';
 import {
   clampLobbyYaw,
@@ -24,7 +25,6 @@ import { createLobby } from '@/widgets/gallery-room/model/playcanvas/create-lobb
 import { createRoomApp } from '@/widgets/gallery-room/model/playcanvas/create-room-app';
 import {
   createDrawnTexture,
-  loadModel,
   loadTextures,
 } from '@/widgets/gallery-room/model/playcanvas/load-room-files';
 import { resolveRoomMood } from '@/widgets/gallery-room/model/room-lights';

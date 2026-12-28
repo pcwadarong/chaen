@@ -10,6 +10,7 @@ import {
   ROOM_DISCARD,
   ROOM_FADE,
 } from '@/widgets/gallery-room/model/playcanvas/room-chunks';
+import { CONTACT_SPAN } from '@/widgets/gallery-room/model/playcanvas/room-contact';
 
 /**
  * 빛을 받는 재질에 더하는 조각입니다.
@@ -50,6 +51,9 @@ const DECLARATION = /* glsl */ `
   #ifdef SOFTEN
     uniform float uSoften;
   #endif
+  #ifdef FEET
+    uniform sampler2D roomContact;
+  #endif
   #if defined(FEET) || defined(PRESENCE)
     /* 발의 x, z와 보이는 정도, 그리고 발의 높이입니다. */
     uniform vec3 roomWalker;
@@ -65,7 +69,7 @@ const DECLARATION = /* glsl */ `
   #endif
   #ifdef DETAIL
     uniform sampler2D uDetail;
-    uniform vec2 uDetailScale;
+    uniform vec3 uDetailScale;
   #endif
   #ifdef SHEEN
     uniform float uSheen;
@@ -99,7 +103,8 @@ const ALBEDO = /* glsl */ `
   #endif
   #ifdef FLOOR_TILE
     dTile = texture2D(uFloor, vPositionW.xz / uTileMeters).r;
-    dAlbedo *= dTile * 1.2;
+    /* 무광 줄눈과 밝은 타일 가장자리에만 명암을 더합니다. */
+    dAlbedo *= dTile * 1.2 * mix(vec3(.75, .69, .63), vec3(1.), smoothstep(.73, .815, dTile));
   #endif
   #ifdef FLOOR_TINT
     dAlbedo *= mix(texture2D(uFloor, vPositionW.xz / uTileMeters).rgb, uWash.rgb, uWash.a);
@@ -108,7 +113,8 @@ const ALBEDO = /* glsl */ `
     /* 결은 방의 좌표에 맞춰, 면이 가장 많이 향한 축의 평면에 깝니다. */
     vec3 facing = abs(normalize(cross(dFdx(vPositionW), dFdy(vPositionW))));
     vec2 detailUv = facing.y > max(facing.x, facing.z) ? vPositionW.xz : facing.x > facing.z ? vPositionW.zy : vPositionW.xy;
-    dAlbedo *= texture2D(uDetail, detailUv * uDetailScale.x).r * uDetailScale.y;
+    float weave = texture2D(uDetail, detailUv * uDetailScale.x).r * uDetailScale.y;
+    dAlbedo *= mix(1., weave, uDetailScale.z);
   #endif
 }
 `;
@@ -144,7 +150,13 @@ const END = /* glsl */ `
     #endif
     gl_FragColor.rgb = litArgs_albedo * artLight * min(1., 1.04 / max(peakOf(artLight), .0001));
   #else
-    gl_FragColor.rgb = litArgs_albedo * dDiffuseLight;
+    /* 바닥에 닿는 벽과 가구 아래쪽은 반사광이 적습니다. 작품은 이 계산에서 제외합니다. */
+    float base = (1. - smoothstep(.0, .38, abs(vPositionW.y))) * (1. - abs(litArgs_worldNormal.y));
+    vec2 toWalls = abs(vPositionW.xx - roomBounds.xy);
+    float side = min(toWalls.x, toWalls.y);
+    float back = abs(vPositionW.z - roomBounds.z);
+    float corner = 1. - smoothstep(0., .82, max(side, back));
+    gl_FragColor.rgb = litArgs_albedo * dDiffuseLight * (1. - vec3(.22,.26,.3) * max(base, corner));
   #endif
 
   #ifdef FLOOR_SHINE
@@ -164,10 +176,20 @@ const END = /* glsl */ `
     gl_FragColor.rgb += textureLod(roomCube, hit, 2.4).rgb * fresnel * polish * lit * roomShine * 1.9;
   #endif
   #ifdef SHEEN
-    gl_FragColor.rgb += textureLod(roomCube, reflect(vPositionW - view_position, litArgs_worldNormal), uSheenBlur).rgb * uSheen;
+    /* 둥근 모서리에는 방의 빛이 조금 더 비칩니다. */
+    vec3 gaze = normalize(vPositionW - view_position);
+    float rim = 1. - abs(dot(gaze, litArgs_worldNormal));
+    vec3 sheen = textureLod(roomCube, reflect(gaze, litArgs_worldNormal), uSheenBlur).rgb;
+    gl_FragColor.rgb += sheen * (uSheen + .12 * rim * rim * rim);
   #endif
 
-  #ifdef FEET
+  #if defined(FEET) && !defined(ART)
+    /* 가구의 그늘은 1층 바닥과 러그에만 남기고 계단과 2층에서는 없앱니다. */
+    float contact = texture2D(roomContact, vPositionW.xz / ${CONTACT_SPAN.toFixed(1)} + .5).r;
+    contact *= smoothstep(roomCut, roomCut + .35, 1. / gl_FragCoord.w);
+    float edge = 1. - smoothstep(0., .46, min(side, back));
+    float nearFloor = (1. - smoothstep(.04, .16, abs(vPositionW.y))) * max(0., litArgs_worldNormal.y);
+    gl_FragColor.rgb *= 1. - vec3(.48, .53, .57) * max(contact, .52 * edge) * nearFloor;
     gl_FragColor.rgb *= 1. - .45 * roomWalker.z * (1. - smoothstep(.05, .34, distance(vPositionW.xz, roomWalker.xy)))
       * (1. - smoothstep(.1, .4, abs(vPositionW.y - roomWalkerHeight)));
   #endif

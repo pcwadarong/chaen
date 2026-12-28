@@ -1,7 +1,9 @@
+/* @vitest-environment node */
+
 import type { AppBase } from 'playcanvas';
 import { describe, expect, it, vi } from 'vitest';
 
-import { loadModel } from '@/widgets/gallery-room/model/playcanvas/load-room-files';
+import { loadModel } from '@/shared/lib/playcanvas/load-model';
 
 type OnLoad = (error: string | null, asset?: unknown) => void;
 

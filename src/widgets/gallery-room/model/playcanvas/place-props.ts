@@ -3,7 +3,7 @@ import { type AppBase, Entity } from 'playcanvas';
 import type { RoomProp } from '@/widgets/gallery-room/model/room-spec';
 
 /** 세 전시실이 돌려 쓰는 소품입니다. 한 번 받으면 다른 방에서는 받아 둔 것을 씁니다. */
-export const SHARED_PROPS_MODEL = '/models/gallery_props.v1.glb';
+export const SHARED_PROPS_MODEL = '/models/gallery_props.v2.glb';
 
 /**
  * 돌려 쓰는 소품을 방의 모델에 놓습니다. 모양은 나눠 쓰고 자리만 따로 가집니다.

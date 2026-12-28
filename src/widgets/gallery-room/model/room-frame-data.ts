@@ -8,11 +8,12 @@ import type {
 type Corner = readonly [x: number, y: number, z: number];
 type Quad = readonly [Corner, Corner, Corner, Corner];
 
-const BEVEL = 0.004;
+/** 몰딩과 같은 비율로 깎고, 인화지처럼 얇은 틀에도 평평한 앞면을 남깁니다. */
+const BEVEL = 0.012;
 const PAPER_DEPTH = 0.018;
 const SHADOW_DEPTH = 0.004;
 const SHADOW_DROP = 0.02;
-export const FRAME_SHADOW_SPREAD = 0.06;
+export const FRAME_SHADOW_SPREAD = 0.075;
 
 const CORNERS: readonly (readonly [number, number])[] = [
   [-1, -1],
@@ -71,9 +72,10 @@ const createRing = (
  *
  * @param slots 방의 자리입니다.
  * @param frames `slots`와 같은 순서의 액자입니다.
- * @returns 삼각형마다 차례로 적은 점의 자리입니다.
+ * @returns 모서리에서 옆면과 앞면 사이를 부드럽게 잇는 점과 법선입니다.
  */
 export const buildFramesData = (slots: readonly RoomSlot[], frames: readonly RoomFrame[]) => {
+  const normals: number[] = [];
   const positions: number[] = [];
 
   frames.forEach(({ height, offsetY, opening, width }, index) => {
@@ -82,26 +84,42 @@ export const buildFramesData = (slots: readonly RoomSlot[], frames: readonly Roo
     if (slot.style.backlit || slot.surface) return;
 
     const { depth } = slot.style;
-    // 틀보다 넓게 깎으면 안쪽 경계가 바깥보다 커져 고리가 뒤집힙니다. 2mm 인화지 틀이 그렇습니다.
-    const bevel = Math.min(BEVEL, slot.style.width / 2);
+    const bevel = Math.min(BEVEL, slot.style.width * 0.3, depth * 0.3);
     const edge = depth - bevel;
-    const addRing = (outer: Corner, inner: Corner) =>
-      createRing(outer, inner).forEach(quad =>
+    const { rotationY } = slot;
+    const cos = Math.cos(rotationY);
+    const sin = Math.sin(rotationY);
+    const front: Corner = [sin, 0, cos];
+    // createRing이 돌려주는 위, 아래, 왼쪽, 오른쪽 순서입니다.
+    const sides: Corner[] = [
+      [0, 1, 0],
+      [0, -1, 0],
+      [-cos, 0, sin],
+      [cos, 0, -sin],
+    ];
+    const insideNormals = sides.map(([x, y, z]): Corner => [-x, -y, -z]);
+    const faceNormals = sides.map(() => front);
+    /** 양쪽 끝에서 이웃한 면의 법선을 공유해 모따기 위에서 빛이 이어집니다. */
+    const addRing = (outer: Corner, inner: Corner, from: Corner[], to: Corner[]) =>
+      createRing(outer, inner).forEach((quad, side) => {
         toTriangles(quad).forEach(([x, y, z]) =>
           positions.push(...placeInSlot(slot, [x, y + offsetY, z])),
-        ),
-      );
+        );
+        const a = from[side];
+        const b = to[side];
+        normals.push(...a, ...a, ...b, ...a, ...b, ...b);
+      });
     const face: Corner = [width - 2 * bevel, height - 2 * bevel, depth];
     const lip: Corner = [opening.width + 2 * bevel, opening.height + 2 * bevel, depth];
     const inside: Corner = [opening.width, opening.height, edge];
-    addRing([width, height, 0], [width, height, edge]);
-    addRing([width, height, edge], face);
-    addRing(face, lip);
-    addRing(lip, inside);
-    addRing(inside, [opening.width, opening.height, PAPER_DEPTH]);
+    addRing([width, height, 0], [width, height, edge], sides, sides);
+    addRing([width, height, edge], face, sides, faceNormals);
+    addRing(face, lip, faceNormals, faceNormals);
+    addRing(lip, inside, faceNormals, insideNormals);
+    addRing(inside, [opening.width, opening.height, PAPER_DEPTH], insideNormals, insideNormals);
   });
 
-  return { positions };
+  return { normals, positions };
 };
 
 /**

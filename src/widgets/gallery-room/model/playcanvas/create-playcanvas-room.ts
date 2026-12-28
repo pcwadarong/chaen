@@ -33,7 +33,9 @@ import {
   createLitSurface,
   type LitPart,
 } from '@/widgets/gallery-room/model/playcanvas/lit-surface';
+import { createRoomContact } from '@/widgets/gallery-room/model/playcanvas/room-contact';
 import { createRoomReflection } from '@/widgets/gallery-room/model/playcanvas/room-reflection';
+import { createRoomTrim } from '@/widgets/gallery-room/model/playcanvas/room-trim';
 import type { RoomEffects } from '@/widgets/gallery-room/model/room-controls';
 import {
   buildArtData,
@@ -68,12 +70,13 @@ type LitOptions = MaterialOptions & {
 };
 
 const BLANK_COLOR = '#f1eee9';
-const FLOOR_SHINE = 0.4;
-const LIGHT_BAR_SHINE = 0.32;
+/** 타일은 로비 수준으로 반사를 낮추고 나무 바닥에는 흐린 빛만 남깁니다. */
+const TILE_SHINE = 0.24;
+const LIGHT_BAR_SHINE = 0.2;
 const WHITE: LinearColor = [1, 1, 1];
 /** 고르게 받는 빛입니다. 위는 하늘, 아래는 바닥에서 튄 따뜻한 빛입니다. */
-const AMBIENT_SKY: LinearColor = [0.3, 0.31, 0.35];
-const AMBIENT_GROUND: LinearColor = [0.24, 0.21, 0.18];
+const AMBIENT_SKY: LinearColor = [0.34, 0.315, 0.3];
+const AMBIENT_GROUND: LinearColor = [0.28, 0.215, 0.16];
 
 /** 화면에 적는 색을 셰이더가 계산하는 선형 색으로 바꿉니다. */
 const toLinear = (hex: string): LinearColor => {
@@ -170,13 +173,14 @@ export const createPlaycanvasRoom = ({
 
   /** 방 전체가 나눠 쓰는 값을 셰이더에 넣습니다. */
   const setShared = (name: string, value: Uniform) => device.scope.resolve(name).setValue(value);
-  const sheen = spec.floor.kind === 'tinted' ? (spec.floor.sheen ?? 0) : 1;
+  const sheen = spec.floor.kind === 'tinted' ? (spec.floor.sheen ?? 0) : TILE_SHINE;
   setShared('roomBackground', [background.r, background.g, background.b]);
   setShared('roomBounds', [bounds.left, bounds.right, bounds.back, bounds.height]);
   setShared('roomCube', reflection.cube);
+  setShared('roomContact', createRoomContact(device, spec.walk.solids));
   setShared('roomFade', [...fade.y, ...fade.z]);
   setShared('roomReflectionOrigin', [...spec.reflectionOrigin]);
-  setShared('roomShine', FLOOR_SHINE * sheen);
+  setShared('roomShine', sheen);
   const { color: ambientColor, level: ambientLevel } = mood.ambient;
   /** 고르게 받는 빛에 지금 때의 색을 입히고, 등에서 튄 빛을 더합니다. */
   const toAmbient = (base: LinearColor) =>
@@ -238,18 +242,29 @@ export const createPlaycanvasRoom = ({
     texture: Texture,
     soften: number | undefined,
     parts: readonly LitPart[],
+    wood: boolean,
   ) =>
-    createLitMaterial([...(soften ? ['SOFTEN' as const] : []), ...parts], {
-      map: { texture },
-      uniforms: soften ? { uSoften: soften } : {},
-      usesVertexColor: true,
-    });
+    createLitMaterial(
+      [...(soften ? ['SOFTEN' as const] : []), ...(wood ? ['SHEEN' as const] : []), ...parts],
+      {
+        map: { texture },
+        uniforms: {
+          ...(soften ? { uSoften: soften } : {}),
+          ...(wood ? { uSheen: 0.07, uSheenBlur: 3.5 } : {}),
+        },
+        usesVertexColor: true,
+      },
+    );
 
   /** 점의 색에 칠의 결과 윤기를 더한 재질을 만듭니다. */
   const createFinishedMaterial = (
     name: string,
     { blur = 0, detail, sheen: shine }: RoomFinish,
-    { color, isOnWall = false }: { color?: LinearColor; isOnWall?: boolean } = {},
+    {
+      color,
+      isOnWall = false,
+      usesVertexColor = true,
+    }: { color?: LinearColor; isOnWall?: boolean; usesVertexColor?: boolean } = {},
   ) => {
     if (detail && !maps[detail.map])
       throw new Error(`칠 ${name}의 무늬 ${detail.map}이(가) 없습니다.`);
@@ -267,12 +282,16 @@ export const createPlaycanvasRoom = ({
           ...(detail
             ? {
                 uDetail: maps[detail.map],
-                uDetailScale: [detail.perMeter, spec.assets.maps[detail.map].gain ?? 1],
+                uDetailScale: [
+                  detail.perMeter,
+                  spec.assets.maps[detail.map].gain ?? 1,
+                  detail.strength ?? 1,
+                ],
               }
             : {}),
           ...(shine ? { uSheen: shine, uSheenBlur: blur } : {}),
         },
-        usesVertexColor: true,
+        usesVertexColor,
       },
     );
   };
@@ -285,12 +304,11 @@ export const createPlaycanvasRoom = ({
       return createLitMaterial(['FEET', 'FLOOR_TILE', 'FLOOR_SHINE'], { color, uniforms });
 
     const { sheen: floorSheen, tint, wash } = floor;
-    const [r, g, b] = color.map(channel => Math.min(1, channel * tint));
 
     return createLitMaterial(
       ['FEET', 'FLOOR_TINT', ...(floorSheen ? ['FLOOR_SHINE' as const] : [])],
       {
-        color: [r, g, b],
+        color: tint,
         uniforms: { ...uniforms, uWash: wash ? [...wash.color, wash.amount] : [0, 0, 0, 0] },
       },
     );
@@ -343,6 +361,7 @@ export const createPlaycanvasRoom = ({
   const createMesh = (data: {
     /** 빛을 받는 모양이면 면의 방향도 만듭니다. */
     isLit?: boolean;
+    normals?: number[];
     positions: number[];
     shadows?: number[];
     uvs?: number[];
@@ -350,7 +369,8 @@ export const createPlaycanvasRoom = ({
     const mesh = new Mesh(device);
     mesh.setPositions(data.positions);
     if (data.uvs) mesh.setUvs(0, data.uvs);
-    if (data.isLit)
+    if (data.normals) mesh.setNormals(data.normals);
+    else if (data.isLit)
       mesh.setNormals(
         calculateNormals(
           data.positions,
@@ -398,7 +418,9 @@ export const createPlaycanvasRoom = ({
     const tintHex = findByPrefix(spec.tints, name);
     const tint = tintHex ? toLinear(tintHex) : undefined;
     const mapKey = resolveMapKey(name, '__tex');
-    const finishName = name.split('__')[1];
+    // 단색 소파와 스툴도 정점색 방석과 같은 직물을 씁니다. 러그는 자체 UV를 유지합니다.
+    const isSeat = name.endsWith('__cloth') && !name.startsWith('rug');
+    const finishName = isSeat ? 'woven' : name.split('__')[1];
     const finish = finishName ? spec.finishes?.[finishName] : undefined;
     const isRoom = name.startsWith('room');
     const isFloor = name.startsWith('room__floor');
@@ -440,17 +462,17 @@ export const createPlaycanvasRoom = ({
         color: toLinear(glowColor),
       });
     else if (isFloor) meshInstance.material = createFloorMaterial(color);
-    else if (name.endsWith('__cloth')) {
-      const cloth = name.startsWith('rug') ? 'rug' : 'corduroy';
-      const { gain = 1, repeat = 1 } = spec.assets.maps[cloth];
+    else if (name.startsWith('rug__cloth')) {
+      const { gain = 1 } = spec.assets.maps.weave;
       const [r, g, b] = tint ?? color;
       meshInstance.material = createLitMaterial(['CUTAWAY', ...rugParts], {
         color: [r * gain, g * gain, b * gain],
-        map: { isValue: true, repeat, texture: maps[cloth] },
+        map: { isValue: true, repeat: 2.5, texture: maps.weave },
       });
     } else if (finish && finishName)
       meshInstance.material = createFinishedMaterial(finishName, finish, {
-        color: tint,
+        color: tint ?? (isSeat ? color : undefined),
+        usesVertexColor: !isSeat,
         isOnWall: name.startsWith('sconce'),
       });
     else if (mapKey && maps[mapKey])
@@ -458,6 +480,7 @@ export const createPlaycanvasRoom = ({
         maps[mapKey],
         spec.assets.maps[mapKey].soften,
         ['CUTAWAY', ...rugParts],
+        mapKey === 'wood',
       );
     else {
       const isPartition = name.startsWith('part');
@@ -478,6 +501,14 @@ export const createPlaycanvasRoom = ({
     }
   });
 
+  // 허리벽과 같은 방식으로 카메라 앞의 옆벽과 아치 통로를 걷어냅니다.
+  const trim = createLitMaterial(['WALLTRIM', ...(spec.cutsRoom ? ['CUTAWAY' as const] : [])], {
+    usesVertexColor: true,
+  });
+  trim.vertexColorGamma = true;
+  trim.update();
+  addMesh('wall_trim', new MeshInstance(createRoomTrim(device, spec), trim), reflected);
+
   const blankMaterial = createLitMaterial(['WALLSIDE', 'CUTAWAY', 'ART', 'BLANK'], {
     color: toLinear(BLANK_COLOR),
   });
@@ -497,7 +528,7 @@ export const createPlaycanvasRoom = ({
   addMesh(
     'frames',
     new MeshInstance(
-      createMesh({ ...buildFramesData(slots, frames), isLit: true }),
+      createMesh(buildFramesData(slots, frames)),
       createLitMaterial(['WALLSIDE', 'CUTAWAY'], {
         color: toLinear(spec.frameColor),
       }),
@@ -714,6 +745,7 @@ export const createPlaycanvasRoom = ({
             decorMaps[mapKey],
             decorSpec?.maps[mapKey]?.soften,
             parts,
+            mapKey === 'wood',
           );
         else meshInstance.material = createLitMaterial(parts, { usesVertexColor: true });
       });

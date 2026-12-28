@@ -1,4 +1,8 @@
 import type { FrameStyle, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
+import {
+  GALLERY_FINISHES,
+  GALLERY_MAPS,
+} from '@/widgets/gallery-room/model/rooms/gallery-materials';
 
 const FACING_RIGHT = Math.PI / 2;
 const FACING_LEFT = -Math.PI / 2;
@@ -27,21 +31,7 @@ export const COMMERCIAL_ROOM_SPEC = {
       model: '/models/commercial_decor.v6.glb',
       screen: 'C05_screen',
     },
-    /**
-     * 명암 무늬입니다. 코듀로이는 UV 3.39m에 1.6m 무늬를, 러그는 방석과 같은 짜임을 크게 깝니다.
-     * `gain`은 무늬의 평균 밝기(코듀로이 0.85, 짜임 0.92)를 1로 맞춥니다.
-     */
-    maps: {
-      corduroy: {
-        color: false,
-        gain: 1.17,
-        path: '/textures/gallery_corduroy.v1.webp',
-        repeat: 3.39 / 1.6,
-      },
-      rug: { color: false, gain: 1.09, path: '/textures/gallery_weave.v1.webp', repeat: 2.5 },
-      tile: { color: false, path: '/textures/gallery_tile.v1.webp', repeat: 1 },
-      weave: { color: false, gain: 1.09, path: '/textures/gallery_weave.v1.webp', repeat: 1 },
-    },
+    maps: { tile: GALLERY_MAPS.tile, weave: GALLERY_MAPS.weave },
     model: '/models/commercial_room.v6.glb',
   },
   background: '#14151a',
@@ -70,17 +60,13 @@ export const COMMERCIAL_ROOM_SPEC = {
     rotationY: (14 * Math.PI) / 180,
     width: 0.2,
   },
-  /**
-   * 칠의 느낌입니다. 크림색 가구와 긴 벤치의 받침은 은은한 윤기, 스탠드 목은 또렷하게 되비치는 금속,
-   * 벤치 방석은 짜임 무늬입니다.
-   */
   finishes: {
-    metal: { blur: 1.5, sheen: 0.75 },
-    satin: { blur: 3.5, sheen: 0.2 },
-    woven: { detail: { map: 'weave', perMeter: 6 } },
+    metal: GALLERY_FINISHES.metal,
+    satin: GALLERY_FINISHES.paint,
+    woven: GALLERY_FINISHES.woven,
   },
-  floor: { kind: 'reflective', map: 'tile', tileMeters: 2.18 },
-  frameColor: '#f2eee6',
+  floor: { kind: 'reflective', map: 'tile', tileMeters: 1.72 },
+  frameColor: '#a8683a',
   hall: 'commission',
   halfExtents: { height: 2.95, width: 3.875 },
   lamps: {
@@ -88,7 +74,7 @@ export const COMMERCIAL_ROOM_SPEC = {
     lamp: { area: [0.32, 0.4, 0.32], lamp: 'stand', off: '#cdc5b9', on: '#ffe6bf' },
   },
   lightBar: {
-    colors: { body: '#34373f', glow: '#fff1d6', mount: '#34373f' },
+    colors: { body: '#795230', glow: '#fff1d6', mount: '#59412c' },
     gap: 0.14,
     /** 판대의 작은 그림 8장은 액자마다 달지 않고, 위에 넓은 조명 하나를 답니다. */
     groups: [
@@ -104,7 +90,7 @@ export const COMMERCIAL_ROOM_SPEC = {
   /** 해가 드는 아침과 노을에는 파티션 오른쪽 바닥에 창 모양 볕이 듭니다. */
   lighting: {
     ambient: 1,
-    bounce: [0.075, 0.07, 0.07],
+    bounce: [0.139, 0.099, 0.062],
     // prettier-ignore
     lights: [
       { angle: 80, color: [1, 0.93, 0.83], intensity: 14, kind: 'key', position: [-3.4, 5.4, 6.2], range: 24, target: [-0.3, 0.4, -0.2] },
@@ -116,9 +102,9 @@ export const COMMERCIAL_ROOM_SPEC = {
     ],
     moods: {
       evening: { ambient: { color: [0.195, 0.246, 0.686], level: 0.2 }, wall: 1 },
-      morning: { sun: { color: [1, 0.76, 0.479], level: 1.7 } },
+      morning: { sun: { color: [1, 0.76, 0.479], level: 1.16 } },
     },
-    pictures: 7.5,
+    pictures: 6.4,
   },
   walk: {
     front: 2.4,

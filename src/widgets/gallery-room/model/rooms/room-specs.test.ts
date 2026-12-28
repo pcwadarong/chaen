@@ -104,3 +104,24 @@ describe.each(Object.entries(ROOM_SPECS) as [string, RoomSpec][])('%s 방', (_, 
     });
   });
 });
+
+it('세 전시실의 앉는 가구는 같은 직물을 쓰고 한 방에서 같은 표면을 두 번 불러오지 않아야 한다', () => {
+  const rooms: RoomSpec[] = Object.values(ROOM_SPECS);
+  for (const { assets, finishes } of rooms) {
+    const paths = [...Object.values(assets.maps), ...Object.values(assets.decor?.maps ?? {})].map(
+      map => map.path,
+    );
+    expect(new Set(paths).size).toBe(paths.length);
+    const cloth = finishes?.woven?.detail;
+    assert.isDefined(cloth);
+    expect(assets.maps[cloth.map]).toEqual(ROOM_SPECS.illustration.assets.maps.weave);
+    expect(cloth).toEqual(ROOM_SPECS.illustration.finishes.woven.detail);
+  }
+});
+
+it('가구의 직물을 공유해도 커머셜은 빛을 반사하는 대리석 타일을, 일러스트는 나무 마루를 유지해야 한다', () => {
+  const { commission, illustration } = ROOM_SPECS;
+  expect(commission.floor.kind).toBe('reflective');
+  expect(commission.assets.maps[commission.floor.map].path).toContain('gallery_tile.');
+  expect(illustration.assets.maps[illustration.floor.map].path).toContain('illustration_floor.');
+});

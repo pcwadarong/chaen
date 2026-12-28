@@ -145,12 +145,12 @@ export const LOBBY_SPEC = {
   ground: [0.3, 0.22, 0.15],
   label: { color: '#4a2a18', height: 0.2, width: 1.56 },
   lighting: {
-    ambient: 1.1,
+    ambient: 1,
     bounce: [0.17, 0.105, 0.06],
     // prettier-ignore
     lights: [
       { angle: 80, color: [1, 0.9, 0.76], intensity: 46, kind: 'key', position: [0, 6.4, 11.5], range: 40, target: [0, 2.2, -1] },
-      { angle: 130, castsShadow: true, color: [1, 0.92, 0.8], hardness: 0.3, intensity: 10, kind: 'ceiling', position: [0, 6.5, 2.4], range: 20, target: [0, 0, 2.4] },
+      { angle: 130, castsShadow: true, color: [1, 0.92, 0.8], hardness: 0.3, intensity: 12, kind: 'ceiling', position: [0, 6.5, 2.4], range: 20, target: [0, 0, 2.4] },
       createSun('morning', 1, [-7.4, -4.6, 0.6]),
       createSun('sunset', -1, [7.4, -3.4, -0.4]),
       { angle: 150, intensity: 4, kind: 'window', position: [4.9, 5, 3], range: 11, target: [0, 1, 3] },

@@ -25,6 +25,7 @@ import {
   createLitSurface,
   type LitPart,
 } from '@/widgets/gallery-room/model/playcanvas/lit-surface';
+import { createRoomContact } from '@/widgets/gallery-room/model/playcanvas/room-contact';
 import { createRoomReflection } from '@/widgets/gallery-room/model/playcanvas/room-reflection';
 import type { LinearColor, RoomMood, RoomTime } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
@@ -109,6 +110,7 @@ export const createLobby = ({
   setShared('roomBackground', [background.r, background.g, background.b]);
   setShared('roomBounds', [bounds.left, bounds.right, bounds.back, bounds.height]);
   setShared('roomCube', reflection.cube);
+  setShared('roomContact', createRoomContact(device, spec.walk.solids));
   setShared('roomFade', NO_FADE);
   setShared('roomFadeAmount', 0);
   setShared('roomGround', toAmbient(spec.ground));
@@ -161,7 +163,7 @@ export const createLobby = ({
         ...extra,
       ],
       {
-        ...(detail ? { uDetail: maps.weave, uDetailScale: [detail.perMeter, 1.09] } : {}),
+        ...(detail ? { uDetail: maps.weave, uDetailScale: [detail.perMeter, 1.09, 1] } : {}),
         ...(sheen ? { uSheen: sheen, uSheenBlur: blur } : {}),
       },
     );
@@ -237,14 +239,22 @@ export const createLobby = ({
     } else if (name === 'chandelier__metal')
       apply(createFinished('metal', ['CUTAWAY']), unreflected, true);
     else if (name === 'glow_chandelier')
-      apply(createFlat(toLinear(spec.glows.globe), undefined, ['CUTAWAY']), reflected, false);
+      apply(
+        createFlat(toLinear(spec.glows.globe), undefined, ['CUTAWAY', 'SHADE']),
+        reflected,
+        false,
+      );
     else if (group === 'door_open' || group === 'door_shut') {
       const [paint, hallId] = finish.split('_');
       render.enabled = (accessOf(hallId as GalleryHallId) === 'open') === (group === 'door_open');
       apply(createFinished(paint), unreflected, true);
     } else if (name.startsWith('glow_'))
       apply(
-        createFlat(toLinear(name === 'glow_globe' ? spec.glows.globe : spec.glows.shade)),
+        createFlat(
+          toLinear(name === 'glow_globe' ? spec.glows.globe : spec.glows.shade),
+          undefined,
+          ['SHADE'],
+        ),
         reflected,
         false,
       );
@@ -317,14 +327,16 @@ export const createLobby = ({
   /** 이보다 카메라에 가까운 샹들리에를 걷어냅니다. */
   let cut = 0;
 
-  scene.on(EVENT_PRERENDER, ({ entity }: CameraComponent) => {
-    const isCapturing = entity !== camera;
+  /** 첫 반사 촬영 전에도 발밑과 샹들리에에 필요한 값을 준비합니다. */
+  const setEffects = (isCapturing: boolean) => {
     // 바닥에 비칠 로비를 찍을 때는 빛의 양 그대로, 발밑의 그늘 없이 담습니다.
     setShared('roomCut', isCapturing ? 0 : cut);
     setShared('roomLinear', isCapturing ? 1 : 0);
     setShared('roomWalker', [feet.x, feet.z, isCapturing ? 0 : 1]);
     setShared('roomWalkerHeight', feet.y);
-  });
+  };
+  setEffects(true);
+  scene.on(EVENT_PRERENDER, ({ entity }: CameraComponent) => setEffects(entity !== camera));
 
   return {
     camera,
