@@ -1,5 +1,6 @@
 import type { GraphicsDevice, Texture } from 'playcanvas';
 
+import { ART_TEXTURE, createTexture } from '@/entities/scene/model/playcanvas/load-room-files';
 import {
   CONCURRENT_LOADS,
   drawArtwork,
@@ -9,10 +10,6 @@ import {
   WALL_EDGE,
 } from '@/widgets/gallery-room/model/draw-artwork';
 import type { PlaycanvasRoom } from '@/widgets/gallery-room/model/playcanvas/create-playcanvas-room';
-import {
-  ART_TEXTURE,
-  createTexture,
-} from '@/widgets/gallery-room/model/playcanvas/load-room-files';
 import { resolveFrame, type RoomWork } from '@/widgets/gallery-room/model/room-layout';
 
 type HangArtworksParams = {

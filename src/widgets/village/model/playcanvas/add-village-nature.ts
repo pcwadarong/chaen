@@ -1,3 +1,4 @@
+import { SEAT_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { ball, box, post, type ShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
 import { fieldstone } from '@/widgets/village/model/playcanvas/fieldstone';
 import { GARDEN_LEAF } from '@/widgets/village/model/playcanvas/garden-leaf';
@@ -133,12 +134,12 @@ const addBench = (add: Add, { turn, x, z }: Spot & { turn: number }) => {
   const sides = [-0.62, 0.62];
   for (const front of [-0.178, 0, 0.178]) {
     add(slat, {
-      at: at(0, 0.38, front),
+      at: at(0, SEAT_HEIGHT - 0.08, front),
       color: front === 0 ? '#e9a65c' : '#dc914b',
       surface: 'wood',
       turn: [0, turn, 0],
     });
-    for (const side of sides) add(pin, { at: at(side, 0.46, front), color: brass });
+    for (const side of sides) add(pin, { at: at(side, SEAT_HEIGHT, front), color: brass });
   }
   add(box(1.5, 0.29, 0.083, 0.024), {
     at: at(0, 0.58, -0.218),

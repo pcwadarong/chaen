@@ -1,11 +1,11 @@
+import { INTERIOR_MAPS, INTERIOR_WOOD } from '@/entities/scene/model/interior-maps';
 import type { RoomFloor, RoomMap } from '@/widgets/gallery-room/model/room-spec';
 
 /** 한 방에서 같은 무늬를 여러 번 올리지 않도록 표면별로 한 이름만 씁니다. */
 export const GALLERY_MAPS = {
-  floor: { color: true, path: '/textures/illustration_floor.v2.webp', repeat: 1 },
+  ...INTERIOR_MAPS,
   tile: { color: false, path: '/textures/gallery_tile.v1.webp', repeat: 1 },
-  weave: { color: false, gain: 1.09, path: '/textures/gallery_weave.v1.webp', repeat: 1 },
-  wood: { color: true, path: '/textures/gallery_wood.v1.webp', repeat: 1 },
+  wood: INTERIOR_WOOD,
 } as const satisfies Record<string, RoomMap>;
 
 /** 방마다 다른 가구의 바탕색은 유지하고, 천의 짜임과 칠의 윤기만 맞춥니다. */

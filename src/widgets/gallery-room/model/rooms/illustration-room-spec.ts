@@ -1,3 +1,4 @@
+import { WINDOW_VIEWS } from '@/entities/scene/model/interior-maps';
 import { createWallLight } from '@/widgets/gallery-room/model/room-lights';
 import type { FrameStyle, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
@@ -86,12 +87,7 @@ export const ILLUSTRATION_ROOM_SPEC = {
   /** 왼쪽 벽 창 너머의 풍경입니다. 그림의 지평선이 창턱 바로 위에 오게 세웁니다. */
   backdrop: {
     height: WINDOW_HEIGHT,
-    maps: {
-      dawn: '/textures/illustration_window_dawn.v2.webp',
-      evening: '/textures/illustration_window_evening.v2.webp',
-      morning: '/textures/illustration_window_morning.v2.webp',
-      sunset: '/textures/illustration_window_sunset.v2.webp',
-    },
+    maps: WINDOW_VIEWS,
     position: [-3.9 - 0.8, 1.15 - WINDOW_HEIGHT * 0.28 + WINDOW_HEIGHT / 2, -(0.35 + 1.6)],
     rotationY: FACING_INTO_ROOM,
     width: WINDOW_WIDTH,

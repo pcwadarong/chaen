@@ -1,15 +1,15 @@
 import { Mat4, Vec3 } from 'playcanvas';
 
+import {
+  createDrawnTexture,
+  loadTextures,
+} from '@/entities/scene/model/playcanvas/load-room-files';
+import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
 import { createPlaycanvasRoom } from '@/widgets/gallery-room/model/playcanvas/create-playcanvas-room';
-import { createRoomApp } from '@/widgets/gallery-room/model/playcanvas/create-room-app';
 import { hangArtworks } from '@/widgets/gallery-room/model/playcanvas/hang-artworks';
-import {
-  createDrawnTexture,
-  loadTextures,
-} from '@/widgets/gallery-room/model/playcanvas/load-room-files';
 import {
   placeProps,
   SHARED_PROPS_MODEL,

@@ -11,9 +11,6 @@ import {
 } from 'playcanvas';
 
 import { DETAIL_LAYERS, SURFACE_SIZE } from '@/entities/walker/model/playcanvas/surface';
-import { heightAt } from '@/widgets/village/model/village-ground';
-import { LAMP_HEIGHT, VILLAGE_LAMPS } from '@/widgets/village/model/village-map';
-import type { VillageMood } from '@/widgets/village/model/village-mood';
 
 const DETAIL_URL = '/textures/village_detail.v3.webp';
 /** 칸마다 둘레에 덧그려 둔 폭입니다. `scripts/build-village-detail.mjs`의 `GUTTER`와 같아야 합니다. */
@@ -78,13 +75,14 @@ const LAMP_REACH = 5.2;
 
 /** 위를 보는 면은 하늘빛을, 아래를 보는 면은 땅에 튕긴 따뜻한 빛을 받습니다. 고르게 비추면 그늘이 잿빛이 됩니다.
  * 가로등은 엔진의 조명으로 켜면 그만큼 셰이더가 무거워져, 그림자 없는 빛으로 여기서 더합니다. */
-const AMBIENT = /* glsl */ `
-uniform vec3 uLamps[${VILLAGE_LAMPS.length}];
+/** 공간에 배치한 등불 수만큼만 빛을 더합니다. */
+const ambient = (count: number) => /* glsl */ `
+uniform vec3 uLamps[${count}];
 uniform vec3 uLampLight;
 vec3 modifyAmbient(vec3 ambient, vec3 worldNormal) {
   vec3 light = ambient * mix(vec3(.95, .74, .56), vec3(1.05, 1.1, 1.16), worldNormal.y * .5 + .5);
   float glow = 0.;
-  for (int index = 0; index < ${VILLAGE_LAMPS.length}; index++) {
+  for (int index = 0; index < ${count}; index++) {
     vec3 toLamp = uLamps[index] - vPositionW;
     float away = dot(toLamp, toLamp);
     float reach = max(0., 1. - away / ${(LAMP_REACH ** 2).toFixed(1)});
@@ -198,16 +196,18 @@ export type Detail = Awaited<ReturnType<typeof loadDetail>>;
  *
  * @param device 텍스처를 올릴 장치입니다.
  * @param detail 받아 둔 결입니다.
+ * @param lamps 각 등불의 월드 좌표입니다.
  * @param mood 겉면에 비칠 하늘과 가로등의 빛입니다.
  */
 export const createDetail = (
   device: GraphicsDevice,
   { layers, size }: Detail,
-  mood: VillageMood,
+  mood: { sky: readonly [string, string, string]; glow: string; lamp: number },
+  lamps: readonly [number, number, number][],
 ) => {
   const [high, , low] = mood.sky.map(toLinear);
   const lampLight = toLinear(mood.glow).map(value => value * mood.lamp);
-  const lamps = VILLAGE_LAMPS.flatMap(({ x, z }) => [x, heightAt(x, z) + LAMP_HEIGHT, z]);
+
   const texture = new Texture(device, {
     addressU: ADDRESS_REPEAT,
     addressV: ADDRESS_REPEAT,
@@ -242,12 +242,12 @@ export const createDetail = (
     chunks.set('normalMapPS', NORMAL);
     chunks.set('glossPS', GLOSSINESS);
     chunks.set('emissivePS', SKY_SHEEN);
-    chunks.set('ambientModifierPS', AMBIENT);
+    chunks.set('ambientModifierPS', ambient(lamps.length));
     chunks.set('diffusePS', ground ? GROUND_ALBEDO : PROP_ALBEDO);
     material.setParameter('uDetail', texture);
     material.setParameter('uSkyHigh', high);
     material.setParameter('uSkyLow', low);
-    material.setParameter('uLamps[0]', lamps);
+    material.setParameter('uLamps[0]', lamps.flat());
     material.setParameter('uLampLight', lampLight);
     if (ground) {
       material.setParameter('uKinds', ground.kinds);

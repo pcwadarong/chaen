@@ -1,5 +1,6 @@
 import { type AppBase, Entity, type Material, MeshInstance } from 'playcanvas';
 
+import { FIGURE } from '@/entities/walker/model/figure-dimensions';
 import {
   ball,
   createShapeBatch,
@@ -15,8 +16,7 @@ const PANTS = '#5f7fa3';
 const SHOES = '#f7f1e6';
 const INK = '#3a2c28';
 
-const HIP = 0.38;
-const SHOULDER = { x: 0.24, y: 0.72 } as const;
+const SHOULDER = { x: 0.24, y: FIGURE.shoulder } as const;
 const HEAD = 0.78;
 /** 팔다리가 앞뒤로 흔들리는 가장 큰 각도(°)입니다. */
 const SWING = { arm: 52, leg: 46 } as const;
@@ -81,7 +81,7 @@ export const createFigure = (app: AppBase, material: Material, runSpeed: number)
     }),
   );
   const [leftLeg, rightLeg] = [-1, 1].map(side =>
-    addPart(`leg${side}`, [side * 0.1, HIP, 0], add => {
+    addPart(`leg${side}`, [side * 0.1, FIGURE.hip, 0], add => {
       add(pill(0.085, 0.36), { at: [0, -0.14, 0], color: PANTS });
       add(ball(0.1, 10), { at: [0, -0.31, 0.03], color: SHOES, scale: [0.95, 0.68, 1.35] });
     }),

@@ -231,8 +231,9 @@ const readColor = (color: string) =>
 
 /**
  * 여러 도형을 색까지 담아 메시 하나로 모읍니다. 건물과 나무가 몇 개든 한 번에 그립니다.
+ * @param modelScale 장면에 배치할 때 적용할 배율입니다. 축소한 가구에도 같은 간격으로 결을 입힙니다.
  */
-export const createShapeBatch = () => {
+export const createShapeBatch = (modelScale = 1) => {
   const positions: number[] = [];
   const normals: number[] = [];
   const colors: number[] = [];
@@ -251,7 +252,7 @@ export const createShapeBatch = () => {
     const rgb = readColor(color);
     const point = new Vec3();
     const local = new Vec3();
-    const tile = surface ? SURFACE_SIZE[surface] : 1;
+    const tile = surface ? SURFACE_SIZE[surface] / modelScale : 1;
     // 같은 결이 나란히 되풀이되지 않게, 도형마다 다른 자리에서 시작합니다.
     const shift = (start * 0.618) % 1;
     // 나뭇결은 가장 긴 쪽으로 흐릅니다. 결 텍스처에서는 가로 방향입니다.
