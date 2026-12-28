@@ -1,5 +1,4 @@
 import {
-  ADDRESS_CLAMP_TO_EDGE,
   type AppBase,
   BLEND_NORMAL,
   BoundingBox,
@@ -9,18 +8,13 @@ import {
   CULLFACE_NONE,
   Entity,
   EVENT_PRERENDER,
-  FILTER_LINEAR,
-  FILTER_LINEAR_MIPMAP_LINEAR,
-  GAMMA_NONE,
   Layer,
   Mat4,
   type Material,
   Mesh,
   MeshInstance,
-  PIXELFORMAT_RGBA8,
   Quat,
   type RenderComponent,
-  RenderTarget,
   SEMANTIC_ATTR8,
   ShaderMaterial,
   StandardMaterial,
@@ -37,6 +31,7 @@ import {
   createLitSurface,
   type LitPart,
 } from '@/widgets/gallery-room/model/playcanvas/lit-surface';
+import { createRoomReflection } from '@/widgets/gallery-room/model/playcanvas/room-reflection';
 import type { RoomEffects } from '@/widgets/gallery-room/model/room-controls';
 import {
   buildArtData,
@@ -72,42 +67,10 @@ type LitOptions = MaterialOptions & {
 const BLANK_COLOR = '#f1eee9';
 const FLOOR_SHINE = 0.4;
 const LIGHT_BAR_SHINE = 0.32;
-const REFLECTION_SIZE = 256;
 const WHITE: LinearColor = [1, 1, 1];
 /** 고르게 받는 빛입니다. 위는 하늘, 아래는 바닥에서 튄 따뜻한 빛입니다. */
 const AMBIENT_SKY: LinearColor = [0.3, 0.31, 0.35];
 const AMBIENT_GROUND: LinearColor = [0.24, 0.21, 0.18];
-
-/**
- * 큐브의 여섯 면을 찍는 카메라의 방향과 위쪽입니다. 면의 순서와 위쪽은 WebGL 큐브 텍스처가 읽는 규칙이라,
- * 이대로 찍으면 방의 방향으로 바로 읽습니다.
- */
-const CUBE_FACES: readonly (readonly [forward: Point, up: Point])[] = [
-  [
-    [1, 0, 0],
-    [0, -1, 0],
-  ],
-  [
-    [-1, 0, 0],
-    [0, -1, 0],
-  ],
-  [
-    [0, 1, 0],
-    [0, 0, 1],
-  ],
-  [
-    [0, -1, 0],
-    [0, 0, -1],
-  ],
-  [
-    [0, 0, 1],
-    [0, -1, 0],
-  ],
-  [
-    [0, 0, -1],
-    [0, -1, 0],
-  ],
-];
 
 /** 화면에 적는 색을 셰이더가 계산하는 선형 색으로 바꿉니다. */
 const toLinear = (hex: string): LinearColor => {
@@ -193,26 +156,20 @@ export const createPlaycanvasRoom = ({
   scene.layers.pushTransparent(reflected);
   scene.layers.pushTransparent(unreflected);
 
-  const cube = new Texture(device, {
-    addressU: ADDRESS_CLAMP_TO_EDGE,
-    addressV: ADDRESS_CLAMP_TO_EDGE,
-    cubemap: true,
-    format: PIXELFORMAT_RGBA8,
-    height: REFLECTION_SIZE,
-    magFilter: FILTER_LINEAR,
-    minFilter: FILTER_LINEAR_MIPMAP_LINEAR,
-    mipmaps: true,
-    name: 'room-reflection',
-    width: REFLECTION_SIZE,
+  const background = new Color().fromString(spec.background);
+  const reflection = createRoomReflection({
+    app,
+    background,
+    layer: reflected.id,
+    origin: spec.reflectionOrigin,
   });
 
   /** 방 전체가 나눠 쓰는 값을 셰이더에 넣습니다. */
   const setShared = (name: string, value: Uniform) => device.scope.resolve(name).setValue(value);
-  const background = new Color().fromString(spec.background);
   const sheen = spec.floor.kind === 'tinted' ? (spec.floor.sheen ?? 0) : 1;
   setShared('roomBackground', [background.r, background.g, background.b]);
   setShared('roomBounds', [bounds.left, bounds.right, bounds.back, bounds.height]);
-  setShared('roomCube', cube);
+  setShared('roomCube', reflection.cube);
   setShared('roomFade', [...fade.y, ...fade.z]);
   setShared('roomReflectionOrigin', [...spec.reflectionOrigin]);
   setShared('roomShine', FLOOR_SHINE * sheen);
@@ -614,31 +571,6 @@ export const createPlaycanvasRoom = ({
   });
   root.addChild(camera);
 
-  const linearBackground = new Color().copy(background).linear();
-  const cubeCameras = CUBE_FACES.map(([forward, up], face) => {
-    const entity = new Entity(`reflection_${face}`, app);
-    const [x, y, z] = spec.reflectionOrigin;
-    entity.addComponent('camera', {
-      aspectRatio: 1,
-      aspectRatioMode: 1,
-      clearColor: linearBackground,
-      farClip: 40,
-      fov: 90,
-      // 바닥에 비칠 방은 빛의 양 그대로 담습니다.
-      gammaCorrection: GAMMA_NONE,
-      layers: [reflected.id],
-      nearClip: 0.1,
-      priority: -1,
-      renderTarget: new RenderTarget({ colorBuffer: cube, depth: true, face }),
-    });
-    root.addChild(entity);
-    entity.setPosition(x, y, z);
-    entity.lookAt(new Vec3(x + forward[0], y + forward[1], z + forward[2]), new Vec3(...up));
-    entity.enabled = false;
-
-    return entity;
-  });
-
   /** 움직이는 값을 셰이더에 넣습니다. */
   const setEffects = (isCapturing: boolean) => {
     setShared('roomAppear', effects.appear);
@@ -651,11 +583,6 @@ export const createPlaycanvasRoom = ({
   };
   setEffects(true);
   scene.on(EVENT_PRERENDER, ({ entity }: CameraComponent) => setEffects(entity !== camera));
-  app.on('postrender', () =>
-    cubeCameras.forEach(entity => {
-      entity.enabled = false;
-    }),
-  );
 
   /** 자리의 재질에 작품을 넣습니다. 처음이면 재질을 만들고, 다음부터는 그림만 바꿉니다. */
   const paintArt = (slotId: string, texture: Texture, create: () => Material) => {
@@ -753,10 +680,7 @@ export const createPlaycanvasRoom = ({
     castShadows: lights.castShadows,
 
     /** 다음 프레임에 바닥에 비칠 방을 찍습니다. 찍고 나면 찍는 카메라는 다시 꺼집니다. */
-    captureReflection: () =>
-      cubeCameras.forEach(entity => {
-        entity.enabled = true;
-      }),
+    captureReflection: reflection.capture,
 
     /** 장식에 입히는 자리인지 확인합니다. 장식이 놓이기 전에는 고를 수 없습니다. */
     hasSurface: (slotId: string) => surfaces.has(slotId),
