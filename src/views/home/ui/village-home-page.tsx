@@ -1,20 +1,28 @@
 'use client';
 
-import React from 'react';
+import React, { lazy } from 'react';
 import { css } from 'styled-system/css';
 
 import { useAuth } from '@/shared/providers';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import { VillageWorld } from '@/widgets/village/ui/village-world';
 
+// 게시판을 실제로 열었을 때만 방명록과 작성 폼을 받습니다.
+const Guestbook = lazy(async () => ({
+  default: (await import('@/widgets/guestbook')).GuestbookBoard,
+}));
+
 /** 캐릭터로 걸어 다니는 마을로 된 홈입니다. 주소의 `?time=`은 관리자에게만 듣습니다. */
-export const VillageHomePage = () => {
+export const VillageHomePage = ({ isPreview = false }: { isPreview?: boolean }) => {
   const { isAdmin } = useAuth();
 
   return (
     <main className={pageClass} data-hide-app-frame-footer="true">
       <h1 className={srOnlyClass}>chaen</h1>
-      <VillageWorld canPickTime={isAdmin} />
+      <VillageWorld
+        canPickTime={isPreview || isAdmin}
+        guestbook={<Guestbook variant="village" />}
+      />
     </main>
   );
 };

@@ -91,6 +91,22 @@ describe('GuestbookBoard', () => {
     useBrowseGuestbookSpy.mockReturnValue(hookState);
   });
 
+  it('마을에서 안부 남기기를 선택하면 작성 폼을 열고 취소하면 목록으로 돌아가야 한다', () => {
+    render(<GuestbookBoard variant="village" />);
+    expect(screen.queryByTestId('comment-compose-form')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'villageWrite' }));
+    expect(commentComposeFormProps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        layout: 'panel',
+        formAction: expect.any(Function),
+        allowSecretToggle: true,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+    expect(screen.getByRole('button', { name: 'villageWrite' })).toBe(document.activeElement);
+    expect(screen.queryByTestId('comment-compose-form')).toBeNull();
+  });
+
   it('작성 폼에 Server Action과 submission 상태를 연결한다', async () => {
     render(<GuestbookBoard />);
 

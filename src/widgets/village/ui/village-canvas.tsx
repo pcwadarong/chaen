@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
 import { resolveDayTime } from '@/entities/scene/model/day-time';
@@ -36,7 +36,8 @@ export const VillageCanvas = (props: VillageCanvasProps) => {
   const isVisibleRef = useRef(isVisible);
   const propsRef = useRef<VillageProps>(props);
 
-  useEffect(() => {
+  // 방명록이 뜨는 프레임부터 입력과 이동을 멈추되 캔버스는 유지합니다.
+  useLayoutEffect(() => {
     propsRef.current = props;
     isVisibleRef.current = isVisible;
   });

@@ -16,8 +16,8 @@ vi.mock('@/i18n/navigation', () => ({
 describe('PlaceEntrance', () => {
   beforeEach(() => push.mockClear());
 
-  it('작업실 문 앞이라면, 기록과 프로젝트 중 고를 수 있어야 한다', () => {
-    render(<PlaceEntrance placeId="studio" />);
+  it('연구실 문 앞이라면, 기록과 프로젝트 중 고를 수 있어야 한다', () => {
+    render(<PlaceEntrance placeId="lab" />);
 
     expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual([
       '/articles',
@@ -25,6 +25,28 @@ describe('PlaceEntrance', () => {
     ]);
     fireEvent.keyDown(window, { code: 'KeyR' });
     expect(push).toHaveBeenCalledExactlyOnceWith('/project');
+  });
+
+  it('방명록이 없는 마을의 게시판은 링크와 E 모두 기존 방명록 페이지로 연결해야 한다', () => {
+    render(<PlaceEntrance placeId="board" />);
+
+    expect(screen.getByRole('link', { name: 'links.guest' }).getAttribute('href')).toBe('/guest');
+    fireEvent.keyDown(window, { code: 'KeyE' });
+    expect(push).toHaveBeenCalledExactlyOnceWith('/guest');
+  });
+
+  it('게시판에서 E를 누르면 방명록을 열기 전에 버튼에 초점을 두고, 열린 뒤에는 E를 무시해야 한다', () => {
+    const open = vi.fn(() => document.activeElement);
+    const { rerender } = render(<PlaceEntrance onOpenGuestbook={open} placeId="board" />);
+    const trigger = screen.getByRole('button', { name: 'links.guest' });
+    expect(trigger.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.keyDown(window, { code: 'KeyE', key: 'ㄷ' });
+    expect(open).toHaveReturnedWith(trigger);
+
+    rerender(<PlaceEntrance isGuestbookOpen onOpenGuestbook={open} placeId="board" />);
+    fireEvent.keyDown(window, { code: 'KeyE' });
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('한글 자판이라도, E 자리의 키로 들어가야 한다', () => {
@@ -41,7 +63,7 @@ describe('PlaceEntrance', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it.each([null, 'lab'] as const)('들어갈 곳이 없다면(%s), 링크도 키도 없어야 한다', placeId => {
+  it.each([null, 'studio'] as const)('들어갈 곳이 없다면(%s), 링크도 키도 없어야 한다', placeId => {
     render(<PlaceEntrance placeId={placeId} />);
 
     fireEvent.keyDown(window, { code: 'KeyE' });

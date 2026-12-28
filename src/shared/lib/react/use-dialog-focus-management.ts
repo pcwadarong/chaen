@@ -10,6 +10,18 @@ type UseDialogFocusManagementParams = {
   restoreFocusRef?: RefObject<boolean>;
 };
 
+type ActiveDialog = {
+  container: HTMLElement;
+  handleKeydown: (event: KeyboardEvent) => void;
+  previous: HTMLElement | null;
+  requestFocus: () => void;
+};
+
+const dialogs: ActiveDialog[] = [];
+
+/** 키 처리 도중 맨 위 창이 닫혀도 같은 키가 아래 창까지 전달되지 않도록 한 번만 호출합니다. */
+const handleDialogKeydown = (event: KeyboardEvent) => dialogs.at(-1)?.handleKeydown(event);
+
 /**
  * 다이얼로그/모달의 공통 포커스 관리 규칙을 제공합니다.
  * 열릴 때 초기 포커스를 이동하고, `Tab` 순환을 강제하며, 닫힐 때 이전 포커스를 복원합니다.
@@ -21,7 +33,6 @@ export const useDialogFocusManagement = ({
   onEscape,
   restoreFocusRef,
 }: UseDialogFocusManagementParams) => {
-  const previousActiveElementRef = useRef<HTMLElement | null>(null);
   const onEscapeRef = useRef(onEscape);
 
   useEffect(() => {
@@ -29,16 +40,12 @@ export const useDialogFocusManagement = ({
   }, [onEscape]);
 
   useEffect(() => {
-    if (!isEnabled) return;
+    const container = containerRef.current;
+    if (!isEnabled || !container) return;
 
-    // 다이얼로그가 열릴 때 현재 활성 요소를 저장하여 닫힐 때 복원할 수 있도록 함
-    previousActiveElementRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
-    // 다이얼로그가 열릴 때 초기 포커스 요소로 이동
+    /** 같은 프레임에 다른 창이 열렸다면 그 창에 초기 포커스를 맡깁니다. */
     const requestFocus = () => {
-      const container = containerRef.current;
-      if (!container) return;
+      if (dialogs.at(-1) !== dialog) return;
 
       // 초기 포커스 요소가 없거나 유효하지 않으면 다이얼로그 내의 첫 번째 포커스 가능한 요소로 이동
       const fallbackTarget =
@@ -46,8 +53,7 @@ export const useDialogFocusManagement = ({
       fallbackTarget.focus();
     };
 
-    const rafId = window.requestAnimationFrame(requestFocus);
-
+    /** Escape로 현재 창을 닫고 Tab으로 창 안의 포커스를 순환시킵니다. */
     const handleKeydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -57,9 +63,6 @@ export const useDialogFocusManagement = ({
       }
 
       if (event.key !== 'Tab') return;
-
-      const container = containerRef.current;
-      if (!container) return;
 
       // 다이얼로그 내의 포커스 가능한 요소들을 가져옴
       const focusableElements = getFocusableElements(container);
@@ -89,14 +92,32 @@ export const useDialogFocusManagement = ({
       }
     };
 
-    window.addEventListener('keydown', handleKeydown);
+    const dialog: ActiveDialog = {
+      container,
+      handleKeydown,
+      previous: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+      requestFocus,
+    };
+    // 동시에 마운트하면 자식의 effect가 먼저 실행됩니다. 포털은 열린 순서대로 쌓습니다.
+    const child = dialogs.findIndex(active => container.contains(active.container));
+    dialogs.splice(child < 0 ? dialogs.length : child, 0, dialog);
+    if (dialogs.length === 1) window.addEventListener('keydown', handleDialogKeydown);
+    const rafId = window.requestAnimationFrame(requestFocus);
 
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.removeEventListener('keydown', handleKeydown);
-      // 다이얼로그가 닫힐 때 필요할 경우에만 이전 활성 요소로 포커스를 복원
-      if (restoreFocusRef?.current !== false) {
-        previousActiveElementRef.current?.focus();
+      const index = dialogs.indexOf(dialog);
+      dialogs.splice(index, 1);
+      if (!dialogs.length) window.removeEventListener('keydown', handleDialogKeydown);
+
+      const child = dialogs[index];
+      const parent = dialogs.at(-1);
+      if (child) {
+        // 상위 창이 먼저 사라지면 마지막 창이 닫힐 때 복원할 자리를 물려줍니다.
+        child.previous = dialog.previous;
+      } else if (restoreFocusRef?.current !== false) {
+        if (parent && !parent.container.contains(dialog.previous)) parent.requestFocus();
+        else dialog.previous?.focus();
       }
       if (restoreFocusRef) {
         restoreFocusRef.current = true;

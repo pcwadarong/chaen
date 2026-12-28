@@ -66,6 +66,8 @@ export type PlaceLabel = { opacity: number; x: number; y: number };
 export type VillageProps = {
   /** 막대 뒤로 위와 아래에 각각 더 그린 높이입니다. */
   bleed: number;
+  /** 방명록이 열리면 현재 위치와 카메라를 유지합니다. */
+  isPaused: boolean;
   isReducedMotion: boolean;
 };
 
@@ -167,10 +169,14 @@ export const startVillage = async ({
   let entrance = left?.entrance ?? null;
   const follow = createFollowCamera(walker);
   const stopLook = listenLook(canvas, {
-    onDrag: (deltaX, deltaY) => dragCamera(follow, deltaX, deltaY, canvas.clientHeight),
-    onZoom: factor => zoomCamera(follow, factor),
+    onDrag: (deltaX, deltaY) => {
+      if (!getProps().isPaused) dragCamera(follow, deltaX, deltaY, canvas.clientHeight);
+    },
+    onZoom: factor => {
+      if (!getProps().isPaused) zoomCamera(follow, factor);
+    },
   });
-  const stopKeys = input.listen();
+  const stopKeys = input.listen(() => getProps().isPaused);
   const resizeObserver = new ResizeObserver(fitPixels);
   resizeObserver.observe(canvas);
   signal.addEventListener(
@@ -217,7 +223,14 @@ export const startVillage = async ({
     if (!isVisible()) return;
     updateClock();
 
-    const { bleed, isReducedMotion } = getProps();
+    const { bleed, isPaused, isReducedMotion } = getProps();
+    if (isPaused) {
+      // 달리다가 방명록을 열어도 닫은 뒤에 관성으로 게시판을 지나치지 않게 합니다.
+      walker.velocity.x = 0;
+      walker.velocity.z = 0;
+      walker.jumpWait = 0;
+      return;
+    }
     updateObservatory(delta, isReducedMotion);
     lookWithKeys(follow, input.readLook(), delta);
     const { isRunning, ...stick } = input.readMove();

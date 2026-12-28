@@ -35,6 +35,11 @@
     "wideText": "スクロールするか、ベースとカメラを押してみてください。"
   },
   "Guest": {
+    "villageTitle": "村のゲストブック",
+    "villageWrite": "ひとこと書く",
+    "villageEmpty": "まだメッセージはありません",
+    "villageFirst": "最初のひとことを残してみませんか。",
+    "villagePlaceholder": "村での思い出を書いてください。",
     "title": "ゲストブック",
     "description": "入力したパスワードは、秘密投稿の閲覧・編集・削除と管理者の秘密返信に使用されます。",
     "loading": "ゲストブックを読み込み中です。",
