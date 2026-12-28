@@ -72,7 +72,7 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
   const [near, setNear] = useState<Station | null>(null);
   const [offset, setOffset] = useState(0);
   const [selected, select] = useState(-1);
-  const [loaded, setLoaded] = useState(-1);
+  const [loadedId, setLoadedId] = useState<string>();
   const [aim, setAim] = useState({ yaw: 0, pitch: 0 });
   // 관측 중에는 실내 렌더링을 멈추고, 돌아올 때만 마지막 각도를 경통에 반영합니다.
   const pendingAim = useRef(aim);
@@ -90,7 +90,7 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
   const disks = useMemo(() => items.slice(offset, offset + PER_TRAY), [items, offset]);
   const reduced = usePrefersReducedMotion();
   const bleed = useSceneBleed();
-  const current = selected === loaded ? disks[loaded] : null;
+  const current = disks[selected]?.id === loadedId ? disks[selected] : null;
   const path = current ? '/project/' + resolvePublicContentPathSegment(current) : null;
   const paused = overlay !== null;
   const next = offset + PER_TRAY < items.length;
@@ -109,7 +109,6 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
   const switchTray = useCallback((index: number) => {
     moreRequested.current = false;
     select(-1);
-    setLoaded(-1);
     setOffset(index);
   }, []);
   useEffect(() => {
@@ -122,7 +121,6 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
     input.release();
     setDesk(false);
     select(-1);
-    setLoaded(-1);
   }, [input]);
   const pick = useCallback(
     (target: LabTarget) => {
@@ -173,7 +171,7 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
         reading={overlay === 'notes'}
         onNearby={setNear}
         onPick={pick}
-        onLoaded={setLoaded}
+        onLoaded={setLoadedId}
       />
       <div className={shadeClass} aria-hidden />
       {!ready && <SceneLoadingShell className={css({ position: 'absolute', inset: '0' })} />}

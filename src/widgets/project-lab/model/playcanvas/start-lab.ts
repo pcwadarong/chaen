@@ -41,7 +41,7 @@ export type LabProps = LabScene & {
   onReady: () => void;
   onNearby: (station: Station | null) => void;
   onPick: (target: LabTarget) => void;
-  onLoaded: (index: number) => void;
+  onLoaded: (id: string | undefined) => void;
 };
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -126,7 +126,7 @@ export const startLab = async (
   const isAway = () => getProps().paused || getProps().atDesk || !visible();
   const stopKeys = input.listen(isAway);
   let nearby: Station | null = null;
-  let loaded = -1;
+  let loadedId: string | undefined;
   let movingDisk = false;
   let refreshScene = true;
   let refreshPaper = false;
@@ -277,9 +277,11 @@ export const startLab = async (
     if (change === 'scene') room.aim(props.aim.yaw, props.aim.pitch);
     const { loaded: current, moving } = desk.update(dt, disks, selected, reduced);
     movingDisk = moving;
-    if (current !== loaded) {
-      loaded = current;
-      props.onLoaded(loaded);
+    // 동작 줄이기에서는 새 묶음의 같은 칸이 한 프레임 안에 바로 읽힐 수 있습니다.
+    const currentId = disks[current]?.id;
+    if (currentId !== loadedId) {
+      loadedId = currentId;
+      props.onLoaded(loadedId);
     }
     const h = Math.max(1, canvas.clientHeight - 2 * bleed);
     const view = resolveLabView(walker, canvas.clientWidth / h, look, deskWeight);

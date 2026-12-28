@@ -105,7 +105,16 @@ export const LabNotebook = ({
   const [single, setSingle] = useState(!!query?.matches);
   useEffect(() => {
     if (!query) return;
-    const resize = () => setSingle(query.matches);
+    /** 오른쪽 링크가 사라지기 전에 남는 링크로 초점을 옮기고, 읽던 글을 한 쪽에 표시합니다. */
+    const resize = () => {
+      if (query.matches && book.current?.contains(document.activeElement)) {
+        const [left, right] = book.current.querySelectorAll('article');
+        const onRight = right?.contains(document.activeElement);
+        setIndex(i => i - (i % 2) + (onRight ? 1 : 0));
+        if (onRight) (left?.querySelector('a') ?? panel.current)?.focus();
+      }
+      setSingle(query.matches);
+    };
     query.addEventListener('change', resize);
     return () => query.removeEventListener('change', resize);
   }, [query]);

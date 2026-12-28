@@ -31,22 +31,25 @@ const read = async (url = cover, visibility: 'public' | 'private' = 'public', pu
   });
 };
 
-it.each([cover, 'https://velog.velcdn.com/images/user/post/cover.png'])(
-  '발행한 글의 이미지 %s만 같은 출처로 전달해야 한다',
-  async url => {
-    const load = vi
-      .fn()
-      .mockResolvedValue(new Response('photo', { headers: { 'Content-Type': 'image/webp' } }));
-    vi.stubGlobal('fetch', load);
-    const res = await read(url);
-    expect(res.status).toBe(200);
-    expect(await res.text()).toBe('photo');
-    expect(load).toHaveBeenCalledWith(url, expect.objectContaining({ redirect: 'manual' }));
-  },
-);
+const velog = 'https://velog.velcdn.com/images/user/post/cover.png';
+it.each([
+  [cover, cover],
+  [velog, velog],
+  ['https://www.google.com/search?q=' + encodeURIComponent(cover), cover],
+])('발행한 글의 이미지 %s만 같은 출처로 전달해야 한다', async (url, expected) => {
+  const load = vi
+    .fn()
+    .mockResolvedValue(new Response('photo', { headers: { 'Content-Type': 'image/webp' } }));
+  vi.stubGlobal('fetch', load);
+  const res = await read(url);
+  expect(res.status).toBe(200);
+  expect(await res.text()).toBe('photo');
+  expect(load).toHaveBeenCalledWith(expected, expect.objectContaining({ redirect: 'manual' }));
+});
 
 it.each([
   [cover, 'private', past],
+  ['https://www.google.com/search?q=https://example.com/cover.png', 'public', past],
   [cover, 'public', '2999-01-01T00:00:00.000Z'],
   ['https://files.chaen.work.example.com/article/thumbnails/a', 'public', past],
   ['https://files.chaen.work/resume/a', 'public', past],

@@ -62,7 +62,15 @@ test.describe('세로로 든 터치 기기', () => {
       await page.touchscreen.tap(x, y);
       await expect(page.getByRole('link', { name: new RegExp(title) })).toBeVisible();
     }
-    await next.tap();
+    // 다음 묶음에서도 같은 번호를 바로 고르면 새 프로젝트를 읽어야 합니다.
+    await page.keyboard.press('1');
+    await expect(page.getByRole('link', { name: /Snowfight/ })).toBeVisible();
+    await next.evaluate(button => {
+      (button as HTMLButtonElement).click();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }));
+    });
+    await expect(page.getByRole('link', { name: /Overlook/ })).toBeVisible();
+    await page.getByRole('button', { name: '꺼내기' }).tap();
     await expect(menu.getByRole('option', { name: 'Photo Diary' })).toHaveCount(0);
     // 마지막 한 장은 줄어든 꽂이의 맨 앞 왼쪽에서 고를 수 있어야 합니다.
     await page.touchscreen.tap(73, 478);
@@ -99,7 +107,10 @@ test.describe('세로로 든 터치 기기', () => {
     ).toHaveAttribute('href', '/ko/articles/sunset');
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(dialog.getByRole('link', { name: /자세히 보러가기/ })).toHaveCount(2);
+    const sunset = dialog.getByRole('link', { name: '해 질 무렵 · 자세히 보러가기' });
+    await sunset.focus();
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(sunset).toBeFocused();
     await expect(dialog.getByRole('heading', { name: '아침의 관측소' })).toHaveCount(0);
     await page.keyboard.press('ArrowRight');
     await expect(dialog.getByRole('heading', { name: '달이 뜨는 밤' })).toBeAttached();
