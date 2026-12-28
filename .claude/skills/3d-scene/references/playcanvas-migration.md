@@ -24,6 +24,15 @@ three.js(R3F)에서 PlayCanvas로 옮기기 전에 읽는다. 갤러리의 로�
 
 견본 작품을 건 화면은 `spike/react-router`에서 `pnpm e2e:serve`로 띄우고 `/ko/test/gallery-room?hall=commission&time=evening`으로 연다. `hall`은 `commission`, `illustration`, `photo`, `time`은 `dawn`, `morning`, `sunset`, `evening`이다. 배포 빌드에는 없다.
 
+## 전시실의 소품과 그림
+
+램프, 벽등, 큰 화분, 원통 의자, 네모 방석은 `gallery_props.v1.glb` 하나에 있고 세 전시실이 돌려 쓴다. 방의 모델에 같은 소품을 다시 넣지 않는다.
+
+- 자리는 방 정보의 `props`, 방마다 다른 색은 `tints`에 적는다. `tints`, `lamps`, `glows`의 열쇠는 메시 이름의 앞부분이다. 틀리면 에러 없이 색이 빠지거나 등이 켜지지 않아 `room-specs.test.ts`가 확인한다
+- 여러 방이 쓰는 그림은 `gallery_<무늬>`로 하나만 둔다(나무, 코듀로이, 짜임, 타일). 새 천이 필요하면 짜임의 `repeat`부터 바꿔 본다
+- 바닥이나 다른 물건에 완전히 닿는 밑면은 모델에 없어도 된다. 카메라가 바닥 위에만 있어 보이지 않는다. 책상처럼 떠 있는 것은 밑면을 남긴다
+- 전시실 그림은 KTX2로 바꾸지 않는다. 2026-12-28에 잰 ETC1S는 WebP의 0.8~2.1배였고 푸는 코드 245KB를 더 받는다. 텍스처 메모리가 문제면 그림 크기부터 줄인다
+
 ## 로비의 구조
 
 로비는 방과 같은 재질, 조명, 반사 코드를 쓴다. 다른 것은 아래 파일에 있다.
