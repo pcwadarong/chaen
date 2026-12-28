@@ -9,7 +9,8 @@ type WalkOverlayProps = {
   children?: ReactNode;
   /** 걷는 법입니다. 보조 기술에는 부르는 쪽이 따로 읽어 줍니다. */
   hint?: { keys: string; touch: string } | null;
-  onStick: (move: StickMove) => void;
+  /** 조이스틱을 민 방향을 받습니다. 걷지 않는 동안 빼면 조이스틱이 사라집니다. */
+  onStick?: (move: StickMove) => void;
 };
 
 /**
@@ -26,7 +27,7 @@ export const WalkOverlay = ({ children, hint, onStick }: WalkOverlayProps) => (
         </WalkNotice>
       ) : null}
     </div>
-    <WalkStick onMove={onStick} />
+    {onStick ? <WalkStick onMove={onStick} /> : null}
   </>
 );
 

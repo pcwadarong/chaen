@@ -12,6 +12,7 @@ import '@testing-library/jest-dom/vitest';
 
 const state = vi.hoisted(() => ({
   canvas: null as unknown,
+  enterWithTicket: undefined as ((path: string) => void) | undefined,
   isBroken: false,
   isWebglAvailable: true,
   push: vi.fn(),
@@ -36,7 +37,11 @@ vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({ push: state.push }),
 }));
 vi.mock('@/features/gallery-ticket/ui/ticket-form', () => ({
-  TicketForm: () => <form aria-label="입장 코드 폼" />,
+  TicketForm: ({ onEnter }: { onEnter?: (path: string) => void }) => {
+    state.enterWithTicket = onEnter;
+
+    return <form aria-label="입장 코드 폼" />;
+  },
 }));
 vi.mock('@/entities/scene/lib/use-scene-bleed', () => ({ useSceneBleed: () => 0 }));
 vi.mock('@/shared/lib/dom/use-scene-webgl-availability', () => ({
@@ -144,6 +149,32 @@ describe('GalleryLobby', () => {
     React.act(() => canvas().onNearby('illustration'));
     press('e', 'KeyE');
     expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it('잠긴 문 앞의 버튼으로 연 입장 코드 창을 닫으면, 초점이 그 버튼으로 돌아와야 한다', () => {
+    renderLobby();
+    React.act(() => canvas().onReady());
+    React.act(() => canvas().onNearby('commission'));
+    const button = screen.getByRole('button', { name: /Commercial.*입장 코드 넣기/ });
+    button.focus();
+    fireEvent.click(button);
+    screen.getByRole('button', { name: '닫기' }).focus();
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Commercial.*입장 코드 넣기/ })).toHaveFocus();
+  });
+
+  it.each([
+    ['관 하나를 열면, 그 관을', '/ko/gallery/commercial', '?from=commercial'],
+    ['관을 여럿 열어 로비로 오면, 아무 관도', '/ko/gallery', ''],
+  ])('입장 코드로 %s 주소에 적어야 한다', (_, path, search) => {
+    window.history.replaceState(null, '', '/ko/gallery');
+    renderLobby();
+    React.act(() => canvas().onActivate(0));
+    state.enterWithTicket?.(path);
+
+    expect(window.location.search).toBe(search);
   });
 
   it('관리자가 닫은 문 앞에서는, 닫혔다고 알리고 아무것도 열지 않아야 한다', () => {

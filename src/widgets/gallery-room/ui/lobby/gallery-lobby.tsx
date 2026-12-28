@@ -8,6 +8,7 @@ import { css } from 'styled-system/css';
 import {
   buildGalleryHallPath,
   buildGalleryReturnHref,
+  findGalleryHallBySlug,
   type GalleryHallId,
 } from '@/entities/gallery/model/halls';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
@@ -47,6 +48,14 @@ const markDoor = (hallId: GalleryHallId) => {
   const url = new URL(window.location.href);
   url.searchParams.set('from', buildGalleryReturnHref(hallId).query.from);
   window.history.replaceState(window.history.state, '', url);
+};
+
+/**
+ * 코드로 갈 곳이 관 하나면 그 관을 적습니다. 관을 여럿 여는 코드는 로비로 돌아와, 적을 문이 없습니다.
+ */
+const markTicketDoor = (path: string) => {
+  const hallId = findGalleryHallBySlug(path.split('/').at(-1) ?? '');
+  if (hallId) markDoor(hallId);
 };
 
 /**
@@ -186,7 +195,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
       isOpen={isTicketOpen}
       onClose={() => setIsTicketOpen(false)}
     >
-      <TicketForm />
+      <TicketForm onEnter={markTicketDoor} />
     </Modal>
   );
 
@@ -260,10 +269,11 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
           <p aria-live="polite" className={srOnlyClass}>
             {enterNotice || (isHintShown && t(isTouchDevice ? 'lobbyHintTouch' : 'lobbyHint'))}
           </p>
-          {isReady && !isPaused ? (
+          {/* 입장 코드 창이 열려도 버튼은 둡니다. 없애면 창을 닫을 때 초점이 돌아올 곳이 없습니다. */}
+          {isReady && !enteringHallId ? (
             <WalkOverlay
               hint={isHintShown ? { keys: t('lobbyHint'), touch: t('lobbyHintTouch') } : null}
-              onStick={input.setStick}
+              onStick={isPaused ? undefined : input.setStick}
             >
               {enterNotice ? <WalkNotice isHidden>{enterNotice}</WalkNotice> : renderNearby()}
             </WalkOverlay>

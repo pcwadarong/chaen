@@ -18,10 +18,10 @@ vi.mock('@/shared/lib/dom/load-document', () => ({ loadDocument: vi.fn() }));
 /**
  * 코드를 넣고 입장을 누릅니다.
  */
-const submit = () => {
+const submit = (onEnter?: (path: string) => void) => {
   render(
     <NextIntlClientProvider locale="ko" messages={koMessages}>
-      <TicketForm />
+      <TicketForm onEnter={onEnter} />
     </NextIntlClientProvider>,
   );
   fireEvent.change(screen.getByLabelText('입장 코드'), { target: { value: 'ABCDE-FGHJK' } });
@@ -37,6 +37,15 @@ describe('TicketForm', () => {
 
     await waitFor(() => expect(loadDocument).toHaveBeenCalledWith('/ko/gallery'));
     expect(screen.getByRole('button', { name: '입장' })).toBeDisabled();
+  });
+
+  it('맞는 코드를 넣으면, 이동하기 전에 갈 주소를 알려야 한다', async () => {
+    vi.mocked(enterGallery).mockResolvedValue(createActionSuccess('/ko/gallery/commercial'));
+    const onEnter = vi.fn(() => expect(loadDocument).not.toHaveBeenCalled());
+    submit(onEnter);
+
+    await waitFor(() => expect(loadDocument).toHaveBeenCalledWith('/ko/gallery/commercial'));
+    expect(onEnter).toHaveBeenCalledExactlyOnceWith('/ko/gallery/commercial');
   });
 
   it('틀린 코드를 넣으면, 이유를 알리고 이동하지 않아야 한다', async () => {
