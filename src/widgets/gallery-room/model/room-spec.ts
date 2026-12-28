@@ -60,9 +60,9 @@ export type RoomCamera = {
 /** 카메라가 따라가며 바라볼 수 있는 바닥의 범위입니다. */
 export type RoomPanLimit = { maxX: number; maxZ: number; minX: number; minZ: number };
 
-/** 걸어서 지나갈 수 없는 가구입니다. 네모는 반폭과 반깊이, 둥근 것은 반지름입니다. */
+/** 걸어서 지나갈 수 없는 가구입니다. 네모는 반폭과 반깊이와 비스듬히 돌린 각도(라디안), 둥근 것은 반지름입니다. */
 export type RoomSolid = { x: number; z: number } & (
-  | { halfX: number; halfZ: number }
+  | { halfX: number; halfZ: number; rotationY?: number }
   | { radius: number }
 );
 

@@ -1,6 +1,11 @@
 import type { Spot, Walker, WalkGround, WalkPace } from '@/entities/walker/model/walk';
 import { pushOffBox, pushOffCircle } from '@/entities/walker/model/walk-solids';
-import type { RoomSlot, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
+import type {
+  RoomSlot,
+  RoomSolid,
+  RoomSpec,
+  RoomWalk,
+} from '@/widgets/gallery-room/model/room-spec';
 
 /** 가까이 있어 바로 볼 수 있는 것입니다. 숫자는 작품의 번호입니다. */
 export type NearbySubject = number | 'figure' | null;
@@ -31,7 +36,20 @@ const FACING_WEIGHT = 0.35;
 /** 두 그림 사이에서 안내가 깜빡이지 않게, 고른 것을 조금 더 가깝게 셉니다. */
 const STICKINESS = 0.1;
 
-type WalkableRoom = Pick<RoomSpec, 'bounds' | 'walk'>;
+type WalkableRoom = Pick<RoomSpec, 'bounds'> & { walk: Pick<RoomWalk, 'front' | 'solids'> };
+
+/** 막힌 것 하나에서 밀어냅니다. 비스듬히 놓인 상자는 상자가 반듯해지게 돌려서 밀고, 다시 되돌립니다. */
+const pushOff = (spot: Spot, solid: RoomSolid) => {
+  if ('radius' in solid) return pushOffCircle(spot, solid, BODY_RADIUS);
+  if (!solid.rotationY) return pushOffBox(spot, solid, BODY_RADIUS);
+
+  const [cos, sin] = [Math.cos(solid.rotationY), Math.sin(solid.rotationY)];
+  const [awayX, awayZ] = [spot.x - solid.x, spot.z - solid.z];
+  const local = { x: awayX * cos - awayZ * sin, z: awayX * sin + awayZ * cos };
+  pushOffBox(local, { halfX: solid.halfX, halfZ: solid.halfZ, x: 0, z: 0 }, BODY_RADIUS);
+  spot.x = solid.x + local.x * cos + local.z * sin;
+  spot.z = solid.z - local.x * sin + local.z * cos;
+};
 
 /**
  * 가구와 벽에서 밀려난 자리입니다. 안쪽 방에는 카메라가 닿지 않아 뒷벽에서 멈춥니다.
@@ -50,11 +68,7 @@ export const keepInRoom = ({ bounds, walk }: WalkableRoom, { x, z }: Spot): Spot
   stayInside();
   for (let push = 0; push < MAX_PUSHES; push += 1) {
     const before = { ...spot };
-    walk.solids.forEach(solid =>
-      'radius' in solid
-        ? pushOffCircle(spot, solid, BODY_RADIUS)
-        : pushOffBox(spot, solid, BODY_RADIUS),
-    );
+    walk.solids.forEach(solid => pushOff(spot, solid));
     stayInside();
     if (Math.hypot(spot.x - before.x, spot.z - before.z) < SETTLED) break;
   }
