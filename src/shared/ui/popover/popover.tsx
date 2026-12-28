@@ -159,6 +159,7 @@ export const Popover = ({
   }, [isOpen, portalPlacement, renderInPortal]);
 
   useDialogFocusManagement({
+    anchorRef: triggerRef,
     containerRef: panelRef,
     initialFocusRef: undefined,
     isEnabled: isOpen,

@@ -148,8 +148,10 @@ export const startVillage = async ({
   const [detail, exterior] = await Promise.all([loadingDetail, loadVillageExterior(app, signal)]);
   signal.throwIfAborted();
 
-  /** 캔버스의 크기가 바뀌면 화소 배율을 다시 정합니다. */
+  let framedBleed: number | undefined;
+  /** 캔버스 크기가 바뀌면 화소 배율을 다시 정하고 다음 프레임에 시야각도 맞춥니다. */
   const fitPixels = () => {
+    framedBleed = undefined;
     device.maxPixelRatio = resolveScenePixelRatio(
       { height: canvas.clientHeight, width: canvas.clientWidth },
       window.devicePixelRatio,
@@ -219,11 +221,22 @@ export const startVillage = async ({
       onLabel(id, { opacity, x: screen.x, y: screen.y });
     });
 
+  // PlayCanvas가 렌더링할 때 새 종횡비를 반영한 뒤 이름표를 옮깁니다.
+  app.on('postrender', placeLabels);
   app.on('update', (delta: number) => {
     if (!isVisible()) return;
     updateClock();
 
     const { bleed, isPaused, isReducedMotion } = getProps();
+    // 방명록이 열린 동안에도 기기를 돌리거나 브라우저 막대 높이가 바뀌면 한 번만 다시 그립니다.
+    if (camera.camera && framedBleed !== bleed) {
+      const { clientHeight, clientWidth } = canvas;
+      const visibleHeight = Math.max(1, clientHeight - bleed * 2);
+      const fov = clientWidth > visibleHeight ? FOV.landscape : FOV.portrait;
+      camera.camera.fov = widenFov(fov, clientHeight / visibleHeight);
+      framedBleed = bleed;
+      app.renderNextFrame = true;
+    }
     if (isPaused) {
       // 달리다가 방명록을 열어도 닫은 뒤에 관성으로 게시판을 지나치지 않게 합니다.
       walker.velocity.x = 0;
@@ -258,13 +271,6 @@ export const startVillage = async ({
     }
     steps = taken;
     if (!isReducedMotion) river.flow(delta);
-    if (camera.camera) {
-      const { clientHeight, clientWidth } = canvas;
-      const visibleHeight = Math.max(1, clientHeight - bleed * 2);
-      const fov = clientWidth > visibleHeight ? FOV.landscape : FOV.portrait;
-      camera.camera.fov = widenFov(fov, clientHeight / visibleHeight);
-    }
-    placeLabels();
     const nextEntrance = findEntrance(walker, entrance);
     if (nextEntrance !== entrance) {
       entrance = nextEntrance;

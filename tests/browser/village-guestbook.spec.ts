@@ -38,6 +38,31 @@ test('게시판에서 E로 방명록을 열면 입력 중에는 움직이지 않
 
 test.describe('모바일 게시판', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test('방명록을 연 채 가로로 돌리면 마을과 이름표가 새 화면에 맞춰지고 게시판 앞에 머물러야 한다', async ({
+    page,
+  }) => {
+    test.slow();
+    const entrance = await walkToBoard(page);
+    await entrance.tap();
+    const dialog = page.getByRole('dialog', { name: '마을 방명록' });
+    await expect(dialog).toBeVisible();
+    const label = page.getByText('아틀리에 (준비 중)', { exact: true });
+    const before = await label.evaluate(node => node.getBoundingClientRect().x);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect
+      .poll(() => label.evaluate(node => node.getBoundingClientRect().x))
+      .not.toBe(before);
+    await expect
+      .poll(() =>
+        page
+          .locator('section canvas')
+          .evaluate((canvas: HTMLCanvasElement) => canvas.width / canvas.height),
+      )
+      .toBeGreaterThan(1);
+    await dialog.getByRole('button', { name: '닫기', exact: true }).tap();
+    await expect(entrance).toBeVisible();
+  });
+
   test('방명록을 터치해 열면 같은 창에서 비밀글을 선택하고 작성을 취소할 수 있어야 한다', async ({
     page,
   }) => {

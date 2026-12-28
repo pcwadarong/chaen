@@ -377,7 +377,7 @@ export const GuestbookBoard = ({
       ) : (
         <>
           <section className={notesClass} aria-label={t('villageTitle')} tabIndex={0}>
-            {items.length === 0 && !isInitialLoading && !errorMessage ? (
+            {items.length === 0 && !hasMore && !isInitialLoading && !errorMessage ? (
               <div className={emptyClass}>
                 <VillageLetter />
                 <strong>{t('villageEmpty')}</strong>

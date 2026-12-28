@@ -5,6 +5,7 @@ import { fromBridge, toBridge, VILLAGE_BRIDGES } from '@/widgets/village/model/v
 import { floorAt } from '@/widgets/village/model/village-floor';
 import { LEDGE_STAIRS, VILLAGE_LEDGES, VILLAGE_PLACES } from '@/widgets/village/model/village-map';
 import { RIVER_LINE } from '@/widgets/village/model/village-river';
+import { VILLAGE_SOLIDS } from '@/widgets/village/model/village-solids';
 import {
   BODY_RADIUS,
   createVillageWalker,
@@ -31,6 +32,22 @@ describe('stepInVillage', () => {
     expect(walker.x).toBeGreaterThan(1.5);
     expect(walker.z).toBeCloseTo(from);
     expect(Math.sin(walker.heading)).toBeCloseTo(1, 1);
+  });
+
+  it.each([
+    { label: '왼쪽', side: -1 },
+    { label: '오른쪽', side: 1 },
+  ])('광장 $label 벤치를 따라 걸을 때 발이 옆 화분 안으로 밀려들지 않아야 한다', ({ side }) => {
+    const walker = createVillageWalker({ heading: 0, x: side * 5.355, z: 8.89 });
+    const move = { x: -side, z: 0 };
+    for (let frame = 0; frame < 10; frame += 1) {
+      stepInVillage(walker, { ...STILL, move }, FRAME);
+      for (const solid of VILLAGE_SOLIDS) {
+        if (solid.kind !== 'circle') continue;
+        const distance = Math.hypot(walker.x - solid.x, walker.z - solid.z);
+        expect(distance).toBeGreaterThanOrEqual(solid.radius + BODY_RADIUS - 1e-6);
+      }
+    }
   });
 
   it('뛰면, 뛰는 빠르기가 되고 놓으면 멈춰야 한다', () => {

@@ -124,9 +124,9 @@ const GuestbookFeedBase = ({
             />
           ))}
         </div>
-      ) : (
+      ) : !hasMore ? (
         <p className={emptyClass}>{t('emptyItems')}</p>
-      )}
+      ) : null}
 
       <div aria-hidden className={sentinelClass} ref={sentinelRef} />
       {isLoadingMore ? <p className={loadingMoreClass}>{t('loading')}</p> : null}

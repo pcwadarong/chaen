@@ -76,6 +76,24 @@ describe('Modal', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: '목록 닫기' }));
   });
 
+  it('모달과 포털 팝오버가 함께 열리면 Escape로 팝오버만 닫혀야 한다', async () => {
+    const closeOuter = vi.fn();
+    const changeOpen = vi.fn();
+    // StrictMode의 추가 effect 실행이 최초 등록 순서를 바꿀 수 있어 일반 마운트로 확인합니다.
+    render(
+      <Modal ariaLabel="목록" closeAriaLabel="목록 닫기" isOpen onClose={closeOuter}>
+        <Popover isOpen onOpenChange={changeOpen} panelLabel="메뉴" renderInPortal>
+          <button type="button">삭제</button>
+        </Popover>
+      </Modal>,
+    );
+    const remove = screen.getByRole('button', { name: '삭제' });
+    await waitFor(() => expect(document.activeElement).toBe(remove));
+    fireEvent.keyDown(remove, { key: 'Escape' });
+    expect(changeOpen).toHaveBeenCalledWith(false);
+    expect(closeOuter).not.toHaveBeenCalled();
+  });
+
   it('다이얼로그 라벨을 제공하면 보조기기 이름으로 노출한다', async () => {
     render(
       <Modal
