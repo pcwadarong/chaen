@@ -51,8 +51,9 @@ const DECLARATION = /* glsl */ `
     uniform float uSoften;
   #endif
   #if defined(FEET) || defined(PRESENCE)
-    /* 발의 x, z와 보이는 정도입니다. */
+    /* 발의 x, z와 보이는 정도, 그리고 발의 높이입니다. */
     uniform vec3 roomWalker;
+    uniform float roomWalkerHeight;
   #endif
   #if defined(FLOOR_TILE) || defined(FLOOR_TINT)
     uniform sampler2D uFloor;
@@ -167,7 +168,8 @@ const END = /* glsl */ `
   #endif
 
   #ifdef FEET
-    gl_FragColor.rgb *= 1. - .45 * roomWalker.z * (1. - smoothstep(.05, .34, distance(vPositionW.xz, roomWalker.xy)));
+    gl_FragColor.rgb *= 1. - .45 * roomWalker.z * (1. - smoothstep(.05, .34, distance(vPositionW.xz, roomWalker.xy)))
+      * (1. - smoothstep(.1, .4, abs(vPositionW.y - roomWalkerHeight)));
   #endif
 
   gl_FragColor.rgb = gammaCorrectOutput(min(gl_FragColor.rgb, vec3(1.)));

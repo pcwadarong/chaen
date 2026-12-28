@@ -2,6 +2,7 @@
 
 import {
   buildGalleryHallPath,
+  buildGalleryReturnHref,
   findGalleryHallBySlug,
   GALLERY_SHOWN_HALL_IDS,
   isShownHall,
@@ -14,6 +15,13 @@ describe('gallery halls', () => {
       const slug = buildGalleryHallPath(hallId).split('/').at(-1) ?? '';
 
       expect(findGalleryHallBySlug(slug)).toBe(hallId);
+    },
+  );
+
+  it.each(GALLERY_SHOWN_HALL_IDS)(
+    '%s 관에서 로비로 돌아가는 주소에서, 나온 관을 찾아야 한다',
+    hallId => {
+      expect(findGalleryHallBySlug(buildGalleryReturnHref(hallId).query.from)).toBe(hallId);
     },
   );
 

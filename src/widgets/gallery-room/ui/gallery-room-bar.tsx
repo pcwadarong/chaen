@@ -4,7 +4,11 @@ import { useTranslations } from 'next-intl';
 import React from 'react';
 import { css, cx } from 'styled-system/css';
 
-import { buildGalleryHallPath, type GalleryHallId } from '@/entities/gallery/model/halls';
+import {
+  buildGalleryHallPath,
+  buildGalleryReturnHref,
+  type GalleryHallId,
+} from '@/entities/gallery/model/halls';
 import { Link } from '@/i18n/navigation';
 import { ArrowUpIcon } from '@/shared/ui/icons/app-icons';
 
@@ -39,7 +43,7 @@ export const GalleryRoomBar = ({
       <Link
         aria-label={onBack ? t('wholeRoom') : t('backToLobby')}
         className={backClass}
-        href="/gallery"
+        href={buildGalleryReturnHref(hallId)}
         onClick={event => {
           if (!onBack || event.metaKey || event.ctrlKey || event.shiftKey) return;
 

@@ -22,7 +22,7 @@ const OUTPUTS = {
   gallery_props: 'v1',
   illustration_decor: 'v5',
   illustration_room: 'v4',
-  lobby: 'v1',
+  lobby: 'v2',
   photo_decor: 'v6',
   photo_room: 'v5',
 };

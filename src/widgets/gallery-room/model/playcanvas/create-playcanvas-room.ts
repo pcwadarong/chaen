@@ -612,6 +612,8 @@ export const createPlaycanvasRoom = ({
   /** 그늘이 질 발밑입니다. */
   const feet = { x: 0, z: 0 };
 
+  // 방의 바닥은 평평합니다.
+  setShared('roomWalkerHeight', 0);
   /** 움직이는 값을 셰이더에 넣습니다. */
   const setEffects = (isCapturing: boolean) => {
     setShared('roomAppear', effects.appear);

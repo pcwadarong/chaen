@@ -62,7 +62,7 @@ const renderLobby = (halls = HALLS) =>
     </NextIntlClientProvider>,
   );
 
-const press = (key: string) => fireEvent.keyDown(window, { key });
+const press = (key: string, code = key) => fireEvent.keyDown(window, { code, key });
 
 describe('GalleryLobby', () => {
   beforeEach(() => {
@@ -100,7 +100,7 @@ describe('GalleryLobby', () => {
     expect(screen.getByText('전시관으로 들어가는 중')).toBeInTheDocument();
   });
 
-  it('닫힌 문을 누르면, 관으로 가지 않고 입장 코드 창을 열어야 한다', () => {
+  it('잠긴 문을 누르면, 관으로 가지 않고 입장 코드 창을 열어야 한다', () => {
     renderLobby();
     React.act(() => canvas().onActivate(2));
 
@@ -115,18 +115,67 @@ describe('GalleryLobby', () => {
     expect(screen.getByRole('dialog', { name: '입장 코드' })).toBeInTheDocument();
   });
 
-  it('방향키로 고르면 고른 것을 알려 주고, Enter를 누르면 그것을 써야 한다', () => {
+  it.each([
+    ['e', 'KeyE'],
+    ['Enter', 'Enter'],
+  ])('열린 문 앞에 걸어가 %s를 누르면, 그 관으로 가야 한다', (key, code) => {
     renderLobby();
-    press('ArrowRight');
-    expect(canvas().focusedIndex).toBe(0);
-    expect(screen.getByText(/매표소 · Enter/)).toBeInTheDocument();
+    React.act(() => canvas().onReady());
+    press(key, code);
+    expect(state.push).not.toHaveBeenCalled();
 
-    press('ArrowRight');
-    expect(canvas().focusedIndex).toBe(1);
-    expect(screen.getByText(/Illustration · Enter/)).toBeInTheDocument();
+    React.act(() => canvas().onNearby('illustration'));
+    expect(screen.getByRole('button', { name: /Illustration.*들어가기/ })).toBeInTheDocument();
+    press(key, code);
 
-    press('Enter');
     expect(state.push).toHaveBeenCalledWith('/gallery/illustration');
+    expect(canvas().isPaused).toBe(true);
+  });
+
+  it('잠긴 문 앞에서 버튼을 누르면, 입장 코드 창을 열고 걷기를 멈춰야 한다', () => {
+    renderLobby();
+    React.act(() => canvas().onReady());
+    React.act(() => canvas().onNearby('commission'));
+    fireEvent.click(screen.getByRole('button', { name: /Commercial.*입장 코드 넣기/ }));
+
+    expect(screen.getByRole('dialog', { name: '입장 코드' })).toBeInTheDocument();
+    expect(canvas().isPaused).toBe(true);
+    // 코드를 적는 동안의 E는 글자입니다.
+    React.act(() => canvas().onNearby('illustration'));
+    press('e', 'KeyE');
+    expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it('관리자가 닫은 문 앞에서는, 닫혔다고 알리고 아무것도 열지 않아야 한다', () => {
+    renderLobby(
+      HALLS.map(hall => (hall.hallId === 'photo' ? { ...hall, access: 'closed' } : hall)),
+    );
+    React.act(() => canvas().onReady());
+    React.act(() => canvas().onNearby('photo'));
+
+    expect(screen.getByText('Photography · 지금은 닫혀 있어요')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Photography/ })).not.toBeInTheDocument();
+    press('e', 'KeyE');
+    expect(state.push).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('로비의 앞쪽 끝에서는, 마을로 나갈 수 있어야 한다', () => {
+    renderLobby();
+    React.act(() => canvas().onReady());
+    React.act(() => canvas().onNearby('exit'));
+    fireEvent.click(screen.getByRole('button', { name: /마을로 나가기/ }));
+
+    expect(state.push).toHaveBeenCalledWith('/');
+  });
+
+  it('관으로 들어가면, 뒤로 가기로 돌아와도 그 문 앞에 서게 주소에 관을 적어야 한다', () => {
+    window.history.replaceState({ key: 'router' }, '', '/ko/gallery?time=morning');
+    renderLobby();
+    React.act(() => canvas().onActivate(1));
+
+    expect(window.location.search).toBe('?time=morning&from=illustration');
+    expect(window.history.state).toEqual({ key: 'router' });
   });
 
   it('Tab으로 관 링크에 가면, 3D의 그 문을 고른 것으로 보여줘야 한다', () => {
@@ -136,14 +185,20 @@ describe('GalleryLobby', () => {
     expect(canvas().focusedIndex).toBe(1);
   });
 
-  it('Tab으로 링크에 간 뒤 방향키를 눌러도, Enter로 열리는 그 문을 고른 채로 있어야 한다', () => {
+  it('Tab으로 링크에 있으면 다른 문 앞에 서 있어도, Enter와 E는 그 링크의 문을 열어야 한다', () => {
     renderLobby();
+    React.act(() => canvas().onReady());
+    React.act(() => canvas().onNearby('commission'));
     const link = screen.getByRole('link', { name: 'Illustration' });
     React.act(() => link.focus());
-    fireEvent.keyDown(link, { key: 'ArrowRight' });
+    fireEvent.keyDown(link, { code: 'Enter', key: 'Enter' });
 
-    expect(canvas().focusedIndex).toBe(1);
-    expect(screen.getByText(/Illustration · Enter/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Commercial/ })).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Illustration · Enter/).length).toBeGreaterThan(0);
+
+    fireEvent.keyDown(link, { code: 'KeyE', key: 'e' });
+    expect(state.push).toHaveBeenCalledWith('/gallery/illustration');
   });
 
   it('머리의 입장 코드 버튼을 누르면, 입장 코드 창을 열어야 한다', () => {
@@ -169,8 +224,7 @@ describe('GalleryLobby', () => {
     expect(screen.queryByText(koMessages.Gallery.lobbyHint)).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
 
-    // 보이지 않는 문을 방향키와 Enter로 열지 않습니다.
-    press('ArrowRight');
+    // 보이지 않는 문을 Enter로 열지 않습니다.
     press('Enter');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     vi.mocked(console.error).mockRestore();

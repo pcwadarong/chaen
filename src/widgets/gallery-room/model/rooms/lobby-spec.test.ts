@@ -34,18 +34,29 @@ describe('로비', () => {
     ].forEach(file => expect(existsSync(toPublicPath(file)), file).toBe(true));
   });
 
-  it('여는 관마다 문이 하나씩 있고, 모델에 그 문의 유리와 줄과 테두리가 있어야 한다', () => {
+  it('여는 관마다 문이 하나씩 있고, 모델에 그 문의 열린 모습과 닫힌 모습과 줄과 테두리가 있어야 한다', () => {
     const meshes = readMeshes();
 
     expect(LOBBY_SPEC.doors.map(({ hallId }) => hallId).sort()).toEqual(
       [...GALLERY_SHOWN_HALL_IDS].sort(),
     );
     LOBBY_SPEC.doors.forEach(({ hallId }) =>
-      ['glow_door_', 'rope_', 'focus_'].forEach(prefix =>
+      [
+        'door_open__metal_',
+        'door_open__paint_',
+        'door_shut__metal_',
+        'door_shut__paint_',
+        'focus_',
+        'glow_door_',
+        'glow_hall_',
+        'rope_',
+      ].forEach(prefix =>
         expect(meshes.has(`${prefix}${hallId}`), `${prefix}${hallId}`).toBe(true),
       ),
     );
-    expect(meshes.has('focus_booth')).toBe(true);
+    ['chandelier__metal', 'focus_booth', 'glow_chandelier'].forEach(name =>
+      expect(meshes.has(name), name).toBe(true),
+    );
   });
 
   it('모델의 칠마다 정한 값이 있어야 한다. 없으면 로비가 열리지 않는다', () => {

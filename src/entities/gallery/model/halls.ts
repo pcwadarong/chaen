@@ -36,6 +36,14 @@ export const buildGalleryHallPath = (hallId: GalleryHallId) =>
   `/gallery/${GALLERY_HALL_SLUGS[hallId]}`;
 
 /**
+ * 로비로 돌아가는 주소입니다. 나온 관을 적어, 로비가 그 관의 문 앞에 세웁니다.
+ */
+export const buildGalleryReturnHref = (hallId: GalleryHallId) => ({
+  pathname: '/gallery' as const,
+  query: { from: GALLERY_HALL_SLUGS[hallId] },
+});
+
+/**
  * 주소의 이름으로 관을 찾습니다.
  */
 export const findGalleryHallBySlug = (slug: string): GalleryHallId | null =>
