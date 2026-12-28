@@ -509,7 +509,11 @@ export const createRoomControls = ({
       if (!isFocused())
         Object.assign(
           goal.target,
-          resolveFollowTarget(getProps().spec, walker, goal.distance, resolveAspect()),
+          resolveFollowTarget(getProps().spec, walker, {
+            aspect: resolveAspect(),
+            distance: goal.distance,
+            yaw: goal.yaw,
+          }),
         );
       moveView(
         now,

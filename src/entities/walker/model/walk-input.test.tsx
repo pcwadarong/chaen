@@ -108,16 +108,17 @@ describe('createWalkInput', () => {
   });
 
   it('다른 화면을 보는 동안에는, 키를 가로채지 않고 걷지도 않아야 한다', () => {
+    // 먼저 듣던 입력이 키를 가로채면, 이 입력이 가로챘는지 알 수 없습니다.
+    stop();
     const viewer = createWalkInput();
     let isAway = false;
-    const stop = viewer.listen(() => isAway);
+    stop = viewer.listen(() => isAway);
     fireEvent.keyDown(window, { code: 'KeyW' });
     expect(viewer.readMove().y).toBe(1);
 
     isAway = true;
-    // 처음 들은 입력도 같은 창을 듣고 있어, 이 입력만 남깁니다.
-    fireEvent.keyDown(window, { code: 'ArrowDown' });
+    // 누르고 있던 키와 서로 지우지 않는 방향이라, 하나라도 남으면 드러납니다.
+    expect(fireEvent.keyDown(window, { code: 'ArrowRight' })).toBe(true);
     expect(viewer.readMove()).toMatchObject({ x: 0, y: 0 });
-    stop();
   });
 });

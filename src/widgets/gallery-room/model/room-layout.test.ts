@@ -15,7 +15,9 @@ import {
   resolveNextIndex,
   resolveOverviewDistance,
 } from '@/widgets/gallery-room/model/room-layout';
+import { projectPoint, resolvePose } from '@/widgets/gallery-room/model/room-view';
 import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
+import { ROOM_SPECS } from '@/widgets/gallery-room/model/rooms/room-specs';
 
 const {
   bounds: COMMERCIAL_BOUNDS,
@@ -223,31 +225,53 @@ describe('둘러보기', () => {
 });
 
 describe('resolveFollowTarget', () => {
-  const distance = resolveOverviewDistance(COMMERCIAL_ROOM_SPEC, 16 / 9, 1);
+  const view = {
+    aspect: 16 / 9,
+    distance: resolveOverviewDistance(COMMERCIAL_ROOM_SPEC, 16 / 9, 1),
+    yaw: 0,
+  };
 
   it('방이 한눈에 보이는 화면에서는, 걷는 사람보다 조금만 따라가야 한다', () => {
-    const { x } = resolveFollowTarget(COMMERCIAL_ROOM_SPEC, { x: -3, z: 0 }, distance, 16 / 9);
+    const { x } = resolveFollowTarget(COMMERCIAL_ROOM_SPEC, { x: -3, z: 0 }, view);
 
     expect(x).toBeLessThan(0);
     expect(x).toBeGreaterThan(-1);
   });
 
   it('칸막이 너머로 들어가면, 칸막이에 가리지 않게 카메라가 그쪽으로 가야 한다', () => {
-    const { x } = resolveFollowTarget(COMMERCIAL_ROOM_SPEC, { x: 1.9, z: -1 }, distance, 16 / 9);
+    const { x } = resolveFollowTarget(COMMERCIAL_ROOM_SPEC, { x: 1.9, z: -1 }, view);
 
     expect(x).toBeGreaterThan(COMMERCIAL_ROOM_SPEC.walk.nook?.from ?? 0);
   });
 
-  it('세로로 든 폰에서는, 걷는 사람이 화면 밖으로 나가지 않게 따라가야 한다', () => {
-    const aspect = 9 / 19.5;
-    const far = resolveOverviewDistance(COMMERCIAL_ROOM_SPEC, aspect, 1);
-    const halfWidth = Math.tan((COMMERCIAL_CAMERA.fov * Math.PI) / 360) * far * aspect;
+  it.each(Object.values(ROOM_SPECS))(
+    '세로로 든 폰에서 확대하고 돌려도, $hall 방의 걷는 사람이 화면 옆으로 나가지 않아야 한다',
+    spec => {
+      const { bounds, camera, walk } = spec;
+      const aspect = 9 / 19.5;
 
-    [-3.5, 3.4].forEach(x => {
-      const target = resolveFollowTarget(COMMERCIAL_ROOM_SPEC, { x, z: 0 }, far, aspect);
-      expect(Math.abs(target.x - x)).toBeLessThan(halfWidth);
-    });
-  });
+      [1, 1.6, camera.maxZoom].forEach(zoom =>
+        [-camera.maxYaw, 0, camera.maxYaw].forEach(yaw =>
+          [bounds.left + 0.24, 0, bounds.right - 0.24].forEach(x =>
+            [bounds.back + 0.24, walk.front].forEach(z => {
+              const distance = resolveOverviewDistance(spec, aspect, zoom);
+              const target = resolveFollowTarget(spec, { x, z }, { aspect, distance, yaw });
+              const pose = resolvePose({
+                distance,
+                pitch: camera.pitch,
+                target: { ...target, y: camera.home[1] },
+                yaw,
+              });
+              const screen = projectPoint(pose, { aspect, fov: camera.fov }, [x, 0.6, z]);
+
+              expect(screen.x).toBeGreaterThan(0);
+              expect(screen.x).toBeLessThan(1);
+            }),
+          ),
+        ),
+      );
+    },
+  );
 });
 
 describe('resolveNextIndex', () => {

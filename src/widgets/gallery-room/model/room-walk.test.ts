@@ -14,6 +14,7 @@ import { ROOM_SPECS } from '@/widgets/gallery-room/model/rooms/room-specs';
 
 const FRAME = 1 / 60;
 const GRID = 0.05;
+const BODY_RADIUS = 0.24;
 const toKey = (x: number, z: number) => `${Math.round(x / GRID)},${Math.round(z / GRID)}`;
 
 /** 들어온 자리에서 걸어갈 수 있는 자리를 모두 찾습니다. */
@@ -38,6 +39,19 @@ const findReachable = (spec: RoomSpec) => {
 
   return seen;
 };
+
+/** 몸이 가구에 겹친 깊이(m)입니다. 밀어내는 코드를 쓰지 않고 가구의 자리에서 바로 잽니다. */
+const measureOverlap = ({ walk }: RoomSpec, { x, z }: { x: number; z: number }) =>
+  Math.max(
+    ...walk.solids.map(solid =>
+      'radius' in solid
+        ? solid.radius + BODY_RADIUS - Math.hypot(x - solid.x, z - solid.z)
+        : Math.min(
+            solid.halfX + BODY_RADIUS - Math.abs(x - solid.x),
+            solid.halfZ + BODY_RADIUS - Math.abs(z - solid.z),
+          ),
+    ),
+  );
 
 describe.each(Object.entries(ROOM_SPECS) as [string, RoomSpec][])('%s 방에서 걷기', (_, spec) => {
   it('들어와서 서는 자리가 가구나 벽에 겹치지 않아야 한다', () => {
@@ -69,8 +83,10 @@ describe.each(Object.entries(ROOM_SPECS) as [string, RoomSpec][])('%s 방에서 
       const angle = (turn / 16) * Math.PI * 2;
       const walker = createWalker({ ...walk.spawn, heading: 0 }, 0);
       const move = { x: Math.sin(angle), z: Math.cos(angle) };
-      for (let frame = 0; frame < 240; frame += 1)
+      for (let frame = 0; frame < 240; frame += 1) {
         stepWalker(walker, { isRunning: true, jump: false, move }, FRAME, ground, ROOM_PACE);
+        expect(measureOverlap(spec, walker), `${turn}번째 방향`).toBeLessThan(0.001);
+      }
 
       expect(walker.x).toBeGreaterThan(bounds.left);
       expect(walker.x).toBeLessThan(bounds.right);
@@ -95,6 +111,17 @@ describe('createNearbyFinder', () => {
     const spot = keepInRoom(COMMERCIAL_ROOM_SPEC, { x, z });
 
     expect(findNearby({ ...spot, heading: -Math.PI / 2 }, null, true)).toBe(index);
+  });
+
+  it('칸막이 반대쪽에 서면, 건너편 면의 그림을 고르지 않아야 한다', () => {
+    const left = slots.find(({ id }) => id === 'partL1');
+    if (!left) throw new Error('칸막이 왼쪽 면의 자리가 없습니다.');
+    // 오른쪽 면이 비어 있으면 왼쪽 면의 그림이 가장 가깝습니다.
+    const findLeft = createNearbyFinder(COMMERCIAL_ROOM_SPEC, [left]);
+    const [, , z] = left.position;
+
+    expect(findLeft({ heading: -Math.PI / 2, x: 1.95, z }, null, true)).toBe(null);
+    expect(findLeft({ heading: Math.PI / 2, x: 1.1, z }, null, true)).toBe(0);
   });
 
   it('피규어 옆에서는, 장식이 놓인 뒤에만 피규어를 골라야 한다', () => {

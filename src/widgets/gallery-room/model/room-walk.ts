@@ -14,6 +14,10 @@ export const ROOM_PACE: WalkPace = {
 export const ROOM_FIGURE_SCALE = 0.8;
 /** 가구 사이가 좁아 마을보다 몸을 가늘게 잡습니다. */
 const BODY_RADIUS = 0.24;
+/** 나란히 놓인 가구는 서로에게 밀어내므로, 더 밀리지 않을 때까지 이 횟수 안에서 되풀이합니다. */
+const MAX_PUSHES = 12;
+/** 이보다 적게 밀리면(m) 다 밀려난 것으로 봅니다. */
+const SETTLED = 1e-4;
 /** 그림에서 이만큼 떨어져 섭니다. */
 const VIEWING_DISTANCE = 0.95;
 /** 그림에서 설 자리까지 이은 길에서 이만큼 안에 있으면 그 그림을 볼 수 있습니다. */
@@ -44,14 +48,16 @@ export const keepInRoom = ({ bounds, walk }: WalkableRoom, { x, z }: Spot): Spot
   };
 
   stayInside();
-  // 나란히 놓인 가구는 서로에게 밀어내서, 한 번 더 확인합니다.
-  for (let pass = 0; pass < 2; pass += 1)
+  for (let push = 0; push < MAX_PUSHES; push += 1) {
+    const before = { ...spot };
     walk.solids.forEach(solid =>
       'radius' in solid
         ? pushOffCircle(spot, solid, BODY_RADIUS)
         : pushOffBox(spot, solid, BODY_RADIUS),
     );
-  stayInside();
+    stayInside();
+    if (Math.hypot(spot.x - before.x, spot.z - before.z) < SETTLED) break;
+  }
 
   return spot;
 };
@@ -123,9 +129,13 @@ export const createNearbyFinder = (
       nearest = subject;
     };
 
-    slots.forEach(({ position, surface }, index) => {
+    slots.forEach(({ position, rotationY, surface }, index) => {
       // 장식에 입히는 사진은 장식이 놓인 뒤에 볼 수 있습니다.
       if (surface && !hasDecor) return;
+      // 칸막이 반대쪽에 서면 그림의 뒷면이라 볼 수 없습니다.
+      const inFront =
+        (x - position[0]) * Math.sin(rotationY) + (z - position[2]) * Math.cos(rotationY);
+      if (inFront < 0) return;
       const away = distanceToPath({ x, z }, paths[index].from, paths[index].to);
       if (away <= REACH)
         consider(
