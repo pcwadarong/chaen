@@ -90,3 +90,19 @@ export const notebookLines = (
   } else if (line) lines.push(line);
   return lines;
 };
+
+/** 가운데 정렬한 제목의 마지막 줄이 지나치게 짧아지지 않도록 같은 줄 수 안에서 폭을 좁힙니다. */
+export const notebookTitle = (text: string, width: number, measure: (text: string) => number) => {
+  const lines = notebookLines(text, width, measure, 3);
+  if (lines.length < 2 || lines.at(-1)?.endsWith('…')) return lines;
+
+  const average = measure(text) / lines.length;
+  const longest = Math.max(...text.split(/\s+/).map(measure));
+  for (const factor of [1, 1.12, 1.24]) {
+    const target = Math.max(longest, average * factor);
+    if (target >= width) break;
+    const balanced = notebookLines(text, target, measure, lines.length + 1);
+    if (balanced.length === lines.length) return balanced;
+  }
+  return lines;
+};

@@ -5,6 +5,7 @@ import {
   NOTEBOOK,
   notebookLines,
   notebookScale,
+  notebookTitle,
   paperEdge,
   turnDirection,
 } from '@/widgets/project-lab/model/notebook-page';
@@ -45,4 +46,15 @@ it('세로로 긴 화면에서는 한 쪽이 화면 너비의 90% 이상이고 �
   expect(width).toBeGreaterThan(0.9);
   expect(width).toBeLessThan(1);
   expect(NOTEBOOK.coverWidth * notebookScale(desktop)).toBeLessThan(desktop);
+});
+
+it('가운데에 쓸 제목은 줄 수를 늘리지 않고 끝에 한 단어만 남지 않게 폭을 조절해야 한다', () => {
+  const measure = (text: string) => text.length;
+  expect(notebookTitle('밤의 작은 천문대 기록', 10, measure)).toEqual(['밤의 작은', '천문대 기록']);
+  expect(notebookTitle('짧은 기록', 10, measure)).toEqual(['짧은 기록']);
+  expect(notebookTitle('가나다라 마바사아 자차카타 파하', 4, measure)).toEqual([
+    '가나다라',
+    '마바사아',
+    '자차카…',
+  ]);
 });

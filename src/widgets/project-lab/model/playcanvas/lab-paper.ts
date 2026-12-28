@@ -5,6 +5,7 @@ import {
   type NotebookEntry,
   notebookLines,
   type NotebookPage,
+  notebookTitle,
   paperEdge,
 } from '@/widgets/project-lab/model/notebook-page';
 import { createDecal } from '@/widgets/project-lab/model/playcanvas/lab-parts';
@@ -97,31 +98,33 @@ const paper = (c: Pen, left: boolean) => {
   c.fillRect(0, 0, w, h);
 };
 
-/** 폭이 다른 블로그 사진도 가운데를 기준으로 자릅니다. 흰 인화지 가장자리를 얇게 남깁니다. */
-const photograph = (c: Pen, image: HTMLImageElement) => {
-  const w = 614,
-    h = 324;
-  const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
-  const sw = w / scale,
-    sh = h / scale;
+/** 인화지와 반투명 종이테이프를 한 장에 그려 넣습니다. 책을 넘겨도 사진은 같은 각도로 붙어 있습니다. */
+const photograph = (c: Pen, image: HTMLImageElement, left: boolean) => {
+  const scale = Math.min(456 / image.naturalWidth, 248 / image.naturalHeight);
+  const w = image.naturalWidth * scale,
+    h = image.naturalHeight * scale;
   c.save();
-  c.shadowBlur = 14;
+  c.translate(c.canvas.width / 2, 231);
+  c.rotate(left ? -0.057 : 0.043);
+  c.save();
+  c.shadowBlur = 13;
   c.shadowOffsetY = 6;
-  c.shadowColor = '#6f51383b';
+  c.shadowColor = '#6f513840';
   c.fillStyle = '#fffefb';
-  c.fillRect(66, 59, w + 22, h + 22);
+  c.fillRect(-w / 2 - 11, -h / 2 - 11, w + 22, h + 27);
   c.restore();
-  c.drawImage(
-    image,
-    (image.naturalWidth - sw) / 2,
-    (image.naturalHeight - sh) / 2,
-    sw,
-    sh,
-    77,
-    70,
-    w,
-    h,
-  );
+  c.drawImage(image, -w / 2, -h / 2, w, h);
+  c.translate(left ? -20 : 14, -h / 2 - 9);
+  c.rotate(left ? 0.105 : -0.12);
+  c.fillStyle = left ? '#deb46e99' : '#98ae8d99';
+  c.beginPath();
+  c.moveTo(-84, -22);
+  c.lineTo(84, -22);
+  for (let i = 1; i <= 10; i++) c.lineTo(i % 2 ? 79 : 84, -22 + 4.4 * i);
+  c.lineTo(-84, 22);
+  for (let i = 1; i <= 10; i++) c.lineTo(i % 2 ? -79 : -84, 22 - 4.4 * i);
+  c.fill();
+  c.restore();
 };
 
 /** 글자 폭을 먼저 재어 화살표와 글자가 한 덩어리로 링크 가운데에 오도록 합니다. */
@@ -147,26 +150,41 @@ const drawLink = (c: Pen, label: string) => {
 };
 
 /** 한 장에 한 글을 인쇄합니다. 사진이 없으면 빈 액자를 그리지 않고 글에 더 많은 줄을 줍니다. */
-const writeEntry = (c: Pen, entry: NotebookEntry, image?: HTMLImageElement) => {
-  if (image) photograph(c, image);
-  c.textBaseline = 'middle';
-  let y = image ? 492 : 226;
+const writeEntry = (c: Pen, entry: NotebookEntry, left: boolean, image?: HTMLImageElement) => {
+  if (image) photograph(c, image, left);
   const measure = (line: string) => c.measureText(line).width;
-  c.font = '76px Ryurue, sans-serif';
-  c.fillStyle = c.strokeStyle = '#3b3028';
+  const titleFont = '59px Ryurue, sans-serif';
+  const bodyFont = '45px Ryurue, sans-serif';
+  c.font = titleFont;
+  const title = notebookTitle(entry.title, 578, measure);
+  c.font = bodyFont;
+  const summary = notebookLines(entry.summary, 562, measure, (image ? 7 : 11) - title.length);
+
+  // 가운데 접힌 부분과 아래 링크를 비우고, 짧은 글도 사진과 링크 사이 가운데에 놓습니다.
+  const center = c.canvas.width / 2;
+  const height = title.length * 64 + (summary.length ? 26 + summary.length * 56 : 0);
+  let y = (image ? 628 : 484) - height / 2;
+  c.textBaseline = 'middle';
+  c.save();
+  c.textAlign = 'center';
+  c.font = titleFont;
+  c.fillStyle = c.strokeStyle = '#36291f';
   c.lineWidth = 1.4;
-  for (const line of notebookLines(entry.title, 624, measure, 2)) {
-    c.fillText(line, 72, y);
-    c.strokeText(line, 72, y);
-    y += 78;
+  for (const line of title) {
+    c.fillText(line, center, y + 32);
+    c.strokeText(line, center, y + 32);
+    y += 64;
   }
-  y += 18;
-  c.font = '56px Ryurue, sans-serif';
-  c.fillStyle = '#584538';
-  for (const line of notebookLines(entry.summary, 624, measure, Math.floor((886 - y) / 65))) {
-    c.fillText(line, 72, y);
-    y += 65;
+  y += 26;
+  c.font = bodyFont;
+  c.fillStyle = c.strokeStyle = '#49382d';
+  c.lineWidth = 0.75;
+  for (const line of summary) {
+    c.fillText(line, center, y + 28);
+    c.strokeText(line, center, y + 28);
+    y += 56;
   }
+  c.restore();
   if (entry.linkLabel) drawLink(c, entry.linkLabel);
 };
 
@@ -186,7 +204,7 @@ export const createSpread = (app: AppBase, parent: Entity, requestRender: () => 
       const draw = () =>
         sheet.draw(c => {
           paper(c, sheet === left);
-          if (entry) writeEntry(c, entry, image);
+          if (entry) writeEntry(c, entry, sheet === left, image);
         });
       draw();
       if (!entry) return;
