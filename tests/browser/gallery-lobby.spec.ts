@@ -19,4 +19,25 @@ test.describe('갤러리 로비 브라우저 테스트', () => {
     await page.waitForTimeout(500);
     await expect(dialog).toBeVisible();
   });
+
+  test('화면을 끌었다가 누른 자리로 돌아와 놓으면, 문을 누른 것으로 보지 않아야 한다', async ({
+    page,
+  }) => {
+    await page.goto('/ko/test/gallery-lobby?time=morning');
+    await expect(page.locator('section canvas')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Loading 3D scene')).toHaveCount(0, { timeout: 30_000 });
+
+    await page.mouse.move(195, 330);
+    await page.mouse.down();
+    await page.mouse.move(295, 330, { steps: 5 });
+    await page.mouse.move(195, 330, { steps: 5 });
+    // 카메라가 제자리로 돌아와 문이 다시 손가락 밑에 올 시간입니다.
+    await page.waitForTimeout(1500);
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await page.mouse.click(195, 330);
+    await expect(page.getByRole('dialog', { name: '입장 코드' })).toBeVisible();
+  });
 });

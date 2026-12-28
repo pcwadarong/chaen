@@ -47,6 +47,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const [isTicketOpen, setIsTicketOpen] = useState(false);
   const [isReady, setIsReady] = useState(false);
+  const [isBroken, setIsBroken] = useState(false);
   const [enteringHallId, setEnteringHallId] = useState<GalleryHallId | null>(null);
   const hallById = useMemo(() => new Map(halls.map(hall => [hall.hallId, hall])), [halls]);
   const accessOf = useCallback(
@@ -88,11 +89,14 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
 
   /** 3D 장면이 처음 그려지면 불러오는 화면을 걷습니다. */
   const handleReady = useCallback(() => setIsReady(true), []);
+  const hasScene = isWebglAvailable !== false && !isBroken;
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (isWebglAvailable === false || isTicketOpen || isTypingTarget(event.target)) return;
+      if (!hasScene || isTicketOpen || isTypingTarget(event.target)) return;
+      // 링크와 버튼에 초점이 있으면 Enter가 그것을 씁니다. 방향키로 다른 문을 고르면 안내와 열리는 곳이 어긋납니다.
+      if (event.target instanceof Element && event.target.closest('a, button')) return;
 
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault();
@@ -101,16 +105,13 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
         );
       }
       if (event.key === 'Escape') setFocusedIndex(-1);
-      // 링크와 버튼에 초점이 있을 때의 Enter는 그것의 것입니다.
-      const isOnControl = event.target instanceof Element && event.target.closest('a, button');
-      if (event.key === 'Enter' && !event.repeat && !isOnControl && focusedIndex >= 0)
-        activate(focusedIndex);
+      if (event.key === 'Enter' && !event.repeat && focusedIndex >= 0) activate(focusedIndex);
     };
 
     window.addEventListener('keydown', handleKeyDown);
 
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activate, focusedIndex, isTicketOpen, isWebglAvailable, targets.length]);
+  }, [activate, focusedIndex, hasScene, isTicketOpen, targets.length]);
 
   const focused = targets[focusedIndex];
   const status = !focused
@@ -158,7 +159,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
         fallback
       ) : (
         // 3D를 그리다 실패하면 불러오는 화면과 3D 안내 글도 함께 걷습니다.
-        <SceneErrorBoundary fallback={fallback}>
+        <SceneErrorBoundary fallback={fallback} onError={() => setIsBroken(true)}>
           {isWebglAvailable ? (
             <LobbyCanvas
               accessOf={accessOf}

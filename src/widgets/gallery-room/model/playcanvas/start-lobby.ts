@@ -121,7 +121,16 @@ export const startLobby = async ({
   let goalYaw = 0;
   let hoveredIndex = -1;
   let isDirty = true;
-  let drag: { pointerId: number; startX: number; startY: number; yaw: number } | null = null;
+  /** 마지막으로 그린, 키보드로 고른 것입니다. */
+  let shownFocus = -1;
+  let drag: {
+    /** 한 번이라도 누른 자리에서 벗어났는지입니다. 제자리로 돌아와 놓아도 누른 것이 아닙니다. */
+    hasMoved: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    yaw: number;
+  } | null = null;
   let isTap = false;
 
   /** 다음 프레임을 그리게 합니다. */
@@ -150,6 +159,11 @@ export const startLobby = async ({
     lobby.camera.setPosition(...position);
     lobby.camera.lookAt(...target);
     camera.fov = widenFov(fov, stretch);
+    // 멈춰 있는 마우스보다 방금 키보드로 고른 것이 먼저입니다. 아니면 테두리와 Enter로 열리는 문이 어긋납니다.
+    if (focusedIndex !== shownFocus) {
+      shownFocus = focusedIndex;
+      if (focusedIndex >= 0) hoveredIndex = -1;
+    }
     const focused = targets[hoveredIndex >= 0 ? hoveredIndex : focusedIndex];
     lobby.setFocus(!focused ? null : focused.kind === 'booth' ? 'booth' : focused.door.hallId);
     isDirty = Math.abs(yaw.value - goalYaw) > SETTLED_YAW || Math.abs(yaw.velocity) > SETTLED_YAW;
@@ -188,6 +202,7 @@ export const startLobby = async ({
     if (!event.isPrimary || event.button !== 0) return;
     canvas.setPointerCapture(event.pointerId);
     drag = {
+      hasMoved: false,
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
@@ -200,6 +215,8 @@ export const startLobby = async ({
       return;
     }
     if (event.pointerId !== drag.pointerId) return;
+    drag.hasMoved ||=
+      Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > TAP_DISTANCE;
     goalYaw = clampLobbyYaw(
       spec.camera,
       measureScreen().aspect,
@@ -209,7 +226,7 @@ export const startLobby = async ({
   });
   listen('pointerup', event => {
     if (event.pointerId !== drag?.pointerId) return;
-    isTap = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) <= TAP_DISTANCE;
+    isTap = !drag.hasMoved;
     drag = null;
   });
   // 손을 뗄 때 창을 열면, 터치에서는 뒤따라오는 click이 창의 바탕에 떨어져 바로 닫힙니다.
