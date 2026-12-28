@@ -14,6 +14,7 @@ import {
 /**
  * 빛을 받는 재질에 더하는 조각입니다.
  * `ART`는 가까이 보면 빛에 물들지 않는 작품, `BLANK`는 빈 액자, `ONE_SIDED`는 그림자는 양면으로 드리우고 뒷면은 그리지 않는 벽입니다.
+ * `WALLSIDE`는 옆벽에 걸린 것, `WALLTRIM`은 옆벽에 붙은 띠와 몰딩을 카메라가 그 벽 밖으로 나가면 지웁니다.
  */
 export type LitPart =
   | 'APPEAR'
@@ -28,7 +29,8 @@ export type LitPart =
   | 'ONE_SIDED'
   | 'SHEEN'
   | 'SOFTEN'
-  | 'WALLSIDE';
+  | 'WALLSIDE'
+  | 'WALLTRIM';
 
 /** 아래 조각을 맞춰 쓴 엔진 버전입니다. 엔진을 올리면 조각이 바뀌었는지 보고 함께 올립니다. */
 const CHUNKS_VERSION = '2.25';

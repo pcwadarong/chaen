@@ -245,13 +245,18 @@ export const createPlaycanvasRoom = ({
   const createFinishedMaterial = (
     name: string,
     { blur = 0, detail, sheen: shine }: RoomFinish,
-    color?: LinearColor,
+    { color, isOnWall = false }: { color?: LinearColor; isOnWall?: boolean } = {},
   ) => {
     if (detail && !maps[detail.map])
       throw new Error(`칠 ${name}의 무늬 ${detail.map}이(가) 없습니다.`);
 
     return createLitMaterial(
-      ['CUTAWAY', ...(detail ? ['DETAIL' as const] : []), ...(shine ? ['SHEEN' as const] : [])],
+      [
+        'CUTAWAY',
+        ...(isOnWall ? ['WALLSIDE' as const] : []),
+        ...(detail ? ['DETAIL' as const] : []),
+        ...(shine ? ['SHEEN' as const] : []),
+      ],
       {
         color,
         uniforms: {
@@ -423,7 +428,9 @@ export const createPlaycanvasRoom = ({
         lamp: lampConfig.lamp,
       });
     } else if (glowColor)
-      meshInstance.material = createFlatMaterial(['FADE'], { color: toLinear(glowColor) });
+      meshInstance.material = createFlatMaterial(['FADE', 'WALLSIDE'], {
+        color: toLinear(glowColor),
+      });
     else if (isFloor) meshInstance.material = createFloorMaterial(color);
     else if (name.endsWith('__cloth')) {
       const cloth = name.startsWith('rug') ? 'rug' : 'corduroy';
@@ -434,7 +441,10 @@ export const createPlaycanvasRoom = ({
         map: { isValue: true, repeat, texture: maps[cloth] },
       });
     } else if (finish && finishName)
-      meshInstance.material = createFinishedMaterial(finishName, finish, tint);
+      meshInstance.material = createFinishedMaterial(finishName, finish, {
+        color: tint,
+        isOnWall: name.startsWith('sconce'),
+      });
     else if (mapKey && maps[mapKey])
       meshInstance.material = createTexturedMaterial(
         maps[mapKey],
@@ -446,7 +456,8 @@ export const createPlaycanvasRoom = ({
       const castsAsWall = isRoom && spec.wallsCastShadow === true;
       const material = createLitMaterial(
         [
-          // 방은 넓게 그려지고 앞을 가리지 않아, 픽셀마다 버릴지 묻지 않습니다.
+          // 방은 앞을 가리지 않아 걷어내지 않습니다. 옆벽 밖에서 볼 때 남는 띠만 지웁니다.
+          ...(isRoom ? ['WALLTRIM' as const] : []),
           ...(isRoom && !spec.cutsRoom ? [] : ['CUTAWAY' as const]),
           ...(castsAsWall ? ['ONE_SIDED' as const] : []),
         ],
