@@ -136,6 +136,16 @@ describe('GalleryLobby', () => {
     expect(canvas().focusedIndex).toBe(1);
   });
 
+  it('Tab으로 링크에 간 뒤 방향키를 눌러도, Enter로 열리는 그 문을 고른 채로 있어야 한다', () => {
+    renderLobby();
+    const link = screen.getByRole('link', { name: 'Illustration' });
+    React.act(() => link.focus());
+    fireEvent.keyDown(link, { key: 'ArrowRight' });
+
+    expect(canvas().focusedIndex).toBe(1);
+    expect(screen.getByText(/Illustration · Enter/)).toBeInTheDocument();
+  });
+
   it('머리의 입장 코드 버튼을 누르면, 입장 코드 창을 열어야 한다', () => {
     renderLobby();
     fireEvent.click(screen.getByRole('button', { name: '입장 코드' }));
@@ -158,6 +168,11 @@ describe('GalleryLobby', () => {
     expect(screen.getByRole('form', { name: '입장 코드 폼' })).toBeInTheDocument();
     expect(screen.queryByText(koMessages.Gallery.lobbyHint)).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    // 보이지 않는 문을 방향키와 Enter로 열지 않습니다.
+    press('ArrowRight');
+    press('Enter');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     vi.mocked(console.error).mockRestore();
   });
 });

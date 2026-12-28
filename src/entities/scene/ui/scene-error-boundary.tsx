@@ -2,7 +2,12 @@
 
 import React, { Component, type ReactNode } from 'react';
 
-type SceneErrorBoundaryProps = { children: ReactNode; fallback: ReactNode };
+type SceneErrorBoundaryProps = {
+  children: ReactNode;
+  fallback: ReactNode;
+  /** 대신 보여줄 것으로 바꾼 뒤 한 번 부릅니다. */
+  onError?: () => void;
+};
 
 /**
  * 모델이나 텍스처를 받지 못하면 3D 대신 보여줄 것으로 바꿉니다.
@@ -13,6 +18,10 @@ export class SceneErrorBoundary extends Component<SceneErrorBoundaryProps, { has
 
   static getDerivedStateFromError() {
     return { hasError: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError?.();
   }
 
   render() {
