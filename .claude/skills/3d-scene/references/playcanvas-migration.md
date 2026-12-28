@@ -1,13 +1,13 @@
 # PlayCanvas로 옮길 때
 
-three.js(R3F)에서 PlayCanvas로 옮기기 전에 읽는다. 갤러리의 세 방(상업, Illustration, 사진)은 PlayCanvas 2.25.0과 실시간 조명으로 옮겼다. 홈, contact, 로비는 아직 three.js이고, 그 부분의 엔진 사실은 2.24.4 소스에서만 확인했다. 버전을 올리면 `node_modules/playcanvas/build/playcanvas.d.ts`에서 다시 확인한다.
+three.js(R3F)에서 PlayCanvas로 옮기기 전에 읽는다. 갤러리의 로비와 세 방(상업, Illustration, 사진)은 PlayCanvas 2.25.0과 실시간 조명으로 옮겼다. 옛 홈 히어로와 contact는 아직 three.js이고, 그 부분의 엔진 사실은 2.24.4 소스에서만 확인했다. 버전을 올리면 `node_modules/playcanvas/build/playcanvas.d.ts`에서 다시 확인한다.
 
 엔진 일반 함정과 API 짝은 전역 `3d-build` 스킬의 `references/playcanvas.md`에 있다. 여기는 chaen에서 걸리는 것만 적는다.
 
 ## 정한 것과 남은 것
 
 - **방에는 빛을 굽지 않는다.** 때마다 그림을 새로 구워 받는 대신 엔진이 실시간으로 계산한다
-- 엔진은 `@playcanvas/react` 없이 직접 쓴다. 앱을 만들고 지우는 코드는 `start-playcanvas-room.ts`에 있다
+- 엔진은 `@playcanvas/react` 없이 직접 쓴다. 앱을 만들고 지우는 코드는 로비와 방이 같이 쓰는 `create-room-app.ts`에 있다
 - 방 하나에 앱(캔버스) 하나다. 마을처럼 한 앱에 여러 장소를 둘지는 정하지 않았다
 - 홈 히어로와 contact까지 옮길지는 정하지 않았다. 사용자와 정하기 전에 옮기지 않는다
 
@@ -23,6 +23,20 @@ three.js(R3F)에서 PlayCanvas로 옮기기 전에 읽는다. 갤러리의 세 �
 | `scripts/optimize-rooms.mjs`              | `assets-src/rooms`의 모델을 삼각형 예산에 맞춰 줄인다 |
 
 견본 작품을 건 화면은 `spike/react-router`에서 `pnpm e2e:serve`로 띄우고 `/ko/test/gallery-room?hall=commission&time=evening`으로 연다. `hall`은 `commission`, `illustration`, `photo`, `time`은 `dawn`, `morning`, `sunset`, `evening`이다. 배포 빌드에는 없다.
+
+## 로비의 구조
+
+로비는 방과 같은 재질, 조명, 반사 코드를 쓴다. 다른 것은 아래 파일에 있다.
+
+| 파일(`src/widgets/gallery-room/`)  | 하는 일                                                        |
+| ---------------------------------- | -------------------------------------------------------------- |
+| `model/rooms/lobby-spec.ts`        | 조명, 때마다의 분위기, 칠의 색, 문과 매표소를 고르는 자리      |
+| `model/lobby.ts`                   | 고를 수 있는 것의 순서, 고개를 돌리는 한계, 화면 비율별 화각   |
+| `model/playcanvas/create-lobby.ts` | 메시 이름으로 재질을 정하고 문의 상태(열림, 줄, 닫힘)를 그린다 |
+| `ui/lobby/gallery-lobby.tsx`       | 키보드, 안내 글, 입장 코드 창, 3D가 안 될 때의 링크            |
+
+- 메시 이름이 재질을 정한다. `props__<칠>`은 `finishes`에 같은 이름이 있어야 하고, 문마다 `glow_door_<관>`, `rope_<관>`, `focus_<관>`이 있어야 한다. `lobby-spec.test.ts`가 확인한다
+- 연습 화면은 `/ko/test/gallery-lobby?time=evening`이다. 기본은 열린 문, 잠긴 문, 닫힌 문이 하나씩이고 `doors=open`이면 모두 열린다
 
 ### 조명의 비용
 
