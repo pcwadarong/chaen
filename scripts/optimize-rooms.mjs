@@ -16,13 +16,15 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUTPUTS = {
-  commercial_decor: 'v5',
-  commercial_room: 'v5',
-  illustration_decor: 'v3',
-  illustration_room: 'v3',
+  commercial_decor: 'v6',
+  commercial_room: 'v6',
+  // 세 전시실이 돌려 쓰는 램프, 벽등, 화분, 의자, 방석이다. 놓는 자리는 방 정보의 `props`에 있다.
+  gallery_props: 'v1',
+  illustration_decor: 'v4',
+  illustration_room: 'v4',
   lobby: 'v1',
-  photo_decor: 'v4',
-  photo_room: 'v4',
+  photo_decor: 'v5',
+  photo_room: 'v5',
 };
 
 /**
@@ -31,20 +33,20 @@ const OUTPUTS = {
  * @type {Record<string, Record<string, number>>}
  */
 const TARGETS = {
-  commercial_decor: { decor__paint: 9000 },
-  commercial_room: { C01__cloth: 3600, C02__cloth: 3000, props__satin: 3600, rug__cloth: 1200 },
-  illustration_decor: { decor__paint: 22000 },
+  commercial_decor: { C13_figure: 8200, decor__paint: 7000 },
+  commercial_room: { C01__cloth: 3600, props__satin: 3600, rug__cloth: 700 },
+  gallery_props: { plant__paint: 4200, pouf__cloth: 1800 },
+  illustration_decor: { check__dtex: 1000, decor__paint: 13000 },
   illustration_room: {
-    props__paint: 8000,
-    props__woven: 6000,
-    wood__tex: 9000,
+    props__paint: 3000,
+    props__woven: 3000,
+    wood__tex: 8000,
   },
   // 로비는 처음부터 웹에 맞는 수로 만들어 더 줄이지 않는다.
   lobby: {},
-  photo_decor: { decor__paint: 18000 },
+  photo_decor: { decor__paint: 13000 },
   photo_room: {
-    C02__cloth: 3000,
-    props__paint: 11000,
+    props__paint: 5500,
     wood__tex: 1800,
   },
 };

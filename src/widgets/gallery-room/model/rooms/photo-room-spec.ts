@@ -30,14 +30,24 @@ const FILM: FrameStyle = {
 };
 /** 왼쪽 벽 앞 수납장의 스탠드는 그림보다 낮아 그대로 두고, 그 앞의 것만 걷어냅니다. */
 const LEFT_CLEARANCE = 0.6;
-/** 오른쪽 벽 앞에는 가리는 것이 없습니다. */
-const RIGHT_CLEARANCE = 1;
+/** 오른쪽 벽 앞의 화분 잎이 그림 아래 글을 가려 걷어냅니다. 벽에서 0.18m 나온 벽등은 남깁니다. */
+const RIGHT_CLEARANCE = 0.22;
 /** 사진 벽 앞의 탁자는 시선보다 낮아, 벽 가까이의 것만 걷어냅니다. */
 const PRINT_CLEARANCE = 0.6;
 /** 빛 상자 바로 앞의 필름 수레가 아래를 가려 걷어냅니다. */
 const FILM_CLEARANCE = 0.3;
 
 const BACK_WALL = -2.45;
+/** 벽등이 벽에 붙는 자리, 비추는 쪽, 밝기, 색입니다. 빛 상자 위의 등만 더 따뜻합니다. */
+const WALL_LAMPS: readonly Parameters<typeof createWallLight>[] = [
+  [[-2.3, 2.62, BACK_WALL], 0, 1.9],
+  [[-0.85, 2.62, BACK_WALL], 0, 1.9],
+  [[0.6, 2.62, BACK_WALL], 0, 1.9],
+  [[2.72, 2.62, BACK_WALL], 0, 2.5, [1, 0.74, 0.48]],
+  [[-3.8, 2.62, -1.15], FACING_RIGHT, 1.9],
+  [[-3.8, 2.62, 0.05], FACING_RIGHT, 1.9],
+  [[3.8, 2.62, -0.7], FACING_LEFT, 1.9],
+];
 /** 빛 상자의 뒤판 바로 앞입니다. */
 const FILM_DEPTH = -2.4;
 /** 빛 상자 칸의 비율입니다. 필름은 칸을 꽉 채웁니다. */
@@ -103,21 +113,21 @@ const film = (id: string, y: number): RoomSlot => ({
 export const PHOTO_ROOM_SPEC = {
   assets: {
     decor: {
-      maps: { wood: { color: true, path: '/textures/photo_wood.v3.webp', repeat: 1 } },
-      model: '/models/photo_decor.v4.glb',
+      maps: { wood: { color: true, path: '/textures/gallery_wood.v1.webp', repeat: 1 } },
+      model: '/models/photo_decor.v5.glb',
     },
     /** `gain`은 코듀로이의 평균 밝기(0.85)를 1로 맞춥니다. */
     maps: {
       corduroy: {
         color: false,
         gain: 1.17,
-        path: '/textures/photo_corduroy.v3.webp',
+        path: '/textures/gallery_corduroy.v1.webp',
         repeat: 3.39 / 1.6,
       },
-      tile: { color: false, path: '/textures/photo_tile.v3.webp', repeat: 1 },
-      wood: { color: true, path: '/textures/photo_wood.v3.webp', repeat: 1 },
+      tile: { color: false, path: '/textures/gallery_tile.v1.webp', repeat: 1 },
+      wood: { color: true, path: '/textures/gallery_wood.v1.webp', repeat: 1 },
     },
-    model: '/models/photo_room.v4.glb',
+    model: '/models/photo_room.v5.glb',
   },
   background: '#14151a',
   bounds: { back: BACK_WALL, height: 4.2, left: -3.8, right: 3.8 },
@@ -132,16 +142,18 @@ export const PHOTO_ROOM_SPEC = {
     pitch: (18 * Math.PI) / 180,
   },
   fade: { y: [2.6, 3.7], z: [2.3, 4.9] },
+  /** 램프의 받침은 다른 방과 같은 금속이고, 수납장과 수레는 은은한 윤기를 냅니다. */
+  finishes: { metal: { blur: 1.5, sheen: 0.75 }, paint: { blur: 4, sheen: 0.05 } },
   floor: { kind: 'reflective', map: 'tile', tileMeters: 2.18 },
   frameColor: '#c08a55',
   /** 벽등의 전구입니다. 늘 켜져 있습니다. */
-  glows: { wl_bulb: '#ffe9c4' },
+  glows: { sconce_bulb: '#ffe9c4' },
   hall: 'photo',
   halfExtents: { height: 2.95, width: 4.15 },
   /** 수납장 위 스탠드와 빛 상자입니다. 빛 상자는 필름보다 뒤에만 누를 자리를 둡니다. */
   lamps: {
     fb_back: { area: [0.66, 1.18, 0.04], lamp: 'shelf', off: '#6f6253', on: '#ffd6a0' },
-    lampP: { area: [0.36, 0.4, 0.36], lamp: 'stand', off: '#cdc5b9', on: '#ffe6bf' },
+    lamp: { area: [0.3, 0.3, 0.3], lamp: 'stand', off: '#cdc5b9', on: '#ffe6bf' },
   },
   lighting: {
     ambient: 0.95,
@@ -154,16 +166,18 @@ export const PHOTO_ROOM_SPEC = {
       { angle: 28, castsShadow: true, hardness: 0.9, intensity: 220, kind: 'sun', panes: [0.5, 0.4], position: [-3.2, 5.2, 8.5], range: 30, target: [0.6, 0.2, -0.9] },
       { color: [1, 0.78, 0.52], intensity: 0.27, kind: 'stand', position: [-3.5, 1, -0.28], range: 3 },
       { angle: 150, color: [1, 0.66, 0.34], intensity: 0.5, kind: 'shelf', position: [2.72, 1.62, -2.33], range: 3, target: [2.72, 1.4, 0] },
-      createWallLight([-2.3, 2.62, BACK_WALL], 0, 1.9),
-      createWallLight([-0.85, 2.62, BACK_WALL], 0, 1.9),
-      createWallLight([0.6, 2.62, BACK_WALL], 0, 1.9),
-      createWallLight([2.72, 2.62, BACK_WALL], 0, 2.5, [1, 0.74, 0.48]),
-      createWallLight([-3.8, 2.62, -1.15], FACING_RIGHT, 1.9),
-      createWallLight([-3.8, 2.62, 0.05], FACING_RIGHT, 1.9),
-      createWallLight([3.8, 2.62, -0.7], FACING_LEFT, 1.9),
+      ...WALL_LAMPS.map(lamp => createWallLight(...lamp)),
     ],
   },
   panLimit: { maxX: 2.4, maxZ: 2.6, minX: -2.4, minZ: -1.4 },
+  props: [
+    { kind: 'lamp', position: [-3.5, 0.6, -0.28], scale: 0.85 },
+    { kind: 'plant', position: [3.35, 0, -0.45], rotationY: 1.2, scale: 0.846 },
+    { kind: 'pouf', position: [2.55, 0, 1] },
+    ...WALL_LAMPS.map(
+      ([position, rotationY]) => ({ kind: 'sconce', position, rotationY }) as const,
+    ),
+  ],
   reflectionOrigin: [0, 1.3, 0.4],
   /**
    * 순서가 관리자 전개도의 자리 순서(HALL_SLOT_IDS.photo)와 같습니다.
@@ -230,4 +244,5 @@ export const PHOTO_ROOM_SPEC = {
     snap('ledge5', 'snap__book11', [0.1584, 0.153], [3.7158, 1.1918, 0.9572], [FACING_LEFT, LEDGE_PITCH]),
     snap('ledge6', 'snap__book12', [0.1584, 0.153], [3.7158, 1.1918, 1.2572], [FACING_LEFT, LEDGE_PITCH]),
   ],
+  tints: { pouf: '#d9a02e', sconce: '#303838' },
 } as const satisfies RoomSpec;

@@ -23,32 +23,26 @@ export const COMMERCIAL_ROOM_SPEC = {
   assets: {
     /** 태블릿, 조형물, 책, 피규어 같은 장식입니다. */
     decor: {
-      maps: { figure: { color: true, path: '/textures/commercial_figure.v1.webp' } },
-      model: '/models/commercial_decor.v5.glb',
+      maps: { figure: { color: true, path: '/textures/commercial_figure.v2.webp' } },
+      model: '/models/commercial_decor.v6.glb',
       screen: 'C05_screen',
     },
     /**
-     * 명암 무늬입니다. 코듀로이는 UV 3.39m에 1.6m 무늬를, 러그는 폭에 두 번 놓습니다.
-     * `gain`은 무늬의 평균 밝기(코듀로이 0.85, 러그 0.63, 점무늬 0.95, 짜임 0.92)를 1로 맞춥니다.
+     * 명암 무늬입니다. 코듀로이는 UV 3.39m에 1.6m 무늬를, 러그는 방석과 같은 짜임을 크게 깝니다.
+     * `gain`은 무늬의 평균 밝기(코듀로이 0.85, 짜임 0.92)를 1로 맞춥니다.
      */
     maps: {
       corduroy: {
         color: false,
         gain: 1.17,
-        path: '/textures/commercial_corduroy.v4.webp',
+        path: '/textures/gallery_corduroy.v1.webp',
         repeat: 3.39 / 1.6,
       },
-      rug: { color: false, gain: 1.6, path: '/textures/commercial_rug.v4.webp', repeat: 2 },
-      speckle: {
-        color: false,
-        gain: 1.05,
-        path: '/textures/commercial_speckle.v4.webp',
-        repeat: 1,
-      },
-      tile: { color: false, path: '/textures/commercial_tile.v4.webp', repeat: 1 },
-      weave: { color: false, gain: 1.09, path: '/textures/commercial_weave.v4.webp', repeat: 1 },
+      rug: { color: false, gain: 1.09, path: '/textures/gallery_weave.v1.webp', repeat: 2.5 },
+      tile: { color: false, path: '/textures/gallery_tile.v1.webp', repeat: 1 },
+      weave: { color: false, gain: 1.09, path: '/textures/gallery_weave.v1.webp', repeat: 1 },
     },
-    model: '/models/commercial_room.v5.glb',
+    model: '/models/commercial_room.v6.glb',
   },
   background: '#14151a',
   bounds: { back: -2.35, height: 4.2, left: -3.84, right: 3.69 },
@@ -77,11 +71,10 @@ export const COMMERCIAL_ROOM_SPEC = {
     width: 0.2,
   },
   /**
-   * 칠의 느낌입니다. 크림색 가구는 은은한 윤기, 긴 벤치의 흰 받침은 점무늬와 유약의 윤기,
-   * 스탠드 목은 또렷하게 되비치는 금속, 벤치 방석은 짜임 무늬입니다.
+   * 칠의 느낌입니다. 크림색 가구와 긴 벤치의 받침은 은은한 윤기, 스탠드 목은 또렷하게 되비치는 금속,
+   * 벤치 방석은 짜임 무늬입니다.
    */
   finishes: {
-    ceramic: { blur: 2.5, detail: { map: 'speckle', perMeter: 1.5 }, sheen: 0.35 },
     metal: { blur: 1.5, sheen: 0.75 },
     satin: { blur: 3.5, sheen: 0.2 },
     woven: { detail: { map: 'weave', perMeter: 6 } },
@@ -92,7 +85,7 @@ export const COMMERCIAL_ROOM_SPEC = {
   halfExtents: { height: 2.95, width: 3.875 },
   lamps: {
     C07: { area: [0.5, 0.5, 1.4], lamp: 'shelf', off: '#837c72', on: '#efdcb8' },
-    C12: { area: [0.32, 0.4, 0.32], lamp: 'stand', off: '#cdc5b9', on: '#ffe6bf' },
+    lamp: { area: [0.32, 0.4, 0.32], lamp: 'stand', off: '#cdc5b9', on: '#ffe6bf' },
   },
   lightBar: {
     colors: { body: '#34373f', glow: '#fff1d6', mount: '#34373f' },
@@ -128,6 +121,12 @@ export const COMMERCIAL_ROOM_SPEC = {
     pictures: 7.5,
   },
   panLimit: { maxX: 2.3, maxZ: 2.6, minX: -2.45, minZ: -1.3 },
+  props: [
+    { kind: 'lamp', position: [-1.725, 0.528, 0.255], scale: 0.75 },
+    { kind: 'pouf', position: [0.47, 0, 1.38] },
+    { kind: 'cushion', position: [2.7, 0.245, 1.32], rotationY: FACING_RIGHT },
+    { kind: 'cushion', position: [2.7, 0.245, 0.58], rotationY: FACING_RIGHT },
+  ],
   reflectionOrigin: [0, 1.3, 0.4],
   // prettier-ignore
   slots: [
@@ -153,4 +152,5 @@ export const COMMERCIAL_ROOM_SPEC = {
     { id: 'grid7', style: BOARD, size: 0.28, position: [2.89, 1.3, -2.33], rotationY: 0, clearance: BACK_CLEARANCE },
     { id: 'grid8', style: BOARD, size: 0.28, position: [3.25, 1.3, -2.33], rotationY: 0, clearance: BACK_CLEARANCE },
   ],
+  tints: { cushion: '#7e93bd', pouf: '#efe8dc', rug: '#d9d0c4' },
 } as const satisfies RoomSpec;

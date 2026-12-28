@@ -70,8 +70,8 @@ export const LOBBY_SPEC = {
   assets: {
     maps: {
       grain: { color: false, path: '/textures/lobby_grain.v1.webp', repeat: 1 },
-      tile: { color: false, path: '/textures/commercial_tile.v4.webp', repeat: 1 },
-      weave: { color: false, gain: 1.09, path: '/textures/commercial_weave.v4.webp', repeat: 1 },
+      tile: { color: false, path: '/textures/gallery_tile.v1.webp', repeat: 1 },
+      weave: { color: false, gain: 1.09, path: '/textures/gallery_weave.v1.webp', repeat: 1 },
     },
     model: '/models/lobby.v1.glb',
   },
