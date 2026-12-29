@@ -4,7 +4,6 @@
     "jsx": "react-jsx",
     "allowImportingTsExtensions": true,
     "incremental": false,
-    "plugins": [],
     "types": ["vite/client", "node", "vitest/globals"],
     "rootDirs": [".", "./.react-router/types"],
     "paths": {
