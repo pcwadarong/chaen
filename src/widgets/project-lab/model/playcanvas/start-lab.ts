@@ -18,6 +18,7 @@ import { createDetail } from '@/entities/walker/model/playcanvas/create-detail';
 import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { loadRoomDetail } from '@/entities/walker/model/playcanvas/room-detail';
+import { ROOM_BACKGROUND } from '@/entities/walker/model/playcanvas/room-floor';
 import { polar } from '@/entities/walker/model/playcanvas/room-shapes';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
@@ -123,7 +124,7 @@ export const startLab = async (
   camera.addComponent('camera', {
     nearClip: 0.04,
     farClip: 55,
-    clearColor: new Color().fromString('#171618'),
+    clearColor: new Color().fromString(ROOM_BACKGROUND),
   });
   app.root.addChild(camera);
   const lens = camera.camera!;

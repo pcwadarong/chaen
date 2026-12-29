@@ -1,53 +1,45 @@
 import type { AppBase, Entity, Texture } from 'playcanvas';
 
-import { addRoomFloor, cutFloor } from '@/entities/walker/model/playcanvas/room-floor';
-import { cutFront, lathe, type Point, polar } from '@/entities/walker/model/playcanvas/room-shapes';
+import { addRoomFloor } from '@/entities/walker/model/playcanvas/room-floor';
+import { lathe, type Point, polar } from '@/entities/walker/model/playcanvas/room-shapes';
 import { createShapeBatch, type ShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
 import { LAB_DOORWAY } from '@/widgets/project-lab/model/lab-walk';
 
-/** 벽이 끝나는 z입니다. 테두리만 더 앞으로 나오면 허공에 갈고리처럼 남습니다. */
-const WALL_FRONT = 3;
 const RUG: Point = [0.25, 0, 1.65];
 
-/** 원형 마루의 끝을 두 번 굴려 마감합니다. 걸레받이에서 방 안쪽으로 갈수록 바닥을 밝히고, 앞쪽은 문간만 남기고 자릅니다. */
+/** 원형 마루의 끝을 두 번 굴려 마감합니다. 걸레받이에서 방 안쪽으로 갈수록 바닥을 밝힙니다. */
 const oakFloor = () => {
   const batch = createShapeBatch();
   batch.add(
-    cutFloor(
-      lathe(
-        [
-          [6.02, -0.012, 0.54],
-          [5.94, 0, 0.64],
-          [5.64, 0, 0.88],
-          [5.16, 0, 0.96],
-          [4.48, 0],
-          [0, 0],
-        ],
-        120,
-      ),
-      LAB_DOORWAY,
+    lathe(
+      [
+        [6.02, -0.012, 0.54],
+        [5.94, 0, 0.64],
+        [5.64, 0, 0.88],
+        [5.16, 0, 0.96],
+        [4.48, 0],
+        [0, 0],
+      ],
+      120,
     ),
     { color: '#f7a16a' },
   );
   batch.add(
-    cutFront(
-      lathe(
-        [
-          [0, -0.25, 0.42],
-          [5.97, -0.25, 0.54],
-          [6.03, -0.21, 0.84],
-          [6.03, -0.106, 0.97],
-          [6.06, -0.084],
-          [6.06, -0.036],
-          [6.038, 0],
-          [6.007, 0.012],
-          [5.95, 0.012],
-          [5.935, 0],
-          [5.935, -0.042, 0.61],
-        ],
-        120,
-      ),
-      WALL_FRONT,
+    lathe(
+      [
+        [0, -0.25, 0.42],
+        [5.97, -0.25, 0.54],
+        [6.03, -0.21, 0.84],
+        [6.03, -0.106, 0.97],
+        [6.06, -0.084],
+        [6.06, -0.036],
+        [6.038, 0],
+        [6.007, 0.012],
+        [5.95, 0.012],
+        [5.935, 0],
+        [5.935, -0.042, 0.61],
+      ],
+      120,
     ),
     { color: '#b96539' },
   );
@@ -122,4 +114,4 @@ const starRug = () => {
 
 /** 연구실의 원형 마루와 별무늬 러그에 공통 재질을 입힙니다. */
 export const addLabFloor = (app: AppBase, root: Entity, floor: Texture, weave: Texture) =>
-  addRoomFloor(oakFloor(), starRug(), app, root, floor, weave);
+  addRoomFloor(oakFloor(), starRug(), app, root, floor, weave, LAB_DOORWAY);

@@ -1,7 +1,7 @@
 import type { AppBase, Entity, Texture } from 'playcanvas';
 
 import { addFloorLight } from '@/entities/walker/model/playcanvas/floor-light';
-import { addRoomFloor, cutFloor } from '@/entities/walker/model/playcanvas/room-floor';
+import { addRoomFloor } from '@/entities/walker/model/playcanvas/room-floor';
 import { createShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
 import { OFFICE_DOORWAY } from '@/widgets/office/model/office';
 
@@ -57,7 +57,7 @@ export const officeFloor = (
   night: boolean,
 ) => {
   const floor = createShapeBatch();
-  // 양옆 창을 내려다볼 때 마루가 정원까지 이어지지 않도록 벽을 따라 자릅니다. 앞쪽은 문간만 남깁니다.
+  // 양옆 창을 내려다볼 때 마루가 정원까지 이어지지 않도록 벽을 따라 자릅니다.
   const edge = [
     [-3.61, -2.27],
     [-4.75, 1.35],
@@ -67,17 +67,14 @@ export const officeFloor = (
     [3.61, -2.27],
   ];
   floor.add(
-    cutFloor(
-      {
-        positions: edge.flatMap(([x, z]) => [x, 0, z]),
-        normals: edge.flatMap(() => [0, 1, 0]),
-        indices: [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5],
-      },
-      OFFICE_DOORWAY,
-    ),
+    {
+      positions: edge.flatMap(([x, z]) => [x, 0, z]),
+      normals: edge.flatMap(() => [0, 1, 0]),
+      indices: [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5],
+    },
     { color: '#ffb779' },
   );
-  addRoomFloor(floor, rugMesh(), app, root, maps.floor, maps.weave);
+  addRoomFloor(floor, rugMesh(), app, root, maps.floor, maps.weave, OFFICE_DOORWAY);
   addFloorLight(app, root, night, patch => {
     patch(0, 0, 2.34, 1.73, 0.55);
     patch(0, 0, 1.93, 1.14, 0.72, false, 0.028);

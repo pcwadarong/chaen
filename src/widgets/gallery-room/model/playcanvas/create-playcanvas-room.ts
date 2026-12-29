@@ -26,6 +26,7 @@ import {
 } from 'playcanvas';
 
 import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
+import { toDoorwayUniform } from '@/entities/walker/model/playcanvas/doorway-fade';
 import type { Walker } from '@/entities/walker/model/walk';
 import { addRoomLights } from '@/widgets/gallery-room/model/playcanvas/add-room-lights';
 import { FLAT_SHADER, type FlatPart } from '@/widgets/gallery-room/model/playcanvas/flat-shader';
@@ -33,7 +34,6 @@ import {
   createLitSurface,
   type LitPart,
 } from '@/widgets/gallery-room/model/playcanvas/lit-surface';
-import { toDoorwayUniform } from '@/widgets/gallery-room/model/playcanvas/room-chunks';
 import { createRoomContact } from '@/widgets/gallery-room/model/playcanvas/room-contact';
 import { createRoomReflection } from '@/widgets/gallery-room/model/playcanvas/room-reflection';
 import { createRoomTrim } from '@/widgets/gallery-room/model/playcanvas/room-trim';
@@ -621,6 +621,8 @@ export const createPlaycanvasRoom = ({
   // 캐릭터의 점은 화면에 보이는 색으로 칠해 두었습니다. 방의 모델은 선형 색입니다.
   const walkerMaterial = createLitMaterial(['PRESENCE'], { usesVertexColor: true });
   walkerMaterial.vertexColorGamma = true;
+  // 문간에서 바닥은 어두워져도 걷는 사람은 그대로 보입니다.
+  walkerMaterial.setDefine('FADE', false);
   walkerMaterial.update();
   const figure = createFigure(app, walkerMaterial, ROOM_PACE.run.speed);
   (figure.root.findComponents('render') as RenderComponent[]).forEach(render => {

@@ -1,4 +1,4 @@
-import type { Doorway } from '@/entities/walker/model/doorway';
+import { DOORWAY_FADE } from '@/entities/walker/model/playcanvas/doorway-fade';
 
 /**
  * 구석과 가장자리를 다루는 셰이더 조각입니다. 빛을 받는 재질과 받지 않는 재질이 함께 씁니다.
@@ -15,6 +15,7 @@ uniform vec4 roomBounds;
 uniform float roomCut;
 uniform float roomAppear;
 uniform samplerCube roomCube;
+${DOORWAY_FADE}
 `;
 
 /** 카메라 앞 물체를 점무늬로 걷어낼 때 완전히 사라지기까지 필요한 깊이입니다. */
@@ -53,23 +54,9 @@ export const ROOM_FADE = /* glsl */ `
 #ifdef FADE
   {
     float clearance = (1. - smoothstep(roomFade.x, roomFade.y, ROOM_POSITION.y)) * (1. - smoothstep(roomFade.z, roomFade.w, ROOM_POSITION.z));
-    /* 앞쪽을 반듯하게 자르고, 문간의 바닥만 네모나게 남깁니다. 값의 순서는 toDoorwayUniform에 있습니다.
-       로비의 지붕은 세로 화면에서 앞쪽까지 보여, 벽 높이까지만 자릅니다. */
-    if (ROOM_POSITION.z > roomDoorway.z && ROOM_POSITION.y < 5.) {
-      vec2 edge = fwidth(ROOM_POSITION.xz) + .0001;
-      float across = smoothstep(roomDoorway.y + edge.x, roomDoorway.y, abs(ROOM_POSITION.x - roomDoorway.x));
-      float along = smoothstep(roomDoorway.w + edge.y, roomDoorway.w, ROOM_POSITION.z);
-      clearance *= across * along * step(ROOM_POSITION.y, 1.5);
-    }
+    /* 로비의 지붕은 세로 화면에서 앞쪽까지 보여, 벽 높이까지만 지웁니다. */
+    if (ROOM_POSITION.y < 5.) clearance *= doorwayClearance(ROOM_POSITION, roomDoorway);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, roomBackground, (1. - clearance) * roomFadeAmount);
   }
 #endif
 `;
-
-/**
- * 문간을 셰이더의 `roomDoorway`에 넣을 값으로 바꿉니다.
- *
- * @param doorway 나가는 문간입니다.
- * @returns 가운데 x, 반폭, 방이 끝나는 z, 문간이 끝나는 z입니다.
- */
-export const toDoorwayUniform = ({ from, halfX, to, x }: Doorway) => [x, halfX, from, to];
