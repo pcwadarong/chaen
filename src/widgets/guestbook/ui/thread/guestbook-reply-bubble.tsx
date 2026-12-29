@@ -5,6 +5,7 @@ import { css } from 'styled-system/css';
 
 import type { GuestbookEntry } from '@/entities/guestbook/model/types';
 import { GuestbookEntryBubble } from '@/entities/guestbook/ui/guestbook-entry-bubble';
+import { GuestbookEntryText } from '@/entities/guestbook/ui/guestbook-entry-text';
 import { useManageGuestbookEntryActionMenu } from '@/features/guestbook-entry/model/use-manage-guestbook-entry-action-menu';
 import { GuestbookEntryActionMenu } from '@/features/guestbook-entry/ui/guestbook-entry-action-menu';
 import { useAuth } from '@/shared/providers';
@@ -16,6 +17,8 @@ type GuestbookReplyBubbleProps = {
   deletedPlaceholder: string;
   actionEditLabel: string;
   entry: GuestbookEntry;
+  /** 3D 패널에서는 말풍선 없이 글만 놓습니다. */
+  isPlain?: boolean;
   dateText: string;
   onDelete: (entry: GuestbookEntry) => void;
   onEdit: (entry: GuestbookEntry) => void;
@@ -33,6 +36,7 @@ export const GuestbookReplyBubble = ({
   deletedPlaceholder,
   actionEditLabel,
   entry,
+  isPlain = false,
   dateText,
   onDelete,
   onEdit,
@@ -44,36 +48,52 @@ export const GuestbookReplyBubble = ({
     enabled: !isDeleted,
   });
 
+  const action = !isDeleted ? (
+    <GuestbookEntryActionMenu
+      actionDeleteLabel={actionDeleteLabel}
+      actionEditLabel={actionEditLabel}
+      actionMenuLabel={actionMenuLabel}
+      actionMenuPanelLabel={actionMenuPanelLabel}
+      isOpen={isOpen}
+      onDelete={isAdmin ? () => onDelete(entry) : undefined}
+      onEdit={isAdmin ? () => onEdit(entry) : undefined}
+      onOpenChange={setIsOpen}
+      reportLabel={reportLabel}
+    />
+  ) : null;
+  const body = (
+    <>
+      <p className={contentClass}>{isDeleted ? deletedPlaceholder : entry.content}</p>
+    </>
+  );
+
   return (
     <article {...longPressHandlers}>
-      <GuestbookEntryBubble
-        action={
-          !isDeleted ? (
-            <GuestbookEntryActionMenu
-              actionDeleteLabel={actionDeleteLabel}
-              actionEditLabel={actionEditLabel}
-              actionMenuLabel={actionMenuLabel}
-              actionMenuPanelLabel={actionMenuPanelLabel}
-              isOpen={isOpen}
-              onDelete={isAdmin ? () => onDelete(entry) : undefined}
-              onEdit={isAdmin ? () => onEdit(entry) : undefined}
-              onOpenChange={setIsOpen}
-              reportLabel={reportLabel}
-            />
-          ) : null
-        }
-        actionSide="start"
-        actionVerticalAlign="start"
-        align="end"
-        meta={{
-          dateText,
-          dateTime: entry.created_at,
-          position: 'bottom',
-        }}
-        variant="reply"
-      >
-        <p className={contentClass}>{isDeleted ? deletedPlaceholder : entry.content}</p>
-      </GuestbookEntryBubble>
+      {isPlain ? (
+        <GuestbookEntryText
+          action={action}
+          authorName={'chaen'}
+          dateText={dateText}
+          dateTime={entry.created_at}
+        >
+          {body}
+        </GuestbookEntryText>
+      ) : (
+        <GuestbookEntryBubble
+          action={action}
+          actionSide="start"
+          actionVerticalAlign="start"
+          align="end"
+          meta={{
+            dateText,
+            dateTime: entry.created_at,
+            position: 'bottom',
+          }}
+          variant="reply"
+        >
+          {body}
+        </GuestbookEntryBubble>
+      )}
     </article>
   );
 };

@@ -6,8 +6,6 @@ import { LockIcon, LockOpenIcon, SendIcon } from '@/shared/ui/icons/app-icons';
 
 type GuestbookComposeActionsProps = {
   allowSecretToggle: boolean;
-  /** 작성 본문 아래 한 줄을 쓰는 패널에서는 모바일에서도 이름을 표시합니다. */
-  showLabels?: boolean;
   isSecret: boolean;
   isSubmitting: boolean;
   secretCheckboxName?: string;
@@ -20,7 +18,6 @@ type GuestbookComposeActionsProps = {
 /** 비밀글 토글과 전송 버튼 액션 영역을 렌더링합니다. */
 const CommentComposeActionsBase = ({
   allowSecretToggle,
-  showLabels = false,
   isSecret,
   isSubmitting,
   secretCheckboxName = 'isSecret',
@@ -29,7 +26,7 @@ const CommentComposeActionsBase = ({
   secretLabel,
   submitLabel,
 }: GuestbookComposeActionsProps) => (
-  <div className={showLabels ? panelActionsClass : rightActionsClass}>
+  <div className={rightActionsClass}>
     {allowSecretToggle ? (
       <div className={secretControlGroupClass}>
         <input
@@ -43,22 +40,18 @@ const CommentComposeActionsBase = ({
         />
         <label
           aria-label={secretLabel}
-          className={showLabels ? panelSecretClass : secretToggleLabelClass}
+          className={secretToggleLabelClass}
           data-checked={isSecret ? 'true' : 'false'}
           htmlFor={secretCheckboxId}
         >
-          {showLabels ? (
-            secretLabel
-          ) : (
-            <span
-              aria-hidden
-              className={secretIconStackClass}
-              data-checked={isSecret ? 'true' : 'false'}
-            >
-              <LockOpenIcon className={secretIconOpenClass} size="lg" />
-              <LockIcon className={secretIconClosedClass} size="lg" />
-            </span>
-          )}
+          <span
+            aria-hidden
+            className={secretIconStackClass}
+            data-checked={isSecret ? 'true' : 'false'}
+          >
+            <LockOpenIcon className={secretIconOpenClass} size="lg" />
+            <LockIcon className={secretIconClosedClass} size="lg" />
+          </span>
         </label>
       </div>
     ) : null}
@@ -69,7 +62,7 @@ const CommentComposeActionsBase = ({
       tone="black"
       type="submit"
     >
-      {showLabels ? submitLabel : <span className={submitLabelTextClass}>{submitLabel}</span>}
+      <span className={submitLabelTextClass}>{submitLabel}</span>
     </Button>
   </div>
 );
@@ -82,24 +75,6 @@ const secretControlGroupClass = css({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '1',
-});
-
-const panelActionsClass = css({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-end',
-  gap: '4',
-  flexWrap: 'wrap',
-  '& button': { minHeight: '11', minWidth: '[7rem]' },
-});
-const panelSecretClass = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  minHeight: '11',
-  px: '1',
-  fontSize: 'sm',
-  fontWeight: 'medium',
-  cursor: 'pointer',
 });
 
 const rightActionsClass = css({

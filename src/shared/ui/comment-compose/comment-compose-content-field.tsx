@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent } from 'react';
 import React from 'react';
 import { css } from 'styled-system/css';
 
@@ -19,7 +19,6 @@ type CommentComposeContentFieldProps = {
   textareaAutoResize?: boolean;
   textareaRows?: number;
   textPlaceholder: string;
-  trailingActions?: ReactNode;
   value: string;
 };
 
@@ -38,10 +37,9 @@ const CommentComposeContentFieldBase = ({
   textareaAutoResize = true,
   textareaRows = 1,
   textPlaceholder,
-  trailingActions,
   value,
 }: CommentComposeContentFieldProps) => (
-  <div className={textareaWrapClass} data-compose-slot="content">
+  <div className={textareaWrapClass}>
     <div className={fieldRowClass}>
       <label className={fieldWrapClass} htmlFor={contentId}>
         <span className={srOnlyClass}>{contentLabel}</span>
@@ -60,9 +58,8 @@ const CommentComposeContentFieldBase = ({
           value={value}
         />
       </label>
-      {trailingActions}
     </div>
-    <div className={textareaMetaClass} data-compose-slot="meta">
+    <div className={textareaMetaClass}>
       <p className={helperTextClass} id={contentShortcutHintId}>
         {contentShortcutHint}
       </p>

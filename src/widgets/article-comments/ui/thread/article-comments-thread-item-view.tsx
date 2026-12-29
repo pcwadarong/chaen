@@ -128,7 +128,6 @@ const CommentThreadItemViewBase = ({
             }}
             isReplyMode
             isSubmittingOverride={isReplySubmitting}
-            layout="embedded"
             passwordLabel={text.composePasswordLabel}
             passwordPlaceholder={text.composePasswordPlaceholder}
             replyPreviewLabel={text.composeReplyPreviewLabel}
