@@ -1,11 +1,9 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
-import { useMemo, useTransition } from 'react';
+import { useTranslations } from 'next-intl';
 import { css } from 'styled-system/css';
 
-import { usePathname, useRouter } from '@/i18n/navigation';
+import { useLocaleChange } from '@/features/change-preferences/model/use-locale-change';
 import { type AppLocale, routing } from '@/i18n/routing';
 import { Button } from '@/shared/ui/button/button';
 import { Popover } from '@/shared/ui/popover/popover';
@@ -28,31 +26,11 @@ const getHeaderLocaleCode = (locale: AppLocale) =>
  */
 export const LocaleSwitcher = () => {
   const t = useTranslations('Switchers.locale');
-  const locale = useLocale() as AppLocale;
-  const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [isPending, startTransition] = useTransition();
+  const { changeLocale, isPending, locale } = useLocaleChange();
 
-  const href = useMemo(() => {
-    const query = searchParams?.toString() ?? '';
-
-    return query ? `${pathname}?${query}` : pathname;
-  }, [pathname, searchParams]);
-
-  /**
-   * 현재 경로를 유지하면서 locale만 교체합니다.
-   */
+  /** 언어를 바꾸고 목록을 닫습니다. */
   const handleLocaleChange = (nextLocale: AppLocale, closePopover: () => void) => {
-    if (nextLocale === locale) {
-      closePopover();
-      return;
-    }
-
-    startTransition(() => {
-      router.replace(href, { locale: nextLocale });
-    });
-
+    changeLocale(nextLocale);
     closePopover();
   };
 

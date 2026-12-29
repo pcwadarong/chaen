@@ -1,3 +1,4 @@
+import React from 'react';
 import { css, cx } from 'styled-system/css';
 
 import { type AppIconComponent, MoonIcon, SunIcon, SystemIcon } from '@/shared/ui/icons/app-icons';

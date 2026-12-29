@@ -380,6 +380,8 @@ export const GlobalNav = () => {
 };
 
 const headerClass = css({
+  // 걸어서 나갈 수 있는 곳은 상단 메뉴를 비웁니다. 높이는 공용 상단 바에서 사용합니다.
+  '[data-app-scroll-viewport]:has([data-scene-exit]) &': { visibility: 'hidden' },
   position: 'sticky',
   top: '0',
   zIndex: '10',

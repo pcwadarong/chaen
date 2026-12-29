@@ -19,6 +19,18 @@ const renderBar = (back: ComponentProps<typeof SceneBar>['back']) =>
   );
 
 describe('SceneBar', () => {
+  it('걸어서 떠나는 곳에서도 키보드로 출구 링크에 닿을 수 있어야 한다', () => {
+    render(
+      <NextIntlClientProvider locale="ko" messages={koMessages}>
+        <SceneBar exit={{ href: '/', label: '마을로 나가기' }} readingHref="/resume" />
+      </NextIntlClientProvider>,
+    );
+    const exit = screen.getByRole('link', { name: '마을로 나가기' });
+    expect(exit.getAttribute('href')).toBe('/');
+    exit.focus();
+    expect(document.activeElement).toBe(exit);
+  });
+
   it('다른 장소로 나갈 때는, 갈 곳의 이름이 보여야 한다', () => {
     renderBar({ href: '/', label: '마을' });
 

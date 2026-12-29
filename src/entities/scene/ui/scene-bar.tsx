@@ -17,6 +17,8 @@ type SceneBarProps = {
     /** 페이지를 옮기지 않고 장면 안에서 물러날 때 넘깁니다. 화살표만 보입니다. */
     onBack?: () => void;
   };
+  /** 걸어서 나가는 곳에는 키보드 초점이 올 때만 출구 링크를 표시합니다. */
+  exit?: { href: SceneHref; label: string };
   /** 같은 내용을 글로 보여 주는 주소입니다. */
   readingHref: SceneHref;
   /** 설정 버튼입니다. */
@@ -24,15 +26,20 @@ type SceneBarProps = {
 };
 
 /**
- * 3D 화면의 위쪽입니다. 왼쪽은 되돌아가기, 오른쪽은 보기 전환과 설정이고, 맨 끝 햄버거는 전역 메뉴가 그립니다.
+ * 3D 화면의 위쪽입니다. 왼쪽은 되돌아가기, 오른쪽은 보기 전환과 설정이고, 걸어서 나갈 수 있는 곳은 전역 메뉴 자리를 비웁니다.
  */
-export const SceneBar = ({ back, readingHref, settings }: SceneBarProps) => {
+export const SceneBar = ({ back, exit, readingHref, settings }: SceneBarProps) => {
   const t = useTranslations('Scene');
 
   return (
     <>
       <div aria-hidden="true" className={shadeClass} />
-      <nav aria-label={t('menu')} className={barClass} data-scene-back={back ? '' : undefined}>
+      <nav
+        aria-label={t('menu')}
+        className={barClass}
+        data-scene-back={back ? '' : undefined}
+        data-scene-exit={exit ? '' : undefined}
+      >
         {back ? (
           <Link
             aria-label={back.onBack ? back.label : undefined}
@@ -47,6 +54,10 @@ export const SceneBar = ({ back, readingHref, settings }: SceneBarProps) => {
           >
             <ArrowUpIcon aria-hidden="true" className={backIconClass} color="current" size={26} />
             {back.onBack ? null : back.label}
+          </Link>
+        ) : exit ? (
+          <Link className={exitClass} href={exit.href} prefetch={false}>
+            {exit.label}
           </Link>
         ) : null}
         <div className={actionsClass}>
@@ -86,9 +97,29 @@ const barClass = css({
     base: '[calc(max(var(--spacing-2), env(safe-area-inset-right)) + var(--spacing-11))]',
     md: '[calc(max(var(--spacing-4), env(safe-area-inset-right)) + var(--spacing-12))]',
   },
+  '&[data-scene-exit]': {
+    pr: {
+      base: '[max(var(--spacing-2), env(safe-area-inset-right))]',
+      md: '[max(var(--spacing-4), env(safe-area-inset-right))]',
+    },
+  },
   display: 'flex',
   alignItems: 'center',
   pointerEvents: 'none',
+});
+
+const exitClass = css({
+  '&:not(:focus-visible)': { srOnly: true },
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: '11',
+  px: '5',
+  borderRadius: 'full',
+  backgroundColor: '[rgb(38 38 43 / 0.94)]',
+  color: 'white',
+  fontWeight: 'semibold',
+  pointerEvents: 'auto',
+  _focusVisible: { outline: '[2px solid white]', outlineOffset: '[2px]' },
 });
 
 const backClass = css({
