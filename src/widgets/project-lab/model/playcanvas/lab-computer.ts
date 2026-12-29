@@ -177,7 +177,7 @@ export const createLabComputer = (
     () => led.destroy(),
   );
 
-  const disks = DISK_INKS.map((_, i) => createDisk(app, root, material, i));
+  const disks: ReturnType<typeof createDisk>[] = [];
   const motion = createDiskMotion();
   let lamp = '';
   let previousSlot = -2;
@@ -201,6 +201,8 @@ export const createLabComputer = (
     const { rows, slots } = diskLayout(items.length);
     if (desktop.primitive[0].count !== trayCounts[rows])
       desktop.primitive[0].count = trayCounts[rows];
+    // 보이는 칸에만 메시와 라벨 그림판을 할당합니다. 묶음을 바꾸면 이미 만든 칸부터 재사용합니다.
+    while (disks.length < slots.length) disks.push(createDisk(app, root, material, disks.length));
     disks.forEach((place, i) => place(items[i], slots[i], index === i ? progress : 0));
     const down = ejecting && progress > 0.88;
     if (down !== pressed) {

@@ -51,9 +51,12 @@ export const LobbyCanvas = (props: LobbyCanvasProps) => {
   useEffect(() => {
     propsRef.current = props;
     isVisibleRef.current = isVisible;
-    // 고른 것이나 보이는지가 바뀌면 멈춰 있던 로비를 다시 그립니다.
-    invalidateRef.current?.();
   });
+
+  // 안내와 설정 창은 입력만 바꿉니다. 화면에 보이는 장면이 바뀔 때만 다시 그립니다.
+  useEffect(() => {
+    if (isVisible) invalidateRef.current?.();
+  }, [isVisible, props.bleed, props.focusedIndex, props.reducedMotion, props.targets]);
 
   useEffect(() => {
     // 앱을 지우며 GPU 연결을 끊은 캔버스는 다시 쓸 수 없어, 열 때마다 새로 만듭니다.

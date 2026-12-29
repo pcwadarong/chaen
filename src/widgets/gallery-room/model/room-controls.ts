@@ -252,13 +252,16 @@ export const createRoomControls = ({
   const stepLamps = (delta: number) => {
     const { lamps, reducedMotion } = getProps();
     let fading = false;
+    let lampsChanged = !state.isPlaced;
     for (const id of LAMPS) {
       const phase = stepLampPhase(phases[id], lamps[id], delta, reducedMotion);
       phases[id] = phase;
-      room.effects.lamps[id] = room.lampLevel * lampBrightness(phase);
+      const level = room.lampLevel * lampBrightness(phase);
+      if (level !== room.effects.lamps[id]) lampsChanged = true;
+      room.effects.lamps[id] = level;
       if (phase !== Number(lamps[id])) fading = true;
     }
-    return fading;
+    return { fading, lampsChanged };
   };
 
   /** 걷어내기, 작품의 빛, 장식을 목표로 한 걸음 옮기고 남은 차이를 돌려줍니다. */
@@ -366,24 +369,23 @@ export const createRoomControls = ({
     invalidate();
   };
 
-  /** 화면의 한 점에 있는 액자, 조명, 피규어를 찾습니다. 가려져 있거나 걷어낸 것은 고르지 않습니다. */
-  const pickAt = (clientX: number, clientY: number) => {
-    const rect = element.getBoundingClientRect();
-    const pose = resolvePose(now);
-    const ray = resolveRay(pose, lens(), {
-      x: (clientX - rect.left) / rect.width,
-      y: (clientY - rect.top) / rect.height,
-    });
+  // 작품 배치는 방을 열 때 정해집니다. 늦게 받는 장식이 그려지면 한 번 더 계산합니다.
+  let includesDecor = false;
+  let targets = [...listArts(), ...room.pickTargets];
 
-    return pickTarget([...listArts(), ...room.pickTargets], pose.position, ray, room.effects.cut);
-  };
-
-  /** 손가락은 끝이 굵어, 빗나가면 둘레도 찾아봅니다. */
+  /** 손가락은 끝이 굵어 빗나가면 둘레도 찾습니다. 같은 입력의 모든 점은 같은 렌즈와 구도를 씁니다. */
   const pick = ({ clientX, clientY, pointerType }: PointerEvent) => {
     const offsets = pointerType === 'touch' ? TOUCH_OFFSETS : [[0, 0]];
+    const rect = element.getBoundingClientRect();
+    const pose = resolvePose(now);
+    const camera = lens();
 
     for (const [offsetX, offsetY] of offsets) {
-      const picked = pickAt(clientX + offsetX, clientY + offsetY);
+      const ray = resolveRay(pose, camera, {
+        x: (clientX + offsetX - rect.left) / rect.width,
+        y: (clientY + offsetY - rect.top) / rect.height,
+      });
+      const picked = pickTarget(targets, pose.position, ray, room.effects.cut);
       if ((picked.touch && !isFocused()) || picked.lamp || picked.index >= 0 || picked.isFigure)
         return picked;
     }
@@ -557,17 +559,21 @@ export const createRoomControls = ({
      * @param elapsed 지난 프레임부터 지난 시간(초)입니다.
      * @param hasDecor 장식이 놓였는지입니다.
      * @param isWalking 방 안에서 걷는 입력이 들어왔는지입니다.
-     * @returns 카메라의 자리와 세로 시야각, 다음 프레임도 그려야 하는지입니다.
+     * @returns 카메라의 자리와 세로 시야각, 다음 프레임도 그려야 하는지와 전구를 갱신할지입니다.
      */
     step: (
       elapsed: number,
       hasDecor: boolean,
       isWalking = false,
-    ): { fov: number; isMoving: boolean; pose: CameraPose } => {
+    ): { fov: number; isMoving: boolean; lampsChanged: boolean; pose: CameraPose } => {
       const { reducedMotion } = getProps();
       // 멈췄다가 다시 그리는 첫 프레임은 그동안 쉰 시간이 그대로 들어옵니다.
       const delta = state.isMoving ? Math.min(elapsed, 0.05) : 1 / 60;
       const isInstant = reducedMotion || !state.isPlaced;
+      if (hasDecor !== includesDecor) {
+        includesDecor = hasDecor;
+        targets = [...listArts(), ...room.pickTargets];
+      }
 
       aim();
       if (isWalking && !state.hasChosenZoom && !isFocused()) {
@@ -596,14 +602,14 @@ export const createRoomControls = ({
         isInstant ? Number.POSITIVE_INFINITY : delta,
         state.transition ? TRAVEL_RATE : FOLLOW_RATE,
       );
+      const { fading, lampsChanged } = stepLamps(delta);
       state.isPlaced = true;
-      const fading = stepLamps(delta);
       const rest = stepEffects(isInstant ? 1 : 1 - Math.exp(-EFFECT_DAMPING * delta), hasDecor);
 
       state.isMoving = fading || !isSettled(now, velocity, goal) || rest >= 0.004;
       if (!state.isMoving) state.transition = null;
 
-      return { fov: lens().fov, isMoving: state.isMoving, pose: resolvePose(now) };
+      return { fov: lens().fov, isMoving: state.isMoving, lampsChanged, pose: resolvePose(now) };
     },
   };
 };

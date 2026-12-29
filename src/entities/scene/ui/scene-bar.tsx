@@ -35,7 +35,6 @@ export const SceneBar = ({
   settings,
 }: SceneBarProps) => {
   const t = useTranslations('Scene');
-  const menu = useSceneMenu(isSceneless);
 
   return (
     <>
@@ -56,15 +55,7 @@ export const SceneBar = ({
           </Link>
         ) : null}
         <div className={actionsClass}>
-          <ul className={menuClass}>
-            {menu.map(({ href, id, label }) => (
-              <li key={id}>
-                <Link className={menuLinkClass} href={href} prefetch={false}>
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <SceneMenu isSceneless={isSceneless} />
           <SceneModeToggle href={readingHref} />
           {settings}
         </div>
@@ -72,6 +63,24 @@ export const SceneBar = ({
     </>
   );
 };
+
+/** 물건을 고르거나 물러날 때도 건물 메뉴는 그대로 둡니다. 언어나 이동할 화면이 바뀌면 다시 만듭니다. */
+const SceneMenu = React.memo(({ isSceneless }: { isSceneless: boolean }) => {
+  const menu = useSceneMenu(isSceneless);
+
+  return (
+    <ul className={menuClass}>
+      {menu.map(({ href, id, label }) => (
+        <li key={id}>
+          <Link className={menuLinkClass} href={href} prefetch={false}>
+            {label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+});
+SceneMenu.displayName = 'SceneMenu';
 
 /* 흰 건물이나 밝은 하늘 앞에서도 흰 글자가 읽히게 합니다. */
 const shadeClass = css({

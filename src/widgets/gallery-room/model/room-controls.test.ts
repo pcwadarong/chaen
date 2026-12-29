@@ -69,7 +69,7 @@ const setup = (
   };
   const room = {
     effects: { appear: 0, artLight: 0, cut: 0, lamps: { shelf: 1, stand: 1 }, walker: 1 },
-    hasSurface: () => false,
+    hasSurface: vi.fn(() => false),
     lampLevel: 1,
     pickTargets: [],
   };
@@ -126,6 +126,18 @@ describe('createRoomControls', () => {
     props.lamps = { stand: true, shelf: true };
     expect(controls.step(1 / 60, false).isMoving).toBe(false);
     expect(room.effects.lamps.stand).toBe(0.8);
+  });
+
+  it('전구와 광원은 밝기가 바뀌는 프레임에만 갱신하고 카메라만 움직일 때는 유지해야 한다', () => {
+    const { controls, props } = setup();
+    expect(controls.step(1 / 60, false, true).lampsChanged).toBe(false);
+    props.lamps = { stand: false, shelf: true };
+    for (let i = 0; i < 24; i++) expect(controls.step(1 / 60, false).lampsChanged).toBe(true);
+    expect(controls.step(1 / 60, false).lampsChanged).toBe(false);
+    props.reducedMotion = true;
+    props.lamps = { stand: true, shelf: true };
+    expect(controls.step(1 / 60, false).lampsChanged).toBe(true);
+    expect(controls.step(1 / 60, false).lampsChanged).toBe(false);
   });
 
   it('처음 걸으면 전경에서 더 가까이 다가가고, 멈췄다 다시 걸어도 거리가 유지돼야 한다', () => {
@@ -191,6 +203,27 @@ describe('createRoomControls', () => {
     fire(element, 'pointerup', point);
 
     expect(props.onSelect).toHaveBeenCalledWith(0);
+  });
+
+  it('장식의 작품은 그려진 뒤에만 고를 수 있고 포인터를 움직여도 장식 배치를 다시 조회하지 않아야 한다', () => {
+    const { controls, element, props, room } = setup({
+      slots: [{ ...slots[0], surface: 'photo' }],
+    });
+    const point = centerOf(controls);
+    fire(element, 'pointerdown', point);
+    fire(element, 'pointerup', point);
+    expect(props.onSelect).not.toHaveBeenCalled();
+
+    room.hasSurface.mockReturnValue(true);
+    controls.step(1 / 60, true);
+    fire(element, 'pointerdown', point);
+    fire(element, 'pointerup', point);
+    expect(props.onSelect).toHaveBeenCalledWith(0);
+
+    room.hasSurface.mockClear();
+    fire(element, 'pointermove', point);
+    fire(element, 'pointermove', { ...point, clientX: point.clientX + 1 });
+    expect(room.hasSurface).not.toHaveBeenCalled();
   });
 
   it('보이는 작품을 누르면 그 작품을 골라야 한다', () => {

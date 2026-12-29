@@ -23,9 +23,17 @@ export const locateSky = ({ yaw, pitch, zoom }: SkyAim) => ({
 });
 
 /** 보이는 렌즈의 지름과 확대율을 반영해 손가락이 끈 거리를 회전각으로 환산합니다. */
-export const dragSky = ({ yaw, pitch, zoom }: SkyAim, dx: number, dy: number, diameter: number) => {
+export const dragSky = (view: SkyAim, dx: number, dy: number, diameter: number) => {
+  const { yaw, pitch, zoom } = view;
   const unit = LENS_SIZE / (Math.max(1, diameter) * zoom);
-  return aimSky(yaw - (dx * unit) / X_PER_DEGREE, pitch + (dy * unit) / Y_PER_DEGREE, zoom);
+  const next = aimSky(yaw - (dx * unit) / X_PER_DEGREE, pitch + (dy * unit) / Y_PER_DEGREE, zoom);
+  return next.yaw === yaw && next.pitch === pitch ? view : next;
+};
+
+/** 확대 한계에서 같은 휠 입력이 이어지면 같은 상태를 돌려주어 다시 그리지 않습니다. */
+export const zoomSky = (view: SkyAim, factor: number) => {
+  const next = aimSky(view.yaw, view.pitch, view.zoom * factor);
+  return next.zoom === view.zoom ? view : next;
 };
 
 /** 별지도를 그릴 때마다 별이 움직이지 않게 한 번만 같은 위치와 밝기로 만듭니다. */
@@ -46,7 +54,10 @@ const scatterStars = () => {
   }));
 };
 
-export const STAR_BANDS = scatterStars();
+let bands: ReturnType<typeof scatterStars> | undefined;
+
+/** 첫 관측 때만 배경 별의 경로를 만듭니다. 관측대를 다시 열어도 같은 경로를 씁니다. */
+export const getStarBands = () => (bands ??= scatterStars());
 
 /** 관측대에서 찾아볼 별자리입니다. 꼭짓점 번호 순서로 이어 같은 별을 두 번 그리지 않습니다. */
 export const CONSTELLATIONS = [

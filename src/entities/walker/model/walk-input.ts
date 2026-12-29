@@ -4,6 +4,9 @@ import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 /** 오른쪽과 위쪽이 양수인 방향입니다. 길이는 1을 넘지 않습니다. */
 export type StickMove = { x: number; y: number };
 
+const NO_LOOK = Object.freeze({ turn: 0, zoom: 0 });
+const NO_MOVE = Object.freeze({ isRunning: false, x: 0, y: 0 });
+
 const KEY_MOVES: Record<string, readonly [x: number, y: number]> = {
   ArrowDown: [0, -1],
   ArrowLeft: [-1, 0],
@@ -105,6 +108,7 @@ export const createWalkInput = () => {
 
     /** 키보드로 둘러보는 방향입니다. 오른쪽과 다가가는 쪽이 양수입니다. */
     readLook: () => {
+      if (!heldLooks.size) return NO_LOOK;
       const look = { turn: 0, zoom: 0 };
       heldLooks.forEach(({ turn, zoom }) => {
         look.turn += turn;
@@ -116,6 +120,7 @@ export const createWalkInput = () => {
 
     /** 이번 프레임의 방향입니다. 키보드를 누르고 있으면 조이스틱보다 먼저입니다. */
     readMove: (): StickMove & { isRunning: boolean } => {
+      if (!heldKeys.size && stick.x === 0 && stick.y === 0) return NO_MOVE;
       let x = 0;
       let y = 0;
       heldKeys.forEach(code => {
@@ -126,10 +131,10 @@ export const createWalkInput = () => {
       if (length > 0) return { isRunning: isShiftHeld, x: x / length, y: y / length };
 
       const push = Math.min(1, Math.hypot(stick.x, stick.y));
-      if (push < STICK_DEAD) return { isRunning: false, x: 0, y: 0 };
+      if (push < STICK_DEAD) return NO_MOVE;
       const strength = (push - STICK_DEAD) / (1 - STICK_DEAD) / push;
 
-      return { isRunning: isStickRunning(stick), x: stick.x * strength, y: stick.y * strength };
+      return { isRunning: push >= STICK_RUN, x: stick.x * strength, y: stick.y * strength };
     },
 
     release,

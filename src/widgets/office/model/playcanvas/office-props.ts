@@ -378,8 +378,9 @@ const printer = (app: AppBase, parent: Entity, batch: DeskBatch, material: Mater
   paper.setLocalEulerAngles(angle - 90, 0, 0);
   let last = -1,
     previous: keyof typeof STATUS = 'off';
-  /** 대기 중에는 변환도 재질도 갱신하지 않습니다. */
+  /** 종이 위치나 표시등 색이 달라진 경우에만 화면을 다시 그리도록 알립니다. */
   const update = (progress: number, led: keyof typeof STATUS) => {
+    if (progress === last && led === previous) return false;
     if (progress !== last) {
       last = progress;
       const feed = 0.2 * progress - 0.11;
@@ -394,6 +395,7 @@ const printer = (app: AppBase, parent: Entity, batch: DeskBatch, material: Mater
       bulb.emissive = new Color().fromString(STATUS[led]);
       bulb.update();
     }
+    return true;
   };
   update(0, 'off');
   return { update };

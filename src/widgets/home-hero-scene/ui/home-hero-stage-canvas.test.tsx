@@ -22,7 +22,7 @@ const homeHeroStageCanvasMockState = vi.hoisted(() => ({
     monitorOverlayOpacity: 0,
     isScrollDriven: false,
     isSequenceActive: false,
-    progress: 0,
+    isInteractionEnabled: true,
   },
 }));
 
@@ -177,7 +177,7 @@ describe('HomeHeroStageCanvas', () => {
       monitorOverlayOpacity: 0,
       isScrollDriven: false,
       isSequenceActive: false,
-      progress: 0,
+      isInteractionEnabled: true,
     };
     Object.defineProperty(window, 'innerWidth', {
       configurable: true,

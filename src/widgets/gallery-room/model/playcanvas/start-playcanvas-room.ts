@@ -8,7 +8,7 @@ import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { type RoomProp, stepRoomProps } from '@/entities/walker/model/playcanvas/room-motion';
-import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
+import { createWalker } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
 import { createPlaycanvasRoom } from '@/widgets/gallery-room/model/playcanvas/create-playcanvas-room';
@@ -28,12 +28,9 @@ import type { CameraPose } from '@/widgets/gallery-room/model/room-view';
 import {
   createNearbyFinder,
   createRoomGround,
+  createRoomWalkStep,
   type NearbySubject,
-  ROOM_PACE,
 } from '@/widgets/gallery-room/model/room-walk';
-
-/** 멈춘 뒤 팔다리와 눌림이 가라앉을 때까지 더 그리는 시간(초)입니다. */
-const REST_AFTER = 0.7;
 
 type StartRoomParams = {
   canvas: HTMLCanvasElement;
@@ -111,7 +108,7 @@ export const startPlaycanvasRoom = async ({
   let hasDecor = false;
   let isDirty = true;
   /** 마지막으로 바닥에 찍은 방의 등이 얼마나 밝았는지입니다. */
-  let reflectedLamps = '';
+  const reflectedLamps = { ...room.effects.lamps };
   /** 다음 프레임을 그리게 합니다. */
   const invalidate = () => {
     isDirty = true;
@@ -124,8 +121,7 @@ export const startPlaycanvasRoom = async ({
   );
   let nearby: NearbySubject = null;
   let hasLeft = false;
-  /** 마지막으로 움직인 뒤 지난 시간입니다. */
-  let rested = 0;
+  const stepWalk = createRoomWalkStep(walker, ground);
   const stopKeys = input.listen(() => getProps().isPaused || controls.isFocused());
   const controls = createRoomControls({ element: canvas, getProps, invalidate, room, walker });
   const artworks = hangArtworks({ device, onChange: invalidate, room, signal, works });
@@ -142,27 +138,24 @@ export const startPlaycanvasRoom = async ({
     if (!isVisible()) return;
 
     const isStill = getProps().isPaused || controls.isFocused();
-    const { isRunning, ...stick } = input.readMove();
+    const stick = input.readMove();
     const jump = input.takeJump() && !isStill;
     const isWalking = !isStill && (stick.x !== 0 || stick.y !== 0);
     const look = input.readLook();
     if (!isStill && (look.turn !== 0 || look.zoom !== 0))
       controls.lookWithKeys(look, Math.min(delta, 0.05));
-    if (isWalking || jump) rested = 0;
     if (stepRoomProps(room.plants, Math.min(delta, 0.05), getProps().reducedMotion))
       app.renderNextFrame = true;
-    if (!isDirty && rested >= REST_AFTER) return;
+    const walked = stepWalk(delta, controls.getYaw(), isWalking ? stick : null, jump);
+    if (!isDirty && !walked) return;
 
     const { reducedMotion } = getProps();
-    const move = isWalking ? toGround(controls.getYaw(), stick) : { x: 0, z: 0 };
-    stepWalker(walker, { isRunning, jump, move }, delta, ground, ROOM_PACE);
     if (!hasLeft && isSteppingOut(spec.walk.doorway, walker, isWalking)) {
       hasLeft = true;
       getProps().onExit();
     }
-    rested = isWalking || !walker.isGrounded || speedOf(walker) > 0.05 ? 0 : rested + delta;
     artworks.focus(getProps().activeIndex);
-    const { fov, isMoving, pose } = controls.step(delta, hasDecor, isWalking);
+    const { fov, isMoving, lampsChanged, pose } = controls.step(delta, hasDecor, isWalking);
     placeCamera(pose);
     room.poseWalker(walker, delta, reducedMotion);
     const nextNearby = findNearby(walker, nearby, hasDecor);
@@ -171,12 +164,15 @@ export const startPlaycanvasRoom = async ({
       onNearby(nearby);
     }
     if (room.camera.camera) room.camera.camera.fov = fov;
-    room.paintLamps();
+    if (lampsChanged) room.paintLamps();
     isDirty = isMoving;
     // 켜고 끄는 동안에는 두고, 밝기가 멎으면 바닥에 비친 방을 새로 찍습니다.
-    const lamps = Object.values(room.effects.lamps).join();
-    if (!isMoving && lamps !== reflectedLamps) {
-      reflectedLamps = lamps;
+    const { lamps } = room.effects;
+    if (
+      !isMoving &&
+      (lamps.stand !== reflectedLamps.stand || lamps.shelf !== reflectedLamps.shelf)
+    ) {
+      Object.assign(reflectedLamps, lamps);
       room.captureReflection();
     }
     app.renderNextFrame = true;

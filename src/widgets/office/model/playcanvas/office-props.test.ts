@@ -23,7 +23,10 @@ it('프린터가 출력하는 동안 용지는 배출구 앞으로 전진하고 
     const { update } = addOfficeProps(app, app.root, deskBatch(), paint, paint);
     const paper = app.root.findByName('printout')!;
     const rest = paper.getPosition().clone();
-    update(0.5, 'green');
+    expect(update(0, 'off')).toBe(false);
+    expect(update(0, 'green')).toBe(true);
+    expect(update(0.5, 'green')).toBe(true);
+    expect(update(0.5, 'green')).toBe(false);
     const midway = paper.getPosition().clone();
     update(1, 'green');
     const printed = paper.getPosition().clone();

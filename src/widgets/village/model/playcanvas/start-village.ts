@@ -1,24 +1,11 @@
-import { MeshoptDecoder } from 'meshoptimizer/decoder';
-import {
-  AppBase,
-  AppOptions,
-  CameraComponentSystem,
-  ContainerHandler,
-  createGraphicsDevice,
-  DEVICETYPE_WEBGL2,
-  type GraphicsDevice,
-  LightComponentSystem,
-  meshoptInitialize,
-  RenderComponentSystem,
-  RenderHandler,
-  RESOLUTION_AUTO,
-} from 'playcanvas';
+import { SHADOWUPDATE_THISFRAME } from 'playcanvas';
 
 import type { DayTime } from '@/entities/scene/model/day-time';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { listenLook } from '@/entities/walker/model/listen-look';
 import { loadDetail } from '@/entities/walker/model/playcanvas/create-detail';
+import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
 import { speedOf, toGround, type Walker } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
@@ -84,22 +71,9 @@ type StartVillageParams = {
   time: DayTime;
 };
 
-/** 마을에 필요한 렌더링과 건물 모델 처리기만 등록합니다. */
-const createApp = (canvas: HTMLCanvasElement, device: GraphicsDevice) => {
-  const options = new AppOptions();
-  options.graphicsDevice = device;
-  options.componentSystems = [RenderComponentSystem, CameraComponentSystem, LightComponentSystem];
-  options.resourceHandlers = [ContainerHandler, RenderHandler];
-  meshoptInitialize({ decoder: MeshoptDecoder });
-  const app = new AppBase(canvas);
-  app.init(options);
-  // 외관을 못 받으면 재시도하는 동안 기다리지 않고 기본 도형을 씁니다.
-  app.loader.disableRetry();
-  app.setCanvasResolution(RESOLUTION_AUTO);
-  app.autoRender = false;
-
-  return app;
-};
+/** 이동을 멈춘 뒤 팔다리가 돌아오는 시간과, 숨쉬기와 돔만 움직일 때의 그림자 갱신 간격(초)입니다. */
+const REST_AFTER = 0.8;
+const AMBIENT_SHADOW_INTERVAL = 1 / 15;
 
 /**
  * 마을을 그리고 걷기 시작합니다. 화면에 보이지 않는 동안에는 걷지도 그리지도 않습니다.
@@ -119,41 +93,26 @@ export const startVillage = async ({
   time,
 }: StartVillageParams) => {
   const loadingDetail = loadDetail(signal);
-  const device = await createGraphicsDevice(canvas, {
-    alpha: false,
-    antialias: true,
-    deviceTypes: [DEVICETYPE_WEBGL2],
-    stencil: false,
-  });
-  if (signal.aborted) {
-    device.destroy();
-    throw signal.reason;
-  }
+  const app = await createRoomApp(canvas, signal);
+  const loadingExterior = loadVillageExterior(app, signal);
 
-  const app = createApp(canvas, device);
-  signal.addEventListener(
-    'abort',
-    () => {
-      app.destroy();
-      // 브라우저가 동시에 열어 두는 WebGL 수에 한도가 있어 바로 놓습니다.
-      canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
-    },
-    { once: true },
-  );
-  const [detail, exterior] = await Promise.all([loadingDetail, loadVillageExterior(app, signal)]);
-  signal.throwIfAborted();
-
+  let viewChanged = true;
   let framedBleed: number | undefined;
   // 캔버스 크기가 바뀌면 다음 프레임에 시야각도 맞춥니다.
   followSceneQuality(app, canvas, signal, () => {
     framedBleed = undefined;
   });
-  const { camera, figure, river, shadeFeet, sky } = createVillage(
+  const { camera, figure, river, shadeFeet, sky, sun } = await createVillage(
     app,
     VILLAGE_MOODS[time],
-    detail,
-    exterior,
+    loadingDetail,
+    loadingExterior,
+    signal,
   );
+  signal.throwIfAborted();
+  app.graphicsDevice.on('devicerestored', () => {
+    viewChanged = true;
+  });
   const updateClock = createOfficeClock(app.root);
   const updateObservatory = createObservatory(app.root);
   const walker = createVillageWalker(left?.walker);
@@ -162,10 +121,14 @@ export const startVillage = async ({
   const follow = createFollowCamera(walker);
   const stopLook = listenLook(canvas, {
     onDrag: (deltaX, deltaY) => {
-      if (!getProps().isPaused) dragCamera(follow, deltaX, deltaY, canvas.clientHeight);
+      if (getProps().isPaused) return;
+      viewChanged = true;
+      dragCamera(follow, deltaX, deltaY, canvas.clientHeight);
     },
     onZoom: factor => {
-      if (!getProps().isPaused) zoomCamera(follow, factor);
+      if (getProps().isPaused) return;
+      viewChanged = true;
+      zoomCamera(follow, factor);
     },
   });
   const stopKeys = input.listen(() => getProps().isPaused);
@@ -188,11 +151,15 @@ export const startVillage = async ({
   /** 발을 디딘 횟수입니다. 다리가 가장 벌어져 앞발이 땅에 닿는 때마다 하나씩 늡니다. */
   const countSteps = () => Math.floor(walker.gait / Math.PI + 0.5);
   let steps = countSteps();
+  let rested = REST_AFTER;
+  let lastReduced: boolean | undefined;
+  let shadowAge = 0;
   /** 메뉴에서 새 자리를 골랐으면 그 자리로 옮겨, 카메라도 등 뒤에 다시 둡니다. */
   const arrive = () => {
     const { arrival } = getProps();
     if (!arrival || arrival === handled) return;
     handled = arrival;
+    viewChanged = true;
     Object.assign(walker, createVillageWalker(findArrivalSpot(arrival.stop)));
     Object.assign(follow, createFollowCamera(walker));
     steps = countSteps();
@@ -202,7 +169,7 @@ export const startVillage = async ({
 
   app.on('update', (delta: number) => {
     if (!isVisible()) return;
-    updateClock();
+    const clockChanged = updateClock();
     arrive();
 
     const { bleed, isPaused, isReducedMotion } = getProps();
@@ -213,6 +180,7 @@ export const startVillage = async ({
       const fov = clientWidth > visibleHeight ? FOV.landscape : FOV.portrait;
       camera.camera.fov = widenFov(fov, clientHeight / visibleHeight);
       framedBleed = bleed;
+      viewChanged = true;
       app.renderNextFrame = true;
     }
     if (isPaused) {
@@ -222,21 +190,47 @@ export const startVillage = async ({
       walker.jumpWait = 0;
       return;
     }
+    const look = input.readLook();
+    const stick = input.readMove();
+    const jump = input.takeJump();
+    const moving = stick.x !== 0 || stick.y !== 0 || jump;
+    const updateView =
+      viewChanged || moving || rested < REST_AFTER || look.turn !== 0 || look.zoom !== 0;
+    const changedMotion = lastReduced !== isReducedMotion;
+    lastReduced = isReducedMotion;
+    if (!updateView && !changedMotion && !clockChanged && isReducedMotion) return;
+
     updateObservatory(delta, isReducedMotion);
-    lookWithKeys(follow, input.readLook(), delta);
-    const { isRunning, ...stick } = input.readMove();
-    stepInVillage(
-      walker,
-      { isRunning, jump: input.takeJump(), move: toGround(follow.yaw, stick) },
-      delta,
-    );
+    if (updateView) {
+      lookWithKeys(follow, look, delta);
+      stepInVillage(
+        walker,
+        { isRunning: stick.isRunning, jump, move: toGround(follow.yaw, stick) },
+        delta,
+      );
+      rested = moving || !walker.isGrounded || speedOf(walker) > 0.01 ? 0 : rested + delta;
+      const { pitch, x, y, z, isSettled } = stepCamera(follow, walker, delta, !isReducedMotion);
+      viewChanged = !isSettled;
+      camera.setPosition(x, y, z);
+      camera.setEulerAngles((-pitch * 180) / Math.PI, (follow.yaw * 180) / Math.PI, 0);
+      sky.setPosition(x, y, z);
+      shadeFeet(walker);
+      river.surround(walker, walker.wade);
+    } else {
+      // 손으로 둘러본 뒤 자동 회전이 다시 시작될 때까지의 시간은 쉬는 중에도 흐릅니다.
+      follow.idle += delta;
+    }
     figure.pose(walker, delta, isReducedMotion);
-    const { pitch, x, y, z } = stepCamera(follow, walker, delta, !isReducedMotion);
-    camera.setPosition(x, y, z);
-    camera.setEulerAngles((-pitch * 180) / Math.PI, (follow.yaw * 180) / Math.PI, 0);
-    sky.setPosition(x, y, z);
-    shadeFeet(walker);
-    river.surround(walker, walker.wade);
+    if (!isReducedMotion) river.flow(delta);
+    // 이동·시점 변경은 즉시 반영합니다. 정지 중 물결은 그림자를 드리우지 않습니다.
+    shadowAge += delta;
+    if (updateView || changedMotion || clockChanged || shadowAge >= AMBIENT_SHADOW_INTERVAL) {
+      sun.light!.shadowUpdateMode = SHADOWUPDATE_THISFRAME;
+      shadowAge = 0;
+    }
+    app.renderNextFrame = true;
+    if (!updateView) return;
+
     const isLanding = walker.landed === 0;
     const taken = countSteps();
     if (isLanding || taken !== steps) {
@@ -248,7 +242,6 @@ export const startVillage = async ({
         river.ring(walker, isLanding ? RIPPLE.landing : RIPPLE.step);
     }
     steps = taken;
-    if (!isReducedMotion) river.flow(delta);
     const nextEntrance = findEntrance(walker, entrance);
     if (nextEntrance !== entrance) {
       entrance = nextEntrance;
@@ -258,7 +251,6 @@ export const startVillage = async ({
       hasStepped = true;
       onFirstStep();
     }
-    app.renderNextFrame = true;
   });
   app.once('postrender', onReady);
   void app.precompile();

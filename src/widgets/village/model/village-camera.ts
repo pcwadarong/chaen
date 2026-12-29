@@ -175,6 +175,8 @@ export const stepCamera = (
 
   return {
     ...position,
+    // 장애물을 벗어나도 카메라가 잠깐 기다렸다 내려옵니다. 그동안은 정지로 보지 않습니다.
+    isSettled: Math.abs(wanted - camera.lift) < 1e-5 && Math.abs(camera.targetY - walker.y) < 1e-4,
     pitch,
     y: Math.max(position.y, heightAt(position.x, position.z) + GROUND_MARGIN),
   };

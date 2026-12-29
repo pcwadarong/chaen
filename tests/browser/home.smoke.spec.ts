@@ -83,7 +83,8 @@ for (const { isNarrow, label, viewport } of [
 test('마을에서 걸어 나온 뒤에도, 같은 메뉴를 다시 누르면 그 건물 앞에 서야 한다', async ({
   page,
 }) => {
-  // GPU가 없으면 한 프레임이 길어 걷는 속도도 느려집니다. 글자 메뉴가 보이는 폭은 남기고 화면을 줄입니다.
+  // CI의 소프트웨어 렌더링은 한 프레임에 2초도 걸리지만 걷기는 프레임당 최대 50ms만 진행합니다.
+  // 글자 메뉴가 보이는 폭은 남기고 화면을 줄입니다.
   test.slow();
   await page.setViewportSize({ height: 360, width: 1000 });
   await page.goto('/ko');

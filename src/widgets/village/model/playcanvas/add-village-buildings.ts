@@ -467,14 +467,14 @@ const addLamp: Builder = (put, glow) => {
  * @param placed 외관 모델을 배치해 기본 도형을 생략할 건물 ID입니다.
  */
 export const addVillageBuildings = (
-  solid: ShapeBatch,
-  light: ShapeBatch,
+  solid: Pick<ShapeBatch, 'add'>,
+  light: Pick<ShapeBatch, 'add'>,
   placed: ReadonlySet<VillagePlaceId>,
   windowColor: string,
 ) => {
   /** 그 자리의 땅을 원점으로 삼아 놓습니다. */
   const putAt =
-    (batch: ShapeBatch, x: number, z: number, factor = 1): Put =>
+    (batch: Pick<ShapeBatch, 'add'>, x: number, z: number, factor = 1): Put =>
     (shape, { at = [0, 0, 0], scale = 1, ...placement }) =>
       batch.add(shape, {
         ...placement,
