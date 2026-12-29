@@ -17,6 +17,7 @@ import { SceneSettings } from '@/entities/scene/ui/scene-settings';
 import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
+import { useRouter } from '@/i18n/navigation';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
@@ -53,6 +54,7 @@ export const LitGalleryRoom = ({
   spec: RoomSpec;
 }) => {
   const t = useTranslations('Gallery');
+  const router = useRouter();
   const isWebglAvailable = useSceneWebglAvailability();
   const reducedMotion = usePrefersReducedMotion();
   const bleed = useSceneBleed();
@@ -182,12 +184,13 @@ export const LitGalleryRoom = ({
   );
 
   /**
-   * 캐릭터 앞에 있는 그림이나 피규어로 다가갑니다.
+   * 입구에서는 들어온 관의 문 앞으로 돌아가고, 작품 앞에서는 가까이 다가갑니다.
    */
   const handleViewNearby = useCallback(() => {
-    if (nearby === 'figure') handleSelectFigure();
+    if (nearby === 'exit') router.push(buildGalleryReturnHref(spec.hall));
+    else if (nearby === 'figure') handleSelectFigure();
     else if (nearby !== null) handleSelect(nearby);
-  }, [handleSelect, handleSelectFigure, nearby]);
+  }, [handleSelect, handleSelectFigure, nearby, router, spec.hall]);
 
   // 그린 뒤에 들으면, 느린 기기에서는 버튼이 보여도 잠깐 키를 놓칩니다.
   useLayoutEffect(() => {
@@ -251,10 +254,14 @@ export const LitGalleryRoom = ({
   const activeSlot = slots[activeIndex] as (typeof slots)[number] | undefined;
   const isViewing = activeIndex !== OVERVIEW_INDEX || isFigureFocused;
   const isWalking = !activeSlot && !isFigureFocused && !isArtworkOpen;
-  const nearbyTitle = nearby === 'figure' ? undefined : works[nearby ?? OVERVIEW_INDEX]?.item.title;
+  const nearbyTitle = typeof nearby === 'number' ? works[nearby]?.item.title : undefined;
   const title = activeItem?.title ?? (activeSlot ? t('emptyFrame') : '');
   const hint =
-    items.length === 0 && !activeSlot ? t('empty') : activeItem ? !hasOpened && t('openHint') : '';
+    items.length === 0 && !activeSlot && nearby !== 'exit'
+      ? t('empty')
+      : activeItem
+        ? !hasOpened && t('openHint')
+        : '';
 
   const readingList = (
     <div className={fallbackClass}>
@@ -323,7 +330,11 @@ export const LitGalleryRoom = ({
         {isReady && isWalking ? (
           <>
             <SceneFoot>
-              {nearby === 'figure' ? (
+              {nearby === 'exit' ? (
+                <SceneAction key="exit" onAct={handleViewNearby}>
+                  {t('backToLobby')}
+                </SceneAction>
+              ) : nearby === 'figure' ? (
                 <SceneAction key="figure" onAct={handleViewNearby}>
                   {t('viewFigure')}
                 </SceneAction>

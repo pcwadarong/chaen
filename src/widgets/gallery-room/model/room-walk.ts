@@ -8,8 +8,8 @@ import type {
   RoomWalk,
 } from '@/widgets/gallery-room/model/room-spec';
 
-/** 가까이 있어 바로 볼 수 있는 것입니다. 숫자는 작품의 번호입니다. */
-export type NearbySubject = number | 'figure' | null;
+/** 가까이 있는 작품 번호나 피규어, 로비로 나가는 입구입니다. */
+export type NearbySubject = number | 'figure' | 'exit' | null;
 
 /** 폭이 8m인 방이라 마을의 절반 빠르기로 걷습니다. 보폭도 줄여 발이 미끄러지지 않습니다. */
 export const ROOM_PACE: WalkPace = {
@@ -38,6 +38,8 @@ const HEIGHT_WEIGHT = 0.3;
 const FACING_WEIGHT = 0.35;
 /** 두 그림 사이에서 안내가 깜빡이지 않게, 고른 것을 조금 더 가깝게 셉니다. */
 const STICKINESS = 0.1;
+/** 입장한 자리에서 양옆으로 이 거리(m)까지를 로비로 이어지는 통로로 봅니다. */
+const EXIT_HALF_WIDTH = 1.2;
 
 type WalkableRoom = Pick<RoomSpec, 'bounds'> & { walk: Pick<RoomWalk, 'front' | 'solids'> };
 
@@ -134,6 +136,11 @@ export const createNearbyFinder = (
     current: NearbySubject,
     hasDecor: boolean,
   ): NearbySubject => {
+    // 들어온 방향을 등지고 통로 쪽으로 돌아섰을 때만 안내합니다.
+    const { spawn } = spec.walk;
+    if (z >= spawn.z && Math.abs(x - spawn.x) <= EXIT_HALF_WIDTH && Math.cos(heading) > 0.6)
+      return 'exit';
+
     let nearest: NearbySubject = null;
     let least = Number.POSITIVE_INFINITY;
     /** 등지거나 고르지 않은 것을 멀리 셉니다. */

@@ -105,7 +105,7 @@ export const ILLUSTRATION_ROOM_SPEC = {
   },
   /** 아치 너머 그림 앞에 서면 뒷벽이 가리므로, 방의 벽도 걷어냅니다. */
   cutsRoom: true,
-  fade: { y: [2.7, 3.8], z: [2.3, 4.9] },
+  fade: { y: [2.7, 3.8], z: [3.5, 6.1] },
   finishes: GALLERY_FINISHES,
   floor: OAK_FLOOR,
   frameColor: '#a8683a',
@@ -134,7 +134,7 @@ export const ILLUSTRATION_ROOM_SPEC = {
     ],
   },
   walk: {
-    front: 2.4,
+    front: 3.6,
     solids: [
       { halfX: 0.4, halfZ: 1.35, x: -3.5, z: -0.35 },
       { radius: 0.24, x: -3.3, z: -2.2 },

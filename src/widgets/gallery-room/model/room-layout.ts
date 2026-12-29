@@ -167,7 +167,7 @@ export const resolveFollowTarget = (
     camera,
     halfExtents,
     panLimit,
-    walk: { nook },
+    walk: { front, nook, spawn },
   }: Pick<RoomSpec, 'camera' | 'halfExtents' | 'panLimit' | 'walk'>,
   { x, z }: { x: number; z: number },
   {
@@ -198,9 +198,15 @@ export const resolveFollowTarget = (
   const excess = across - clamp(across, -reach, reach);
 
   // 기본 구도는 유지하되, 가까이 당기거나 위에서 내려다볼수록 입구 모서리까지 따라갑니다.
-  const close = (7.5 - distance) / (7.5 - 4);
+  // 세로 화면은 전경을 더 멀리서 시작하고 조이스틱 위에 안내가 떠서 더 일찍 몸통을 따라갑니다.
+  const portrait = clamp((1 - aspect) * 2, 0, 1);
+  const start = 7.5 + 3.5 * portrait;
+  const end = 4 + 1.5 * portrait;
+  const close = (start - distance) / (start - end);
   const overhead = (pitch - camera.pitch) / (Math.PI / 4 - camera.pitch);
-  const t = clamp(Math.max(close, overhead), 0, 1);
+  // 처음 들어온 구도는 그대로 두고, 입구로 물러설수록 발밑에 복귀 버튼이 들어갈 자리를 남깁니다.
+  const entrance = (z - spawn.z) / (front - spawn.z);
+  const t = clamp(Math.max(close, overhead, entrance), 0, 1);
   const follow = t * t * (3 - 2 * t);
   const wideX = target.x + excess * cosYaw;
   const wideZ = target.z - excess * sinYaw;

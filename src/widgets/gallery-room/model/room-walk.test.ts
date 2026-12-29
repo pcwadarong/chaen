@@ -58,6 +58,26 @@ describe.each(Object.entries(ROOM_SPECS) as [string, RoomSpec][])('%s 방에서 
     expect(keepInRoom(spec, spec.walk.spawn)).toEqual(spec.walk.spawn);
   });
 
+  it('들어온 자리에서 입구 쪽으로 1.4m 이상 걸을 수 있어야 한다', () => {
+    const { x, z } = spec.walk.spawn;
+    const entrance = { x, z: z + 1.4 };
+    expect(keepInRoom(spec, entrance)).toEqual(entrance);
+  });
+
+  it('입구 가운데에서 로비를 향할 때만 출구를 안내하고, 방 안으로 돌아서면 안내를 거둬야 한다', () => {
+    const { spawn } = spec.walk;
+    const entrance = { x: spawn.x, z: spawn.z + 0.5 };
+    const findNearby = createNearbyFinder(spec, spec.slots);
+
+    expect(findNearby({ ...spawn, heading: Math.PI }, null, true)).not.toBe('exit');
+    expect(findNearby({ ...entrance, heading: 0 }, null, false)).toBe('exit');
+    expect(findNearby({ ...entrance, heading: Math.PI }, 'exit', true)).not.toBe('exit');
+    expect(findNearby({ ...entrance, heading: Math.PI / 2 }, null, true)).not.toBe('exit');
+    expect(
+      findNearby({ x: spec.bounds.left + 0.5, z: entrance.z, heading: 0 }, null, true),
+    ).not.toBe('exit');
+  });
+
   it('모든 그림 앞까지 걸어갈 수 있고, 거기 서면 볼 것이 있어야 한다', () => {
     const reachable = findReachable(spec);
     const findNearby = createNearbyFinder(spec, spec.slots);

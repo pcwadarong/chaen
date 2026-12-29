@@ -149,7 +149,7 @@ export const startPlaycanvasRoom = async ({
     stepWalker(walker, { isRunning, jump, move }, delta, ground, ROOM_PACE);
     rested = isWalking || !walker.isGrounded || speedOf(walker) > 0.05 ? 0 : rested + delta;
     artworks.focus(getProps().activeIndex);
-    const { fov, isMoving, pose } = controls.step(delta, hasDecor);
+    const { fov, isMoving, pose } = controls.step(delta, hasDecor, isWalking);
     placeCamera(pose);
     room.poseWalker(walker, delta, reducedMotion);
     const nextNearby = findNearby(walker, nearby, hasDecor);

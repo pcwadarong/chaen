@@ -89,7 +89,12 @@ type RoomControlsParams = {
 
 /** 손을 따라 움직일 때는 바짝 붙고, 작품을 오갈 때는 천천히 출발해 천천히 멈춥니다. */
 const FOLLOW_RATE = 16;
+/** 세로 화면에서는 옆으로 달릴 때 얼굴까지 들어오도록 위치를 더 빨리 따라갑니다. */
+const PORTRAIT_FOLLOW_RATE = 20;
 const TRAVEL_RATE = 6.2;
+/** 첫걸음에 방 전체에서 캐릭터 쪽으로 당길 거리(m)입니다. 좁은 세로 화면은 한 번에 1.7배까지만 당깁니다. */
+const WALK_DISTANCE = 5.65;
+const WALK_ZOOM_LIMIT = 1.7;
 const EFFECT_DAMPING = 5;
 const LAMP_DAMPING = 9;
 const OVERVIEW_ART_LIGHT = 0.62;
@@ -135,10 +140,12 @@ export const createRoomControls = ({
     figureYaw: 0,
     /** 액자 정면 구도에 대한 배율입니다. 방 전체의 확대와 따로 기억합니다. */
     frameZoom: 1,
+    /** 첫걸음에 한 번만 당깁니다. 먼저 배율을 고른 사람은 그 거리를 유지합니다. */
+    hasChosenZoom: false,
     isMoving: false,
     isPlaced: false,
-    /** 작품을 오가는 중입니다. 도중에 손으로 움직이면 손을 따릅니다. */
-    isTraveling: false,
+    /** 작품을 오갈 때는 시점 전체를, 첫걸음에는 거리만 천천히 바꿉니다. */
+    transition: null as 'subject' | 'walkZoom' | null,
     /** 마지막으로 맞춘 대상입니다. 대상이나 화면 비율이 바뀌면 목표를 다시 잡습니다. */
     subject: '',
     /** 방에서 고른 각도와 배율은 작품을 보고 돌아와도 유지합니다. */
@@ -210,7 +217,7 @@ export const createRoomControls = ({
 
     state.subject = subject;
     state.frameZoom = 1;
-    state.isTraveling = true;
+    state.transition = 'subject';
     if (slot) {
       const frame = resolveFrame(slot, works[activeIndex]?.item.aspect);
       const [x, y, z] = frame.position;
@@ -288,16 +295,17 @@ export const createRoomControls = ({
       state.frameZoom = zoom;
     } else {
       const aspect = resolveAspect();
+      state.hasChosenZoom = true;
       state.zoom = clampZoom(spec, aspect, state.zoom * factor);
       goal.distance = resolveOverviewDistance(spec, aspect, state.zoom);
     }
-    state.isTraveling = false;
+    state.transition = null;
     invalidate();
   };
 
   /** 마을과 같은 감도로 상하좌우를 둘러봅니다. */
   const look = (deltaX: number, deltaY: number) => {
-    state.isTraveling = false;
+    state.transition = null;
     const height = resolveVisibleHeight();
     state.pitch = Math.max(
       PITCH.min,
@@ -315,7 +323,7 @@ export const createRoomControls = ({
     const { figure } = getProps().spec;
     if (!figure) return;
 
-    state.isTraveling = false;
+    state.transition = null;
     state.figureYaw -= deltaX * FIGURE_YAW_PER_PIXEL;
     goal.yaw = figure.rotationY + resistYaw(state.figureYaw, figure.maxYaw);
     invalidate();
@@ -326,7 +334,7 @@ export const createRoomControls = ({
     const { figure } = getProps().spec;
     if (!figure) return;
 
-    state.isTraveling = false;
+    state.transition = null;
     state.figureYaw = clampYaw(state.figureYaw + step * FIGURE_YAW_STEP, figure.maxYaw);
     goal.yaw = figure.rotationY + state.figureYaw;
     invalidate();
@@ -497,7 +505,7 @@ export const createRoomControls = ({
     lookWithKeys: ({ turn, zoom }: { turn: number; zoom: number }, delta: number) => {
       if (isFocused()) return;
       if (turn !== 0) {
-        state.isTraveling = false;
+        state.transition = null;
         state.yaw = clampYaw(
           state.yaw - turn * KEY_TURN_SPEED * delta,
           getProps().spec.camera.maxYaw,
@@ -534,11 +542,13 @@ export const createRoomControls = ({
      *
      * @param elapsed 지난 프레임부터 지난 시간(초)입니다.
      * @param hasDecor 장식이 놓였는지입니다.
+     * @param isWalking 방 안에서 걷는 입력이 들어왔는지입니다.
      * @returns 카메라의 자리와 세로 시야각, 다음 프레임도 그려야 하는지입니다.
      */
     step: (
       elapsed: number,
       hasDecor: boolean,
+      isWalking = false,
     ): { fov: number; isMoving: boolean; pose: CameraPose } => {
       const { reducedMotion } = getProps();
       // 멈췄다가 다시 그리는 첫 프레임은 그동안 쉰 시간이 그대로 들어옵니다.
@@ -546,6 +556,13 @@ export const createRoomControls = ({
       const isInstant = reducedMotion || !state.isPlaced;
 
       aim();
+      if (isWalking && !state.hasChosenZoom && !isFocused()) {
+        state.hasChosenZoom = true;
+        const aspect = resolveAspect();
+        state.zoom = Math.min(WALK_ZOOM_LIMIT, Math.max(1, goal.distance / WALK_DISTANCE));
+        goal.distance = resolveOverviewDistance(spec, aspect, state.zoom);
+        state.transition = 'walkZoom';
+      }
       if (!isFocused())
         Object.assign(
           goal.target,
@@ -556,12 +573,14 @@ export const createRoomControls = ({
             yaw: goal.yaw,
           }),
         );
+      const followRate = isWalking && resolveAspect() < 1 ? PORTRAIT_FOLLOW_RATE : FOLLOW_RATE;
       moveView(
         now,
         velocity,
         goal,
-        state.isTraveling ? TRAVEL_RATE : FOLLOW_RATE,
+        state.transition === 'subject' ? TRAVEL_RATE : followRate,
         isInstant ? Number.POSITIVE_INFINITY : delta,
+        state.transition ? TRAVEL_RATE : FOLLOW_RATE,
       );
       state.isPlaced = true;
       const rest = stepEffects(
@@ -571,7 +590,7 @@ export const createRoomControls = ({
       );
 
       state.isMoving = !isSettled(now, velocity, goal) || rest >= 0.004;
-      if (!state.isMoving) state.isTraveling = false;
+      if (!state.isMoving) state.transition = null;
 
       return { fov: lens().fov, isMoving: state.isMoving, pose: resolvePose(now) };
     },

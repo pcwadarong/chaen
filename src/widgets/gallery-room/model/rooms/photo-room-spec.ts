@@ -137,7 +137,7 @@ export const PHOTO_ROOM_SPEC = {
     near: 0.1,
     pitch: (18 * Math.PI) / 180,
   },
-  fade: { y: [2.6, 3.7], z: [2.3, 4.9] },
+  fade: { y: [2.6, 3.7], z: [3.5, 6.1] },
   finishes: GALLERY_FINISHES,
   floor: { kind: 'reflective', map: 'tile', tileMeters: 1.72 },
   frameColor: '#c08a55',
@@ -164,7 +164,7 @@ export const PHOTO_ROOM_SPEC = {
     ],
   },
   walk: {
-    front: 2.4,
+    front: 3.6,
     solids: [
       { halfX: 0.36, halfZ: 1.08, x: -3.45, z: -0.05 },
       { halfX: 1.42, halfZ: 0.27, x: -0.38, z: 0.55 },
