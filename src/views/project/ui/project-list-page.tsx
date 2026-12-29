@@ -2,7 +2,6 @@ import { useTranslations } from 'next-intl';
 import React, { Suspense } from 'react';
 
 import type { ProjectListItem } from '@/entities/project/model/types';
-import { SceneModeToggle } from '@/entities/scene/ui/scene-mode-toggle';
 import { DeferredPdfDownloadPopover } from '@/shared/ui/pdf-download-popover/deferred-pdf-download-popover';
 import { ProjectMode } from '@/views/project/ui/project-mode';
 import { PageHeader, PageSection, PageShell } from '@/widgets/page-shell/ui/page-shell';
@@ -32,15 +31,12 @@ export const ProjectListPage = ({
     <PageShell>
       <PageHeader
         action={
-          <>
-            <SceneModeToggle href="/project?lab=1" isReading />
-            <DeferredPdfDownloadPopover
-              kind="portfolio"
-              label={portfolioButtonLabel}
-              source="project-page"
-              unavailableLabel={portfolioButtonUnavailableLabel}
-            />
-          </>
+          <DeferredPdfDownloadPopover
+            kind="portfolio"
+            label={portfolioButtonLabel}
+            source="project-page"
+            unavailableLabel={portfolioButtonUnavailableLabel}
+          />
         }
         description={t('showcaseDescription')}
         title={t('showcaseTitle')}

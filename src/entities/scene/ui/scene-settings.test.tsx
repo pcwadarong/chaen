@@ -42,15 +42,21 @@ describe('SceneSettings', () => {
     expect(screen.queryByRole('switch', { name: '소리' })).toBeNull();
   });
 
-  it('화질을 직접 고르면, 자동이 꺼지고 다시 켤 수 있어야 한다', () => {
+  it('화질 자동을 끄면, 단계를 고를 수 있고 다시 켜면 단계가 사라져야 한다', () => {
     open();
     const auto = screen.getByRole('switch', { name: '화질 자동' });
     expect(auto.getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: '낮음' }));
+    expect(screen.queryByRole('button', { name: '낮음' })).toBeNull();
+
+    fireEvent.click(auto);
+    const low = screen.getByRole('button', { name: '낮음' });
+    fireEvent.click(low);
+    expect(low.getAttribute('aria-pressed')).toBe('true');
     expect(auto.getAttribute('aria-checked')).toBe('false');
 
     fireEvent.click(auto);
     expect(auto.getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('button', { name: '낮음' })).toBeNull();
   });
 
   it('Escape로 닫으면, 초점이 설정 버튼으로 돌아오고 닫혔다고 알려야 한다', () => {

@@ -263,7 +263,7 @@ export const LitGalleryRoom = ({
 
   const readingList = (
     <div className={fallbackClass}>
-      <GalleryRoomBar canToggle={false} hallId={spec.hall} isReading />
+      <GalleryRoomBar hallId={spec.hall} isReading />
       <GalleryReadingList items={items} />
     </div>
   );

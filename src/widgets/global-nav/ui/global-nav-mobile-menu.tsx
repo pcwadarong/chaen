@@ -4,13 +4,15 @@ import Link from 'next/link';
 import React, { type ReactNode, Suspense } from 'react';
 import { css } from 'styled-system/css';
 
+import { SceneModeToggle } from '@/entities/scene/ui/scene-mode-toggle';
+import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
 import { Link as LocalizedLink } from '@/i18n/navigation';
 import { Button } from '@/shared/ui/button/button';
 import { HamburgerIcon } from '@/shared/ui/icons/app-icons';
 import { SlideOver } from '@/shared/ui/slide-over/slide-over';
 import { XButton } from '@/shared/ui/x-button/x-button';
 import { isActiveNavigationItem } from '@/widgets/global-nav/ui/is-active-navigation-item';
-import { LocaleSwitcher } from '@/widgets/global-nav/ui/locale-switcher';
+import { NavSettings } from '@/widgets/global-nav/ui/nav-settings';
 import type { GlobalNavItem } from '@/widgets/global-nav/ui/navigation-item';
 import { ThemeSwitcher } from '@/widgets/global-nav/ui/theme-switcher';
 
@@ -24,6 +26,8 @@ type GlobalNavMobileMenuProps = {
   onToggle: () => void;
   openMenuLabel: string;
   pathname: string;
+  /** 짝이 되는 3D 화면의 주소입니다. 없으면 전환을 보이지 않습니다. */
+  sceneHref?: string | null;
   showLocaleSwitcher?: boolean;
 };
 
@@ -40,18 +44,21 @@ const GlobalNavMobileMenuBase = ({
   onToggle,
   openMenuLabel,
   pathname,
+  sceneHref,
   showLocaleSwitcher = true,
 }: GlobalNavMobileMenuProps) => (
   <>
     <div className={mobileControlsClass}>
       {leadingAction}
       <div className={headerSwitchersClass}>
+        {sceneHref ? <SceneModeToggle href={sceneHref} isReading /> : null}
         {showLocaleSwitcher ? (
           <Suspense fallback={<span className={switcherFallbackClass} />}>
-            <LocaleSwitcher />
+            <NavSettings />
           </Suspense>
-        ) : null}
-        <ThemeSwitcher />
+        ) : (
+          <ThemeSwitcher />
+        )}
       </div>
       <Button
         aria-controls={MOBILE_NAV_DRAWER_ID}
@@ -107,12 +114,9 @@ const GlobalNavMobileMenuBase = ({
         </nav>
         {/* 3D를 그리지 못한 화면에서는 헤더에 햄버거만 있어, 언어와 테마를 여기에 둡니다. */}
         <div className={drawerSwitchersClass}>
-          {showLocaleSwitcher ? (
-            <Suspense fallback={<span className={switcherFallbackClass} />}>
-              <LocaleSwitcher />
-            </Suspense>
-          ) : null}
-          <ThemeSwitcher />
+          <Suspense>
+            <ScenePreferences />
+          </Suspense>
         </div>
       </div>
     </SlideOver>
@@ -149,14 +153,10 @@ const headerSwitchersClass = css({
   '[data-app-scroll-viewport]:has([data-app-immersive]) &': { display: 'none' },
 });
 
-/* 고르는 창이 오른쪽 끝에 맞춰 열리므로 오른쪽에 둡니다. */
 const drawerSwitchersClass = css({
   display: 'none',
   'body:has([data-app-immersive]) &': {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: '2',
+    display: 'block',
     pt: '5',
     borderTop: '[1px solid var(--colors-border)]',
   },
@@ -164,11 +164,8 @@ const drawerSwitchersClass = css({
 
 const switcherFallbackClass = css({
   display: 'inline-flex',
-  width: '[8.5rem]',
-  minHeight: '[2.5rem]',
-  borderRadius: 'full',
-  border: '[1px solid var(--colors-border)]',
-  backgroundColor: 'surfaceMuted',
+  width: '11',
+  height: '11',
 });
 
 const hamburgerButtonClass = css({

@@ -456,6 +456,8 @@
     "openPdf": "Ouvrir le PDF"
   },
   "Village": {
+    "intro": "Développement frontend axé sur l’expérience utilisateur et des interfaces interactives et soignées",
+    "enter": "Entrer dans le village 3D",
     "name": "Village",
     "jump": "Sauter",
     "unavailable": "Le village 3D ne peut pas s’ouvrir sur cet appareil. Vous pouvez entrer directement ici",

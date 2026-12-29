@@ -134,4 +134,15 @@ describe('GlobalNav', () => {
 
     expect(screen.getByText('desktop-content')).toBeTruthy();
   });
+
+  it.each([
+    ['홈이라면, 누를 수 없는 로고여야', '/', 0],
+    ['다른 페이지라면, 홈으로 가는 링크여야', '/articles', 1],
+  ])('%s 한다', (_, pathname, linkCount) => {
+    globalNavMockState.pathname = pathname;
+    render(<GlobalNav />);
+
+    expect(screen.getByText('Navigation.brand')).toBeTruthy();
+    expect(screen.queryAllByRole('link', { name: 'Navigation.brand' })).toHaveLength(linkCount);
+  });
 });

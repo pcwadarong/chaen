@@ -26,8 +26,18 @@ vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
 }));
 vi.mock('@/i18n/navigation', () => ({
-  Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
-    <a href={href}>{children}</a>
+  Link: ({
+    children,
+    href,
+  }: {
+    children: React.ReactNode;
+    href: string | { pathname: string; query: Record<string, string> };
+  }) => (
+    <a
+      href={typeof href === 'string' ? href : `${href.pathname}?${new URLSearchParams(href.query)}`}
+    >
+      {children}
+    </a>
   ),
   useRouter: () => ({ push: vi.fn() }),
 }));
@@ -122,6 +132,17 @@ describe('VillageWorld', () => {
     expect(input.takeJump()).toBe(true);
   });
 
+  it('3D 마을이라면, 글 화면의 홈과 모든 페이지로 가는 링크가 있어야 한다', () => {
+    openVillage();
+
+    expect(
+      screen
+        .getAllByRole('link')
+        .map(link => link.getAttribute('href'))
+        .sort(),
+    ).toEqual(['/?reading=1', '/articles', '/gallery?reading=1', '/guest', '/project', '/resume']);
+  });
+
   it('처음 걸으면, 조작 안내를 걷어야 한다', () => {
     const { onFirstStep } = openVillage();
     expect(screen.getByText('keyHint')).toBeTruthy();
@@ -133,12 +154,13 @@ describe('VillageWorld', () => {
   it('문 앞에 서면 들어가는 링크가 보이고, 떠나면 사라져야 한다', () => {
     const { onEntrance } = openVillage();
 
+    // Tab으로만 보이는 링크가 늘 하나 있습니다.
+    expect(screen.getAllByRole('link', { name: 'links.resume' })).toHaveLength(1);
     act(() => onEntrance('office'));
-    expect(screen.getByRole('link', { name: 'links.resume' }).getAttribute('href')).toBe(
-      '/resume?office=1',
-    );
+    const links = screen.getAllByRole('link', { name: 'links.resume' });
+    expect(links.map(link => link.getAttribute('href'))).toEqual(['/resume', '/resume?office=1']);
     act(() => onEntrance(null));
-    expect(screen.queryByRole('link', { name: 'links.resume' })).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'links.resume' })).toHaveLength(1);
   });
 
   it('걷는 중에 설정을 열면, 걸음을 멈추고 닫으면 다시 걸어야 한다', () => {

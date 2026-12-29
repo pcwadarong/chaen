@@ -1,12 +1,12 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import React, { lazy } from 'react';
+import React, { lazy, useState } from 'react';
 import { css } from 'styled-system/css';
 
 import { useAuth } from '@/shared/providers';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
-import { VillageDirectory } from '@/widgets/village/ui/village-directory';
+import { VillageIntro } from '@/widgets/village/ui/village-intro';
 import { VillageWorld } from '@/widgets/village/ui/village-world';
 
 // 게시판을 실제로 열었을 때만 방명록과 작성 폼을 받습니다.
@@ -16,22 +16,26 @@ const Guestbook = lazy(async () => ({
 
 /**
  * 캐릭터로 걸어 다니는 마을로 된 홈입니다. 주소의 `?time=`은 관리자에게만 듣습니다.
- * `?reading=1`이면 갤러리처럼 같은 곳으로 가는 글 화면을 보여줍니다.
+ * `?reading=1`이면 3D를 받지 않고 소개와 마을 그림을 보여줍니다.
  */
 export const VillageHomePage = ({ isPreview = false }: { isPreview?: boolean }) => {
   const { isAdmin } = useAuth();
   const isReading = useSearchParams().get('reading') === '1';
+  const [coverFrom, setCoverFrom] = useState<number>();
 
   return (
-    <main className={pageClass} data-hide-app-frame-footer={isReading ? undefined : 'true'}>
-      <h1 className={srOnlyClass}>chaen</h1>
+    <main className={pageClass} data-hide-app-frame-footer="true">
       {isReading ? (
-        <VillageDirectory canToggle />
+        <VillageIntro onEnter={setCoverFrom} />
       ) : (
-        <VillageWorld
-          canPickTime={isPreview || isAdmin}
-          guestbook={<Guestbook variant="village" />}
-        />
+        <>
+          <h1 className={srOnlyClass}>chaen</h1>
+          <VillageWorld
+            canPickTime={isPreview || isAdmin}
+            coverFrom={coverFrom}
+            guestbook={<Guestbook variant="village" />}
+          />
+        </>
       )}
     </main>
   );

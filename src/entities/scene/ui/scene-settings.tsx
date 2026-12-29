@@ -120,17 +120,19 @@ export const SceneSettings = ({
             />
           ) : null}
           <SettingSwitch isOn={isAuto} label={t('autoQuality')} onChange={setSceneQualityAuto} />
-          <div className={qualityClass} data-auto={isAuto}>
-            <Segmented
-              isFull
-              label={t('quality')}
-              onChange={pickSceneQuality}
-              options={[...SCENE_QUALITIES]
-                .reverse()
-                .map(value => ({ label: t(`qualities.${value}`), value }))}
-              value={quality}
-            />
-          </div>
+          {isAuto ? null : (
+            <div className={qualityClass}>
+              <Segmented
+                isFull
+                label={t('quality')}
+                onChange={pickSceneQuality}
+                options={[...SCENE_QUALITIES]
+                  .reverse()
+                  .map(value => ({ label: t(`qualities.${value}`), value }))}
+                value={quality}
+              />
+            </div>
+          )}
           {children ? <div className={extraClass}>{children}</div> : null}
           <dl aria-label={t('controls')} className={cx(controlsClass, keyControlsClass)}>
             {KEY_CONTROLS.filter(id => canJump || id !== 'jump').map(id => (
@@ -232,12 +234,7 @@ const trackClass = css({
   _motionReduce: { transition: '[none]', _after: { transition: '[none]' } },
 });
 
-/* 자동일 때는 지금 단계를 알려만 줍니다. 눌러서 고르면 자동이 꺼집니다. */
-const qualityClass = css({
-  mt: '1',
-  transition: '[opacity 160ms ease-out]',
-  '&[data-auto="true"]:not(:focus-within, :hover)': { opacity: '0.62' },
-});
+const qualityClass = css({ mt: '1' });
 
 const extraClass = css({
   mt: '4',

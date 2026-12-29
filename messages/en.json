@@ -456,6 +456,8 @@
     "openPdf": "Open PDF"
   },
   "Village": {
+    "intro": "Frontend developer focused on user experience and visually refined, interactive UI",
+    "enter": "Enter the 3D village",
     "name": "Village",
     "jump": "Jump",
     "unavailable": "The 3D village cannot open on this device. You can go straight in from here",

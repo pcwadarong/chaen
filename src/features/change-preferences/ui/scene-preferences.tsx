@@ -11,7 +11,7 @@ import { Segmented } from '@/shared/ui/segmented/segmented';
 import { ThemeIcon, themeOptions } from '@/shared/ui/theme-icon/theme-icon';
 
 /**
- * 3D 화면의 설정 창에 넣는 언어와 테마입니다. 3D에는 전역 메뉴가 없어 여기서 고릅니다.
+ * 설정 창에 넣는 언어와 테마입니다. 3D 화면과 글 화면의 설정이 함께 씁니다.
  */
 export const ScenePreferences = () => {
   const t = useTranslations('Switchers');

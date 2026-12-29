@@ -23,6 +23,7 @@ import { SceneAction, SceneFoot } from '@/entities/scene/ui/scene-foot';
 import { sceneGlassPillClass, sceneGlassThemeClass } from '@/entities/scene/ui/scene-glass';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { SceneSettings } from '@/entities/scene/ui/scene-settings';
+import { sceneTabItemClass, sceneTabRowClass } from '@/entities/scene/ui/scene-tab-class';
 import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
@@ -315,10 +316,10 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
           ) : (
             <>
               {/* 걷지 않아도 쓸 수 있게, Tab으로 고르는 같은 버튼을 둡니다. 초점이 오면 화면에도 보입니다. */}
-              <div aria-label={t('name')} className={stationsClass} role="group">
+              <div aria-label={t('name')} className={sceneTabRowClass} role="group">
                 {STATIONS.filter(id => id !== near).map(id => (
                   <button
-                    className={stationClass}
+                    className={sceneTabItemClass}
                     key={id}
                     onClick={() => pick(id)}
                     ref={id === 'desk' ? computerButton : undefined}
@@ -434,28 +435,6 @@ const row = css({
   flexWrap: 'wrap',
 });
 /* 앞에 선 것의 버튼 바로 위입니다. 자리만 잡고 있다가 초점이 온 버튼만 보입니다. */
-const stationsClass = css({
-  position: 'absolute',
-  insetInline: '4',
-  bottom: '[calc(var(--scene-bleed, 0px) + max(1.75rem, env(safe-area-inset-bottom)) + 4rem)]',
-  display: 'flex',
-  justifyContent: 'center',
-});
-const stationClass = css({
-  srOnly: true,
-  _focusVisible: {
-    srOnly: false,
-    minHeight: '12',
-    px: '5',
-    borderRadius: 'full',
-    backgroundColor: '[rgb(38 38 43 / 0.94)]',
-    color: 'white',
-    fontWeight: 'semibold',
-    pointerEvents: 'auto',
-    outline: '[2px solid white]',
-    outlineOffset: '[2px]',
-  },
-});
 const trayClass = css({
   position: 'absolute',
   insetInline: '2',

@@ -2,10 +2,11 @@ import Link from 'next/link';
 import React, { Suspense } from 'react';
 import { css } from 'styled-system/css';
 
+import { SceneModeToggle } from '@/entities/scene/ui/scene-mode-toggle';
 import { Link as LocalizedLink } from '@/i18n/navigation';
 import { Button } from '@/shared/ui/button/button';
 import { isActiveNavigationItem } from '@/widgets/global-nav/ui/is-active-navigation-item';
-import { LocaleSwitcher } from '@/widgets/global-nav/ui/locale-switcher';
+import { NavSettings } from '@/widgets/global-nav/ui/nav-settings';
 import type { GlobalNavItem } from '@/widgets/global-nav/ui/navigation-item';
 import { ThemeSwitcher } from '@/widgets/global-nav/ui/theme-switcher';
 
@@ -13,6 +14,8 @@ type GlobalNavDesktopContentProps = {
   ariaLabel: string;
   navigationItems: readonly GlobalNavItem[];
   pathname: string;
+  /** 짝이 되는 3D 화면의 주소입니다. 없으면 전환을 보이지 않습니다. */
+  sceneHref?: string | null;
   showLocaleSwitcher?: boolean;
 };
 
@@ -21,6 +24,7 @@ const GlobalNavDesktopContentBase = ({
   ariaLabel,
   navigationItems,
   pathname,
+  sceneHref,
   showLocaleSwitcher = true,
 }: GlobalNavDesktopContentProps) => (
   <div className={contentClass}>
@@ -60,12 +64,14 @@ const GlobalNavDesktopContentBase = ({
     </nav>
     <hr aria-hidden className={controlsDividerClass} />
     <div className={controlsClass}>
+      {sceneHref ? <SceneModeToggle href={sceneHref} isReading /> : null}
       {showLocaleSwitcher ? (
         <Suspense fallback={<span className={switcherFallbackClass} />}>
-          <LocaleSwitcher />
+          <NavSettings />
         </Suspense>
-      ) : null}
-      <ThemeSwitcher />
+      ) : (
+        <ThemeSwitcher />
+      )}
     </div>
   </div>
 );
@@ -113,7 +119,7 @@ const controlsClass = css({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'flex-end',
-  gap: '1',
+  gap: '2',
   flexWrap: 'wrap',
 });
 
@@ -127,9 +133,6 @@ const controlsDividerClass = css({
 
 const switcherFallbackClass = css({
   display: 'inline-flex',
-  width: '[8.5rem]',
-  minHeight: '[2.5rem]',
-  borderRadius: 'full',
-  border: '[1px solid var(--colors-border)]',
-  backgroundColor: 'surfaceMuted',
+  width: '11',
+  height: '11',
 });

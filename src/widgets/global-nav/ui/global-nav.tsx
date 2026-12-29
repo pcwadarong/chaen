@@ -24,13 +24,18 @@ import { Button } from '@/shared/ui/button/button';
 import { SearchIcon } from '@/shared/ui/icons/app-icons';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import { XButton } from '@/shared/ui/x-button/x-button';
+import { findSceneHref } from '@/widgets/global-nav/model/find-scene-href';
 import { useGlobalNavHeightVar } from '@/widgets/global-nav/model/use-global-nav-height-var';
+import { BrandLogo } from '@/widgets/global-nav/ui/brand-logo';
 import { buildGlobalNavigationItems } from '@/widgets/global-nav/ui/build-navigation-items';
 import { GlobalNavDesktopContent } from '@/widgets/global-nav/ui/global-nav-desktop-content';
 import { GlobalNavMobileMenu } from '@/widgets/global-nav/ui/global-nav-mobile-menu';
 import { resolveGlobalNavHidden } from '@/widgets/global-nav/ui/resolve-global-nav-hidden';
 
 const DESKTOP_FRAME_MEDIA_QUERY = viewportMediaQuery.desktopUp;
+
+/** 이만큼(px) 내려가면 글이 메뉴 아래로 지나가므로 메뉴에 바탕을 깝니다. */
+const SCROLLED_TOP = 4;
 
 type GlobalNavMobileSearchOverlayProps = {
   clearText: string;
@@ -86,7 +91,9 @@ export const GlobalNav = () => {
   const pathname = usePathname();
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
   const searchParams = useSearchParams();
+  const sceneHref = findSceneHref(pathname, searchParams);
   const [isHidden, setIsHidden] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
@@ -202,6 +209,7 @@ export const GlobalNav = () => {
 
     let activeBinding = getScrollBinding();
     lastScrollYRef.current = activeBinding.readScrollTop();
+    setIsScrolled(lastScrollYRef.current > SCROLLED_TOP);
 
     /**
      * 현재 스크롤 위치와 헤더 높이를 읽어 숨김 여부를 계산합니다.
@@ -210,6 +218,9 @@ export const GlobalNav = () => {
     const updateByDirection = () => {
       const currentScrollY = activeBinding.readScrollTop();
       const headerHeight = headerRef.current?.offsetHeight ?? 0;
+      // 아래의 갱신 함수는 나중에 실행될 수 있어, 직전 위치를 미리 읽어 둡니다.
+      const lastScrollY = lastScrollYRef.current;
+      setIsScrolled(currentScrollY > SCROLLED_TOP);
 
       if (isHomeHeroNavLockedRef.current) {
         setIsHidden(false);
@@ -223,7 +234,7 @@ export const GlobalNav = () => {
         resolveGlobalNavHidden({
           currentScrollY,
           headerHeight,
-          lastScrollY: lastScrollYRef.current,
+          lastScrollY,
           previousHidden,
         }),
       );
@@ -338,6 +349,7 @@ export const GlobalNav = () => {
         isAdminRoute ? adminHeaderClass : undefined,
         isHidden ? hiddenHeaderClass : visibleHeaderClass,
       )}
+      data-scrolled={isScrolled && !isAdminRoute}
       ref={headerRef}
     >
       {isArticlesRoute && isMobileSearchOpen ? (
@@ -353,13 +365,20 @@ export const GlobalNav = () => {
         />
       ) : null}
       <div className={cx(innerClass, isAdminRoute ? adminInnerClass : undefined)}>
-        <Link className={brandLinkClass} href="/" prefetch>
-          {brandLabel}
-        </Link>
+        {pathname === '/' ? (
+          <span className={brandClass}>
+            <BrandLogo label={brandLabel} />
+          </span>
+        ) : (
+          <Link className={brandClass} href="/" prefetch>
+            {brandLabel}
+          </Link>
+        )}
         <GlobalNavDesktopContent
           ariaLabel={ariaLabel}
           navigationItems={navigationItems}
           pathname={pathname}
+          sceneHref={sceneHref}
           showLocaleSwitcher={!isAdminRoute}
         />
         <GlobalNavMobileMenu
@@ -372,6 +391,7 @@ export const GlobalNav = () => {
           onToggle={handleMobileMenuToggle}
           openMenuLabel={openMenuLabel}
           pathname={pathname}
+          sceneHref={sceneHref}
           showLocaleSwitcher={!isAdminRoute}
         />
       </div>
@@ -385,12 +405,17 @@ const headerClass = css({
   zIndex: '10',
   // 홈 화면에서 연 웹 앱은 상태 표시줄까지 화면이 올라오므로, 바탕은 끝까지 칠하고 내용만 내립니다.
   pt: '[env(safe-area-inset-top)]',
-  backdropFilter: '[blur(18px) saturate(135%)]',
-  backgroundColor: 'surfaceMuted',
-  borderBottom: '[1px solid var(--colors-border)]',
-  boxShadow: 'floating',
+  // 맨 위에서는 3D 화면처럼 바탕 없이 둡니다.
+  borderBottom: '[1px solid transparent]',
+  '&[data-scrolled="true"]': {
+    backdropFilter: '[blur(18px) saturate(135%)]',
+    backgroundColor: 'surfaceMuted',
+    borderBottomColor: 'border',
+    boxShadow: 'floating',
+  },
   willChange: 'transform, opacity',
-  transition: '[transform 240ms ease, opacity 240ms ease]',
+  transition:
+    '[transform 240ms ease, opacity 240ms ease, background-color 200ms ease, box-shadow 200ms ease]',
   _desktopUp: {
     borderTopLeftRadius: '[calc(2rem - 1px)]',
   },
@@ -453,48 +478,40 @@ const hiddenHeaderClass = css({
   opacity: '0',
 });
 
+/* 3D 화면의 `SceneBar`와 여백이 같아, 화면을 바꿔도 로고와 버튼이 제자리에 있습니다. */
 const innerClass = css({
   position: 'relative',
   width: 'full',
-  maxWidth: 'contentWide',
   boxSizing: 'border-box',
-  mx: 'auto',
   // 가로로 든 폰에서는 노치가 한쪽 끝에 옵니다.
-  pl: '[max(var(--spacing-4), env(safe-area-inset-left))]',
-  pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
+  pl: {
+    base: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+    md: '[max(var(--spacing-6), env(safe-area-inset-left))]',
+  },
+  pr: {
+    base: '[max(var(--spacing-2), env(safe-area-inset-right))]',
+    md: '[max(var(--spacing-4), env(safe-area-inset-right))]',
+  },
   py: '4',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: '4',
   flexWrap: 'wrap',
-  // 장면 위에서는 `SceneBar`와 같은 여백으로 양 끝에 붙입니다.
-  '[data-app-scroll-viewport]:has([data-app-immersive]) &': {
-    maxWidth: 'full',
-    pl: {
-      base: '[max(var(--spacing-4), env(safe-area-inset-left))]',
-      md: '[max(var(--spacing-6), env(safe-area-inset-left))]',
-    },
-    pr: {
-      base: '[max(var(--spacing-2), env(safe-area-inset-right))]',
-      md: '[max(var(--spacing-4), env(safe-area-inset-right))]',
-    },
-  },
 });
 
-const brandLinkClass = css({
-  fontSize: 'md',
+const brandClass = css({
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: '11',
+  fontSize: 'lg',
   fontWeight: 'bold',
   letterSpacing: '[0.18em]',
   textTransform: 'uppercase',
   textDecoration: 'none',
   color: 'text',
   '[data-app-scroll-viewport]:has([data-app-immersive]) &': {
-    display: 'inline-flex',
-    alignItems: 'center',
-    minHeight: '11',
     color: 'white',
-    fontSize: 'lg',
     textShadow: '[0 1px 5px rgb(0 0 0 / 0.5)]',
     _focusVisible: { outline: '[2px solid white]', outlineOffset: '[2px]' },
   },

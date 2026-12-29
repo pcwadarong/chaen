@@ -12,17 +12,21 @@ import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneFoot } from '@/entities/scene/ui/scene-foot';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { SceneSettings } from '@/entities/scene/ui/scene-settings';
+import { sceneTabItemClass, sceneTabRowClass } from '@/entities/scene/ui/scene-tab-class';
 import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
+import { Link } from '@/i18n/navigation';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
-import type { VillagePlaceId } from '@/widgets/village/model/village-map';
+import { PLACE_PAGES } from '@/widgets/village/model/village-entrance';
+import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { villageSound } from '@/widgets/village/model/village-sound';
 import { PlaceEntrance } from '@/widgets/village/ui/place-entrance';
 import { VillageDirectory } from '@/widgets/village/ui/village-directory';
 import { VillageGuestbookDialog } from '@/widgets/village/ui/village-guestbook-dialog';
+import { VillageCover } from '@/widgets/village/ui/village-picture';
 
 const VillageCanvas = dynamic(
   () => import('@/widgets/village/ui/village-canvas').then(module => module.VillageCanvas),
@@ -40,6 +44,8 @@ const BleedingCanvas = (props: Omit<ComponentProps<typeof VillageCanvas>, 'bleed
 type VillageWorldProps = {
   /** 주소의 `?time=`으로 때를 골라도 되는지입니다. */
   canPickTime: boolean;
+  /** 글 화면의 그림을 눌러 들어왔을 때, 그림이 시작하던 높이(px)입니다. 3D가 준비될 때까지 그 그림을 보입니다. */
+  coverFrom?: number;
   /** 게시판 앞에서 열 방명록입니다. 없으면 방명록 페이지로 연결합니다. */
   guestbook?: React.ReactNode;
 };
@@ -48,7 +54,7 @@ type VillageWorldProps = {
  * 캐릭터로 걸어 다니는 마을입니다. 문 앞에 서면 건물에 들어갈 수 있습니다.
  * 3D를 그릴 수 없으면 같은 곳으로 가는 목록을 보여줍니다.
  */
-export const VillageWorld = ({ canPickTime, guestbook }: VillageWorldProps) => {
+export const VillageWorld = ({ canPickTime, coverFrom, guestbook }: VillageWorldProps) => {
   const t = useTranslations('Village');
   const isWebglAvailable = useSceneWebglAvailability();
   const isReducedMotion = usePrefersReducedMotion();
@@ -97,6 +103,7 @@ export const VillageWorld = ({ canPickTime, guestbook }: VillageWorldProps) => {
             onReady={handleReady}
           />
         ) : null}
+        {coverFrom === undefined ? null : <VillageCover from={coverFrom} isReady={isReady} />}
         <SceneBar
           readingHref={{ pathname: '/', query: { reading: '1' } }}
           settings={
@@ -105,6 +112,15 @@ export const VillageWorld = ({ canPickTime, guestbook }: VillageWorldProps) => {
             </SceneSettings>
           }
         />
+        <nav aria-label={t('name')} className={sceneTabRowClass}>
+          {VILLAGE_PLACES.flatMap(({ id: placeId }) =>
+            PLACE_PAGES[placeId].map(({ href, id }) => (
+              <Link className={sceneTabItemClass} href={href} key={id} prefetch={false}>
+                {t(`links.${id}`)}
+              </Link>
+            )),
+          )}
+        </nav>
         <SceneFoot isCovered={isGuestbookOpen}>
           {isReady && entrance ? (
             <PlaceEntrance
