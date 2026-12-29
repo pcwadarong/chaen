@@ -330,7 +330,7 @@
     "ticketLimited": "試行回数が多すぎます。10分後にもう一度お試しください。",
     "empty": "展示準備中",
     "roomHint": "額縁を選ぶか、ドラッグで見回せます",
-    "openHint": "もう一度選ぶと大きく見られます",
+    "enlarge": "大きく見る",
     "emptyFrame": "空の額縁",
     "roomNavigation": "展示の表示",
     "wholeRoom": "全体を見る",
@@ -500,7 +500,8 @@
       "articles": "記事を読む",
       "project": "作品を見る",
       "guest": "ゲストブックを見る",
-      "lab": "研究室に入る"
+      "lab": "研究室に入る",
+      "office": "オフィスに入る"
     },
     "locked": "今は鍵がかかっています"
   }

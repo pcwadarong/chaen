@@ -154,7 +154,7 @@ describe('LitGalleryRoom', () => {
     fireEvent.click(screen.getByRole('button', { name: /작품 제목 2/ }));
 
     expect(canvas().activeIndex).toBe(1);
-    expect(screen.queryByRole('button', { name: /작품 제목 2/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '작품 제목 2 작품 보기' })).not.toBeInTheDocument();
   });
 
   it('피규어 앞에서 E를 누르면, 피규어로 다가가야 한다', () => {
@@ -180,6 +180,21 @@ describe('LitGalleryRoom', () => {
     press('KeyE');
 
     expect(screen.getByRole('dialog', { name: '작품 제목 2' })).toBeInTheDocument();
+  });
+
+  it('작품 앞에서 크게 보기를 누르면, 감상 화면을 열어야 한다', () => {
+    renderRoom();
+    select(1);
+    fireEvent.click(screen.getByRole('button', { name: '작품 제목 2 크게 보기' }));
+
+    expect(screen.getByRole('dialog', { name: '작품 제목 2' })).toBeInTheDocument();
+  });
+
+  it('빈 액자 앞이면, 크게 보기 버튼이 없어야 한다', () => {
+    renderRoom();
+    select(15);
+
+    expect(screen.queryByRole('button', { name: /크게 보기/ })).not.toBeInTheDocument();
   });
 
   it('작품 앞에서 오른쪽 화살표를 누르면, 다음 작품으로 가야 한다', () => {

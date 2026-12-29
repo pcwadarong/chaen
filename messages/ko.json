@@ -330,7 +330,7 @@
     "ticketLimited": "시도가 너무 많아요. 10분 뒤에 다시 시도해주세요.",
     "empty": "전시 준비 중",
     "roomHint": "액자를 누르거나 끌어서 둘러보세요",
-    "openHint": "한 번 더 누르면 크게 볼 수 있어요",
+    "enlarge": "크게 보기",
     "emptyFrame": "비어 있는 액자",
     "roomNavigation": "전시 보기",
     "wholeRoom": "전체 보기",
@@ -500,7 +500,8 @@
       "articles": "기록 보기",
       "project": "프로젝트 보기",
       "guest": "방명록 보기",
-      "lab": "연구실 들어가기"
+      "lab": "연구실 들어가기",
+      "office": "사무실 들어가기"
     },
     "locked": "지금은 잠겨 있어요"
   }

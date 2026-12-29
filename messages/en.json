@@ -330,7 +330,7 @@
     "ticketLimited": "Too many attempts. Please try again in 10 minutes.",
     "empty": "Exhibition in preparation",
     "roomHint": "Select a frame, or drag to look around",
-    "openHint": "Select again to enlarge",
+    "enlarge": "View larger",
     "emptyFrame": "Empty frame",
     "roomNavigation": "Exhibition view",
     "wholeRoom": "Whole room",
@@ -500,7 +500,8 @@
       "articles": "Read articles",
       "project": "See projects",
       "guest": "Open guestbook",
-      "lab": "Enter the lab"
+      "lab": "Enter the lab",
+      "office": "Enter the office"
     },
     "locked": "It’s locked for now"
   }

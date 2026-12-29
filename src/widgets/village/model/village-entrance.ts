@@ -9,7 +9,7 @@ export const PLACE_ENTRIES = {
   board: { href: '/guest', id: 'guest' },
   gallery: { href: '/gallery', id: 'gallery' },
   lab: { href: '/project?lab=1', id: 'lab' },
-  office: { href: '/resume?office=1', id: 'resume' },
+  office: { href: '/resume?office=1', id: 'office' },
   studio: null,
 } as const satisfies Record<VillagePlaceId, { href: string; id: string } | null>;
 

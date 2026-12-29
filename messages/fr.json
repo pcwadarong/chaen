@@ -330,7 +330,7 @@
     "ticketLimited": "Trop de tentatives. Réessayez dans 10 minutes.",
     "empty": "Exposition en préparation",
     "roomHint": "Choisissez un cadre ou glissez pour regarder",
-    "openHint": "Choisissez-la encore pour l’agrandir",
+    "enlarge": "Agrandir",
     "emptyFrame": "Cadre vide",
     "roomNavigation": "Affichage de l’exposition",
     "wholeRoom": "Vue d’ensemble",
@@ -500,7 +500,8 @@
       "articles": "Lire les articles",
       "project": "Voir les projets",
       "guest": "Ouvrir le livre d’or",
-      "lab": "Entrer dans le labo"
+      "lab": "Entrer dans le labo",
+      "office": "Entrer dans le bureau"
     },
     "locked": "C’est fermé à clé pour le moment"
   }
