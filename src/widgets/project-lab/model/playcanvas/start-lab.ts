@@ -179,6 +179,7 @@ export const startLab = async (
     const dt = Math.min(0.05, elapsed);
     const { atDesk, disks, selected, reduced, bleed } = props;
     const change = labChange(last, props);
+    const updateDrive = movingDisk || last?.disks !== disks || last?.selected !== selected;
     last = props;
     const walking = !atDesk && !props.reading;
     const stick = input.readMove();
@@ -221,13 +222,15 @@ export const startLab = async (
     }
     figure.root.enabled = controls.look.focus < 0.28;
     if (change === 'scene') room.aim(props.aim.yaw, props.aim.pitch);
-    const { loaded: current, moving } = desk.update(dt, disks, selected, reduced);
-    movingDisk = moving;
-    // 동작 줄이기에서는 새 묶음의 같은 칸이 한 프레임 안에 바로 읽힐 수 있습니다.
-    const currentId = disks[current]?.id;
-    if (currentId !== loadedId) {
-      loadedId = currentId;
-      props.onLoaded(loadedId);
+    if (updateDrive) {
+      const { loaded: current, moving } = desk.update(dt, disks, selected, reduced);
+      movingDisk = moving;
+      // 동작 줄이기에서는 새 묶음의 같은 칸이 한 프레임 안에 바로 읽힐 수 있습니다.
+      const currentId = disks[current]?.id;
+      if (currentId !== loadedId) {
+        loadedId = currentId;
+        props.onLoaded(loadedId);
+      }
     }
     const h = Math.max(1, canvas.clientHeight - 2 * bleed);
     const view = resolveLabView(walker, canvas.clientWidth / h, controls.look, controls.look.focus);

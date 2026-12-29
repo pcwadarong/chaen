@@ -6,6 +6,7 @@ import type { RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 import {
   createNearbyFinder,
   createRoomGround,
+  createRoomWalkStep,
   keepInRoom,
   resolveViewingSpot,
   ROOM_PACE,
@@ -148,5 +149,35 @@ describe('createNearbyFinder', () => {
 
     expect(findNearby({ ...spot, heading }, null, false)).not.toBe('figure');
     expect(findNearby({ ...spot, heading }, null, true)).toBe('figure');
+  });
+});
+
+describe('로비와 전시실의 걷기 갱신', () => {
+  it('처음 선 자리와 동작을 마친 자리에서는 추가 화면을 요청하거나 충돌을 다시 계산하지 않아야 한다', () => {
+    const walker = createWalker({ ...COMMERCIAL_ROOM_SPEC.walk.spawn, heading: 0 }, 0);
+    const ground = createRoomGround(COMMERCIAL_ROOM_SPEC);
+    const pushOut = vi.spyOn(ground, 'pushOut');
+    const step = createRoomWalkStep(walker, ground);
+    expect(step(FRAME, 0, null, false)).toBe(false);
+    expect(pushOut).not.toHaveBeenCalled();
+
+    expect(step(FRAME, 0, { x: 0, y: 1, isRunning: false }, false)).toBe(true);
+    expect(walker.z).toBeLessThan(COMMERCIAL_ROOM_SPEC.walk.spawn.z);
+    expect(step(FRAME, 0, null, false)).toBe(true);
+    for (let i = 0; i < 120; i++) step(FRAME, 0, null, false);
+    pushOut.mockClear();
+    expect(step(FRAME, 0, null, false)).toBe(false);
+    expect(pushOut).not.toHaveBeenCalled();
+  });
+
+  it('제자리에서 점프하면 착지하고 눌림이 가라앉을 때까지 화면을 갱신해야 한다', () => {
+    const walker = createWalker({ ...COMMERCIAL_ROOM_SPEC.walk.spawn, heading: 0 }, 0);
+    const step = createRoomWalkStep(walker, createRoomGround(COMMERCIAL_ROOM_SPEC));
+    expect(step(FRAME, 0, null, true)).toBe(true);
+    expect(walker.isGrounded).toBe(false);
+    for (let i = 0; i < 60; i++) expect(step(FRAME, 0, null, false)).toBe(true);
+    expect(walker.isGrounded).toBe(true);
+    for (let i = 0; i < 60; i++) step(FRAME, 0, null, false);
+    expect(step(FRAME, 0, null, false)).toBe(false);
   });
 });

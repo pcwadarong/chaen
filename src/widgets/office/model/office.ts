@@ -36,9 +36,10 @@ export const nearbyStation = ({ x, z }: Spot): OfficeStation | null => {
 };
 /** 화면 밖에서 출력이 끝나도 돌아올 때 실제 상태로 즉시 맞춥니다. */
 export const printerFrame = (state: PrinterState, ms: number, reduced: boolean) => {
+  const flashing = state === 'error' && !reduced && ms < 470;
   const led =
     state === 'error'
-      ? reduced || ms < 155 || (ms >= 315 && ms < 470)
+      ? reduced || (flashing && (ms < 155 || ms >= 315))
         ? 'red'
         : 'off'
       : state === 'idle'
@@ -46,7 +47,8 @@ export const printerFrame = (state: PrinterState, ms: number, reduced: boolean) 
         : 'green';
   const progress =
     state === 'ready' ? 1 : state === 'printing' ? (reduced ? 1 : Math.min(1, ms / 1380)) : 0;
-  return { progress, led } as const;
+  const active = flashing || (state === 'printing' && progress < 1);
+  return { progress, led, active } as const;
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
