@@ -4,8 +4,10 @@ import {
   createRoomControls,
   type RoomControlsProps,
 } from '@/widgets/gallery-room/model/room-controls';
-import { hangWorks } from '@/widgets/gallery-room/model/room-layout';
+import { buildArtData } from '@/widgets/gallery-room/model/room-frame-data';
+import { hangWorks, resolveFrame } from '@/widgets/gallery-room/model/room-layout';
 import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
+import { PHOTO_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/photo-room-spec';
 
 const WIDTH = 1200;
 const HEIGHT = 700;
@@ -26,13 +28,13 @@ const { slots, works } = hangWorks(COMMERCIAL_ROOM_SPEC.slots, [
 let destroy = () => {};
 
 /** 캔버스와 조작을 만들고, 카메라가 자리 잡도록 첫 프레임을 진행합니다. */
-const setup = (overrides: Partial<RoomControlsProps> = {}, height = HEIGHT) => {
+const setup = (overrides: Partial<RoomControlsProps> = {}, height = HEIGHT, width = WIDTH) => {
   const element = document.createElement('canvas');
   Object.defineProperties(element, {
     clientHeight: { value: height },
-    clientWidth: { value: WIDTH },
+    clientWidth: { value: width },
   });
-  element.getBoundingClientRect = () => new DOMRect(0, 0, WIDTH, height);
+  element.getBoundingClientRect = () => new DOMRect(0, 0, width, height);
   element.setPointerCapture = vi.fn();
   const props: RoomControlsProps = {
     activeIndex: -1,
@@ -191,6 +193,26 @@ describe('createRoomControls', () => {
     expect(props.onLeave).not.toHaveBeenCalled();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '-' }));
     expect(props.onLeave).toHaveBeenCalledOnce();
+  });
+
+  it('세로 화면에서 맨 아래 필름을 확대하는 동안 소품을 걷어내는 경계가 필름 표면에 닿지 않아야 한다', () => {
+    const photo = hangWorks(PHOTO_ROOM_SPEC.slots, [{ ...works[0].item, slotId: 'film3' }]);
+    const { controls, element, room } = setup(
+      { ...photo, spec: PHOTO_ROOM_SPEC, activeIndex: 0 },
+      844,
+      390,
+    );
+    const slot = photo.slots[0];
+    const filmZ = buildArtData(slot, resolveFrame(slot, photo.items[0].aspect)).positions[2];
+    const startZ = controls.step(1 / 60, true).pose.position[2];
+    element.dispatchEvent(new WheelEvent('wheel', { deltaY: -120 }));
+    let closestZ = startZ;
+    for (let frame = 0; frame < 90; frame++) {
+      const { pose } = controls.step(1 / 60, true);
+      closestZ = Math.min(closestZ, pose.position[2]);
+      expect(room.effects.cut).toBeLessThan(pose.position[2] - filmZ);
+    }
+    expect(closestZ).toBeLessThan(startZ);
   });
 
   it('액자 앞에서 확대했다가 줄이면 먼저 액자 전체가 보이고 그다음에 방으로 돌아가야 한다', () => {

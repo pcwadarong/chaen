@@ -258,6 +258,8 @@ export const createRoomControls = ({
       subject ? resolveCutDistance(subject, goal.distance) : 0,
       effectStep,
     );
+    // 확대 중 카메라가 가림 효과보다 먼저 다가가도 작품 앞의 여유 공간은 남깁니다.
+    if (slot) effects.cut = Math.min(effects.cut, resolveCutDistance(slot, now.distance));
     effects.artLight = approach(effects.artLight, slot ? 0 : OVERVIEW_ART_LIGHT, effectStep);
     effects.walker = approach(effects.walker, subject ? 0 : 1, effectStep);
     effects.appear = approach(effects.appear, hasDecor ? 1 : 0, effectStep);
