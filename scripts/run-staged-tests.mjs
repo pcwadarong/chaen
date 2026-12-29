@@ -11,7 +11,8 @@ const VITEST_TEST_FILE_PATTERN = /\.test\.(cjs|cts|js|jsx|mjs|mts|ts|tsx)$/;
  * @param filePath staged 파일 상대 경로입니다.
  * @returns Vitest가 직접 해석할 제품 코드면 true를 반환합니다.
  */
-const isVitestRelatedSourceFile = filePath => filePath.startsWith('src/');
+const isVitestRelatedSourceFile = filePath =>
+  filePath.startsWith('src/') || filePath.startsWith('spike/react-router/app/');
 
 /**
  * 현재 index에 올라간 파일 목록을 반환합니다.
