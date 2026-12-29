@@ -38,7 +38,7 @@ const createUploadErrorMessage = (title: string) =>
   `${title} 파일 업로드에 실패했습니다. 잠시 후 다시 시도해주세요.`;
 
 /**
- * 대시보드에서 PDF 자산 4종을 개별 업로드/다운로드 확인할 수 있는 관리자 패널입니다.
+ * 전달받은 PDF 자산을 개별 업로드/다운로드 확인할 수 있는 관리자 패널입니다.
  */
 export const AdminPdfUploadPanel = ({ initialItems }: AdminPdfUploadPanelProps) => {
   const queryClient = useQueryClient();

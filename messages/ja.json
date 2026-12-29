@@ -140,8 +140,6 @@
     "loadError": "プロジェクトの読み込みに失敗しました。",
     "loadMoreEnd": "最後のプロジェクトまで表示しました。",
     "loading": "プロジェクトを読み込み中です。",
-    "portfolioDownload": "ポートフォリオをダウンロード",
-    "portfolioDownloadUnavailable": "ポートフォリオは準備中です",
     "retry": "再試行",
     "showcaseDescription": "取り組んだプロジェクトと、その中に積み重なった記録を一緒に整理しています。",
     "showcaseTitle": "プロジェクトアーカイブ",

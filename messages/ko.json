@@ -140,8 +140,6 @@
     "loadError": "프로젝트를 불러오지 못했습니다.",
     "loadMoreEnd": "마지막 프로젝트까지 모두 확인했습니다.",
     "loading": "프로젝트를 불러오는 중입니다.",
-    "portfolioDownload": "포트폴리오 다운로드",
-    "portfolioDownloadUnavailable": "포트폴리오 준비 중",
     "retry": "다시 시도",
     "showcaseDescription": "작업한 프로젝트와 그 안에 쌓인 기록들을 함께 정리합니다.",
     "showcaseTitle": "프로젝트 아카이브",
