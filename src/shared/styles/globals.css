@@ -1,0 +1,167 @@
+@layer reset, base, tokens, recipes, utilities;
+
+@import '../../../styled-system/styles.css';
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background-color: var(--colors-app-backdrop);
+  color: var(--colors-text);
+  font-family: var(--fonts-sans);
+  font-size: var(--font-sizes-md);
+  line-height: var(--line-heights-relaxed);
+  text-rendering: optimizeLegibility;
+  overflow: auto;
+}
+
+:root {
+  --app-scrollbar-size: 10px;
+  --app-scrollbar-track: transparent;
+  --app-scrollbar-thumb: var(--colors-border);
+  --app-scrollbar-thumb-hover: var(--colors-border-strong);
+  --app-scrollbar-thumb-active: var(--colors-text);
+}
+
+@keyframes route-skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes global-route-loading-dot {
+  0%,
+  100% {
+    transform: translateY(0);
+    background-color: var(--colors-text-subtle);
+  }
+
+  45% {
+    transform: translateY(-0.45rem);
+    background-color: var(--colors-primary);
+  }
+}
+
+@keyframes image-viewer-slide-next {
+  0% {
+    opacity: 0;
+    transform: translate3d(48px, 0, 0) scale(0.96);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes image-viewer-slide-previous {
+  0% {
+    opacity: 0;
+    transform: translate3d(-48px, 0, 0) scale(0.96);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes image-viewer-tooltip-fade {
+  0% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+html,
+body,
+[data-app-scroll-viewport='true'],
+[data-scroll-region='true'] {
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-scrollbar-thumb) var(--app-scrollbar-track);
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+[data-app-scroll-viewport='true']::-webkit-scrollbar,
+[data-scroll-region='true']::-webkit-scrollbar {
+  width: var(--app-scrollbar-size);
+  height: var(--app-scrollbar-size);
+}
+
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track,
+[data-app-scroll-viewport='true']::-webkit-scrollbar-track,
+[data-scroll-region='true']::-webkit-scrollbar-track {
+  background: var(--app-scrollbar-track);
+}
+
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb,
+[data-app-scroll-viewport='true']::-webkit-scrollbar-thumb,
+[data-scroll-region='true']::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background-color: var(--app-scrollbar-thumb);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover,
+[data-app-scroll-viewport='true']::-webkit-scrollbar-thumb:hover,
+[data-scroll-region='true']::-webkit-scrollbar-thumb:hover {
+  background-color: var(--app-scrollbar-thumb-hover);
+}
+
+html::-webkit-scrollbar-thumb:active,
+body::-webkit-scrollbar-thumb:active,
+[data-app-scroll-viewport='true']::-webkit-scrollbar-thumb:active,
+[data-scroll-region='true']::-webkit-scrollbar-thumb:active {
+  background-color: var(--app-scrollbar-thumb-active);
+}
+
+@media (min-width: 961px) {
+  body {
+    overflow: hidden;
+  }
+}
+
+/* 꽉 채운 3D 장면입니다. iOS Safari가 막대 뒤에 섞는 바탕색을 장면처럼 어둡게 하고,
+   큰 태블릿에서도 장면을 가운데로 스크롤할 수 있게 합니다(`use-scene-bleed.ts`). */
+html:has([data-app-immersive]),
+body:has([data-app-immersive]) {
+  background-color: #14151a;
+}
+
+@media (pointer: coarse) {
+  body:has([data-app-immersive]) {
+    overflow: auto;
+  }
+}
+
+:lang(ja) {
+  font-family: var(--fonts-sans-ja);
+}
+
+pre,
+code,
+kbd,
+samp {
+  font-family: var(--fonts-mono);
+}
+
+pre:lang(ja),
+code:lang(ja),
+kbd:lang(ja),
+samp:lang(ja) {
+  font-family: var(--fonts-mono);
+}

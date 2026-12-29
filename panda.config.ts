@@ -9,11 +9,13 @@ export default defineConfig({
   strictTokens: true,
   gitignore: false,
   cssVarRoot: ':where(:root, :host)',
-  include: ['./src/**/*.{js,jsx,ts,tsx}'],
+  // 라우트 파일도 css()를 씁니다. 빠뜨리면 에러 없이 그 화면의 스타일만 사라집니다.
+  include: ['./src/**/*.{js,jsx,ts,tsx}', './spike/react-router/app/**/*.{ts,tsx}'],
   exclude: [
     './styled-system/**/*',
     './src/**/*.test.{js,jsx,ts,tsx}',
     './src/**/*.spec.{js,jsx,ts,tsx}',
+    './spike/react-router/app/**/*.test.{ts,tsx}',
   ],
   conditions: {
     extend: {

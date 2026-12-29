@@ -1,22 +1,21 @@
-import sitemap from '@/app/sitemap';
-
 import { publicHtmlHeaders } from '../html-cache';
+import { getSitemapEntries } from '../sitemap-entries.server';
 
 const escapeXml = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 
-/** 목록은 운영 파일을 그대로 쓰고, Next가 하던 XML 변환만 합니다. 이 사이트가 쓰는 항목만 옮깁니다. */
+/** 공개 화면의 주소 목록을 sitemap.xml로 보냅니다. */
 export const loader = async () => {
-  const urls = (await sitemap()).flatMap(item => [
+  const urls = (await getSitemapEntries()).flatMap(item => [
     '<url>',
     `<loc>${escapeXml(item.url)}</loc>`,
     ...Object.entries(item.alternates?.languages ?? {}).map(
       ([language, href]) =>
-        `<xhtml:link rel="alternate" hreflang="${language}" href="${escapeXml(String(href))}" />`,
+        `<xhtml:link rel="alternate" hreflang="${language}" href="${escapeXml(href)}" />`,
     ),
-    item.lastModified && `<lastmod>${new Date(item.lastModified).toISOString()}</lastmod>`,
-    item.changeFrequency && `<changefreq>${item.changeFrequency}</changefreq>`,
-    item.priority !== undefined && `<priority>${item.priority}</priority>`,
+    item.lastModified && `<lastmod>${item.lastModified.toISOString()}</lastmod>`,
+    `<changefreq>${item.changeFrequency}</changefreq>`,
+    `<priority>${item.priority}</priority>`,
     '</url>',
   ]);
   const xml = [

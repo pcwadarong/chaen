@@ -1,25 +1,25 @@
 import { data, type LoaderFunctionArgs, useLoaderData } from 'react-router';
 
-import ActionPopoverTestPage from '@/app/[locale]/test/action-popover/page';
-import DetailArchiveTestPage from '@/app/[locale]/test/detail-archive/page';
-import GalleryLobbyTestPage from '@/app/[locale]/test/gallery-lobby/page';
-import GalleryRoomTestPage from '@/app/[locale]/test/gallery-room/page';
-import GlobalNavScrollTestPage from '@/app/[locale]/test/global-nav-scroll/page';
-import GuestbookTestPage from '@/app/[locale]/test/guestbook/page';
-import HomeHeroInteractionHintTestPage from '@/app/[locale]/test/home-hero-interaction-hint/page';
-import HomeHeroSceneTestPage from '@/app/[locale]/test/home-hero-scene/page';
-import ImageViewerModalTestPage from '@/app/[locale]/test/image-viewer-modal/page';
-import MobileProjectSheetTestPage from '@/app/[locale]/test/mobile-project-sheet/page';
-import ModalTestPage from '@/app/[locale]/test/modal/page';
-import OfficeTestPage from '@/app/[locale]/test/office/page';
-import PdfDownloadPopoverTestPage from '@/app/[locale]/test/pdf-download-popover/page';
-import PopoverTestPage from '@/app/[locale]/test/popover/page';
-import ProjectDownloadPageTestRoute from '@/app/[locale]/test/project-download-page/page';
-import ProjectLabTestPage from '@/app/[locale]/test/project-lab/page';
-import ResumeDownloadPageTestRoute from '@/app/[locale]/test/resume-download-page/page';
-import SlideOverTestPage from '@/app/[locale]/test/slide-over/page';
-import TooltipTestPage from '@/app/[locale]/test/tooltip/page';
-import VillageTestPage from '@/app/[locale]/test/village/page';
+import ActionPopoverTestPage from '../test-fixtures/action-popover';
+import DetailArchiveTestPage from '../test-fixtures/detail-archive';
+import GalleryLobbyTestPage from '../test-fixtures/gallery-lobby';
+import GalleryRoomTestPage from '../test-fixtures/gallery-room';
+import GlobalNavScrollTestPage from '../test-fixtures/global-nav-scroll';
+import GuestbookTestPage from '../test-fixtures/guestbook';
+import HomeHeroInteractionHintTestPage from '../test-fixtures/home-hero-interaction-hint';
+import HomeHeroSceneTestPage from '../test-fixtures/home-hero-scene';
+import ImageViewerModalTestPage from '../test-fixtures/image-viewer-modal';
+import MobileProjectSheetTestPage from '../test-fixtures/mobile-project-sheet';
+import ModalTestPage from '../test-fixtures/modal';
+import OfficeTestPage from '../test-fixtures/office';
+import PdfDownloadPopoverTestPage from '../test-fixtures/pdf-download-popover';
+import PopoverTestPage from '../test-fixtures/popover';
+import ProjectDownloadPageTestRoute from '../test-fixtures/project-download-page';
+import ProjectLabTestPage from '../test-fixtures/project-lab';
+import ResumeDownloadPageTestRoute from '../test-fixtures/resume-download-page';
+import SlideOverTestPage from '../test-fixtures/slide-over';
+import TooltipTestPage from '../test-fixtures/tooltip';
+import VillageTestPage from '../test-fixtures/village';
 
 /**
  * 브라우저 테스트가 여는 연습용 화면입니다. 주소의 마지막 칸이 열쇠입니다.

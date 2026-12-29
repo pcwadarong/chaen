@@ -1,5 +1,5 @@
-import { generateMetadata } from '@/app/[locale]/gallery/[hall]/page';
 import { findGalleryHallBySlug } from '@/entities/gallery/model/halls';
+import { getGalleryMetadata } from '@/views/gallery/model/get-gallery-metadata';
 import {
   getGalleryHallPageData,
   getGalleryLobbyPageData,
@@ -15,7 +15,7 @@ import type { Route } from './+types/gallery-hall';
 export const headers = () => ({ 'Cache-Control': 'private, no-store' });
 
 /**
- * 관에 들어갈 수 없으면 로비를 그대로 보여줍니다(src/app/[locale]/gallery/[hall]/page.tsx와 같습니다).
+ * 관에 들어갈 수 없으면 로비를 그대로 보여줍니다.
  * 주소를 옮기지 않아야 코드 입력란이 그 자리에서 다시 쓰입니다.
  */
 export const loader = async ({ params, request }: Route.LoaderArgs) => {
@@ -25,7 +25,7 @@ export const loader = async ({ params, request }: Route.LoaderArgs) => {
   const isReading = new URL(request.url).searchParams.get('reading') === '1';
   const [hall, metadata] = await Promise.all([
     getGalleryHallPageData(hallId, params.locale),
-    generateMetadata({ params: Promise.resolve(params), searchParams: Promise.resolve({}) }),
+    getGalleryMetadata(params),
   ]);
   const meta = toMeta(metadata);
 
