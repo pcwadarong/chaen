@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { HomeHeroStageCanvas } from '@/widgets/home-hero-scene/ui/home-hero-stage-canvas';
@@ -11,10 +11,7 @@ const homeHeroStageCanvasMockState = vi.hoisted(() => ({
   createdCanvasElement: null as HTMLCanvasElement | null,
   interactionControllerProps: null as null | {
     onBrowseProjects?: () => void;
-    onPlayBassString?: (stringName: 'line1' | 'line2' | 'line3' | 'line4') => void;
-    onPrepareAudioPlayback?: () => void;
     showOutlineEffect?: boolean;
-    onToggleBackgroundMusicPlayback?: () => void;
   },
   orbitControlsProps: null as null | Record<string, unknown>,
   sceneViewportMode: 'wide' as 'stacked' | 'wide',
@@ -27,14 +24,6 @@ const homeHeroStageCanvasMockState = vi.hoisted(() => ({
     isSequenceActive: false,
     progress: 0,
   },
-}));
-
-const bassAudioMockState = vi.hoisted(() => ({
-  isBackgroundMusicPlaying: false,
-  pauseBackgroundMusicPlayback: vi.fn(),
-  playBassString: vi.fn(),
-  prepareBassAudioPlayback: vi.fn(),
-  toggleBackgroundMusicPlayback: vi.fn(),
 }));
 
 vi.mock('next-intl', () => ({
@@ -90,9 +79,6 @@ vi.mock('@react-three/fiber', () => ({
 }));
 
 vi.mock('@react-three/drei', () => ({
-  Html: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="three-html">{children}</div>
-  ),
   OrbitControls: (props: Record<string, unknown>) => {
     homeHeroStageCanvasMockState.orbitControlsProps = props;
 
@@ -157,10 +143,6 @@ vi.mock('@/features/interaction/ui/scene-interaction-controller', () => ({
   },
 }));
 
-vi.mock('@/features/audio/model/use-bass-audio', () => ({
-  useBassAudio: () => bassAudioMockState,
-}));
-
 describe('HomeHeroStageCanvas', () => {
   const createStageCanvasProps = (
     overrides?: Partial<{
@@ -197,11 +179,6 @@ describe('HomeHeroStageCanvas', () => {
       isSequenceActive: false,
       progress: 0,
     };
-    bassAudioMockState.isBackgroundMusicPlaying = false;
-    bassAudioMockState.pauseBackgroundMusicPlayback.mockReset();
-    bassAudioMockState.playBassString.mockReset();
-    bassAudioMockState.prepareBassAudioPlayback.mockReset();
-    bassAudioMockState.toggleBackgroundMusicPlayback.mockReset();
     Object.defineProperty(window, 'innerWidth', {
       configurable: true,
       value: 1280,
@@ -242,23 +219,5 @@ describe('HomeHeroStageCanvas', () => {
       'data-frame-screen-src',
       'https://example.com/frame.jpg',
     );
-  });
-
-  it('background music 재생 중이면 bass 위 정지 버튼 오버레이를 노출해야 한다', () => {
-    bassAudioMockState.isBackgroundMusicPlaying = true;
-
-    render(<HomeHeroStageCanvas {...createStageCanvasProps()} />);
-
-    expect(screen.getByRole('button', { name: 'Navigation.pauseMusic' })).toBeTruthy();
-  });
-
-  it('정지 버튼 오버레이를 누르면 background music 일시정지 콜백을 호출해야 한다', () => {
-    bassAudioMockState.isBackgroundMusicPlaying = true;
-
-    render(<HomeHeroStageCanvas {...createStageCanvasProps()} />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Navigation.pauseMusic' }));
-
-    expect(bassAudioMockState.pauseBackgroundMusicPlayback).toHaveBeenCalledOnce();
   });
 });

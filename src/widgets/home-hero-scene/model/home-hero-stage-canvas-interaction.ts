@@ -3,14 +3,9 @@ import {
   type SceneViewportMode,
 } from '@/entities/scene/model/breakpointConfig';
 
-type HomeHeroStageCanvasBassString = 'line1' | 'line2' | 'line3' | 'line4';
-
 type CreateHomeHeroStageCanvasInteractionHandlersParams = Readonly<{
   onBrowseProjects?: () => void;
   onOpenImageViewer?: () => void;
-  onPlayBassString: (stringName: HomeHeroStageCanvasBassString) => void | Promise<void>;
-  onPrepareAudioPlayback: () => void;
-  onToggleBackgroundMusicPlayback: () => void | Promise<void>;
   sceneViewportMode: SceneViewportMode;
   scrollToProjects: (triggerElement: HTMLElement | null) => void;
   triggerElementRef: Readonly<{
@@ -21,9 +16,6 @@ type CreateHomeHeroStageCanvasInteractionHandlersParams = Readonly<{
 export type HomeHeroStageCanvasInteractionHandlers = Readonly<{
   onBrowseProjects: () => void;
   onOpenImageViewer?: () => void;
-  onPlayBassString: (stringName: HomeHeroStageCanvasBassString) => void | Promise<void>;
-  onPrepareAudioPlayback: () => void;
-  onToggleBackgroundMusicPlayback: () => void | Promise<void>;
 }>;
 
 /**
@@ -33,9 +25,6 @@ export type HomeHeroStageCanvasInteractionHandlers = Readonly<{
 export const createHomeHeroStageCanvasInteractionHandlers = ({
   onBrowseProjects,
   onOpenImageViewer,
-  onPlayBassString,
-  onPrepareAudioPlayback,
-  onToggleBackgroundMusicPlayback,
   sceneViewportMode,
   scrollToProjects,
   triggerElementRef,
@@ -49,7 +38,4 @@ export const createHomeHeroStageCanvasInteractionHandlers = ({
     scrollToProjects(triggerElementRef.current);
   },
   onOpenImageViewer,
-  onPlayBassString,
-  onPrepareAudioPlayback,
-  onToggleBackgroundMusicPlayback,
 });

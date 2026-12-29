@@ -98,7 +98,7 @@ describe('OutlineEffect', () => {
 
   it('hovered mesh가 있으면 selection에 설정해야 한다', async () => {
     const hoveredMesh = new Object3D();
-    hoveredMesh.name = 'bass_body';
+    hoveredMesh.name = 'laptop';
 
     const { rerender } = render(<OutlineEffect hoveredMeshes={[]} />);
 
