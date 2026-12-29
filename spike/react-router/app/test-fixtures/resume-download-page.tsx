@@ -5,7 +5,7 @@ import { PageHeader, PageSection, PageShell } from '@/widgets/page-shell/ui/page
  * resume 페이지 셸의 PDF 다운로드 브라우저 smoke를 검증하기 위한 locale fixture 페이지입니다.
  */
 const ResumeDownloadPageTestRoute = () => (
-  <PageShell width="compact">
+  <PageShell>
     <PageHeader
       action={
         <DeferredPdfDownloadPopover

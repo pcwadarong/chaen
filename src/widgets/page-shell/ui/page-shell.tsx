@@ -1,12 +1,9 @@
 import React, { type ReactNode } from 'react';
-import { css, cva } from 'styled-system/css';
-
-type PageShellWidth = 'compact' | 'default';
+import { css } from 'styled-system/css';
 
 type PageShellProps = {
   children: ReactNode;
   hideAppFrameFooter?: boolean;
-  width?: PageShellWidth;
 };
 
 type PageHeaderProps = {
@@ -24,16 +21,12 @@ type PageSectionProps = {
 };
 
 /**
- * 페이지 전반의 가로 폭과 세로 리듬을 맞추는 공통 셸입니다.
+ * 페이지 전반의 여백과 세로 리듬을 맞추는 공통 셸입니다. 폭을 막지 않고 화면을 끝까지 씁니다.
  */
-export const PageShell = ({
-  children,
-  hideAppFrameFooter = false,
-  width = 'default',
-}: PageShellProps) => (
+export const PageShell = ({ children, hideAppFrameFooter = false }: PageShellProps) => (
   <main
     data-hide-app-frame-footer={hideAppFrameFooter ? 'true' : undefined}
-    className={pageShellClass({ width })}
+    className={pageShellClass}
   >
     {children}
   </main>
@@ -69,32 +62,22 @@ export const PageSection = ({ children, title, titleId }: PageSectionProps) => (
   </section>
 );
 
-const pageShellClass = cva({
-  base: {
-    width: 'full',
-    mx: 'auto',
-    boxSizing: 'border-box',
-    // 가로로 든 폰은 폭이 최대 폭보다 좁아 이 여백이 화면 끝에 닿으므로, 노치 쪽은 노치 폭만큼 비킵니다.
-    pl: '[max(var(--spacing-4), env(safe-area-inset-left))]',
-    pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
-    pt: '12',
-    pb: '20',
-    display: 'grid',
-    gap: '5',
+const pageShellClass = css({
+  width: 'full',
+  boxSizing: 'border-box',
+  // 전역 헤더의 로고와 왼쪽 끝을 맞춥니다. 가로로 든 폰에서는 노치 폭만큼 비킵니다.
+  pl: {
+    base: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+    md: '[max(var(--spacing-6), env(safe-area-inset-left))]',
   },
-  variants: {
-    width: {
-      compact: {
-        maxWidth: 'contentCompact',
-      },
-      default: {
-        maxWidth: 'contentDefault',
-      },
-    },
+  pr: {
+    base: '[max(var(--spacing-4), env(safe-area-inset-right))]',
+    md: '[max(var(--spacing-6), env(safe-area-inset-right))]',
   },
-  defaultVariants: {
-    width: 'default',
-  },
+  pt: '12',
+  pb: '20',
+  display: 'grid',
+  gap: '5',
 });
 
 const pageHeaderClass = css({
