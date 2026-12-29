@@ -1,14 +1,14 @@
 import { data } from 'react-router';
 
-import ProjectDetailError from '@/app/[locale]/project/[id]/error';
-import ProjectDetailNotFound from '@/app/[locale]/project/[id]/not-found';
-import { generateMetadata } from '@/app/[locale]/project/[id]/page';
 import type { AppLocale } from '@/i18n/routing';
 import { BodyHtmlContext } from '@/shared/ui/markdown/body-html';
+import { getProjectDetailMetadata } from '@/views/project/model/get-project-detail-metadata';
 import {
   getProjectDetailArchivePageData,
   getProjectDetailShellData,
 } from '@/views/project/model/get-project-detail-page-data';
+import { ProjectDetailError } from '@/views/project/ui/project-detail-error';
+import { ProjectDetailNotFound } from '@/views/project/ui/project-detail-not-found';
 import { ProjectDetailPage } from '@/views/project/ui/project-detail-page';
 
 import { createDetailErrorBoundary } from '../detail-error-boundary';
@@ -26,7 +26,7 @@ export const loader = async ({ context, params }: Route.LoaderArgs) => {
   const locale = params.locale as AppLocale;
   const [{ item, resolvedLocale }, metadata] = await Promise.all([
     getProjectDetailShellData({ locale, projectSlug: params.id }),
-    generateMetadata({ params: Promise.resolve(params) }),
+    getProjectDetailMetadata(params),
   ]);
   if (!item) throw data(null, { status: 404 });
 

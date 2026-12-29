@@ -1,14 +1,14 @@
 import { data } from 'react-router';
 
-import ArticleDetailError from '@/app/[locale]/articles/[id]/error';
-import ArticleDetailNotFound from '@/app/[locale]/articles/[id]/not-found';
-import { generateMetadata } from '@/app/[locale]/articles/tag/[tag]/page';
 import { getTagLabelMapBySlugs } from '@/entities/tag';
+import { getArticleTagMetadata } from '@/views/articles/model/get-article-tag-metadata';
 import { getArticleTagPageData } from '@/views/articles/model/get-article-tag-page-data';
 import {
   normalizePageParams,
   normalizeTagParams,
 } from '@/views/articles/model/get-articles-page-data';
+import { ArticleDetailError } from '@/views/articles/ui/article-detail-error';
+import { ArticleDetailNotFound } from '@/views/articles/ui/article-detail-not-found';
 import { ArticleTagPage } from '@/views/articles/ui/article-tag-page';
 
 import { createDetailErrorBoundary } from '../detail-error-boundary';
@@ -26,9 +26,9 @@ export const loader = async ({ params, request }: Route.LoaderArgs) => {
   const tag = normalizeTagParams(params.tag);
   if (!page || !tag) throw data(null, { status: 404 });
 
-  // 없는 태그와 잘못된 페이지 번호는 generateMetadata가 404로 막습니다.
+  // 없는 태그와 잘못된 페이지 번호는 getArticleTagMetadata가 404로 막습니다.
   const [metadata, pageData, labels] = await Promise.all([
-    generateMetadata({ params: Promise.resolve(params), searchParams: Promise.resolve(search) }),
+    getArticleTagMetadata({ locale, search, tag: params.tag }),
     getArticleTagPageData({
       cursor: search.cursor,
       cursorHistory: search.cursorHistory,

@@ -9,15 +9,10 @@ import { buildAbsoluteSiteUrl } from '@/shared/lib/seo/site-url';
 /**
  * 홈의 제목, 설명, 언어별 주소를 만듭니다.
  *
- * @param args.params 주소 값입니다.
+ * @param input.locale 화면 언어입니다.
  * @returns 홈의 메타데이터입니다.
  */
-export const getHomeMetadata = async ({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}): Promise<Metadata> => {
-  const { locale } = await params;
+export const getHomeMetadata = async ({ locale }: { locale: string }): Promise<Metadata> => {
   const t = await getTranslations({ locale, namespace: 'Home' });
   const homePath = buildLocalizedPathname({
     locale: locale as AppLocale,

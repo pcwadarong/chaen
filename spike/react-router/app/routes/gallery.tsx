@@ -1,4 +1,4 @@
-import { generateMetadata } from '@/app/[locale]/gallery/page';
+import { getGalleryMetadata } from '@/views/gallery/model/get-gallery-metadata';
 import { getGalleryLobbyPageData } from '@/views/gallery/model/get-gallery-page-data';
 import { GalleryLobbyPage } from '@/views/gallery/ui/gallery-lobby-page';
 
@@ -12,7 +12,7 @@ export const headers = () => ({ 'Cache-Control': 'private, no-store' });
 export const loader = async ({ params, request }: Route.LoaderArgs) => {
   const [pageData, metadata] = await Promise.all([
     getGalleryLobbyPageData(params.locale),
-    generateMetadata({ params: Promise.resolve(params) }),
+    getGalleryMetadata(params),
   ]);
 
   return {
@@ -24,7 +24,7 @@ export const loader = async ({ params, request }: Route.LoaderArgs) => {
 
 export const meta = ({ loaderData }: Route.MetaArgs) => loaderData?.meta ?? toMeta();
 
-/** 갤러리 로비입니다(src/app/[locale]/gallery/page.tsx와 같습니다). */
+/** 갤러리 로비입니다. */
 const GalleryRoute = ({ loaderData: { isReading, pageData } }: Route.ComponentProps) => (
   <GalleryLobbyPage {...pageData} isReading={isReading} />
 );

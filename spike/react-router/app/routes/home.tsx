@@ -9,7 +9,7 @@ import type { Route } from './+types/home';
 export const headers = publicHtmlHeaders;
 
 export const loader = async ({ params }: Route.LoaderArgs) => ({
-  meta: toMeta(await getHomeMetadata({ params: Promise.resolve(params) })),
+  meta: toMeta(await getHomeMetadata(params)),
 });
 
 export const meta = ({ loaderData }: Route.MetaArgs) => loaderData?.meta ?? toMeta();

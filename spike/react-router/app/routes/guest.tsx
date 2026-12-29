@@ -1,5 +1,5 @@
-import { metadata } from '@/app/[locale]/guest/page';
 import { getGuestPageData } from '@/views/guest/model/get-guest-page-data';
+import { guestMetadata } from '@/views/guest/model/guest-metadata';
 import { GuestPage } from '@/views/guest/ui/guest-page';
 
 import { toMeta } from '../seo';
@@ -10,7 +10,7 @@ import type { Route } from './+types/guest';
 export const headers = () => ({ 'Cache-Control': 'private, no-cache' });
 
 export const loader = async ({ params }: Route.LoaderArgs) => ({
-  meta: toMeta(metadata),
+  meta: toMeta(guestMetadata),
   pageData: await getGuestPageData(params),
 });
 

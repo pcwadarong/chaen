@@ -3,9 +3,6 @@ import { Suspense } from 'react';
 import { Await, data } from 'react-router';
 import { css } from 'styled-system/css';
 
-import ArticleDetailError from '@/app/[locale]/articles/[id]/error';
-import ArticleDetailNotFound from '@/app/[locale]/articles/[id]/not-found';
-import { generateMetadata } from '@/app/[locale]/articles/[id]/page';
 import { ArticleListItem } from '@/entities/article/ui/article-list-item';
 import { getArticleDetailArchivePageAction } from '@/features/browse-article-archive/api/get-article-archive-page';
 import { deleteArticleAction } from '@/features/manage-article/api/delete-article';
@@ -21,12 +18,15 @@ import { formatYearMonthDay } from '@/shared/lib/date/format-year-month-day';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 import { buildArticleJsonLd, buildBreadcrumbJsonLd } from '@/shared/lib/seo/structured-data';
 import { JsonLd } from '@/shared/ui/seo/JsonLd';
+import { getArticleDetailMetadata } from '@/views/articles/model/get-article-detail-metadata';
 import {
   getArticleDetailArchivePageData,
   getArticleDetailRelatedArticlesData,
   getArticleDetailShellData,
   getArticleTagLabels,
 } from '@/views/articles/model/get-article-detail-page-data';
+import { ArticleDetailError } from '@/views/articles/ui/article-detail-error';
+import { ArticleDetailNotFound } from '@/views/articles/ui/article-detail-not-found';
 import { ArticleCommentsSection } from '@/widgets/article-comments';
 import { DetailArchiveFeed } from '@/widgets/detail-page/archive/feed';
 import { AdminDetailActionsGate } from '@/widgets/detail-page/ui/admin-detail-actions-gate';
@@ -52,7 +52,7 @@ export const loader = async ({ context, params }: Route.LoaderArgs) => {
   const locale = params.locale as AppLocale;
   const [{ item, resolvedLocale }, metadata] = await Promise.all([
     getArticleDetailShellData({ articleSlug: params.id, locale }),
-    generateMetadata({ params: Promise.resolve(params) }),
+    getArticleDetailMetadata(params),
   ]);
 
   if (!item?.publish_at) throw data(null, { status: 404 });

@@ -1,13 +1,13 @@
 import { data } from 'react-router';
 
-import { generateMetadata } from '@/app/[locale]/articles/(search)/page';
-import ArticleDetailError from '@/app/[locale]/articles/[id]/error';
-import ArticleDetailNotFound from '@/app/[locale]/articles/[id]/not-found';
+import { getArticlesMetadata } from '@/views/articles/model/get-articles-metadata';
 import {
   getArticlesPageData,
   isSupportedArticlesPageRequest,
   normalizePageParams,
 } from '@/views/articles/model/get-articles-page-data';
+import { ArticleDetailError } from '@/views/articles/ui/article-detail-error';
+import { ArticleDetailNotFound } from '@/views/articles/ui/article-detail-not-found';
 import { ArticlesPage } from '@/views/articles/ui/articles-page';
 
 import { createDetailErrorBoundary } from '../detail-error-boundary';
@@ -27,7 +27,7 @@ export const loader = async ({ params, request }: Route.LoaderArgs) => {
 
   const [pageData, metadata] = await Promise.all([
     getArticlesPageData({ cursor, cursorHistory, locale: params.locale, page, query, tag }),
-    generateMetadata({ params: Promise.resolve(params), searchParams: Promise.resolve(search) }),
+    getArticlesMetadata({ locale: params.locale, search }),
   ]);
 
   return { meta: toMeta(metadata), pageData };

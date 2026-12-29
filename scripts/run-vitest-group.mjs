@@ -4,6 +4,8 @@ import path from 'node:path';
 
 const NODE_ENV_MARKER = '@vitest-environment node';
 const DOM_UI_CHUNK_SIZE = 6;
+/** 테스트가 있는 폴더입니다. 사이트 앱은 node_modules를 훑지 않도록 app 폴더만 봅니다. */
+const TEST_ROOTS = ['src', 'spike/react-router/app'];
 
 const HEAVY_TEST_FILES = [
   'src/widgets/editor/ui/core/editor-core.test.tsx',
@@ -19,7 +21,7 @@ const HEAVY_TEST_FILES = [
  */
 const getAllTestFiles = () => {
   /**
-   * `src/` 아래 파일을 재귀적으로 순회해 테스트 파일만 수집합니다.
+   * 폴더 아래 파일을 재귀적으로 순회해 테스트 파일만 수집합니다.
    *
    * @param directory 현재 순회 중인 디렉터리 절대 경로입니다.
    * @returns 상대 경로 테스트 파일 배열입니다.
@@ -45,7 +47,7 @@ const getAllTestFiles = () => {
     return collectedFiles;
   };
 
-  return collectTestFiles(path.resolve('src')).sort();
+  return TEST_ROOTS.flatMap(root => collectTestFiles(path.resolve(root))).sort();
 };
 
 /**

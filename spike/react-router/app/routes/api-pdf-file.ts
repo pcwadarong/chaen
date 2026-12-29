@@ -1,14 +1,93 @@
-import { GET } from '@/app/api/(files)/pdf/file/[assetKey]/route';
+import { createPdfDownloadLog } from '@/entities/pdf-file/api/create-pdf-download-log';
+import { readPdfFileResponse } from '@/entities/pdf-file/api/read-pdf-file';
+import { getPdfFileAssetStorageConfig } from '@/entities/pdf-file/model/config';
+import {
+  doesPdfDownloadSourceMatchKind,
+  extractPdfDownloadRequestMetadata,
+} from '@/entities/pdf-file/model/download-log';
+import { PDF_FILE_API_ERROR_MESSAGE } from '@/entities/pdf-file/model/pdf-file-api-error';
+import { isPdfFileAssetKey, isPdfFileDownloadSource } from '@/entities/pdf-file/model/types';
+import { createApiErrorResponse } from '@/shared/lib/http/api-response';
 
 import type { Route } from './+types/api-pdf-file';
 
 /**
  * 다운로드 기록의 IP와 나라를 Cloudflare가 직접 넣는 헤더에서만 읽게 합니다.
- * 운영 코드는 Vercel 헤더를 먼저 보는데, Cloudflare에서는 방문자가 그 값을 마음대로 보낼 수 있습니다.
+ * 기록 코드는 프록시와 Vercel 헤더를 먼저 보는데, Cloudflare에서는 방문자가 그 값을 마음대로 보낼 수 있습니다.
+ *
+ * @param request - 들어온 요청입니다.
+ * @returns 방문자가 꾸밀 수 있는 헤더를 뺀 요청입니다.
  */
-export const loader = ({ params, request }: Route.LoaderArgs) => {
+const withoutForwardedHeaders = (request: Request) => {
   const headers = new Headers(request.headers);
   ['x-forwarded-for', 'x-real-ip', 'x-vercel-ip-country'].forEach(name => headers.delete(name));
 
-  return GET(new Request(request, { headers }), { params: Promise.resolve(params) });
+  return new Request(request, { headers });
+};
+
+/**
+ * 특정 PDF 자산을 내려받게 하고, 어디서 받았는지 기록합니다.
+ */
+export const loader = async ({ params, request }: Route.LoaderArgs) => {
+  const { assetKey } = params;
+
+  if (!isPdfFileAssetKey(assetKey)) {
+    return createApiErrorResponse(PDF_FILE_API_ERROR_MESSAGE.notFound, 404);
+  }
+
+  const storageConfig = getPdfFileAssetStorageConfig(assetKey);
+
+  const fileResponse = await readPdfFileResponse({ assetKey });
+
+  if (!fileResponse) {
+    return createApiErrorResponse(PDF_FILE_API_ERROR_MESSAGE.notFound, 404);
+  }
+
+  const source = readPdfDownloadSource(request);
+
+  if (source && doesPdfDownloadSourceMatchKind(source, storageConfig.kind)) {
+    const metadata = extractPdfDownloadRequestMetadata({
+      request: withoutForwardedHeaders(request),
+    });
+
+    void createPdfDownloadLog({
+      assetKey,
+      countryCode: metadata.countryCode,
+      deviceType: metadata.deviceType,
+      fileLocale: storageConfig.locale,
+      ip: metadata.ip,
+      kind: storageConfig.kind,
+      referer: metadata.referer,
+      refererPath: metadata.refererPath,
+      source,
+      utmSource: metadata.utmSource,
+    })
+      .then(didPersist => {
+        if (!didPersist) {
+          console.error('[api/pdf/file] createPdfDownloadLog skipped or failed', {
+            assetKey,
+            source,
+          });
+        }
+      })
+      .catch(error => {
+        console.error('[api/pdf/file] createPdfDownloadLog crashed', {
+          assetKey,
+          error,
+          source,
+        });
+      });
+  }
+
+  return fileResponse;
+};
+
+/**
+ * 다운로드 요청의 source query를 읽고 지원하는 값만 반환합니다.
+ */
+const readPdfDownloadSource = (request: Request) => {
+  const source = new URL(request.url).searchParams.get('source');
+  if (!source || !isPdfFileDownloadSource(source)) return null;
+
+  return source;
 };

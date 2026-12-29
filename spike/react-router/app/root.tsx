@@ -5,10 +5,11 @@ import { QueryProvider } from '@/shared/providers/query-provider';
 
 import { toMeta } from './seo';
 
-// 순서는 src/app/layout.tsx와 같아야 합니다. 바뀌면 에러 없이 반응형 규칙이 덮입니다.
+// chaeditor와 이 앱은 같은 이름의 토큰과 클래스를 써서, 앱의 값이 이기도록 이 순서로 불러옵니다.
+// 순서가 바뀌면 에러 없이 반응형 규칙이 덮입니다.
 import 'chaeditor/styles-lite.css';
-import '../../../src/app/fonts.css';
-import '../../../src/app/globals.css';
+import '../../../src/shared/styles/fonts.css';
+import '../../../src/shared/styles/globals.css';
 import '../../../styled-system/chaeditor-media.css';
 import 'katex/dist/katex.min.css';
 

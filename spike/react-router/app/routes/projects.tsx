@@ -1,4 +1,4 @@
-import { generateMetadata } from '@/app/[locale]/project/page';
+import { getProjectListMetadata } from '@/views/project/model/get-project-list-metadata';
 import { getProjectListPageData } from '@/views/project/model/get-project-list-page-data';
 import { ProjectListPage } from '@/views/project/ui/project-list-page';
 
@@ -15,7 +15,7 @@ export const shouldRevalidate = keepWhileReading;
 export const loader = async ({ params }: Route.LoaderArgs) => {
   const [pageData, metadata] = await Promise.all([
     getProjectListPageData(params),
-    generateMetadata({ params: Promise.resolve(params) }),
+    getProjectListMetadata(params),
   ]);
 
   return { meta: toMeta(metadata), pageData };

@@ -9,7 +9,7 @@ import { locales } from '@/i18n/routing';
 import { getFontPreloadHrefs, JAPANESE_FONT_STYLESHEET_HREF } from '@/shared/config/font-assets';
 
 const PUBLIC_DIR = join(process.cwd(), 'public');
-const globalCss = readFileSync(join(process.cwd(), 'src/app/fonts.css'), 'utf8');
+const globalCss = readFileSync(join(process.cwd(), 'src/shared/styles/fonts.css'), 'utf8');
 const japaneseCss = readFileSync(join(PUBLIC_DIR, JAPANESE_FONT_STYLESHEET_HREF), 'utf8');
 
 /**

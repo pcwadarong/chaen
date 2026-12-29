@@ -1,6 +1,6 @@
-import { generateMetadata } from '@/app/[locale]/resume/page';
 import type { AppLocale } from '@/i18n/routing';
 import { BodyHtmlContext } from '@/shared/ui/markdown/body-html';
+import { getResumeMetadata } from '@/views/resume/model/get-resume-metadata';
 import { getResumePageData } from '@/views/resume/model/get-resume-page-data';
 import { ResumePage } from '@/views/resume/ui/resume-page';
 
@@ -18,7 +18,7 @@ export const shouldRevalidate = keepWhileReading;
 export const loader = async ({ params }: Route.LoaderArgs) => {
   const [pageData, metadata] = await Promise.all([
     getResumePageData(params),
-    generateMetadata({ params: Promise.resolve(params) }),
+    getResumeMetadata(params),
   ]);
   const { body, ...content } = pageData.content;
 

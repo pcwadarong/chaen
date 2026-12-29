@@ -10,7 +10,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
 const SRC_DIR = resolve(ROOT, 'assets-src/fonts');
 const OUT_DIR = resolve(ROOT, 'public/fonts');
-const FONT_CSS_PATH = resolve(ROOT, 'src/app/fonts.css');
+const FONT_CSS_PATH = resolve(ROOT, 'src/shared/styles/fonts.css');
 
 /**
  * 조각 파일은 1년간 immutable로 캐시된다(`next.config.ts`).
