@@ -11,6 +11,7 @@ import { Button } from '@/shared/ui/button/button';
 import { HamburgerIcon } from '@/shared/ui/icons/app-icons';
 import { SlideOver } from '@/shared/ui/slide-over/slide-over';
 import { XButton } from '@/shared/ui/x-button/x-button';
+import { buildReadingHref } from '@/widgets/global-nav/model/build-reading-href';
 import { isActiveNavigationItem } from '@/widgets/global-nav/ui/is-active-navigation-item';
 import { NavSettings } from '@/widgets/global-nav/ui/nav-settings';
 import type { GlobalNavItem } from '@/widgets/global-nav/ui/navigation-item';
@@ -101,7 +102,7 @@ const GlobalNavMobileMenuBase = ({
                   <LocalizedLink
                     aria-current={isActiveNavigationItem(pathname, item.href) ? 'page' : undefined}
                     className={mobileNavLinkClass}
-                    href={item.href}
+                    href={buildReadingHref(item.href)}
                     onClick={onClose}
                     prefetch
                   >

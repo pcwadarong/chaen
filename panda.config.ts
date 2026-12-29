@@ -48,9 +48,6 @@ export default defineConfig({
           },
         },
         sizes: {
-          appFrameMax: {
-            value: `${LAYOUT_WIDTHS.appFrameMax}px`,
-          },
           contentCompact: {
             value: `${LAYOUT_WIDTHS.contentCompact}px`,
           },

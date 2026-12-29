@@ -5,6 +5,7 @@ import { css } from 'styled-system/css';
 import { SceneModeToggle } from '@/entities/scene/ui/scene-mode-toggle';
 import { Link as LocalizedLink } from '@/i18n/navigation';
 import { Button } from '@/shared/ui/button/button';
+import { buildReadingHref } from '@/widgets/global-nav/model/build-reading-href';
 import { isActiveNavigationItem } from '@/widgets/global-nav/ui/is-active-navigation-item';
 import { NavSettings } from '@/widgets/global-nav/ui/nav-settings';
 import type { GlobalNavItem } from '@/widgets/global-nav/ui/navigation-item';
@@ -51,7 +52,7 @@ const GlobalNavDesktopContentBase = ({
               ) : (
                 <LocalizedLink
                   aria-current={isActiveNavigationItem(pathname, item.href) ? 'page' : undefined}
-                  href={item.href}
+                  href={buildReadingHref(item.href)}
                   prefetch
                 >
                   {item.label}

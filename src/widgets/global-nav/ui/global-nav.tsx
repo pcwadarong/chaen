@@ -24,6 +24,7 @@ import { Button } from '@/shared/ui/button/button';
 import { SearchIcon } from '@/shared/ui/icons/app-icons';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import { XButton } from '@/shared/ui/x-button/x-button';
+import { buildReadingHref } from '@/widgets/global-nav/model/build-reading-href';
 import { findSceneHref } from '@/widgets/global-nav/model/find-scene-href';
 import { useGlobalNavHeightVar } from '@/widgets/global-nav/model/use-global-nav-height-var';
 import { BrandLogo } from '@/widgets/global-nav/ui/brand-logo';
@@ -364,13 +365,13 @@ export const GlobalNav = () => {
           submitText={searchSubmitLabel}
         />
       ) : null}
-      <div className={cx(innerClass, isAdminRoute ? adminInnerClass : undefined)}>
+      <div className={innerClass}>
         {pathname === '/' ? (
           <span className={brandClass}>
             <BrandLogo label={brandLabel} />
           </span>
         ) : (
-          <Link className={brandClass} href="/" prefetch>
+          <Link className={brandClass} href={buildReadingHref('/')} prefetch>
             {brandLabel}
           </Link>
         )}
@@ -416,9 +417,6 @@ const headerClass = css({
   willChange: 'transform, opacity',
   transition:
     '[transform 240ms ease, opacity 240ms ease, background-color 200ms ease, box-shadow 200ms ease]',
-  _desktopUp: {
-    borderTopLeftRadius: '[calc(2rem - 1px)]',
-  },
   // 꽉 채운 3D 장면에서는 장면 위에 투명하게 얹고, 테마와 상관없이 어두운 테마의 색을 씁니다.
   // 장면을 가운데로 맞추는 스크롤에 숨지 않도록 항상 보이게 둡니다.
   '[data-app-scroll-viewport]:has([data-app-immersive]) &': {
@@ -432,7 +430,6 @@ const headerClass = css({
     backgroundColor: 'transparent',
     backdropFilter: '[none]',
     borderBottomColor: 'transparent',
-    borderRadius: '[0px]',
     boxShadow: '[none]',
     touchAction: 'none',
     // 빈 곳을 누르면 아래의 화살표와 보기 전환이 받습니다.
@@ -453,19 +450,7 @@ const headerClass = css({
 });
 
 const adminHeaderClass = css({
-  borderTopLeftRadius: '[0px]',
-  borderTopRightRadius: '[0px]',
-  _desktopUp: {
-    borderTopLeftRadius: '[0px]',
-    borderTopRightRadius: '[0px]',
-  },
   '&&': { boxShadow: '[none]', backgroundColor: 'surface', borderBottomColor: 'transparent' },
-});
-
-/** 관리자 화면은 폭 전체를 쓰므로, 로고와 메뉴를 작업 영역의 양 끝에 맞춥니다. */
-const adminInnerClass = css({
-  '&&': { maxWidth: 'full' },
-  _desktopUp: { '&&': { px: '7' } },
 });
 
 const visibleHeaderClass = css({
@@ -490,7 +475,8 @@ const innerClass = css({
   },
   pr: {
     base: '[max(var(--spacing-2), env(safe-area-inset-right))]',
-    md: '[max(var(--spacing-4), env(safe-area-inset-right))]',
+    // 스크롤바가 자리를 차지한 만큼(100vw - 100%) 여백을 줄여, 스크롤이 없는 페이지와 버튼 자리를 맞춥니다.
+    md: '[max(calc(var(--spacing-4) - (100vw - 100%)), env(safe-area-inset-right))]',
   },
   py: '4',
   display: 'flex',

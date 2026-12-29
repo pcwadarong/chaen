@@ -145,4 +145,14 @@ describe('GlobalNav', () => {
     expect(screen.getByText('Navigation.brand')).toBeTruthy();
     expect(screen.queryAllByRole('link', { name: 'Navigation.brand' })).toHaveLength(linkCount);
   });
+
+  it('글로 보던 페이지에서 로고를 누르면, 글로 보는 홈으로 가야 한다', () => {
+    globalNavMockState.pathname = '/resume';
+    render(<GlobalNav />);
+
+    expect(screen.getByRole('link', { name: 'Navigation.brand' })).toHaveAttribute(
+      'href',
+      '/?reading=1',
+    );
+  });
 });

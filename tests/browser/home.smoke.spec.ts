@@ -43,3 +43,14 @@ test('글 화면의 홈에서 그림을 누르면, 3D 마을이 열리고 토글
     await expect(page).toHaveURL(/reading=1$/);
   }
 });
+
+test('글로 보던 페이지에서 홈을 누르면, 새로 고쳐도 글로 보는 홈이어야 한다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/ko/resume');
+  await page.locator('header').getByRole('link', { exact: true, name: '홈' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'CHAEN' })).toBeVisible();
+  await page.reload();
+
+  await expect(page).toHaveURL(/reading=1$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'CHAEN' })).toBeVisible();
+});
