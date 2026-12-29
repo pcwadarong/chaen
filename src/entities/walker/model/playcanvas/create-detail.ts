@@ -170,32 +170,37 @@ const readLayers = async (signal: AbortSignal) => {
   const response = await fetch(DETAIL_URL, { signal });
   if (!response.ok) throw new Error(`${DETAIL_URL}: ${response.status}`);
   const image = await createImageBitmap(await response.blob());
-  const cell = image.width / 3;
-  const size = cell - DETAIL_GUTTER * 2;
-  const canvas = document.createElement('canvas');
-  canvas.width = image.width;
-  canvas.height = cell;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('질감을 읽을 캔버스를 만들지 못했습니다.');
-  const layers = DETAIL_LAYERS.map((_, layer) => {
-    context.drawImage(image, 0, -layer * cell);
-    const { data } = context.getImageData(0, 0, image.width, cell);
-    const pixels = new Uint8Array(size * size * 4);
-    for (let y = 0; y < size; y += 1)
-      for (let x = 0; x < size; x += 1) {
-        const to = (y * size + x) * 4;
-        [0, 1, 2].forEach(panel => {
-          pixels[to + panel] =
-            data[((y + DETAIL_GUTTER) * image.width + panel * cell + x + DETAIL_GUTTER) * 4];
-        });
-        pixels[to + 3] = 255;
+  try {
+    signal.throwIfAborted();
+    const cell = image.width / 3;
+    const size = cell - DETAIL_GUTTER * 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = cell;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('질감을 읽을 캔버스를 만들지 못했습니다.');
+    const stride = cell * 4;
+    const layers = DETAIL_LAYERS.map((_, layer) => {
+      context.drawImage(image, 0, -layer * cell);
+      const { data } = context.getImageData(0, 0, image.width, cell);
+      const pixels = new Uint8Array(size * size * 4);
+      let to = 0;
+      for (let y = 0; y < size; y += 1) {
+        let from = ((y + DETAIL_GUTTER) * image.width + DETAIL_GUTTER) * 4;
+        // 같은 행의 세 칸에서 명암을 읽습니다. 픽셀마다 배열과 콜백을 만들지 않습니다.
+        for (let x = 0; x < size; x += 1, from += 4) {
+          pixels[to++] = data[from];
+          pixels[to++] = data[from + stride];
+          pixels[to++] = data[from + stride * 2];
+          pixels[to++] = 255;
+        }
       }
-
-    return pixels;
-  });
-  image.close();
-
-  return { layers, size };
+      return pixels;
+    });
+    return { layers, size };
+  } finally {
+    image.close();
+  }
 };
 
 /** 화면에 보이는 색을 셰이더가 계산하는 빛의 양으로 바꿉니다. */
@@ -208,14 +213,19 @@ const toLinear = (color: string) => {
 /** 결이 없는 매끈한 한 칸입니다. */
 const FLAT = { layers: DETAIL_LAYERS.map(() => Uint8Array.of(128, 128, 128, 255)), size: 1 };
 
-/**
- * 겉면의 결을 받습니다. 받지 못해도 마을은 매끈하게 보입니다.
- *
- * @param signal 떠나면 받기를 그만둡니다.
- */
-export const loadDetail = (signal: AbortSignal) => readLayers(signal).catch(() => FLAT);
+export type Detail = Awaited<ReturnType<typeof readLayers>>;
+let decoded: Detail | undefined;
 
-export type Detail = Awaited<ReturnType<typeof loadDetail>>;
+/** 방을 옮겨도 한 번 푼 원본만 공유합니다. 취소나 실패는 저장하지 않아 다음 진입에 다시 받습니다. */
+export const loadDetail = async (signal: AbortSignal): Promise<Detail> => {
+  if (decoded) return decoded;
+  try {
+    decoded = await readLayers(signal);
+    return decoded;
+  } catch {
+    return FLAT;
+  }
+};
 
 /**
  * 마을과 실내에 같은 결, 노멀, 윤기 계산을 연결합니다.

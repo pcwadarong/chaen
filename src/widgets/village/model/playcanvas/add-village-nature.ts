@@ -628,7 +628,10 @@ const addTufts = (add: Add) => {
  * @param solid 빛을 받는 덩어리입니다.
  * @param light 갤러리 계단에 켜는 등입니다.
  */
-export const addVillageNature = ({ add }: ShapeBatch, light: ShapeBatch) => {
+export const addVillageNature = (
+  { add }: Pick<ShapeBatch, 'add'>,
+  light: Pick<ShapeBatch, 'add'>,
+) => {
   VILLAGE_BRIDGES.forEach(bridge => addBridge(add, bridge));
   VILLAGE_BENCHES.forEach(bench => addBench(add, bench));
   VILLAGE_LEDGES.forEach((ledge, index) => addLedge(add, ledge, index));

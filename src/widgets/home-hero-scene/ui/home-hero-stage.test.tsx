@@ -11,6 +11,7 @@ import '@testing-library/jest-dom/vitest';
 
 const homeHeroStageMockState = vi.hoisted(() => ({
   isSceneAssetLoading: true,
+  loadingSubscriber: vi.fn(),
   isSceneReady: false,
 }));
 
@@ -55,6 +56,7 @@ vi.mock('@/widgets/home-hero-scene/ui/home-hero-stage-loading-bridge', () => ({
   }: {
     onLoadingChange: (isLoading: boolean) => void;
   }) => {
+    homeHeroStageMockState.loadingSubscriber();
     React.useEffect(() => {
       onLoadingChange(homeHeroStageMockState.isSceneAssetLoading);
     });
@@ -119,10 +121,12 @@ describe('HomeHeroStage', () => {
       expect(screen.queryByRole('status')).toBeNull();
     });
 
+    homeHeroStageMockState.loadingSubscriber.mockClear();
     homeHeroStageMockState.isSceneAssetLoading = true;
 
     rerender(<HomeHeroStage sceneRefs={sceneRefs} />);
 
     expect(screen.queryByRole('status')).toBeNull();
+    expect(homeHeroStageMockState.loadingSubscriber).not.toHaveBeenCalled();
   });
 });

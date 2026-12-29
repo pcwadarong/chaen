@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { vi } from 'vitest';
 
@@ -67,6 +67,37 @@ describe('ContactScene', () => {
     expect(container.firstElementChild).toBeNull();
     expect(screen.queryByTestId('contact-scene-canvas')).toBeNull();
     expect(screen.queryByTestId('contact-strip')).toBeNull();
+    expect(mockedUseSceneWebglAvailability).not.toHaveBeenCalled();
+  });
+
+  it('연락처에 가까워질 때만 WebGL을 확인하고 두 번째 캔버스를 준비해야 한다', () => {
+    mockedUseBreakpoint.mockReturnValue({
+      currentBP: 4,
+      sceneViewportMode: 'wide',
+      viewportHeight: 920,
+      viewportWidth: 1280,
+    });
+    let notify: (isIntersecting: boolean) => void;
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          notify = isIntersecting => callback([{ isIntersecting }]);
+        }
+        observe = vi.fn();
+        disconnect = disconnect;
+      },
+    );
+
+    render(<ContactScene />);
+    act(() => notify(false));
+    expect(mockedUseSceneWebglAvailability).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('contact-scene-canvas')).toBeNull();
+
+    act(() => notify(true));
+    expect(screen.getByTestId('contact-scene-canvas')).toBeInTheDocument();
+    expect(disconnect).toHaveBeenCalled();
   });
 
   it('wide scene에서는 mount 이후 canvas와 split ContactStrip을 함께 렌더링해야 한다', async () => {

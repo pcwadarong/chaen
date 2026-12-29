@@ -90,3 +90,13 @@ it('책상에 바짝 붙어 확대해도 바인더 뒤쪽 가장자리가 화면
   const elevation = Math.atan2(view.y - 1.26, view.z + 0.46);
   expect(view.pitch - elevation).toBeLessThan((view.fov * Math.PI) / 360);
 });
+
+it('프린터는 종이가 나오거나 표시등이 점멸하는 동안만 다음 갱신을 기다려야 한다', () => {
+  expect(printerFrame('idle', 0, false).active).toBe(false);
+  expect(printerFrame('printing', 200, false).active).toBe(true);
+  expect(printerFrame('printing', 1800, false).active).toBe(false);
+  expect(printerFrame('error', 210, false).active).toBe(true);
+  expect(printerFrame('error', 600, false).active).toBe(false);
+  expect(printerFrame('error', 0, true).active).toBe(false);
+  expect(printerFrame('printing', 0, true).active).toBe(false);
+});

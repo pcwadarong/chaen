@@ -48,7 +48,6 @@ export const SceneSettings = ({
   sound,
 }: SceneSettingsProps) => {
   const t = useTranslations('Scene');
-  const menu = useSceneMenu(isSceneless);
   const nameId = useId();
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -56,7 +55,6 @@ export const SceneSettings = ({
   const restoreFocusRef = useRef(true);
   const [isOpen, setIsOpen] = useState(false);
   const [isSoundOn, setIsSoundOn] = useState(() => sound?.isOn() ?? false);
-  const { isAuto, quality } = useSceneQuality();
 
   const change = useCallback(
     (next: boolean) => {
@@ -119,7 +117,7 @@ export const SceneSettings = ({
           role="dialog"
           tabIndex={-1}
         >
-          <MenuGrid items={menu} onSelect={() => change(false)} />
+          <SceneMenuGrid isSceneless={isSceneless} onSelect={() => change(false)} />
           {sound ? (
             <SettingSwitch
               isOn={isSoundOn}
@@ -130,28 +128,7 @@ export const SceneSettings = ({
               }}
             />
           ) : null}
-          {isSceneless ? null : (
-            <>
-              <SettingSwitch
-                isOn={isAuto}
-                label={t('autoQuality')}
-                onChange={setSceneQualityAuto}
-              />
-              {isAuto ? null : (
-                <div className={qualityClass}>
-                  <Segmented
-                    isFull
-                    label={t('quality')}
-                    onChange={pickSceneQuality}
-                    options={[...SCENE_QUALITIES]
-                      .reverse()
-                      .map(value => ({ label: t(`qualities.${value}`), value }))}
-                    value={quality}
-                  />
-                </div>
-              )}
-            </>
-          )}
+          {isSceneless ? null : <SceneQualitySettings />}
           {children ? <div className={isSceneless ? undefined : extraClass}>{children}</div> : null}
           {isSceneless ? null : (
             <>
@@ -176,6 +153,44 @@ export const SceneSettings = ({
         </div>
       ) : null}
     </div>
+  );
+};
+
+/** 창을 열 때만 좁은 화면의 메뉴 주소와 번역을 준비합니다. */
+const SceneMenuGrid = ({
+  isSceneless,
+  onSelect,
+}: {
+  isSceneless: boolean;
+  onSelect: () => void;
+}) => {
+  const menu = useSceneMenu(isSceneless);
+
+  return <MenuGrid items={menu} onSelect={onSelect} />;
+};
+
+/** 보이는 동안에만 화질을 구독해 자동 조절이 설정 버튼과 다른 메뉴까지 다시 그리지 않게 합니다. */
+const SceneQualitySettings = () => {
+  const t = useTranslations('Scene');
+  const { isAuto, quality } = useSceneQuality();
+
+  return (
+    <>
+      <SettingSwitch isOn={isAuto} label={t('autoQuality')} onChange={setSceneQualityAuto} />
+      {isAuto ? null : (
+        <div className={qualityClass}>
+          <Segmented
+            isFull
+            label={t('quality')}
+            onChange={pickSceneQuality}
+            options={[...SCENE_QUALITIES]
+              .reverse()
+              .map(value => ({ label: t(`qualities.${value}`), value }))}
+            value={quality}
+          />
+        </div>
+      )}
+    </>
   );
 };
 

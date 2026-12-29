@@ -1,6 +1,15 @@
 import { keepOnFloor } from '@/entities/walker/model/doorway';
 import { SEAT_HEIGHT } from '@/entities/walker/model/figure-dimensions';
-import type { Spot, Walker, WalkGround, WalkPace } from '@/entities/walker/model/walk';
+import {
+  speedOf,
+  type Spot,
+  stepWalker,
+  toGround,
+  type Walker,
+  type WalkGround,
+  type WalkPace,
+} from '@/entities/walker/model/walk';
+import type { StickMove } from '@/entities/walker/model/walk-input';
 import { pushOffBox, pushOffCircle } from '@/entities/walker/model/walk-solids';
 import type {
   RoomSlot,
@@ -17,6 +26,36 @@ export const ROOM_PACE: WalkPace = {
   run: { speed: 3.6, stride: 2 },
   walk: { speed: 2.1, stride: 1.4 },
 };
+/** 멈춘 뒤 팔다리와 착지 눌림이 가라앉을 때까지 더 그리는 시간(초)입니다. */
+const REST_AFTER = 0.7;
+
+/**
+ * 로비와 전시실에서 걷거나 뛰는 동안과 그 여운만 갱신합니다.
+ * 처음에는 이미 서 있으므로 별도의 정지 동작이 없습니다. 카메라만 움직여도 충돌을 다시 풀지 않습니다.
+ * @returns 방향 입력이 없으면 stick에 null을 받고, 이번 자세를 그려야 하면 true를 돌려주는 함수입니다.
+ */
+export const createRoomWalkStep = (walker: Walker, ground: WalkGround) => {
+  let rested = REST_AFTER;
+  return (
+    delta: number,
+    yaw: number,
+    stick: (StickMove & { isRunning: boolean }) | null,
+    jump: boolean,
+  ) => {
+    if (!stick && !jump && rested >= REST_AFTER) return false;
+    const move = stick ? toGround(yaw, stick) : { x: 0, z: 0 };
+    stepWalker(
+      walker,
+      { isRunning: stick?.isRunning ?? false, jump, move },
+      delta,
+      ground,
+      ROOM_PACE,
+    );
+    rested = stick || !walker.isGrounded || speedOf(walker) > 0.05 ? 0 : rested + delta;
+    return true;
+  };
+};
+
 /** 마을의 캐릭터를 이 배율로 세웁니다. 그대로면 키가 1.45m라 앞에 서기만 해도 가구와 그림을 가립니다. */
 export const ROOM_FIGURE_SCALE = 0.8;
 /** 공통 스툴 모델은 바닥부터 방석 윗면까지가 1이라 목표 좌판 높이를 그대로 배율로 씁니다. */

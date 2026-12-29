@@ -28,6 +28,20 @@ describe('pickTarget', () => {
     expect(pickTarget(targets, ORIGIN, FORWARD, 0)).toEqual({ index: 1, isFigure: false });
   });
 
+  it('같은 거리는 먼저 등록한 대상을 고르고, 피규어 앞을 막는 물체가 있으면 조명 우선권을 유지해야 한다', () => {
+    expect(pickTarget([createArt(2, 0), createArt(1, 0)], ORIGIN, FORWARD, 0).index).toBe(2);
+    const targets: PickTarget[] = [
+      { ...box(-1), kind: 'figure' },
+      { ...box(2), kind: 'lamp', lamp: 'stand' },
+      { ...box(1), kind: 'occluder' },
+    ];
+    expect(pickTarget(targets, ORIGIN, FORWARD, 0)).toEqual({
+      index: -1,
+      isFigure: false,
+      lamp: 'stand',
+    });
+  });
+
   it('파티션 뒤의 액자는 고르지 않아야 한다', () => {
     const targets: PickTarget[] = [createArt(0, -2), { ...box(1), kind: 'occluder' }];
 

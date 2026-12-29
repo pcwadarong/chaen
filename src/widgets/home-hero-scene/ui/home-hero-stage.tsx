@@ -39,7 +39,6 @@ export const HomeHeroStage = ({ content, interaction, sceneRefs }: HomeHeroStage
   const [isCanvasInitialized, setIsCanvasInitialized] = useState(false);
   const [isSceneAssetLoading, setIsSceneAssetLoading] = useState(true);
   const [isSceneReady, setIsSceneReady] = useState(false);
-  const [, setSceneLoadingProgress] = useState(0);
   const [hasCompletedInitialBlockingLoad, setHasCompletedInitialBlockingLoad] = useState(false);
   const shouldShowLoadingOverlay =
     isWebglAvailable === null || (isWebglAvailable === true && !hasCompletedInitialBlockingLoad);
@@ -92,10 +91,9 @@ export const HomeHeroStage = ({ content, interaction, sceneRefs }: HomeHeroStage
         />
       ) : (
         <>
-          <HomeHeroStageLoadingProgressBridge
-            onLoadingChange={setIsSceneAssetLoading}
-            onProgressChange={setSceneLoadingProgress}
-          />
+          {shouldShowLoadingOverlay ? (
+            <HomeHeroStageLoadingProgressBridge onLoadingChange={setIsSceneAssetLoading} />
+          ) : null}
           <HomeHeroStageCanvas
             content={content}
             interaction={interaction}

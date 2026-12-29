@@ -39,9 +39,8 @@ vi.mock('@react-three/fiber', () => ({
 
     return <div data-testid="contact-scene-canvas">{children}</div>;
   },
-  useThree: () => ({
-    camera: contactSceneCanvasMockState.camera,
-  }),
+  useThree: (select: (state: unknown) => unknown) =>
+    select({ camera: contactSceneCanvasMockState.camera }),
 }));
 
 vi.mock('@react-three/drei', () => ({

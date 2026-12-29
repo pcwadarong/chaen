@@ -83,18 +83,25 @@ export const pickTarget = (
   ray: Point,
   near: number,
 ): Picked => {
-  const hits = targets
-    .flatMap(target => {
-      const distance =
-        target.shape === 'quad' ? hitQuad(origin, ray, target) : hitBox(origin, ray, target);
-
-      return distance === null || distance < near ? [] : [{ distance, target }];
-    })
-    .sort((a, b) => a.distance - b.distance)
-    .map(({ target }) => target);
-  // 조명을 누를 자리가 실제 조명보다 커서 피규어 앞까지 나옵니다. 뒤에 피규어가 있으면 피규어를 고릅니다.
-  const isFigure = hits.find(({ kind }) => kind !== 'lamp')?.kind === 'figure';
-  const first = hits.at(0);
+  // 모든 교점을 정렬하지 않고 가장 앞의 대상과 조명을 제외한 첫 대상만 찾습니다.
+  let first: PickTarget | undefined;
+  let closest = Infinity;
+  let closestSolid = Infinity;
+  let isFigure = false;
+  for (const target of targets) {
+    const distance =
+      target.shape === 'quad' ? hitQuad(origin, ray, target) : hitBox(origin, ray, target);
+    if (distance === null || distance < near) continue;
+    if (distance < closest) {
+      first = target;
+      closest = distance;
+    }
+    // 조명의 넓은 선택 영역만 피규어 앞에 있으면 피규어를 고릅니다.
+    if (target.kind !== 'lamp' && distance < closestSolid) {
+      isFigure = target.kind === 'figure';
+      closestSolid = distance;
+    }
+  }
 
   if (isFigure || !first) return { index: -1, isFigure };
 

@@ -15,10 +15,12 @@ import {
 
 import { createDetail, type Detail } from '@/entities/walker/model/playcanvas/create-detail';
 import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
-import { ball, createShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
+import {
+  ball,
+  buildShapeMesh,
+  createShapeBatch,
+} from '@/entities/walker/model/playcanvas/shape-batch';
 import type { Walker } from '@/entities/walker/model/walk';
-import { addVillageBuildings } from '@/widgets/village/model/playcanvas/add-village-buildings';
-import { addVillageNature } from '@/widgets/village/model/playcanvas/add-village-nature';
 import {
   createGroundKinds,
   createGroundMesh,
@@ -26,6 +28,7 @@ import {
 } from '@/widgets/village/model/playcanvas/create-ground';
 import { createRiver } from '@/widgets/village/model/playcanvas/create-river';
 import type { VillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
+import { loadVillageShapes } from '@/widgets/village/model/playcanvas/load-village-shapes';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import { LAMP_HEIGHT, VILLAGE_LAMPS } from '@/widgets/village/model/village-map';
 import type { VillageMood } from '@/widgets/village/model/village-mood';
@@ -113,17 +116,37 @@ const createSkyMesh = (device: GraphicsDevice, [top, middle, horizon]: VillageMo
  *
  * @param app 마을을 놓을 앱입니다.
  * @param mood 그릴 때의 하늘과 빛입니다.
- * @param detail 받아 둔 겉면의 결입니다.
- * @param exterior 건물별로 배치한 외관입니다. 없는 곳은 기본 도형으로 대신합니다.
+ * @param loadingDetail 겉면의 결을 받는 요청입니다.
+ * @param loadingExterior 건물별 외관을 받는 요청입니다. 없는 곳은 기본 도형으로 대신합니다.
+ * @param signal 소품을 만드는 중 마을을 떠나면 계산을 취소합니다.
  * @returns 카메라, 카메라를 따라다닐 하늘, 캐릭터와 그 발밑의 그늘, 흐르는 강입니다.
  */
-export const createVillage = (
+export const createVillage = async (
   app: AppBase,
   mood: VillageMood,
-  detail: Detail,
-  exterior: VillageExterior,
+  loadingDetail: Promise<Detail>,
+  loadingExterior: Promise<VillageExterior>,
+  signal: AbortSignal,
 ) => {
   const { graphicsDevice: device, root, scene } = app;
+  // 외관과 워커를 동시에 받고, 소품을 합치는 동안 메인 스레드에서는 바닥을 만듭니다.
+  const [exterior, { solid, light }, { detail, kinds, painting, terrain }] = await Promise.all([
+    loadingExterior,
+    loadVillageShapes(
+      loadingExterior.then(({ placed }) => ({ placed, glow: mood.glow })),
+      signal,
+    ),
+    loadingDetail.then(detail => {
+      signal.throwIfAborted();
+      return {
+        detail,
+        kinds: createGroundKinds(device),
+        painting: createGroundTexture(device),
+        terrain: createGroundMesh(device),
+      };
+    }),
+  ]);
+  signal.throwIfAborted();
   const painted = createPaintedMaterial();
   const { applyDetail, applyExteriorPaint } = createDetail(
     device,
@@ -146,15 +169,10 @@ export const createVillage = (
   };
 
   const ground = createPaintedMaterial();
-  applyDetail(ground, {
-    kinds: createGroundKinds(device),
-    painting: createGroundTexture(device),
-  });
+  applyDetail(ground, { kinds, painting });
   // 땅이 드리우는 그림자는 안 보이는데, 그리려면 삼각형 4만 개가 더 듭니다.
-  addMesh('ground', createGroundMesh(device), ground, false);
+  addMesh('ground', terrain, ground, false);
 
-  const solid = createShapeBatch();
-  const light = createShapeBatch();
   exterior.models.forEach(model => root.addChild(model));
   lightWorkshopLamps(root, mood);
   // 벽등용 복사본까지 포함하되 여러 건물이 공유하는 원본에는 한 번만 입힙니다.
@@ -167,10 +185,8 @@ export const createVillage = (
     }
   }
   paints.forEach(applyExteriorPaint);
-  addVillageBuildings(solid, light, exterior.placed, mood.glow);
-  addVillageNature(solid, light);
-  addMesh('buildings', solid.build(device), painted, true);
-  addMesh('windows', light.build(device), createPlainMaterial(true), false);
+  addMesh('buildings', buildShapeMesh(device, solid), painted, true);
+  addMesh('windows', buildShapeMesh(device, light), createPlainMaterial(true), false);
 
   const river = createRiver(app, mood, [FOG.start, FOG.end]);
   root.addChild(river.water);
@@ -225,5 +241,6 @@ export const createVillage = (
     /** 캐릭터의 발밑에 옅은 그늘을 깝니다. 없으면 땅에서 떠 보입니다. */
     shadeFeet: ({ x, y, z }: Walker) => ground.setParameter('uWalker', [x, y, z]),
     sky,
+    sun,
   };
 };

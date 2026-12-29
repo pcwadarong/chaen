@@ -6,15 +6,15 @@ import { css } from 'styled-system/css';
 
 import { wheelFactor } from '@/entities/walker/model/camera-input';
 import {
-  aimSky,
   CONSTELLATIONS,
   dragSky,
+  getStarBands,
   LENS_SIZE,
   locateSky,
   SKY_HOME,
   SKY_ZOOM,
   type SkyAim,
-  STAR_BANDS,
+  zoomSky,
 } from '@/widgets/project-lab/model/sky';
 import { LabViewer } from '@/widgets/project-lab/ui/lab-viewer';
 
@@ -30,6 +30,73 @@ const angle = (degrees: number) => {
   const rounded = Math.round(degrees);
   return rounded > 0 ? `+${rounded}` : String(rounded);
 };
+
+/** 배경은 렌즈 바깥 그룹의 이동과 확대를 그대로 따릅니다. */
+const StarFieldBase = () => (
+  <>
+    {getStarBands().map(({ color, path, size }) => (
+      <path
+        key={color}
+        d={path}
+        stroke={color}
+        strokeWidth={size}
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    ))}
+  </>
+);
+const StarField = React.memo(StarFieldBase);
+
+/** 드래그 중에는 별자리 이름이 렌즈 가장자리를 지날 때만 해당 별자리를 다시 그립니다. */
+const ConstellationBase = ({
+  group,
+  zoom,
+  label,
+}: {
+  group: (typeof CONSTELLATIONS)[number];
+  zoom: number;
+  label: string | null;
+}) => {
+  const {
+    stars,
+    route,
+    caption: [x, y],
+  } = group;
+  return (
+    <g>
+      <polyline
+        fill="none"
+        stroke="#ffe2a8"
+        strokeOpacity=".64"
+        strokeWidth="1.25"
+        vectorEffect="non-scaling-stroke"
+        points={route.map(i => stars[i]?.join(',')).join(' ')}
+      />
+      {stars.map(([sx, sy], index) => (
+        <g key={sx} transform={`translate(${sx} ${sy}) scale(${1 / zoom})`}>
+          <circle r={index === 0 ? 9 : 7} fill="#ffdf9d" opacity=".18" />
+          <circle r={index === 0 ? 3.6 : 2.8} fill="#fff0c2" />
+          {index === 0 && (
+            <path d="M-12 0L0 -.9L12 0L0 .9Z M0 -12L.9 0L0 12L-.9 0Z" fill="#fff3d2" />
+          )}
+        </g>
+      ))}
+      {label && (
+        <text
+          transform={`translate(${x} ${y}) scale(${1 / zoom})`}
+          fill="#ffedc4"
+          fontSize="12"
+          fontWeight="600"
+          textAnchor="middle"
+        >
+          {label}
+        </text>
+      )}
+    </g>
+  );
+};
+const Constellation = React.memo(ConstellationBase);
 
 /** 렌즈를 끌거나 두 손가락을 벌려 별지도를 둘러봅니다. 돔과 경통에는 배율을 뺀 각도만 전달합니다. */
 export const LabTelescope = ({ initialAim, onAim, onClose }: TelescopeProps) => {
@@ -51,15 +118,14 @@ export const LabTelescope = ({ initialAim, onAim, onClose }: TelescopeProps) => 
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       const factor = wheelFactor(event, frame.clientHeight);
-      setView(current => aimSky(current.yaw, current.pitch, current.zoom * factor));
+      setView(current => zoomSky(current, factor));
     };
     frame.addEventListener('wheel', wheel, { passive: false });
     return () => frame.removeEventListener('wheel', wheel);
   }, []);
 
   /** 둘러보던 중심을 유지하고 배율만 조절합니다. */
-  const magnify = (factor: number) =>
-    setView(current => aimSky(current.yaw, current.pitch, current.zoom * factor));
+  const magnify = (factor: number) => setView(current => zoomSky(current, factor));
 
   /** 손가락 두 개가 모두 닿았을 때만 간격을 잽니다. */
   const gap = () => {
@@ -141,49 +207,20 @@ export const LabTelescope = ({ initialAim, onAim, onClose }: TelescopeProps) => 
           aria-label={t(closest(view))}
         >
           <g transform={`translate(${at.x} ${at.y}) scale(${zoom})`}>
-            {STAR_BANDS.map(({ color, path, size }) => (
-              <path
-                key={color}
-                d={path}
-                stroke={color}
-                strokeWidth={size}
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
-            {CONSTELLATIONS.map(({ name, stars, route, caption: [x, y] }) => (
-              <g key={name}>
-                <polyline
-                  fill="none"
-                  stroke="#ffe2a8"
-                  strokeOpacity=".64"
-                  strokeWidth="1.25"
-                  vectorEffect="non-scaling-stroke"
-                  points={route.map(i => stars[i]?.join(',')).join(' ')}
+            <StarField />
+            {CONSTELLATIONS.map(group => {
+              const [x, y] = group.caption;
+              const visible =
+                Math.hypot(Math.abs(x * zoom + at.x) + 48, Math.abs(y * zoom + at.y) + 8) < 166;
+              return (
+                <Constellation
+                  key={group.name}
+                  group={group}
+                  zoom={zoom}
+                  label={visible ? t(group.name) : null}
                 />
-                {stars.map(([sx, sy], index) => (
-                  <g key={sx} transform={`translate(${sx} ${sy}) scale(${1 / zoom})`}>
-                    <circle r={index === 0 ? 9 : 7} fill="#ffdf9d" opacity=".18" />
-                    <circle r={index === 0 ? 3.6 : 2.8} fill="#fff0c2" />
-                    {index === 0 && (
-                      <path d="M-12 0L0 -.9L12 0L0 .9Z M0 -12L.9 0L0 12L-.9 0Z" fill="#fff3d2" />
-                    )}
-                  </g>
-                ))}
-                {Math.hypot(Math.abs(x * zoom + at.x) + 48, Math.abs(y * zoom + at.y) + 8) <
-                  166 && (
-                  <text
-                    transform={`translate(${x} ${y}) scale(${1 / zoom})`}
-                    fill="#ffedc4"
-                    fontSize="12"
-                    fontWeight="600"
-                    textAnchor="middle"
-                  >
-                    {t(name)}
-                  </text>
-                )}
-              </g>
-            ))}
+              );
+            })}
           </g>
         </svg>
       </div>

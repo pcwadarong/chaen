@@ -21,9 +21,12 @@ export const loadRoomDetail = async (signal: AbortSignal) => {
     loadBitmap(INTERIOR_WOOD.path, signal).catch(() => null),
   ]);
   try {
-    const { layers, size } = detail;
+    const { size } = detail;
     if (size === 1 || signal.aborted) return detail;
-    const layer = layers[DETAIL_LAYERS.indexOf('wood')];
+    // 야외 원본은 다음 방문에도 씁니다. 실내에서 덮어쓰는 목재 한 칸만 새로 만듭니다.
+    const layers = detail.layers.slice();
+    const layer = new Uint8Array(size * size * 4);
+    layers[DETAIL_LAYERS.indexOf('wood')] = layer;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = size;
     const context = canvas.getContext('2d');
@@ -31,7 +34,7 @@ export const loadRoomDetail = async (signal: AbortSignal) => {
       context.drawImage(wood, 0, 0, wood.width, wood.height * 0.75, 0, 0, size, size);
       applyInteriorGrain(layer, context.getImageData(0, 0, size, size).data);
     } else applyInteriorGrain(layer);
-    return detail;
+    return { layers, size };
   } finally {
     wood?.close();
   }

@@ -17,7 +17,7 @@ import {
 import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { type RoomProp, stepRoomProps } from '@/entities/walker/model/playcanvas/room-motion';
-import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
+import { createWalker } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
 import type { DrawTexture } from '@/shared/lib/three/use-canvas-texture';
@@ -39,7 +39,7 @@ import { createLobby } from '@/widgets/gallery-room/model/playcanvas/create-lobb
 import { resolveRoomMood } from '@/widgets/gallery-room/model/room-lights';
 import type { RoomTime } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
-import { ROOM_PACE } from '@/widgets/gallery-room/model/room-walk';
+import { createRoomWalkStep } from '@/widgets/gallery-room/model/room-walk';
 import { stepSpring } from '@/widgets/gallery-room/model/spring';
 
 const TURN_RATE = 9;
@@ -49,8 +49,6 @@ const FOLLOW_RATE = 7;
 const APPROACH_RATE = 2.6;
 /** 카메라가 이만큼(m) 안으로 따라붙으면 멈춘 것으로 봅니다. */
 const SETTLED = 0.002;
-/** 멈춘 뒤 팔다리와 눌림이 가라앉을 때까지 더 그리는 시간(초)입니다. */
-const REST_AFTER = 0.7;
 /** 이름판 글자를 그리는 캔버스의 높이입니다. */
 const LABEL_PIXELS = 96;
 const LABEL_FONT = 'Georgia, "Times New Roman", serif';
@@ -170,8 +168,7 @@ export const startLobby = async ({
   const closeness = { value: spot.isFollowed ? 1 : 0, velocity: 0 };
   let nearby: LobbyNearby = null;
   let hasLeft = false;
-  /** 마지막으로 움직인 뒤 지난 시간입니다. */
-  let rested = 0;
+  const stepWalk = createRoomWalkStep(walker, ground);
   /** 화면에서 민 방향을 땅의 방향으로 바꿀, 지금 카메라의 각도입니다. */
   let shownYaw = 0;
   const pointers = new Map<number, { x: number; y: number }>();
@@ -212,7 +209,7 @@ export const startLobby = async ({
     if (!isVisible()) return;
 
     const { focusedIndex, isPaused, reducedMotion, targets } = getProps();
-    const { isRunning, ...stick } = input.readMove();
+    const stick = input.readMove();
     const jump = input.takeJump() && !isPaused;
     const isWalking = !isPaused && (stick.x !== 0 || stick.y !== 0);
     const { turn, zoom: keyZoom } = input.readLook();
@@ -227,18 +224,15 @@ export const startLobby = async ({
     }
     if (stepRoomProps(lobby.props, Math.min(delta, 0.05), reducedMotion))
       app.renderNextFrame = true;
-    if (isWalking || jump) rested = 0;
-    if (!isDirty && rested >= REST_AFTER) return;
+    const walked = stepWalk(delta, shownYaw, isWalking ? stick : null, jump);
+    if (!isDirty && !walked) return;
 
     if (isWalking) spot.isFollowed = true;
-    const move = isWalking ? toGround(shownYaw, stick) : { x: 0, z: 0 };
-    stepWalker(walker, { isRunning, jump, move }, delta, ground, ROOM_PACE);
     Object.assign(spot, { heading: walker.heading, x: walker.x, z: walker.z });
     if (!hasLeft && isSteppingOut(spec.walk.doorway, walker, isWalking)) {
       hasLeft = true;
       getProps().onExit();
     }
-    rested = isWalking || !walker.isGrounded || speedOf(walker) > 0.05 ? 0 : rested + delta;
     lobby.poseWalker(walker, delta, reducedMotion);
     const nextNearby = findLobbyNearby(spec, walker, nearby);
     if (nextNearby !== nearby) {

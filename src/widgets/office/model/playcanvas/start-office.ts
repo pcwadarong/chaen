@@ -182,8 +182,7 @@ export const startOffice = async (
   let target: OfficeStation = 'game';
   let last: OfficeProps | undefined;
   let start = 0;
-  let previousProgress = -1,
-    previousLed = '';
+  let printing = false;
   const controls = bindRoomControls({
     app,
     canvas,
@@ -234,10 +233,15 @@ export const startOffice = async (
     }
     const canWalk = !station && !isSettingsOpen;
     const dt = Math.min(0.05, elapsed);
-    const now = performance.now();
-    if (last?.print !== print) start = now;
-    const frame = printerFrame(print, now - start, reduced);
-    const printChanged = frame.progress !== previousProgress || frame.led !== previousLed;
+    // 시계와 프린터는 방의 시점이나 햇빛 그림자를 바꾸지 않습니다.
+    if (tick()) app.renderNextFrame = true;
+    if (printing || last?.print !== print || last?.reduced !== reduced) {
+      const now = performance.now();
+      if (last?.print !== print) start = now;
+      const frame = printerFrame(print, now - start, reduced);
+      printing = frame.active;
+      if (props.update(frame.progress, frame.led)) app.renderNextFrame = true;
+    }
     const stick = input.readMove();
     const walking = Boolean(stick.x || stick.y);
     if (canWalk && walking && !hasWalked) {
@@ -247,21 +251,11 @@ export const startOffice = async (
     if (canWalk && (walking || speedOf(walker) > 0.02 || !walker.isGrounded)) settleWalk = 0.45;
     const step = canWalk && settleWalk > 0;
     const cameraMoving = controls.update(dt, reduced);
-    const clockChanged = tick();
     const change =
-      refreshScene ||
-      step ||
-      cameraMoving ||
-      last?.isSettingsOpen !== isSettingsOpen ||
-      last?.station !== station ||
-      last?.bleed !== bleed ||
-      last?.reduced !== reduced;
-    if (!change && !clockChanged && !printChanged && last?.print === print) return;
-    previousProgress = frame.progress;
-    previousLed = frame.led;
+      refreshScene || step || cameraMoving || last?.station !== station || last?.bleed !== bleed;
     last = scene;
-    if (change) sun.light!.shadowUpdateMode = SHADOWUPDATE_THISFRAME;
-    props.update(frame.progress, frame.led);
+    if (!change) return;
+    sun.light!.shadowUpdateMode = SHADOWUPDATE_THISFRAME;
     if (station) target = station;
     if (canWalk && (step || refreshScene)) {
       settleWalk = Math.max(0, settleWalk - dt);

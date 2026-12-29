@@ -292,3 +292,18 @@ describe('isCovered', () => {
     expect(isCovered(x + 0.8, ground + 1.25, z)).toBe(false);
   });
 });
+
+it('강의 굽은 구간에서도 가장 가까운 점까지 거리는 미터 단위이고 물높이는 선분을 따라 이어져야 한다', () => {
+  const from = RIVER_LINE[34];
+  const to = RIVER_LINE[35];
+  const x = (from.x + to.x) / 2;
+  const z = (from.z + to.z) / 2;
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const k = 0.2 / Math.hypot(dx, dz);
+  const nearest = findRiver({ x: x - dz * k, z: z + dx * k });
+  expect(nearest.distance).toBeCloseTo(0.2, 8);
+  expect(nearest.level).toBeCloseTo((from.level + to.level) / 2, 8);
+  expect(nearest.x).toBeCloseTo(x, 8);
+  expect(nearest.z).toBeCloseTo(z, 8);
+});

@@ -2,7 +2,7 @@
 
 import { expect, it } from 'vitest';
 
-import { aimSky, dragSky, locateSky, SKY_HOME } from '@/widgets/project-lab/model/sky';
+import { aimSky, dragSky, locateSky, SKY_HOME, zoomSky } from '@/widgets/project-lab/model/sky';
 
 it('관측 범위를 넘어 끌거나 확대해도 돔과 경통은 움직일 수 있는 각도에 머물러야 한다', () => {
   expect(aimSky(-50, 40, 6)).toEqual({ yaw: -12, pitch: 5, zoom: 2.6 });
@@ -25,4 +25,11 @@ it('돔을 끝까지 돌렸다가 반대로 끌면 지체 없이 반대 방향�
   const back = dragSky(edge, -2, 3, 344);
   expect(back.yaw).toBeGreaterThan(edge.yaw);
   expect(back.pitch).toBeGreaterThan(edge.pitch);
+});
+
+it('관측 범위 끝에서 같은 방향으로 계속 끌거나 확대하면 기존 화면을 유지해야 한다', () => {
+  const edge = aimSky(12, 5, 2.6);
+  expect(dragSky(edge, -30, 10, 344)).toBe(edge);
+  expect(zoomSky(edge, 1.4)).toBe(edge);
+  expect(zoomSky(edge, 0.5)).toEqual({ ...edge, zoom: 1.3 });
 });

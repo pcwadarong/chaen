@@ -10,19 +10,20 @@ const useScrollTimelineMock = vi.fn();
 const usePrefersReducedMotionMock = vi.fn();
 
 vi.mock('@react-three/fiber', () => ({
-  useThree: () => ({
-    camera: {
-      far: 0,
-      fov: 0,
-      lookAt: vi.fn(),
-      near: 0,
-      position: {
-        set: vi.fn(),
+  useThree: (select: (state: unknown) => unknown) =>
+    select({
+      camera: {
+        far: 0,
+        fov: 0,
+        lookAt: vi.fn(),
+        near: 0,
+        position: {
+          set: vi.fn(),
+        },
+        updateMatrixWorld: vi.fn(),
+        updateProjectionMatrix: vi.fn(),
       },
-      updateMatrixWorld: vi.fn(),
-      updateProjectionMatrix: vi.fn(),
-    },
-  }),
+    }),
 }));
 
 vi.mock('@/features/scroll-timeline/model/use-scroll-timeline', () => ({
@@ -41,7 +42,7 @@ describe('useHomeHeroSceneTransition', () => {
       isScrollDriven: false,
       isSequenceActive: false,
       monitorOverlayOpacity: 0,
-      progress: 0,
+      isInteractionEnabled: true,
     });
   });
 
@@ -50,6 +51,7 @@ describe('useHomeHeroSceneTransition', () => {
 
     renderHook(() =>
       useHomeHeroSceneTransition({
+        interactionDisabledProgressThreshold: 0.5,
         blackoutOverlayRef: { current: null },
         sceneLayout: {
           bassPosition: [0, 0, 0],
@@ -77,6 +79,7 @@ describe('useHomeHeroSceneTransition', () => {
     expect(useScrollTimelineMock).toHaveBeenCalledWith(
       expect.objectContaining({
         enabled: false,
+        interactionDisabledProgressThreshold: 0.5,
       }),
     );
   });

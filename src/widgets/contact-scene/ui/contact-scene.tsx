@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
 import { getContactSceneRenderQuality } from '@/entities/scene/model/scene-render-quality';
@@ -56,18 +56,9 @@ const readContactAvailableHeight = () => {
 
 /** wide viewport에서는 좌측 contact copy와 우측 캐릭터 씬을 함께 렌더링합니다. */
 export const ContactScene = () => {
-  const t = useTranslations('SceneFallback');
   const { sceneViewportMode, viewportWidth } = useBreakpoint();
-  const isWebglAvailable = useSceneWebglAvailability();
   const [isMounted, setIsMounted] = useState(false);
   const [availableHeight, setAvailableHeight] = useState(() => readContactAvailableHeight());
-  const renderQuality = React.useMemo(
-    () =>
-      getContactSceneRenderQuality({
-        viewportWidth,
-      }),
-    [viewportWidth],
-  );
 
   useEffect(() => {
     setIsMounted(true);
@@ -117,31 +108,68 @@ export const ContactScene = () => {
         <div className={copyColumnClass} data-testid="contact-scene-copy">
           <ContactStrip layout="split" />
         </div>
-        <div
-          aria-hidden={isWebglAvailable === false ? undefined : true}
-          className={mediaColumnClass}
-          data-testid="contact-scene-media"
-        >
-          <div className={canvasFrameClass}>
-            {isWebglAvailable === false ? (
-              <SceneBrowserFallback
-                className={contactCanvasLoadingClass}
-                description={t('webglDescription')}
-                title={t('webglTitle')}
-              />
-            ) : isWebglAvailable === null ? (
-              <SceneLoadingShell className={contactCanvasLoadingClass} />
-            ) : (
-              <ContactSceneCanvas renderQuality={renderQuality} />
-            )}
-          </div>
-        </div>
+        <ContactMedia viewportWidth={viewportWidth} />
       </div>
       <div className={backgroundClass}>
         <div className={backgroundInnerClass}>
           <div aria-hidden="true" className={backgroundGradientClass} />
         </div>
       </div>
+    </div>
+  );
+};
+
+/** 연락처에 가까워지면 두 번째 캔버스를 준비합니다. 이후에는 캔버스가 직접 화면 밖 렌더링을 멈춥니다. */
+const ContactMedia = ({ viewportWidth }: { viewportWidth: number }) => {
+  const column = useRef<HTMLDivElement>(null);
+  const [isNear, setIsNear] = useState(() => typeof IntersectionObserver === 'undefined');
+
+  useEffect(() => {
+    if (isNear || !column.current) return;
+
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(entry => entry.isIntersecting)) setIsNear(true);
+      },
+      { rootMargin: '50% 0px' },
+    );
+    observer.observe(column.current);
+
+    return () => observer.disconnect();
+  }, [isNear]);
+
+  return (
+    <div className={mediaColumnClass} ref={column} data-testid="contact-scene-media">
+      {isNear ? <ContactCanvasFrame viewportWidth={viewportWidth} /> : null}
+    </div>
+  );
+};
+
+/** WebGL 지원 검사도 임시 컨텍스트를 만들기 때문에 실제로 캔버스가 필요한 레이아웃에서만 실행합니다. */
+const ContactCanvasFrame = ({ viewportWidth }: { viewportWidth: number }) => {
+  const t = useTranslations('SceneFallback');
+  const isWebglAvailable = useSceneWebglAvailability();
+  const renderQuality = React.useMemo(
+    () =>
+      getContactSceneRenderQuality({
+        viewportWidth,
+      }),
+    [viewportWidth],
+  );
+
+  return (
+    <div aria-hidden={isWebglAvailable === false ? undefined : true} className={canvasFrameClass}>
+      {isWebglAvailable === false ? (
+        <SceneBrowserFallback
+          className={contactCanvasLoadingClass}
+          description={t('webglDescription')}
+          title={t('webglTitle')}
+        />
+      ) : isWebglAvailable === null ? (
+        <SceneLoadingShell className={contactCanvasLoadingClass} />
+      ) : (
+        <ContactSceneCanvas renderQuality={renderQuality} />
+      )}
     </div>
   );
 };

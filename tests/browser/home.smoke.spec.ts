@@ -83,15 +83,17 @@ for (const { isNarrow, label, viewport } of [
 test('마을에서 걸어 나온 뒤에도, 같은 메뉴를 다시 누르면 그 건물 앞에 서야 한다', async ({
   page,
 }) => {
+  // CI의 소프트웨어 렌더링은 한 프레임에 2초도 걸리지만 걷기는 프레임당 최대 50ms만 진행합니다.
+  test.setTimeout(60_000);
   await page.goto('/ko');
   const menu = page.getByRole('link', { exact: true, name: '갤러리' });
   const enter = page.getByRole('link', { name: '갤러리 들어가기' }).filter({ hasText: 'E' });
   await menu.click();
   await expect(enter).toBeVisible({ timeout: 30_000 });
   await page.keyboard.down('s');
-  await expect(enter).toHaveCount(0);
+  await expect(enter).toHaveCount(0, { timeout: 25_000 });
   await page.keyboard.up('s');
   await menu.click();
 
-  await expect(enter).toBeVisible();
+  await expect(enter).toBeVisible({ timeout: 10_000 });
 });
