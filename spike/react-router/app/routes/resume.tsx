@@ -1,16 +1,19 @@
 import { generateMetadata } from '@/app/[locale]/resume/page';
 import type { AppLocale } from '@/i18n/routing';
+import { BodyHtmlContext } from '@/shared/ui/markdown/body-html';
 import { getResumePageData } from '@/views/resume/model/get-resume-page-data';
 import { ResumePage } from '@/views/resume/ui/resume-page';
 
-import { BodyHtmlContext } from '../body-html';
 import { publicHtmlHeaders } from '../html-cache';
 import { toMeta } from '../seo';
+import { keepWhileReading } from '../should-revalidate';
 import { getBodyHtml } from '../stored-body.server';
 
 import type { Route } from './+types/resume';
 
 export const headers = publicHtmlHeaders;
+
+export const shouldRevalidate = keepWhileReading;
 
 export const loader = async ({ params }: Route.LoaderArgs) => {
   const [pageData, metadata] = await Promise.all([

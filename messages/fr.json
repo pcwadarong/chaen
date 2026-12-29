@@ -389,7 +389,18 @@
     "touchHint": "Marchez avec le joystick, glissez pour regarder",
     "showReading": "Lire en texte (Lo-fi)",
     "showRoom": "Voir en 3D",
-    "leaveToLobby": "Retour au hall"
+    "leaveToLobby": "Retour au hall",
+    "readerBack": "Retour",
+    "readerClose": "Fermer",
+    "readerLoading": "Chargement…",
+    "readerError": "Impossible de charger cette page",
+    "readerMissing": "Cette page n’existe pas ou n’est pas publique",
+    "readerRetry": "Réessayer",
+    "readerNames": {
+      "resume": "CV",
+      "project": "Projet",
+      "articles": "Article"
+    }
   },
   "RoomProps": {
     "shelfBook": "Tirer un livre de l’étagère",
@@ -425,7 +436,6 @@
     "notesLoading": "Chargement…",
     "notesError": "Impossible de charger les articles.",
     "notesEmpty": "Aucun article publié.",
-    "notesAll": "Tous les articles",
     "notesOpen": "Lire la suite",
     "notesPrev": "Article précédent",
     "notesNext": "Article suivant",

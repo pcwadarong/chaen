@@ -13,7 +13,9 @@ import { css } from 'styled-system/css';
 
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { useSceneExit } from '@/entities/scene/lib/use-scene-exit';
+import { useSceneReader } from '@/entities/scene/lib/use-scene-reader';
 import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
+import { buildVillageHref } from '@/entities/scene/model/site-menu';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneAction, SceneFoot } from '@/entities/scene/ui/scene-foot';
@@ -26,6 +28,8 @@ import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { RoomButtons } from '@/entities/walker/ui/room-buttons';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
+import { SceneReading } from '@/features/read-in-scene/ui/scene-reading';
+import { useCountArticleView } from '@/features/track-article-view/model/use-count-article-view';
 import { Link } from '@/i18n/navigation';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
@@ -75,7 +79,11 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const [isHintShown, dismissHint] = useWalkHint(ready);
   const action = useRef<HTMLButtonElement>(null);
-  const [station, setStation] = useState<OfficeStation | null>(null);
+  const [panel, setPanel] = useState<Exclude<OfficeStation, 'resume'> | null>(null);
+  const reader = useSceneReader({ hasResume: true });
+  const { open: read } = reader;
+  const countView = useCountArticleView();
+  const station: OfficeStation | null = reader.target ? 'resume' : panel;
   const [near, setNear] = useState<OfficeStation | null>(null);
   const [print, setPrint] = useState<PrinterState>('idle');
   const paperRef = useRef<HTMLAnchorElement>(null);
@@ -102,15 +110,16 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
       input.release();
       dismissHint();
       if (id === 'printer') sound.enable();
-      setStation(id);
+      if (id === 'resume') read({ kind: 'resume' });
+      else setPanel(id);
     },
-    [input, sound, isSettingsOpen, isLeaving, station, dismissHint],
+    [input, sound, isSettingsOpen, isLeaving, station, dismissHint, read],
   );
   /** 열려 있던 문서와 출력 상태를 정리한 뒤 걷기를 재개합니다. */
   const close = useCallback(() => {
     sound.dispose();
     setPrint('idle');
-    setStation(null);
+    setPanel(null);
   }, [sound]);
   /** 인쇄가 시작될 때만 소리를 재생합니다. */
   const onPrintState = useCallback(
@@ -209,24 +218,27 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
       )}
       {ready && !isCovered && !isLeaving && <WalkStick onMove={input.setStick} />}
       <OfficePanels
-        {...{ reelsUrl, station, paperRef, onPrintState }}
+        {...{ reelsUrl, paperRef, onPrintState }}
+        station={reader.target ? null : panel}
         onClose={close}
-        resume={
-          <article className={css({ mx: 'auto', maxWidth: 'contentCompact', px: '4', py: '8' })}>
-            {resume}
-            <Link
-              className={css({
-                display: 'inline-block',
-                mt: '6',
-                textDecoration: 'underline',
-                textUnderlineOffset: '[.26em]',
-              })}
-              href="/project"
-              prefetch={false}
-            >
-              {project('viewProject')} <span aria-hidden>↗</span>
-            </Link>
-          </article>
+      />
+      <SceneReading
+        onArticleShown={countView}
+        reader={reader}
+        resume={resume}
+        resumeEnd={
+          <Link
+            className={css({
+              display: 'inline-block',
+              mt: '6',
+              textDecoration: 'underline',
+              textUnderlineOffset: '[.26em]',
+            })}
+            href={buildVillageHref('lab')}
+            prefetch={false}
+          >
+            {project('viewProject')}
+          </Link>
         }
       />
     </>

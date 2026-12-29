@@ -1,4 +1,18 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+
+/** 연습용 글에는 본문이 없어, 창이 읽는 제목과 본문을 주소에 맞춰 돌려줍니다. */
+const serveDocuments = (page: Page) =>
+  page.route('**/api/reader?**', route => {
+    const slug = new URL(route.request().url()).searchParams.get('slug');
+    return route.fulfill({
+      json: {
+        date: '2026-06-04',
+        html: `<p>${slug} 본문</p><a href="/ko/articles/moon">이어서 읽기</a>${'<p>기록</p>'.repeat(60)}`,
+        id: slug,
+        title: `${slug} 제목`,
+      },
+    });
+  });
 
 // 걷고 디스켓을 옮기는 동안 계속 그립니다. GPU가 없는 환경에서도 제때 끝나게 화면을 줄입니다.
 test.use({ viewport: { height: 360, width: 640 } });
@@ -129,6 +143,77 @@ test.describe('세로로 든 터치 기기', () => {
     await expect(dialog.getByRole('heading', { name: '아침의 관측소' })).toBeAttached();
     await page.getByRole('button', { name: '닫기' }).tap();
     await expect(open).toBeFocused();
+  });
+});
+
+test('디스켓의 프로젝트를 열면 연구실 위에서 읽고, 뒤로 가면 꽂아 둔 디스켓이 그대로 있어야 한다', async ({
+  page,
+}) => {
+  await serveDocuments(page);
+  await page.goto('/ko/test/project-lab');
+  await page.getByRole('button', { name: '컴퓨터 보기' }).press('Enter', { timeout: 30_000 });
+  await page.keyboard.press('1');
+  const disk = page.getByRole('link', { name: /Snowfight/ });
+  await expect(disk).toBeVisible({ timeout: 20_000 });
+  await disk.click();
+  const reader = page.getByRole('dialog', { name: '프로젝트' });
+  await expect(reader.getByRole('heading', { name: 'snowfight 제목' })).toBeVisible();
+  await expect(page).toHaveURL(/\/ko\/test\/project-lab\?read=project%2Fsnowfight$/);
+  // 창 뒤의 책상이 숫자 키에 반응하면 디스켓이 바뀝니다.
+  await page.keyboard.press('2');
+  await page.goBack();
+  await expect(reader).toHaveCount(0);
+  await expect(disk).toBeVisible();
+  await expect(disk).toBeFocused();
+});
+
+test.describe('휴대폰에서 연구 노트', () => {
+  test.use({
+    contextOptions: { reducedMotion: 'reduce' },
+    hasTouch: true,
+    viewport: { height: 844, width: 390 },
+  });
+
+  test('글을 열면 화면을 꽉 채우고, 글 속의 글까지 읽고 돌아와도 노트의 보던 쪽이 남아야 한다', async ({
+    page,
+  }) => {
+    await serveDocuments(page);
+    await page.goto('/ko/test/project-lab');
+    await page.getByRole('button', { name: '노트 보기' }).press('Enter', { timeout: 30_000 });
+    await page.getByRole('button', { name: '다음 장' }).tap();
+    const sunset = page.getByRole('link', { name: '해 질 무렵 · 자세히 보러가기' });
+    await sunset.tap();
+    const reader = page.getByRole('dialog', { name: '기록' });
+    await expect(reader.getByRole('heading', { name: 'sunset 제목' })).toBeVisible();
+    expect(await reader.boundingBox()).toEqual({ height: 844, width: 390, x: 0, y: 0 });
+    await expect(reader.getByRole('button', { name: '닫기' })).toHaveCount(0);
+    // 가로로 돌려도 창으로 바뀌지 않습니다.
+    await page.setViewportSize({ height: 390, width: 844 });
+    expect(await reader.boundingBox()).toEqual({ height: 390, width: 844, x: 0, y: 0 });
+    await page.setViewportSize({ height: 844, width: 390 });
+    await reader.getByRole('link', { name: '이어서 읽기' }).tap();
+    await expect(reader.getByRole('heading', { name: 'moon 제목' })).toBeVisible();
+    await page.goBack();
+    await expect(reader.getByRole('heading', { name: 'sunset 제목' })).toBeVisible();
+    await reader.getByRole('button', { name: '돌아가기' }).tap();
+    await expect(reader).toHaveCount(0);
+    await expect(sunset).toBeFocused();
+    await expect(page).toHaveURL(/\/ko\/test\/project-lab$/);
+  });
+
+  test('글 두 편을 이어 읽다가 Escape를 누르면 한 번에 노트로 돌아와야 한다', async ({ page }) => {
+    await serveDocuments(page);
+    await page.goto('/ko/test/project-lab');
+    await page.getByRole('button', { name: '노트 보기' }).press('Enter', { timeout: 30_000 });
+    const morning = page.getByRole('link', { name: '아침의 관측소 · 자세히 보러가기' });
+    await morning.tap();
+    const reader = page.getByRole('dialog', { name: '기록' });
+    await reader.getByRole('link', { name: '이어서 읽기' }).tap();
+    await expect(reader.getByRole('heading', { name: 'moon 제목' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(reader).toHaveCount(0);
+    await expect(page).toHaveURL(/\/ko\/test\/project-lab$/);
+    await expect(page.getByRole('dialog', { name: '연구 노트' })).toBeVisible();
   });
 });
 
