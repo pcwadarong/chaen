@@ -3,6 +3,7 @@
 import React from 'react';
 import { css } from 'styled-system/css';
 
+import { pickHandwriting } from '@/entities/guestbook/lib/pick-handwriting';
 import type { GuestbookEntry } from '@/entities/guestbook/model/types';
 import { GuestbookEntryBubble } from '@/entities/guestbook/ui/guestbook-entry-bubble';
 import { GuestbookEntryText } from '@/entities/guestbook/ui/guestbook-entry-text';
@@ -17,7 +18,7 @@ type GuestbookReplyBubbleProps = {
   deletedPlaceholder: string;
   actionEditLabel: string;
   entry: GuestbookEntry;
-  /** 3D 패널에서는 말풍선 없이 글만 놓습니다. */
+  /** 3D 쪽지에서는 말풍선 없이 글만 놓습니다. */
   isPlain?: boolean;
   dateText: string;
   onDelete: (entry: GuestbookEntry) => void;
@@ -75,6 +76,8 @@ export const GuestbookReplyBubble = ({
           authorName={'chaen'}
           dateText={dateText}
           dateTime={entry.created_at}
+          handwriting={pickHandwriting(entry.content)}
+          isReply
         >
           {body}
         </GuestbookEntryText>

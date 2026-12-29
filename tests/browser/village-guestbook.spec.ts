@@ -20,16 +20,23 @@ const walkToBoard = async (page: Page) => {
   return entrance;
 };
 
-test('게시판에서 E로 방명록을 열면 입력 중에는 움직이지 않고 닫은 뒤 같은 자리에서 걸어야 한다', async ({
+test('게시판에서 E로 방명록을 열고 E로 쪽지를 쓰면 입력 중에는 움직이지 않고 물러난 뒤 같은 자리에서 걸어야 한다', async ({
   page,
 }) => {
   test.slow();
   const entrance = await walkToBoard(page);
   await page.keyboard.press('e');
   const dialog = page.getByRole('dialog', { name: '방명록' });
-  const content = dialog.getByRole('textbox', { name: '방명록 내용' });
+  await expect(dialog.getByRole('button', { name: '쪽지 쓰기' })).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press('e');
+  const content = page
+    .getByRole('dialog', { name: '쪽지 쓰기' })
+    .getByRole('textbox', { name: '방명록 내용' });
+  await expect(content).toBeFocused();
   await content.pressSequentially('wasd e');
   await expect(content).toHaveValue('wasd e');
+  await page.keyboard.press('Escape');
+  await expect(content).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(entrance).toBeFocused();
@@ -60,17 +67,17 @@ test.describe('모바일 게시판', () => {
     await expect(entrance).toBeVisible();
   });
 
-  test('방명록을 터치해 열면 목록 아래 쪽지에서 바로 비밀글을 고를 수 있어야 한다', async ({
-    page,
-  }) => {
+  test('방명록을 터치해 쪽지를 쓰면 바로 비밀글을 고를 수 있어야 한다', async ({ page }) => {
     test.slow();
     const entrance = await walkToBoard(page);
     await entrance.tap();
     const dialog = page.getByRole('dialog', { name: '방명록' });
-    await dialog.getByRole('textbox', { name: '방명록 내용' }).tap();
-    const secret = dialog.getByRole('checkbox', { name: '비밀글로 남기기' });
+    await dialog.getByRole('button', { name: '쪽지 쓰기' }).tap();
+    const paper = page.getByRole('dialog', { name: '쪽지 쓰기' });
+    const secret = paper.getByRole('checkbox', { name: '비밀글로 남기기' });
     await secret.tap();
     await expect(secret).toBeChecked();
+    await paper.getByRole('button', { name: '게시판으로 돌아가기' }).tap();
     await dialog.getByRole('button', { name: '닫기', exact: true }).tap();
     await expect(dialog).toHaveCount(0);
     await expect(entrance).toBeVisible();

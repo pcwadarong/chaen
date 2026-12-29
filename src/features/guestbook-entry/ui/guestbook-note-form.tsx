@@ -30,11 +30,17 @@ const COUNT_FROM = MAX_LENGTH - 300;
 
 type GuestbookNoteFormProps = {
   className?: string;
+  /** 창을 열 때 본문에 커서를 두려면 넘깁니다. */
+  contentRef?: React.RefObject<HTMLTextAreaElement | null>;
+  /** 쓰고 있는 글에 따라 본문의 글씨를 바꾸려면 넘깁니다. */
+  pickContentClass?: (content: string) => string | undefined;
   formAction: FormHTMLAttributes<HTMLFormElement>['action'];
   /** 함께 보낼 값입니다. 비어 있으면 보내지 않습니다. */
   hiddenFields?: Record<string, string | null>;
   /** 관리자는 이름과 비밀번호 없이 본문만 씁니다. */
   isAdmin?: boolean;
+  /** 접지 않고 늘 펼쳐 둡니다. 쪽지를 쓰려고 따로 연 자리에서 씁니다. */
+  isExpanded?: boolean;
   isSubmitting?: boolean;
   onReplyTargetReset?: () => void;
   /** 답할 글입니다. 있으면 폼을 펼치고 커서를 옮깁니다. */
@@ -72,17 +78,21 @@ const writeProfile = (profile: { authorBlogUrl: string; authorName: string }) =>
  */
 export const GuestbookNoteForm = ({
   className,
+  contentRef: outerContentRef,
   formAction,
   hiddenFields = {},
   isAdmin = false,
+  isExpanded = false,
   isSubmitting = false,
   onReplyTargetReset,
+  pickContentClass,
   replyTargetContent = null,
   submissionResult,
 }: GuestbookNoteFormProps) => {
   const t = useTranslations('Guest');
   const formRef = useRef<HTMLFormElement>(null);
-  const contentRef = useRef<HTMLTextAreaElement>(null);
+  const innerContentRef = useRef<HTMLTextAreaElement>(null);
+  const contentRef = outerContentRef ?? innerContentRef;
   const urlRef = useRef<HTMLInputElement>(null);
   const urlButtonRef = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -107,7 +117,7 @@ export const GuestbookNoteForm = ({
 
   useEffect(() => {
     if (isReply) contentRef.current?.focus();
-  }, [isReply, replyTargetContent]);
+  }, [contentRef, isReply, replyTargetContent]);
 
   useEffect(() => {
     if (!submissionResult?.ok) return;
@@ -152,7 +162,7 @@ export const GuestbookNoteForm = ({
       action={formAction}
       className={cx(formClass, className)}
       data-note-empty={content === ''}
-      data-note-pinned={isReply || isUrlInvalid}
+      data-note-pinned={isExpanded || isReply || isUrlInvalid}
       onSubmit={handleSubmit}
       ref={formRef}
     >
@@ -170,7 +180,7 @@ export const GuestbookNoteForm = ({
       <Textarea
         aria-describedby={`${id}-shortcut ${id}-count`}
         aria-label={t('composeContentLabel')}
-        className={contentClass}
+        className={cx(contentClass, pickContentClass?.(content))}
         maxLength={MAX_LENGTH}
         name="content"
         onChange={event => setContent(event.target.value)}

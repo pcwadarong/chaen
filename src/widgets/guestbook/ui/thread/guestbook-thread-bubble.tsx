@@ -3,6 +3,7 @@
 import React from 'react';
 import { css } from 'styled-system/css';
 
+import { pickHandwriting } from '@/entities/guestbook/lib/pick-handwriting';
 import type { GuestbookThreadItem } from '@/entities/guestbook/model/types';
 import { GuestbookEntryBubble } from '@/entities/guestbook/ui/guestbook-entry-bubble';
 import { GuestbookEntryText } from '@/entities/guestbook/ui/guestbook-entry-text';
@@ -21,7 +22,7 @@ type GuestbookThreadBubbleProps = {
   dateText: (isoDate: string) => string;
   deletedPlaceholder: string;
   entry: GuestbookThreadItem;
-  /** 3D 패널에서는 말풍선 없이 글만 놓습니다. */
+  /** 3D 쪽지에서는 말풍선 없이 글만 놓습니다. */
   isPlain?: boolean;
   isSecretPanelOpen: boolean;
   isSecretRevealed: boolean;
@@ -169,6 +170,7 @@ export const GuestbookThreadBubble = ({
           authorUrl={entry.author_blog_url}
           dateText={dateText(entry.created_at)}
           dateTime={entry.created_at}
+          handwriting={isSecretRevealed ? pickHandwriting(entry.content) : null}
         >
           {body}
         </GuestbookEntryText>

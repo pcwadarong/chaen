@@ -108,7 +108,13 @@
     "composePasswordHint": "You need it to edit or delete this note later. 4 characters or more",
     "composePasswordSecretHint": "You need it to read, edit or delete this secret note. 4 characters or more",
     "description": "The password you enter is used to view, edit, and delete secret posts, and for secret admin replies.",
-    "villageTitle": "Guestbook"
+    "villageTitle": "Guestbook",
+    "backToBoard": "Back to the board",
+    "writeNote": "Write a note",
+    "openedNote": "Note from {name}",
+    "secretNote": "A secret note",
+    "previousNotes": "Previous notes",
+    "nextNotes": "Next notes"
   },
   "Articles": {
     "description": "I organize technologies I want to share or revisit.",

@@ -108,7 +108,13 @@
     "composePasswordHint": "あとで編集や削除をするときに使います。4文字以上",
     "composePasswordSecretHint": "秘密の書き込みを見るとき、編集や削除をするときに使います。4文字以上",
     "description": "入力したパスワードは、秘密投稿の閲覧・編集・削除と管理者の秘密返信に使用されます。",
-    "villageTitle": "ゲストブック"
+    "villageTitle": "ゲストブック",
+    "backToBoard": "掲示板に戻る",
+    "writeNote": "メモを書く",
+    "openedNote": "{name}さんのメモ",
+    "secretNote": "秘密のメモです",
+    "previousNotes": "前のメモ",
+    "nextNotes": "次のメモ"
   },
   "Articles": {
     "description": "共有したい技術や、あとで見返したい技術を整理します。",

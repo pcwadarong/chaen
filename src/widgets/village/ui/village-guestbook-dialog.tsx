@@ -1,116 +1,94 @@
 'use client';
 
-import React, { type PropsWithChildren, Suspense, useId, useRef } from 'react';
-import { createPortal } from 'react-dom';
-import { css, cx } from 'styled-system/css';
-import { useLocale, useTranslations } from 'use-intl';
+import React, { type PropsWithChildren, Suspense, useRef } from 'react';
+import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
+import { CorkBoard, CorkMessage } from '@/entities/guestbook/ui/cork-board';
+import { SceneBackCorner } from '@/entities/scene/ui/scene-back-button';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
-import { sceneGlassPanelClass, sceneGlassThemeClass } from '@/entities/scene/ui/scene-glass';
 import { Link } from '@/i18n/navigation';
 import { useBodyScrollLock } from '@/shared/lib/react/use-body-scroll-lock';
 import { useDialogFocusManagement } from '@/shared/lib/react/use-dialog-focus-management';
-import { XButton } from '@/shared/ui/x-button/x-button';
 
-/** 게시판을 연 동안 마을은 그대로 두고, 작은 화면에서는 창을 가운데로 옮깁니다. */
+/** 마을의 게시판 앞으로 다가간 화면입니다. 화살표나 게시판 바깥을 누르면 물러납니다. */
 export const VillageGuestbookDialog = ({
   children,
   onClose,
 }: PropsWithChildren<{ onClose: () => void }>) => {
   const t = useTranslations('Guest');
-  const locale = useLocale();
-  const title = useId();
   const frame = useRef<HTMLElement>(null);
   useDialogFocusManagement({ containerRef: frame, isEnabled: true, onEscape: onClose });
   useBodyScrollLock(true);
 
-  return createPortal(
-    <div
-      lang={locale}
-      className={backdropClass}
+  return (
+    <section
+      aria-label={t('villageTitle')}
+      aria-modal="true"
+      className={viewerClass}
       onClick={event => {
         if (event.target === event.currentTarget) onClose();
       }}
+      ref={frame}
+      role="dialog"
+      tabIndex={-1}
     >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={title}
-        ref={frame}
-        tabIndex={-1}
-        className={cx(sceneGlassThemeClass, sceneGlassPanelClass, frameClass)}
-      >
-        <header className={headerClass}>
-          <h2 id={title} className={titleClass}>
-            {t('villageTitle')}
-          </h2>
-          <XButton ariaLabel={t('close')} className={closeClass} onClick={onClose} />
-        </header>
-        <SceneErrorBoundary
-          fallback={
-            <p className={loadingClass} role="alert">
+      <SceneBackCorner label={t('close')} onBack={onClose} />
+      <SceneErrorBoundary
+        fallback={
+          <CorkBoard>
+            <CorkMessage role="alert">
               {t('loadError')}{' '}
-              <Link href="/guest" prefetch={false} className={css({ textDecoration: 'underline' })}>
+              <Link className={linkClass} href="/guest" prefetch={false}>
                 {t('title')}
               </Link>
-            </p>
+            </CorkMessage>
+          </CorkBoard>
+        }
+      >
+        <Suspense
+          fallback={
+            <CorkBoard>
+              <CorkMessage role="status">{t('loading')}</CorkMessage>
+            </CorkBoard>
           }
         >
-          <Suspense
-            fallback={
-              <p className={loadingClass} role="status">
-                {t('loading')}
-              </p>
-            }
-          >
-            {children}
-          </Suspense>
-        </SceneErrorBoundary>
-      </section>
-    </div>,
-    document.body,
+          {children}
+        </Suspense>
+      </SceneErrorBoundary>
+    </section>
   );
 };
 
-/* 뒤의 마을은 어둡게 덮지 않습니다. 바깥을 누르면 닫힙니다. */
-const backdropClass = css({
-  position: 'fixed',
-  inset: '0',
-  zIndex: '1100',
-  display: 'flex',
-  justifyContent: 'flex-end',
-  overscrollBehavior: 'contain',
-  pt: '[max(var(--spacing-3), env(safe-area-inset-top))]',
-  pr: '[max(var(--spacing-3), env(safe-area-inset-right))]',
-  pb: '[max(var(--spacing-3), env(safe-area-inset-bottom))]',
-  pl: '[max(var(--spacing-3), env(safe-area-inset-left))]',
-});
-
-const frameClass = css({
-  width: '[min(26rem, 100%)]',
-  height: 'full',
-  minHeight: '0',
+/* 마을은 멈춰 있어 흐림을 매 프레임 다시 그리지 않습니다. 느린 기기에서는 흐림 대신 조금 더 어둡게 합니다. */
+const viewerClass = css({
+  position: 'absolute',
+  insetInline: '0',
+  insetBlock: '[var(--scene-bleed, 0px)]',
+  zIndex: '100',
+  boxSizing: 'border-box',
   display: 'flex',
   flexDirection: 'column',
-  overflow: 'hidden',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '4',
+  pt: '[var(--global-nav-height, 4.5rem)]',
+  pb: '[max(var(--spacing-4), env(safe-area-inset-bottom))]',
+  pl: '[max(var(--spacing-3), env(safe-area-inset-left))]',
+  pr: '[max(var(--spacing-3), env(safe-area-inset-right))]',
+  backgroundColor: '[rgb(28 32 24 / 0.3)]',
+  backdropFilter: '[blur(6px)]',
   opacity: '1',
-  translate: '[0 0]',
-  transition: '[opacity 180ms ease-out, translate 230ms cubic-bezier(0.22, 1, 0.36, 1)]',
-  '@starting-style': { opacity: '0', translate: '[0.8rem 0]' },
-  _focusVisible: { outline: '[2px solid white]' },
+  transition: '[opacity 180ms ease-out]',
+  '@starting-style': { opacity: '0' },
+  '[data-scene-quality="low"] &': {
+    backdropFilter: '[none]',
+    backgroundColor: '[rgb(28 32 24 / 0.55)]',
+  },
   _motionReduce: { transition: '[none]' },
 });
 
-const headerClass = css({
-  flexShrink: '0',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  pl: '5',
-  pr: '3',
-  pt: '3',
+const linkClass = css({
+  textDecoration: 'underline',
+  _focusVisible: { outline: '[2px solid white]', outlineOffset: '[2px]' },
 });
-
-const titleClass = css({ fontSize: 'xl', fontWeight: 'bold' });
-const closeClass = css({ '&&': { p: '0', width: '11', height: '11', flexShrink: '0' } });
-const loadingClass = css({ m: 'auto', color: 'muted', fontSize: 'sm' });
