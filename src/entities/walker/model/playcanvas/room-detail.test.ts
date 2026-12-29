@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
 
-import { applyInteriorGrain } from '@/widgets/project-lab/model/playcanvas/lab-detail';
+import { applyInteriorGrain } from '@/entities/walker/model/playcanvas/room-detail';
 
 it('실내 목재는 원본의 밝기 차이만 살리고 외벽 홈의 법선은 지워야 한다', () => {
   const layer = new Uint8Array(12);

@@ -1,6 +1,12 @@
 import { type AppBase, Color, type Entity, type Material, StandardMaterial } from 'playcanvas';
 
 import type { ProjectListItem } from '@/entities/project/model/types';
+import {
+  createDecal,
+  type DeskBatch,
+  deskBatch,
+  mountPart,
+} from '@/entities/walker/model/playcanvas/room-parts';
 import { ball, post } from '@/entities/walker/model/playcanvas/shape-batch';
 import {
   createDiskMotion,
@@ -10,17 +16,12 @@ import {
   diskPose,
   RACK_CENTER,
 } from '@/widgets/project-lab/model/disk-motion';
+import { DESK } from '@/widgets/project-lab/model/lab-walk';
 import {
   DISK_INKS,
   drawDiskLabel,
   drawMonitor,
 } from '@/widgets/project-lab/model/playcanvas/lab-art';
-import {
-  createDecal,
-  type DeskBatch,
-  deskBatch,
-  mountPart,
-} from '@/widgets/project-lab/model/playcanvas/lab-parts';
 
 const IVORY = '#f3daaf';
 const EDGE = '#bf9464';
@@ -106,7 +107,7 @@ const addTray = ({ block, add, indexCount }: DeskBatch) => {
 
 /** 금속 셔터와 잠금 홈은 본체와 같은 메시에, 갈아 끼우는 종이 라벨만 별도 그림판에 담습니다. */
 const createDisk = (app: AppBase, parent: Entity, material: Material, index: number) => {
-  const batch = deskBatch();
+  const batch = deskBatch(DESK.scale);
   const { block } = batch;
   block([0, 0, 0], [1.325, 1.36, 0.067], DISK_INKS[index], 0.029);
   block([0, 0.392, 0.033], [0.937, 0.573, 0.017], '#39342c', 0.008);
@@ -154,7 +155,7 @@ export const createLabComputer = (
   const desktop = batch.build(app.graphicsDevice);
   mountPart(app, root, 'desktop', desktop, material);
   const monitor = createDecal(app, root, 'monitor', [0, 3.19, 0.219], 3.12, 1.95, 768, true);
-  const key = deskBatch();
+  const key = deskBatch(DESK.scale);
   key.block([0, 0, 0], [0.48, 0.29, 0.123], '#ffeac6', 0.044);
   const eject = mountPart(app, root, 'eject', key.build(app.graphicsDevice), material);
   createDecal(app, eject, 'eject-mark', [0, 0, 0.064], 0.24, 0.2, 96).draw(c => {
@@ -169,7 +170,7 @@ export const createLabComputer = (
   const led = new StandardMaterial();
   led.useLighting = false;
   led.diffuse = new Color(0, 0, 0);
-  const bulb = deskBatch();
+  const bulb = deskBatch(DESK.scale);
   bulb.block([0.79, 0.85, 0.194], [0.16, 0.067, 0.04], '#ffffff');
   mountPart(app, root, 'drive-light', bulb.build(app.graphicsDevice), led, false).once(
     'destroy',

@@ -15,7 +15,7 @@ export const applyInteriorGrain = (layer: Uint8Array, pixels?: Uint8ClampedArray
 };
 
 /** 방을 열 때 기존 표면 배열의 목재 한 칸에 갤러리의 판재를 넣습니다. 아래 1/4의 단면은 제외합니다. */
-export const loadLabDetail = async (signal: AbortSignal) => {
+export const loadRoomDetail = async (signal: AbortSignal) => {
   const [detail, wood] = await Promise.all([
     loadDetail(signal),
     loadBitmap(INTERIOR_WOOD.path, signal).catch(() => null),

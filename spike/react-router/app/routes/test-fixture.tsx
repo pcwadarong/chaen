@@ -11,6 +11,7 @@ import HomeHeroSceneTestPage from '@/app/[locale]/test/home-hero-scene/page';
 import ImageViewerModalTestPage from '@/app/[locale]/test/image-viewer-modal/page';
 import MobileProjectSheetTestPage from '@/app/[locale]/test/mobile-project-sheet/page';
 import ModalTestPage from '@/app/[locale]/test/modal/page';
+import OfficeTestPage from '@/app/[locale]/test/office/page';
 import PdfDownloadPopoverTestPage from '@/app/[locale]/test/pdf-download-popover/page';
 import PopoverTestPage from '@/app/[locale]/test/popover/page';
 import ProjectDownloadPageTestRoute from '@/app/[locale]/test/project-download-page/page';
@@ -28,6 +29,7 @@ const FIXTURES = {
   'action-popover': ActionPopoverTestPage,
   guestbook: GuestbookTestPage,
   'detail-archive': DetailArchiveTestPage,
+  office: OfficeTestPage,
   'project-lab': ProjectLabTestPage,
   'gallery-lobby': GalleryLobbyTestPage,
   'gallery-room': GalleryRoomTestPage,

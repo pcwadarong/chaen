@@ -70,7 +70,7 @@ const ResumeRoute = async ({ params }: ResumeRouteProps) => {
   const { locale } = await params;
   const pageData = await getResumePageData({ locale });
 
-  return <ResumePage {...pageData} />;
+  return <ResumePage {...pageData} prerenderResume />;
 };
 
 export default ResumeRoute;

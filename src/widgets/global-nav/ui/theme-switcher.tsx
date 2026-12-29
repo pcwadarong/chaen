@@ -1,39 +1,19 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useTheme } from 'next-themes';
-import { useEffect, useState } from 'react';
 import { css } from 'styled-system/css';
 
+import { useThemeChoice } from '@/features/change-preferences/model/use-theme-choice';
 import { Button } from '@/shared/ui/button/button';
 import { Popover } from '@/shared/ui/popover/popover';
-import { ThemeIcon, type ThemeOption, themeOptions } from '@/shared/ui/theme-icon/theme-icon';
-
-/**
- * 테마 문자열이 스위처에서 지원하는 옵션인지 확인합니다.
- */
-const isThemeOption = (value: string | undefined): value is ThemeOption =>
-  Boolean(value && themeOptions.includes(value as ThemeOption));
+import { ThemeIcon, themeOptions } from '@/shared/ui/theme-icon/theme-icon';
 
 /**
  * 전역 테마를 전환하는 팝오버형 스위처입니다.
  */
 export const ThemeSwitcher = () => {
   const t = useTranslations('Switchers.theme');
-  const { resolvedTheme, setTheme, theme } = useTheme();
-  const [isMounted, setIsMounted] = useState(false);
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
-
-  const activeTheme: ThemeOption = (() => {
-    if (!isMounted) return 'system';
-    if (isThemeOption(theme)) return theme;
-    if (isThemeOption(resolvedTheme)) return resolvedTheme;
-
-    return 'system';
-  })();
+  const { choice: activeTheme, setTheme } = useThemeChoice();
 
   return (
     <Popover

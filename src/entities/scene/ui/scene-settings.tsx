@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { css, cx } from 'styled-system/css';
 
 import {
@@ -23,6 +23,8 @@ const KEY_CONTROLS = ['walk', 'run', 'jump', 'look', 'zoom'] as const;
 const TOUCH_CONTROLS = ['walk', 'run', 'look', 'zoom'] as const;
 
 type SceneSettingsProps = {
+  /** 언어와 테마처럼 장면 밖의 설정입니다. */
+  children?: ReactNode;
   /** 스페이스로 뛸 수 있는 장면인지입니다. */
   canJump?: boolean;
   /** 열려 있는 동안에는 걷지 않게, 열고 닫을 때 알립니다. */
@@ -32,9 +34,14 @@ type SceneSettingsProps = {
 };
 
 /**
- * 3D 화면의 설정입니다. 소리와 화질, 조작법을 한곳에 모읍니다.
+ * 3D 화면의 설정입니다. 소리와 화질, 언어와 테마, 조작법을 한곳에 모읍니다.
  */
-export const SceneSettings = ({ canJump = true, onOpenChange, sound }: SceneSettingsProps) => {
+export const SceneSettings = ({
+  children,
+  canJump = true,
+  onOpenChange,
+  sound,
+}: SceneSettingsProps) => {
   const t = useTranslations('Scene');
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -124,6 +131,7 @@ export const SceneSettings = ({ canJump = true, onOpenChange, sound }: SceneSett
               value={quality}
             />
           </div>
+          {children ? <div className={extraClass}>{children}</div> : null}
           <dl aria-label={t('controls')} className={cx(controlsClass, keyControlsClass)}>
             {KEY_CONTROLS.filter(id => canJump || id !== 'jump').map(id => (
               <div className={controlClass} key={id}>
@@ -164,16 +172,18 @@ const SettingSwitch = ({ isOn, label, onChange }: SettingSwitchProps) => (
 
 const rootClass = css({ position: 'relative', pointerEvents: 'auto' });
 
-/* 햄버거 자리까지 넓혀, 화면 오른쪽 끝에 맞춥니다. */
 const panelClass = css({
   position: 'absolute',
   top: '[calc(100% + var(--spacing-2))]',
   right: { base: '-11', md: '-12' },
+  '[data-scene-exit] &': { right: '0' },
   width: '[min(20rem, calc(100vw - var(--spacing-4)))]',
   maxHeight: '[calc(100dvh - var(--global-nav-height, 4.5rem) - var(--spacing-4))]',
   overflowY: 'auto',
   px: '5',
   py: '4',
+  // 유리는 늘 밝아서, 어두운 테마에서도 고르지 않은 것의 글자를 어둡게 둡니다.
+  '&& [aria-pressed="false"]': { color: 'zinc.600' },
   opacity: '1',
   scale: '[1]',
   transformOrigin: 'top right',
@@ -228,6 +238,12 @@ const qualityClass = css({
   mt: '1',
   transition: '[opacity 160ms ease-out]',
   '&[data-auto="true"]:not(:focus-within, :hover)': { opacity: '0.62' },
+});
+
+const extraClass = css({
+  mt: '4',
+  pt: '4',
+  borderTop: '[1px solid var(--colors-border)]',
 });
 
 const controlsClass = css({

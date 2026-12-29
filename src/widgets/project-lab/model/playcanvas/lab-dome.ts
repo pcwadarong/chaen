@@ -1,7 +1,7 @@
 import { Vec3 } from 'playcanvas';
 
+import { lathe, polar, RAD, starFace } from '@/entities/walker/model/playcanvas/room-shapes';
 import { ball, type ShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
-import { lathe, polar, RAD, starFace } from '@/widgets/project-lab/model/playcanvas/lab-shapes';
 
 export const SPRING = 4.6;
 export const SLIT = { center: 231, half: 17 };

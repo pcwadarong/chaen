@@ -1,0 +1,268 @@
+'use client';
+import dynamic from 'next/dynamic';
+import { useTranslations } from 'next-intl';
+import React, {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { css } from 'styled-system/css';
+
+import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
+import { useSceneExit } from '@/entities/scene/lib/use-scene-exit';
+import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
+import { SceneBar } from '@/entities/scene/ui/scene-bar';
+import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
+import { SceneAction, SceneFoot } from '@/entities/scene/ui/scene-foot';
+import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
+import { SceneSettings } from '@/entities/scene/ui/scene-settings';
+import { WalkHint } from '@/entities/scene/ui/walk-hint';
+import { createWalkInput } from '@/entities/walker/model/walk-input';
+import { WalkStick } from '@/entities/walker/ui/walk-stick';
+import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
+import { Link } from '@/i18n/navigation';
+import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
+import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
+import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
+import type { OfficeStation, PrinterState } from '@/widgets/office/model/office';
+import { createPrinterSound } from '@/widgets/office/model/printer-sound';
+import { OfficePanels } from '@/widgets/office/ui/office-panels';
+
+const OfficeCanvas = dynamic(
+  () => import('@/widgets/office/ui/office-canvas').then(m => m.OfficeCanvas),
+  { ssr: false },
+);
+const actions = {
+  game: 'gameView',
+  resume: 'reading',
+  printer: 'printerView',
+} as const satisfies Record<OfficeStation, string>;
+
+type Props = { resume: ReactNode; fallback: ReactNode; reelsUrl?: string };
+/** 그래픽 장치나 장면을 준비할 수 없으면 같은 이력서의 공개 페이지가 열립니다. */
+export const Office = ({ fallback, ...props }: Props) => {
+  const webgl = useSceneWebglAvailability();
+  if (webgl === false) return fallback;
+  return (
+    <SceneErrorBoundary fallback={fallback}>
+      <main
+        data-app-immersive=""
+        data-hide-app-frame-footer="true"
+        data-page-scroll-mode="independent"
+        className={roomClass}
+      >
+        {webgl ? <OfficeWorld {...props} /> : <SceneLoadingShell />}
+      </main>
+    </SceneErrorBoundary>
+  );
+};
+/** 키보드, 터치와 3D 클릭이 같은 창을 엽니다. 용지가 다 나온 뒤에만 화면의 링크를 따라갑니다. */
+const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
+  const t = useTranslations('Office');
+  const project = useTranslations('Project');
+  const scene = useTranslations('Scene');
+  const [isLeaving, leave] = useSceneExit('/');
+  const [input] = useState(createWalkInput);
+  const [sound] = useState(createPrinterSound);
+  const [ready, setReady] = useState(false);
+  const [isSettingsOpen, setSettingsOpen] = useState(false);
+  const [isHintShown, dismissHint] = useWalkHint(ready);
+  const action = useRef<HTMLButtonElement>(null);
+  const [station, setStation] = useState<OfficeStation | null>(null);
+  const [near, setNear] = useState<OfficeStation | null>(null);
+  const [print, setPrint] = useState<PrinterState>('idle');
+  const paperRef = useRef<HTMLAnchorElement>(null);
+  const bleed = useSceneBleed();
+  const reduced = usePrefersReducedMotion();
+  const isCovered = station !== null || isSettingsOpen;
+  /** 설정이 열리거나 닫히는 순간에 누르던 방향을 놓습니다. */
+  const openSettings = useCallback(
+    (open: boolean) => {
+      input.release();
+      setSettingsOpen(open);
+    },
+    [input],
+  );
+  /** 3D 물건과 키보드로 같은 창을 엽니다. 인쇄물을 누르면 준비된 링크만 따라갑니다. */
+  const pick = useCallback(
+    (id: OfficeStation | 'paper') => {
+      if (isLeaving || isSettingsOpen) return;
+      if (id === 'paper') {
+        paperRef.current?.click();
+        return;
+      }
+      if (station) return;
+      input.release();
+      dismissHint();
+      if (id === 'printer') sound.enable();
+      setStation(id);
+    },
+    [input, sound, isSettingsOpen, isLeaving, station, dismissHint],
+  );
+  /** 열려 있던 문서와 출력 상태를 정리한 뒤 걷기를 재개합니다. */
+  const close = useCallback(() => {
+    sound.dispose();
+    setPrint('idle');
+    setStation(null);
+  }, [sound]);
+  /** 인쇄가 시작될 때만 소리를 재생합니다. */
+  const onPrintState = useCallback(
+    (state: PrinterState) => {
+      if (state === 'printing') sound.play();
+      setPrint(state);
+    },
+    [sound],
+  );
+  useEffect(() => sound.dispose, [sound]);
+  useLayoutEffect(() => {
+    if (!ready || !near || isCovered || isLeaving) return;
+    /** 한글 자판에서도 E가 인식되고, 창을 닫으면 같은 근접 버튼으로 초점이 돌아옵니다. */
+    const key = (event: KeyboardEvent) => {
+      if (
+        event.repeat ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        isTypingTarget(event.target) ||
+        isInModal(event.target)
+      )
+        return;
+      if (event.code === 'KeyE') action.current?.click();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [isCovered, isLeaving, near, ready]);
+  return (
+    <>
+      <OfficeCanvas
+        {...{ input, station, print, bleed, reduced, isSettingsOpen, isLeaving }}
+        onExit={leave}
+        onReady={() => setReady(true)}
+        onPick={pick}
+        onNearby={setNear}
+        onFirstStep={dismissHint}
+      />
+      <div
+        aria-hidden
+        className={css({
+          position: 'absolute',
+          inset: '0',
+          pointerEvents: 'none',
+          background:
+            '[linear-gradient(180deg,transparent 81%,rgba(35,13,6,.35)),radial-gradient(ellipse at center,transparent 44%,rgba(47,22,7,.18))]',
+        })}
+      />
+      {(!ready || isLeaving) && (
+        <SceneLoadingShell
+          srLabel={t('loading')}
+          className={css({ position: 'absolute', inset: '0' })}
+        />
+      )}
+      {!isLeaving && (
+        <div className={overlay} inert={!!station}>
+          <SceneBar
+            exit={{ href: '/', label: scene('leaveToVillage') }}
+            readingHref="/resume"
+            settings={
+              <SceneSettings canJump={false} onOpenChange={openSettings} sound={sound}>
+                <ScenePreferences />
+              </SceneSettings>
+            }
+          />
+          {ready && (
+            <div inert={isSettingsOpen}>
+              <div role="group" aria-label={t('name')} className={stationsClass}>
+                {(['game', 'resume', 'printer'] as const)
+                  .filter(id => id !== near)
+                  .map(id => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-haspopup="dialog"
+                      className={stationClass}
+                      onClick={() => pick(id)}
+                    >
+                      {t(actions[id])}
+                    </button>
+                  ))}
+              </div>
+              <SceneFoot isCovered={isCovered}>
+                {near ? (
+                  <SceneAction key={near} ref={action} opensDialog onAct={() => pick(near)}>
+                    {t(actions[near])}
+                  </SceneAction>
+                ) : isHintShown ? (
+                  <WalkHint />
+                ) : null}
+              </SceneFoot>
+            </div>
+          )}
+        </div>
+      )}
+      {ready && !isCovered && !isLeaving && <WalkStick onMove={input.setStick} />}
+      <OfficePanels
+        {...{ reelsUrl, station, paperRef, onPrintState }}
+        onClose={close}
+        resume={
+          <article className={css({ mx: 'auto', maxWidth: 'contentCompact', px: '4', py: '8' })}>
+            {resume}
+            <Link
+              className={css({
+                display: 'inline-block',
+                mt: '6',
+                textDecoration: 'underline',
+                textUnderlineOffset: '[.26em]',
+              })}
+              href="/project"
+              prefetch={false}
+            >
+              {project('viewProject')} <span aria-hidden>↗</span>
+            </Link>
+          </article>
+        }
+      />
+    </>
+  );
+};
+const roomClass = css({
+  position: 'relative',
+  flex: 'none',
+  width: 'full',
+  height: '[calc(100dvh + 2 * var(--scene-bleed, 0px))]',
+  overflow: 'hidden',
+  background: '[#352414]',
+  userSelect: 'none',
+});
+const overlay = css({
+  position: 'absolute',
+  inset: '0',
+  pointerEvents: 'none',
+  '&[inert]': { visibility: 'hidden' },
+});
+
+/* 연구실처럼 눈앞에 없는 물건은 Tab으로 선택한 동안만 드러납니다. */
+const stationsClass = css({
+  position: 'absolute',
+  insetInline: '4',
+  bottom: '[calc(var(--scene-bleed, 0px) + max(1.75rem, env(safe-area-inset-bottom)) + 4rem)]',
+  display: 'flex',
+  justifyContent: 'center',
+});
+const stationClass = css({
+  srOnly: true,
+  _focusVisible: {
+    srOnly: false,
+    minHeight: '12',
+    px: '5',
+    borderRadius: 'full',
+    backgroundColor: '[rgb(38 38 43 / 0.94)]',
+    color: 'white',
+    fontWeight: 'semibold',
+    pointerEvents: 'auto',
+    outline: '[2px solid white]',
+    outlineOffset: '[2px]',
+  },
+});

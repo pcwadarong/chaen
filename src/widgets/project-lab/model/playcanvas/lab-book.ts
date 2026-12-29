@@ -1,18 +1,25 @@
 import { type AppBase, type CameraComponent, Entity, type Material, Quat, Vec3 } from 'playcanvas';
 
+import { loop, panel } from '@/entities/walker/model/playcanvas/room-binder';
+import { deskBatch, mountPart } from '@/entities/walker/model/playcanvas/room-parts';
+import { DESK } from '@/widgets/project-lab/model/lab-walk';
 import {
   NOTEBOOK,
   type NotebookPage,
   notebookScale,
 } from '@/widgets/project-lab/model/notebook-page';
 import { createSpread } from '@/widgets/project-lab/model/playcanvas/lab-paper';
-import { deskBatch, mountPart } from '@/widgets/project-lab/model/playcanvas/lab-parts';
 
 /** 단면과 접힌 책등을 포함한 실제 수첩을 책상 좌표에 올립니다. */
 const makeCover = (app: AppBase, desk: Entity, material: Material) => {
-  const pages = deskBatch();
+  const pages = deskBatch(DESK.scale);
   const { coverWidth, coverHeight, pageWidth, pageHeight } = NOTEBOOK;
-  pages.block([0, 0.107, 0], [coverWidth, 0.214, coverHeight], '#89462d', 0.068);
+  const turn = [-90, 0, 0] as const;
+  pages.add(panel(coverWidth, coverHeight, 0.068, 0.214), { turn, color: '#89462d' });
+  const ring = loop(0.09, 0.016, 6, -90, 90, 4);
+  for (const z of [-0.66, -0.23, 0.23, 0.66]) {
+    pages.add(ring, { at: [0, 0.284, z], turn, color: '#e9a440' });
+  }
   for (const side of [-1, 1]) {
     const x = side * (pageWidth / 2 + 0.009);
     pages.block([x, 0.181, 0], [pageWidth + 0.01, 0.135, pageHeight + 0.042], '#d7b78c', 0.038);
@@ -133,6 +140,11 @@ export const createLabBook = (
       (forward ? spare.right : spare.left).bend(angle, turn < 1);
       (forward ? shown.left : shown.right).bend(angle, turn < 1);
       if (turn === 1) spare.root.enabled = false;
+    }
+    // 책상에 완전히 닿을 때만 돌아갑니다. 늦게 도착한 썸네일도 이때 무효가 됩니다.
+    if (!reading && lift === 0 && turn === 1 && page) {
+      page = null;
+      shown.print(null);
     }
     return lift !== goal ? 'lift' : turn < 1 ? 'turn' : 'idle';
   };

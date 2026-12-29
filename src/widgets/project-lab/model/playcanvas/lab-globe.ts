@@ -1,9 +1,9 @@
 import { type AppBase, type Entity, Mesh, Quat, SphereGeometry, Vec3 } from 'playcanvas';
 
+import { mountPaintedMesh } from '@/entities/walker/model/playcanvas/room-parts';
+import { lathe, polar, RAD } from '@/entities/walker/model/playcanvas/room-shapes';
 import type { ShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
 import { drawGlobeMap } from '@/widgets/project-lab/model/playcanvas/lab-globe-map';
-import { mountPaintedMesh } from '@/widgets/project-lab/model/playcanvas/lab-parts';
-import { lathe, polar, RAD } from '@/widgets/project-lab/model/playcanvas/lab-shapes';
 
 /** 책장 곡면을 향한 테의 평면 안에서 자전축을 기울입니다. 경도만 따로 돌려도 극의 위치는 그대로입니다. */
 export const globeFrame = () => {

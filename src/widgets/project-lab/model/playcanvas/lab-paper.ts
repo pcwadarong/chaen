@@ -1,5 +1,7 @@
 import type { AppBase, Entity, StandardMaterial } from 'playcanvas';
 
+import { drawHills } from '@/entities/walker/model/playcanvas/room-binder';
+import { createDecal } from '@/entities/walker/model/playcanvas/room-parts';
 import {
   NOTEBOOK,
   type NotebookEntry,
@@ -7,7 +9,6 @@ import {
   type NotebookPage,
   paperEdge,
 } from '@/widgets/project-lab/model/notebook-page';
-import { createDecal } from '@/widgets/project-lab/model/playcanvas/lab-parts';
 
 const WIDTH = NOTEBOOK.pageWidth;
 const HEIGHT = NOTEBOOK.pageHeight;
@@ -111,6 +112,51 @@ const paper = (c: Pen, left: boolean) => {
   grad.addColorStop(1, '#fff6e5');
   c.fillStyle = grad;
   c.fillRect(0, 0, w, h);
+};
+
+/** 책상에서는 실제 글과 썸네일을 내려받지 않고 종이 한 면을 단위로 사진과 글줄을 그립니다. */
+const deskPreview = (c: Pen, left: boolean) => {
+  c.save();
+  c.scale(c.canvas.width, c.canvas.height);
+  if (left) {
+    c.save();
+    c.translate(0.465, 0.31);
+    c.scale(0.68, -0.4);
+    c.fillStyle = '#f3ce90';
+    c.fillRect(-0.55, -0.56, 1.1, 1.12);
+    c.fillStyle = '#76c9e5';
+    c.fillRect(-0.5, -0.5, 1, 1);
+    drawHills((color, _, points) => {
+      c.fillStyle = color;
+      c.beginPath();
+      for (const [x, y] of points) c.lineTo(x, y);
+      c.fill();
+    });
+    c.fillStyle = '#e9a440';
+    for (const x of [-1, 1])
+      for (const y of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(x * 0.55, y * 0.56);
+        c.lineTo(x * 0.39, y * 0.56);
+        c.lineTo(x * 0.55, y * 0.37);
+        c.fill();
+      }
+    c.restore();
+    c.fillStyle = '#bc885b';
+    for (const [i, width] of [0.72, 0.66, 0.48].entries())
+      c.fillRect(0.11, 0.63 + i * 0.095, width, 0.026);
+  } else {
+    c.fillStyle = '#e9a440';
+    c.fillRect(0.68, 0, 0.19, 0.075);
+    for (const top of [0.14, 0.56]) {
+      c.fillStyle = '#994f32';
+      c.fillRect(0.16, top, 0.38, 0.046);
+      c.fillStyle = '#bc885b';
+      for (const [i, width] of [0.7, 0.64, 0.72, 0.45].entries())
+        c.fillRect(0.16, top + 0.096 + i * 0.07, width, 0.026);
+    }
+  }
+  c.restore();
 };
 
 /** 인화지와 반투명 종이테이프를 한 장에 그려 넣습니다. 책을 넘겨도 사진은 같은 각도로 붙어 있습니다. */
@@ -226,7 +272,8 @@ export const createSpread = (app: AppBase, parent: Entity, requestRender: () => 
       const draw = () =>
         sheet.draw(c => {
           paper(c, sheet === left);
-          if (entry) writeEntry(c, entry, sheet === left, style, image);
+          if (!page) deskPreview(c, sheet === left);
+          else if (entry) writeEntry(c, entry, sheet === left, style, image);
         });
       draw();
       if (!entry) return;

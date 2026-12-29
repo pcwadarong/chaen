@@ -1,0 +1,111 @@
+import type { ExitMat } from '@/entities/walker/model/exit-mat';
+import type { Spot, WalkGround } from '@/entities/walker/model/walk';
+
+export type OfficeStation = 'resume' | 'printer' | 'game';
+export type PrinterState = 'idle' | 'error' | 'printing' | 'ready';
+/** 입장할 때는 빨간 천에서 한 걸음 떨어져 책상을 봅니다. */
+export const OFFICE_ENTRY = { heading: Math.PI, x: 0, z: 2.18 };
+/** 기본 구도에서 금실 테두리까지 보이도록 마루 앞쪽에 놓습니다. */
+export const OFFICE_EXIT: ExitMat = { halfX: 0.75, halfZ: 0.36, x: 0, z: 2.86 };
+export const OFFICE_PACE = {
+  walk: { speed: 2.35, stride: 1.74 },
+  run: { speed: 4.1, stride: 2.3 },
+};
+/** 양쪽 탁자와 책상 사이의 틈은 몸보다 좁아 앞쪽 모서리를 따라 걷습니다. 오른쪽은 서랍장 바로 앞까지 들어갑니다. */
+export const OFFICE_GROUND: WalkGround = {
+  radius: 0.24,
+  floorAt: (x, z) => (Math.abs(x) < 2 && z < 1.48 ? 0.022 : 0),
+  pushOut: ({ x, z }, r) => {
+    x = Math.max(-3.24, Math.min(3.43, x));
+    z = Math.min(3.2, Math.max(-0.97 + r, z));
+    if (x < -1.48 - r) {
+      const d = x + 2.55;
+      z = Math.max(z, 0.38, 0.32 + Math.sqrt(Math.max(0, (0.48 + r) ** 2 - d * d)));
+    } else if (x < 1.48 + r && z < 0.65 + r) {
+      if (1.48 + r - Math.abs(x) < 0.65 + r - z) x = Math.sign(x) * (1.48 + r);
+      else z = 0.65 + r;
+    }
+    return { x, z };
+  },
+};
+/** 3D 물체를 직접 누르는 대신 가까운 물건을 키로 고를 수 있습니다. */
+export const nearbyStation = ({ x, z }: Spot): OfficeStation | null => {
+  if (x > 1.65 && z < 0.38) return 'printer';
+  if (x < -1.73 && z < 1.62) return 'game';
+  return Math.abs(x) < 1.47 && z < 1.51 ? 'resume' : null;
+};
+/** 화면 밖에서 출력이 끝나도 돌아올 때 실제 상태로 즉시 맞춥니다. */
+export const printerFrame = (state: PrinterState, ms: number, reduced: boolean) => {
+  const led =
+    state === 'error'
+      ? reduced || ms < 155 || (ms >= 315 && ms < 470)
+        ? 'red'
+        : 'off'
+      : state === 'idle'
+        ? 'off'
+        : 'green';
+  const progress =
+    state === 'ready' ? 1 : state === 'printing' ? (reduced ? 1 : Math.min(1, ms / 1380)) : 0;
+  return { progress, led } as const;
+};
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** 책상으로 가까이 가면 머리 너머로 책이 보이게 시점을 높이고, 벽 근처에서는 회전 반경 안에서 볼 수 있는 각도까지만 돕니다. */
+export const officeView = (
+  walker: Spot,
+  aspect: number,
+  look: { yaw: number; pitch: number; zoom: number },
+  focus: number,
+  target: OfficeStation,
+) => {
+  const portrait = clamp((1.18 - aspect) / 0.72, 0, 1);
+  const follow = clamp(
+    Math.max((look.zoom - 1) * 0.91, Math.abs(look.yaw) * 2.14, (look.pitch - 0.211) * 1.64),
+    0,
+    1,
+  );
+  const approach = clamp((OFFICE_ENTRY.z - walker.z) / 1.28, 0, 1);
+  const printer = target === 'printer';
+  const mix = (v: number, close: number) => v + (close - v) * focus;
+  // 세로에서는 양쪽 물건이 보이도록 높은 곳에서 내려다보고, 확대하면 다시 사람을 따라갑니다.
+  const wide = portrait * (1 - follow);
+  const distance = mix(
+    (10.31 + wide * 3.31) / look.zoom,
+    Math.max(printer ? 2.76 : 2.82, (printer ? 2.05 : 1.44) / aspect),
+  );
+  const pitch = mix(
+    Math.min(
+      0.99,
+      look.pitch +
+        0.16 * wide +
+        approach * (0.09 + 0.465 * clamp((1.78 - Math.abs(walker.x)) / 0.84, 0, 1)),
+    ),
+    printer ? 0.358 : 0.132,
+  );
+  const desired = mix(look.yaw, printer ? -0.146 : 0.186);
+  const x = mix(walker.x * (0.31 + 0.69 * follow), printer ? 2.42 : -2.55);
+  const y = mix(
+    1.34 -
+      0.32 * (1 - portrait) * (1 - follow) -
+      0.37 * follow -
+      0.265 * approach +
+      0.27 * follow * approach,
+    (printer ? 1.49 : 1.052) - distance * 0.088,
+  );
+  const z = mix(
+    0.12 + (walker.z - OFFICE_ENTRY.z) * 0.46 + follow * (1.6 - 0.81 * approach),
+    printer ? -1.364 : 0.32,
+  );
+
+  const r = distance * Math.cos(pitch);
+  const yaw = Math.asin(clamp(Math.sin(desired), (-4.52 - x) / r, (4.52 - x) / r));
+  return {
+    x: x + r * Math.sin(yaw),
+    y: y + distance * Math.sin(pitch),
+    z: z + r * Math.cos(yaw),
+    yaw,
+    pitch,
+    fov: mix(32.1 + wide * 18.8, 33),
+  };
+};
