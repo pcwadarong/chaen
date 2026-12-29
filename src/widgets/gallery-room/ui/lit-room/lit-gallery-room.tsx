@@ -5,11 +5,13 @@ import { useTranslations } from 'next-intl';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
+import { buildGalleryReturnHref } from '@/entities/gallery/model/halls';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
+import { useRouter } from '@/i18n/navigation';
 import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
@@ -48,6 +50,7 @@ export const LitGalleryRoom = ({
   spec: RoomSpec;
 }) => {
   const t = useTranslations('Gallery');
+  const router = useRouter();
   const isWebglAvailable = useSceneWebglAvailability();
   const reducedMotion = usePrefersReducedMotion();
   const bleed = useSceneBleed();
@@ -158,12 +161,13 @@ export const LitGalleryRoom = ({
   const handleReady = useCallback(() => setIsReady(true), []);
 
   /**
-   * 캐릭터 앞에 있는 그림이나 피규어로 다가갑니다.
+   * 입구에서는 들어온 관의 문 앞으로 돌아가고, 작품 앞에서는 가까이 다가갑니다.
    */
   const handleViewNearby = useCallback(() => {
-    if (nearby === 'figure') handleSelectFigure();
+    if (nearby === 'exit') router.push(buildGalleryReturnHref(spec.hall));
+    else if (nearby === 'figure') handleSelectFigure();
     else if (nearby !== null) handleSelect(nearby);
-  }, [handleSelect, handleSelectFigure, nearby]);
+  }, [handleSelect, handleSelectFigure, nearby, router, spec.hall]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -223,15 +227,19 @@ export const LitGalleryRoom = ({
   const activeSlot = slots[activeIndex] as (typeof slots)[number] | undefined;
   const isWalking = !activeSlot && !isFigureFocused && !isArtworkOpen;
   const nearbyTitle =
-    nearby === 'figure' ? t('figure') : works[nearby ?? OVERVIEW_INDEX]?.item.title;
+    nearby === 'figure'
+      ? t('figure')
+      : typeof nearby === 'number'
+        ? works[nearby]?.item.title
+        : undefined;
   const title = activeItem?.title ?? (activeSlot ? t('emptyFrame') : '');
   const hint =
-    items.length === 0 && !activeSlot
+    items.length === 0 && !activeSlot && nearby !== 'exit'
       ? t('empty')
       : activeItem
         ? !learned.open && t('openHint')
         : '';
-  const isWalkHintShown = !hint && isWalking && !nearbyTitle && !learned.focus;
+  const isWalkHintShown = !hint && isWalking && nearby === null && !learned.focus;
 
   const readingList = (
     <div className={fallbackClass}>
@@ -299,9 +307,9 @@ export const LitGalleryRoom = ({
             hint={isWalkHintShown ? { keys: t('walkHint'), touch: t('walkHintTouch') } : null}
             onStick={input.setStick}
           >
-            {nearbyTitle ? (
+            {nearby !== null ? (
               <NearbyPrompt
-                action={t('viewNearby')}
+                action={nearby === 'exit' ? t('backToLobby') : t('viewNearby')}
                 onView={handleViewNearby}
                 title={nearbyTitle}
               />

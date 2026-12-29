@@ -19,6 +19,7 @@ const canvasState = vi.hoisted(() => ({
   props: null as unknown,
   shouldFail: false,
 }));
+const router = vi.hoisted(() => ({ push: vi.fn() }));
 
 vi.mock('next/dynamic', () => ({
   default: () => (props: unknown) => {
@@ -29,6 +30,7 @@ vi.mock('next/dynamic', () => ({
   },
 }));
 vi.mock('@/i18n/navigation', () => ({
+  useRouter: () => router,
   Link: ({
     href,
     prefetch: _prefetch,
@@ -86,6 +88,7 @@ const standBy = (subject: NearbySubject) =>
 describe('LitGalleryRoom', () => {
   beforeEach(() => {
     canvasState.shouldFail = false;
+    router.push.mockClear();
   });
 
   it('멀리 있는 작품을 고르면, 감상 화면을 열지 않고 그 앞으로만 가야 한다', () => {
@@ -148,6 +151,31 @@ describe('LitGalleryRoom', () => {
     expect(canvas().activeIndex).toBe(1);
     expect(screen.queryByRole('button', { name: /작품 제목 2/ })).not.toBeInTheDocument();
   });
+
+  it.each([
+    { action: 'KeyE', spec: COMMERCIAL_ROOM_SPEC, from: 'commercial' },
+    { action: 'Enter', spec: ILLUSTRATION_ROOM_SPEC, from: 'illustration' },
+    { action: '버튼', spec: PHOTO_ROOM_SPEC, from: 'photography' },
+  ])(
+    '$from 출구에서 로비로 돌아가면($action) 해당 관의 문 앞에 서야 한다',
+    ({ action, spec, from }) => {
+      render(
+        <NextIntlClientProvider locale="ko" messages={koMessages}>
+          <LitGalleryRoom items={[]} name={from} spec={spec} />
+        </NextIntlClientProvider>,
+      );
+      standBy('exit');
+      const exit = screen.getByRole('button', { name: '로비로' });
+      expect(router.push).not.toHaveBeenCalled();
+      if (action === '버튼') fireEvent.click(exit);
+      else press(action);
+
+      expect(router.push).toHaveBeenCalledExactlyOnceWith({
+        pathname: '/gallery',
+        query: { from },
+      });
+    },
+  );
 
   it('피규어 앞에서 E를 누르면, 피규어로 다가가야 한다', () => {
     renderRoom();

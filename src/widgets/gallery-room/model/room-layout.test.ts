@@ -225,6 +225,23 @@ describe('둘러보기', () => {
 });
 
 describe('resolveFollowTarget', () => {
+  it.each(Object.values(ROOM_SPECS))(
+    '세로 화면에서 $hall 입구를 걸을 때 발밑에 안내가 들어갈 여백이 있어야 한다',
+    spec => {
+      const { camera, walk } = spec;
+      const aspect = 390 / 844;
+      const distance = resolveOverviewDistance(spec, aspect, 1.7);
+      const view = { aspect, distance, pitch: camera.pitch, yaw: 0 };
+      for (const z of [walk.spawn.z - 0.5, walk.spawn.z, walk.spawn.z + 0.5, walk.front]) {
+        const walker = { x: walk.spawn.x, z };
+        const target = resolveFollowTarget(spec, walker, view);
+        const pose = resolvePose({ ...view, target });
+        const foot = projectPoint(pose, { aspect, fov: camera.fov }, [walker.x, 0, walker.z]);
+        expect(foot.y).toBeLessThan(0.75);
+      }
+    },
+  );
+
   const view = {
     aspect: 16 / 9,
     distance: resolveOverviewDistance(COMMERCIAL_ROOM_SPEC, 16 / 9, 1),

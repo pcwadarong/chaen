@@ -47,7 +47,7 @@ export const COMMERCIAL_ROOM_SPEC = {
     near: 0.1,
     pitch: (18 * Math.PI) / 180,
   },
-  fade: { y: [2.5, 3.6], z: [2.3, 4.9] },
+  fade: { y: [2.5, 3.6], z: [3.5, 6.1] },
   /** 둥근 진열대 위 피규어입니다. */
   figure: {
     height: 0.4,
@@ -107,7 +107,7 @@ export const COMMERCIAL_ROOM_SPEC = {
     pictures: 6.4,
   },
   walk: {
-    front: 2.4,
+    front: 3.6,
     nook: { from: 1.7, lookAt: 1.85 },
     solids: [
       { halfX: 0.3, halfZ: 0.85, x: -3.6, z: -0.1 },

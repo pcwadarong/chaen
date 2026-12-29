@@ -98,6 +98,28 @@ describe('createRoomControls', () => {
   });
   afterEach(() => destroy());
 
+  it('처음 걸으면 전경에서 더 가까이 다가가고, 멈췄다 다시 걸어도 거리가 유지돼야 한다', () => {
+    const { controls } = setup();
+    const initial = controls.step(1 / 60, false).pose.position[2];
+    const first = controls.step(1 / 60, false, true).pose.position[2];
+    for (let i = 0; i < 140; i++) controls.step(1 / 60, false);
+    const close = controls.step(1 / 60, false).pose.position[2];
+    expect(first).toBeLessThan(initial);
+    expect(first).toBeGreaterThan(close);
+    expect(controls.step(1 / 60, false, true).pose.position[2]).toBeCloseTo(close);
+  });
+
+  it('걷기 전에 직접 고른 배율은 첫걸음과 작품 감상 뒤에도 유지돼야 한다', () => {
+    const { controls, props } = setup({ reducedMotion: true });
+    controls.lookWithKeys({ turn: 0, zoom: -1 }, 0.05);
+    const chosen = controls.step(1 / 60, false).pose.position;
+    expect(controls.step(1 / 60, false, true).pose.position).toEqual(chosen);
+    props.activeIndex = 0;
+    controls.step(1 / 60, false);
+    props.activeIndex = -1;
+    expect(controls.step(1 / 60, false).pose.position).toEqual(chosen);
+  });
+
   it('막대 뒤까지 키운 캔버스에서도 작품이 보이는 화면의 같은 자리에 있어야 한다', () => {
     const bleed = 160;
     const plain = setup({ activeIndex: 0 }).controls.measureFrame(0);
