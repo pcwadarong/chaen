@@ -59,3 +59,10 @@ describe('pickTarget', () => {
     });
   });
 });
+
+it('화분이 앞을 가리면 그 잎만 고르고 걷어낸 화분은 뒤의 작품을 가로채지 않아야 한다', () => {
+  const touch = () => {};
+  const targets: PickTarget[] = [createArt(0, 0), { ...box(2), kind: 'plant', touch }];
+  expect(pickTarget(targets, ORIGIN, FORWARD, 0).touch).toBe(touch);
+  expect(pickTarget(targets, ORIGIN, FORWARD, 4)).toEqual({ index: 0, isFigure: false });
+});

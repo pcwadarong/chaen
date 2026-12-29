@@ -1,5 +1,6 @@
-import { Vec3 } from 'playcanvas';
+import { BoundingBox, Vec3 } from 'playcanvas';
 
+import type { LeafTarget } from '@/entities/walker/model/playcanvas/leaf-sway';
 import {
   lathe,
   type Point,
@@ -29,7 +30,7 @@ const plantLeaf = (segments: number) => {
 };
 
 /** 바닥의 도기와 책장 위의 작은 화분에 같은 유약과 잎을 씁니다. */
-export const addPlant = (batch: ShapeBatch, [x, y, z]: Point, scale: number, compact = false) => {
+const addPlant = (batch: ShapeBatch, [x, y, z]: Point, scale: number, compact = false) => {
   const sides = compact ? 20 : 32;
   const at: Point = [x, y, z];
   batch.add(
@@ -111,12 +112,7 @@ const vineStem = (nodes: Point[], angle: number) => {
 };
 
 /** 흙에서 뻗은 줄기를 화분 입구 위로 둥글게 넘긴 뒤 선반 모서리 앞에서 늘어뜨립니다. */
-export const addHangingPlant = (
-  batch: ShapeBatch,
-  origin: Point,
-  angle: number,
-  compact = false,
-) => {
+const addHangingPlant = (batch: ShapeBatch, origin: Point, angle: number, compact = false) => {
   const radius = 5.35;
   const root = addPlant(batch, origin, 0.56, compact);
   const [cx, , cz] = polar(radius, angle, 0);
@@ -134,7 +130,7 @@ export const addHangingPlant = (
       const side = j % 2 ? -1 : 1;
       const [dx, dy, dz] = polar(0.055, angle - 180 + side * 31, -0.017);
       const tip: Point = [prev[0] + dx, prev[1] + dy, prev[2] + dz];
-      rod(batch, prev, tip, 0.008, '#66872b');
+      rod(batch, prev, tip, 0.008, '#66872b', 'leaf');
       batch.add(leaf, {
         finish: 'leaf',
         at: tip,
@@ -164,6 +160,37 @@ export const addHangingPlant = (
         );
       sprout(j, 0.181 - 0.006 * j);
     }
-    batch.add(vineStem(nodes, angle), { color: '#5e7b2a' });
+    batch.add(vineStem(nodes, angle), { color: '#5e7b2a', finish: 'leaf' });
   }
+  return root;
+};
+
+/** 잎과 줄기도 가구에 합친 채, 흙의 중심과 잎이 차지하는 범위만 입력 판정에 남깁니다. */
+export const addRoomPlant = (
+  batch: ShapeBatch,
+  origin: Point,
+  options: { scale: number; compact?: boolean } | { shelfAngle: number; compact?: boolean },
+): LeafTarget => {
+  const hanging = 'shelfAngle' in options;
+  const root = hanging
+    ? addHangingPlant(batch, origin, options.shelfAngle, options.compact)
+    : addPlant(batch, origin, options.scale, options.compact);
+  const half = hanging ? 0.42 : 0.64 * options.scale;
+  const bounds = new BoundingBox(
+    new Vec3(root[0], root[1] + (hanging ? 0.05 : 0.17 * options.scale), root[2]),
+    new Vec3(half, hanging ? 0.55 : 0.71 * options.scale, half),
+  );
+  if (hanging)
+    bounds.add(
+      new BoundingBox(
+        new Vec3(...polar(-0.45, options.shelfAngle, -0.42)).add(new Vec3(...root)),
+        new Vec3(0.28, 0.44, 0.18),
+      ),
+    );
+  return {
+    name: hanging ? 'shelfPlant' : 'floorPlant',
+    bounds,
+    root,
+    reach: hanging ? 1.04 : 1.04 * options.scale,
+  };
 };

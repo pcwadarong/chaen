@@ -27,6 +27,8 @@ import {
 
 import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { toDoorwayUniform } from '@/entities/walker/model/playcanvas/doorway-fade';
+import { bindLeafSway, type LeafTarget } from '@/entities/walker/model/playcanvas/leaf-sway';
+import type { RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
 import { RESPONSE, surfaceParams } from '@/entities/walker/model/playcanvas/surface-response';
 import type { Walker } from '@/entities/walker/model/walk';
 import { addRoomLights } from '@/widgets/gallery-room/model/playcanvas/add-room-lights';
@@ -401,6 +403,13 @@ export const createPlaycanvasRoom = ({
     );
 
   const pickTargets: PickTarget[] = [];
+  const plants: RoomProp[] = [];
+  /** 소품을 실제로 불러온 뒤에만 누르는 자리와 밑동을 연결합니다. */
+  const registerPlant = (material: Material, leaf: LeafTarget) => {
+    const [plant] = bindLeafSway(material, [leaf]);
+    plants.push(plant);
+    pickTargets.push({ ...toBox(plant.bounds), kind: 'plant', touch: plant.touch });
+  };
   const switches: {
     lamp: RoomLamp;
     material: ShaderMaterial;
@@ -498,6 +507,17 @@ export const createPlaycanvasRoom = ({
       if (castsAsWall) material.cull = CULLFACE_NONE;
       meshInstance.material = material;
       if (isPartition) pickTargets.push({ ...toBox(meshInstance.aabb), kind: 'occluder' });
+    }
+    if (name === 'plant__paint') {
+      // gallery_props.v3에서 밑동을 화분의 배치, 방향과 크기에 맞춰 옮깁니다.
+      const transform = render.entity.parent!.getWorldTransform();
+      const root = transform.transformPoint(new Vec3(0, 0.367, 0));
+      registerPlant(meshInstance.material, {
+        name: 'floorPlant',
+        bounds: meshInstance.aabb.clone(),
+        root: [root.x, root.y, root.z],
+        reach: 0.92 * transform.getScale().y,
+      });
     }
   });
 
@@ -697,6 +717,7 @@ export const createPlaycanvasRoom = ({
     /** 켜 둔 조명의 밝기입니다. 켜고 끌 때 이 밝기와 꺼진 사이를 오갑니다. */
     lampLevel: mood.lamp,
     pickTargets,
+    plants,
 
     /**
      * 장식을 방에 놓고 그림자를 다시 드리웁니다.
@@ -755,6 +776,23 @@ export const createPlaycanvasRoom = ({
             ? createFinishedMaterial(finishName, finish, { appearsLater: true })
             : createLitMaterial(parts, { usesVertexColor: true });
         }
+        if (!meshInstance.material || spec.hall !== 'illustration') return;
+        // illustration_decor.v5의 꽃은 줄기와 함께 흔들고 매다는 끈은 고정합니다.
+        if (name === 'decor__paint')
+          registerPlant(meshInstance.material, {
+            name: 'flowerPot',
+            bounds: new BoundingBox(new Vec3(-3.286, 0.72, -2.154), new Vec3(0.2, 0.21, 0.2)),
+            root: [-3.3, 0.618, -2.15],
+            reach: 0.3,
+            rimY: 0.653,
+          });
+        if (name === 'round__paint')
+          registerPlant(meshInstance.material, {
+            name: 'hangingPlant',
+            bounds: new BoundingBox(new Vec3(-3.346, 2.073, -2.432), new Vec3(0.3, 0.21, 0.31)),
+            root: [-3.346, 2.09, -2.432],
+            reach: 0.35,
+          });
       });
       lights.castShadows();
     },

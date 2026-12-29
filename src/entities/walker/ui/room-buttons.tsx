@@ -24,9 +24,9 @@ const LampButton = ({ lamps, index }: { lamps: RoomLamps; index: number }) => {
   );
 };
 
-/** 키보드로도 장면을 직접 누를 때와 같은 조명을 조작합니다. 컴퓨터 앞에서는 스탠드만 보입니다. */
+/** 키보드로도 장면을 직접 누를 때와 같은 조명과 소품을 조작합니다. 컴퓨터 앞에서는 스탠드만 보입니다. */
 export const RoomButtons = ({
-  actions: { lamps },
+  actions: { lamps, props },
   deskOnly,
 }: {
   actions: RoomActions;
@@ -36,8 +36,19 @@ export const RoomButtons = ({
     {names.slice(0, deskOnly ? 1 : lamps.levels.length).map((name, index) => (
       <LampButton key={name} lamps={lamps} index={index} />
     ))}
+    {!deskOnly && <PropButtons props={props} />}
   </>
 );
+
+/** 화면에 놓인 소품의 탭 동작을 키보드에서도 같은 순서로 제공합니다. */
+export const PropButtons = ({ props }: { props: RoomActions['props'] }) => {
+  const t = useTranslations('RoomProps');
+  return props.map(({ name, touch }) => (
+    <button type="button" key={name} className={stationClass} onClick={touch}>
+      {t(name)}
+    </button>
+  ));
+};
 
 export const stationsClass = css({
   position: 'absolute',

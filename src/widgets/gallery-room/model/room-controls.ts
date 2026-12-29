@@ -384,10 +384,11 @@ export const createRoomControls = ({
 
     for (const [offsetX, offsetY] of offsets) {
       const picked = pickAt(clientX + offsetX, clientY + offsetY);
-      if (picked.lamp || picked.index >= 0 || picked.isFigure) return picked;
+      if ((picked.touch && !isFocused()) || picked.lamp || picked.index >= 0 || picked.isFigure)
+        return picked;
     }
 
-    return { index: -1, isFigure: false, lamp: undefined };
+    return { index: -1, isFigure: false, lamp: undefined, touch: undefined };
   };
 
   /** 누르기 시작합니다. */
@@ -406,8 +407,8 @@ export const createRoomControls = ({
     const last = pointers.get(event.pointerId);
     if (!last) {
       if (event.pointerType !== 'mouse' || pointers.size > 0) return;
-      const { index, isFigure, lamp } = pick(event);
-      const isPickable = lamp || index >= 0 || (isFigure && !getProps().isFigureFocused);
+      const { index, isFigure, lamp, touch } = pick(event);
+      const isPickable = touch || lamp || index >= 0 || (isFigure && !getProps().isFigureFocused);
       element.style.cursor = isPickable
         ? 'pointer'
         : isFocused() && !getProps().isFigureFocused
@@ -452,8 +453,9 @@ export const createRoomControls = ({
     if (swipeStep && current in getProps().slots) return onMove(swipeStep);
     if (movedDistance > TAP_DISTANCE) return;
 
-    const { index, isFigure, lamp } = pick(event);
-    if (lamp) onToggleLamp(lamp);
+    const { index, isFigure, lamp, touch } = pick(event);
+    if (touch) touch();
+    else if (lamp) onToggleLamp(lamp);
     else if (isFigure) onSelectFigure();
     else if (index >= 0) onSelect(index);
     else if (isFocused()) onLeave();

@@ -1,4 +1,4 @@
-import { type CameraComponent, Ray } from 'playcanvas';
+import { type AppBase, type CameraComponent, Ray } from 'playcanvas';
 
 import {
   dragRadians,
@@ -8,11 +8,13 @@ import {
 } from '@/entities/walker/model/camera-input';
 import { listenLook } from '@/entities/walker/model/listen-look';
 import type { RoomLamps } from '@/entities/walker/model/playcanvas/room-lamps';
+import { type RoomProp, stepRoomProps } from '@/entities/walker/model/playcanvas/room-motion';
 import { createRoomFocus } from '@/entities/walker/model/room-focus';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 
-export type RoomActions = { lamps: RoomLamps };
+export type RoomActions = { lamps: RoomLamps; props: readonly RoomProp[] };
 type Controls<T> = RoomActions & {
+  app: AppBase;
   canvas: HTMLCanvasElement;
   lens: CameraComponent;
   signal: AbortSignal;
@@ -25,8 +27,9 @@ type Controls<T> = RoomActions & {
   onMiss?: (ray: Ray) => void;
 };
 
-/** 조명과 방 고유의 작업 대상을 같은 광선으로 고릅니다. 드래그와 두 손가락 확대는 누르기로 처리하지 않습니다. */
+/** 조명과 소품, 방 고유의 작업 대상을 같은 광선으로 고릅니다. 드래그와 두 손가락 확대는 누르기로 처리하지 않습니다. */
 export const bindRoomControls = <T extends string | number>({
+  app,
   canvas,
   lens,
   signal,
@@ -35,6 +38,7 @@ export const bindRoomControls = <T extends string | number>({
   isCovered,
   mode,
   lamps,
+  props,
   pick,
   onPick,
   onMiss,
@@ -66,6 +70,10 @@ export const bindRoomControls = <T extends string | number>({
     }
     const target = pick(ray);
     if (target !== undefined) return () => onPick(target);
+    if (context === 'walk') {
+      const prop = props.find(prop => prop.bounds.intersectsRay(ray));
+      if (prop) return prop.touch;
+    }
     miss?.(ray);
   };
   /** 포인터를 잃거나 설정을 열면 누르던 물체를 놓습니다. */
@@ -105,7 +113,7 @@ export const bindRoomControls = <T extends string | number>({
   );
   canvas.addEventListener('pointercancel', cancelTap, { signal });
   canvas.addEventListener('lostpointercapture', cancelTap, { signal });
-  /** 조명만 바뀌면 시점과 캐릭터는 갱신하지 않습니다. 숨겨진 방은 호출하는 쪽에서 멈춥니다. */
+  /** 소품만 움직이면 시점과 캐릭터는 갱신하지 않습니다. 숨겨진 방은 호출하는 쪽에서 멈춥니다. */
   const update = (dt: number, reduced: boolean) => {
     if (isCovered()) cancelTap();
     else if (mode() === 'walk') {
@@ -114,7 +122,8 @@ export const bindRoomControls = <T extends string | number>({
         focus.aim(keys.turn * KEY_TURN_SPEED * dt, 0, Math.exp(keys.zoom * KEY_ZOOM_SPEED * dt));
     }
     lamps.update(dt, reduced);
+    if (stepRoomProps(props, dt, reduced)) app.renderNextFrame = true;
     return focus.step(dt, reduced, mode() !== 'walk');
   };
-  return { look: focus.look, update, actions: { lamps } };
+  return { look: focus.look, update, actions: { lamps, props } };
 };

@@ -4,7 +4,9 @@ import React, { type RefObject, useEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
 import { resolveDayTime } from '@/entities/scene/model/day-time';
+import type { RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
+import { PropButtons, stationsClass } from '@/entities/walker/ui/room-buttons';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
 import type { MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { startPlaycanvasRoom } from '@/widgets/gallery-room/model/playcanvas/start-playcanvas-room';
@@ -31,6 +33,7 @@ export const LitRoomCanvas = (props: LitRoomCanvasProps) => {
   );
   const containerRef = useRef<HTMLDivElement>(null);
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [plants, setPlants] = useState<readonly RoomProp[]>([]);
   const [error, setError] = useState<unknown>(null);
   const isVisible = useCanvasVisibilityFrameloop(canvas) !== 'never';
   const isVisibleRef = useRef(isVisible);
@@ -60,6 +63,7 @@ export const LitRoomCanvas = (props: LitRoomCanvasProps) => {
       isVisible: () => isVisibleRef.current,
       onNearby,
       onReady,
+      onPlants: setPlants,
       signal: controller.signal,
       time,
     }).then(
@@ -84,7 +88,16 @@ export const LitRoomCanvas = (props: LitRoomCanvasProps) => {
   // 그리는 중에 던져야 바깥의 오류 경계가 글 목록으로 바꿉니다.
   if (error) throw error;
 
-  return <div className={containerClass} ref={containerRef} />;
+  return (
+    <>
+      <div className={containerClass} ref={containerRef} />
+      {plants.length > 0 && !props.isPaused && props.activeIndex < 0 && !props.isFigureFocused ? (
+        <div className={stationsClass}>
+          <PropButtons props={plants} />
+        </div>
+      ) : null}
+    </>
+  );
 };
 
 const containerClass = css({ position: 'absolute', inset: '0' });

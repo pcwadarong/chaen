@@ -394,6 +394,18 @@
     "leaveToVillage": "村へ出る",
     "leaveToLobby": "ロビーへ出る"
   },
+  "RoomProps": {
+    "shelfBook": "本棚の本を引き出す",
+    "drawer": "色紙の引き出しを開け閉めする",
+    "chandelier": "シャンデリアを揺らす",
+    "leftPlant": "左の鉢の葉を揺らす",
+    "rightPlant": "右の鉢の葉を揺らす",
+    "flowerPot": "花の鉢の葉を揺らす",
+    "hangingPlant": "吊り鉢の葉を揺らす",
+    "globe": "地球儀を回す",
+    "floorPlant": "床の植物を揺らす",
+    "shelfPlant": "棚の植物を揺らす"
+  },
   "RoomLights": {
     "desk": "デスクライト",
     "wallLeft": "左の壁の照明",
