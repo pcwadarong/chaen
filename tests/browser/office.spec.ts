@@ -130,6 +130,27 @@ test('이력서를 읽다가 뒤로 가면 사무실에 남아야 하고, 새로
   await expect(page).toHaveURL(/\/ko\/test\/office\?time=morning$/);
 });
 
+test('PDF를 출력한 뒤 앞으로 가기로 이력서를 다시 열었다 닫으면, 프린터가 처음 상태로 돌아가야 한다', async ({
+  page,
+}) => {
+  await page.route('**/api/pdf/options/**', route =>
+    route.fulfill({ json: [{ assetKey: 'resume-ko', locale: 'ko', href: '/resume-ko.pdf' }] }),
+  );
+  const { panel } = await openStation(page, '이력서');
+  await page.goBack();
+  await expect(panel).toHaveCount(0);
+  await page.getByRole('button', { name: '프린터 사용하기' }).press('Enter');
+  const printer = page.getByRole('dialog', { name: '프린터' });
+  await printer.getByRole('button', { name: '공개 이력서' }).click();
+  await printer.getByRole('button', { name: '한국어' }).click();
+  await expect(printer.getByRole('link', { name: 'PDF 다운로드' })).toBeVisible();
+  await page.goForward();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(printer).toHaveCount(0);
+});
+
 test('프린터에서 공개 문서를 고르면 해당 문서의 언어만 조회하고 출력된 PDF 링크에 포커스가 가야 한다', async ({
   page,
 }) => {

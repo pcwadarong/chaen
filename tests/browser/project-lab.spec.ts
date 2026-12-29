@@ -217,6 +217,25 @@ test.describe('휴대폰에서 연구 노트', () => {
   });
 });
 
+test('글을 읽다 새로 고치고 이어 읽어도, 뒤로 가면 앞의 글을 거쳐 연구실로 돌아와야 한다', async ({
+  page,
+}) => {
+  await serveDocuments(page);
+  await page.goto('/ko/test/project-lab');
+  await page.getByRole('button', { name: '노트 보기' }).press('Enter', { timeout: 30_000 });
+  await page.getByRole('link', { name: '아침의 관측소 · 자세히 보러가기' }).click();
+  const reader = page.getByRole('dialog', { name: '기록' });
+  await expect(reader.getByRole('heading', { name: 'morning 제목' })).toBeVisible();
+  await page.reload();
+  await reader.getByRole('link', { name: '이어서 읽기' }).click({ timeout: 30_000 });
+  await expect(reader.getByRole('heading', { name: 'moon 제목' })).toBeVisible();
+  await page.goBack();
+  await expect(reader.getByRole('heading', { name: 'morning 제목' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(reader).toHaveCount(0);
+  await expect(page).toHaveURL(/\/ko\/test\/project-lab$/);
+});
+
 test('공개 프로젝트 목록에서 연구실로 들어가면 노트가 공개 글로 연결되고 다시 목록으로 나갈 수 있어야 한다', async ({
   page,
 }) => {

@@ -39,7 +39,10 @@ export const SceneReading = ({ onArticleShown, reader, resume, resumeEnd }: Scen
 
   /** 이 사이트의 글은 같은 창에서, 나머지는 새 탭에서 열어 3D를 떠나지 않게 합니다. */
   const follow = (event: MouseEvent<HTMLElement>) => {
-    const link = event.target instanceof Element ? event.target.closest('a') : null;
+    if (!(event.target instanceof Element)) return;
+    // 링크를 건 사진도 글 화면처럼 이동 대신 확대합니다. 사진이 직접 처리합니다.
+    if (event.target.closest('img[data-markdown-viewer-id]')) return;
+    const link = event.target.closest('a');
     if (!link?.href || link.hasAttribute('download') || !isPlainClick(event)) return;
     const anchor = link.getAttribute('href');
     if (anchor?.startsWith('#')) {

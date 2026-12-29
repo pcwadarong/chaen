@@ -37,7 +37,10 @@ vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({ back, push, replace }),
 }));
 
-beforeEach(() => visits.update(['/project?lab=1']));
+beforeEach(() => {
+  window.history.replaceState(null, '');
+  visits.update(['/project?lab=1']);
+});
 
 it('글을 열면 방의 주소에 읽는 글이 붙고, 뒤로 가면 창만 닫혀야 한다', () => {
   const { result } = renderHook(() => useSceneReader());
@@ -63,6 +66,18 @@ it('글 속의 글을 이어 읽었다면 뒤로는 앞의 글로, 닫기는 한
   // 닫은 뒤에도 다시 열 수 있어야 합니다.
   act(() => result.current.open({ kind: 'articles', slug: 'a' }));
   expect(result.current.target).toEqual({ kind: 'articles', slug: 'a' });
+});
+
+it('읽다가 새로 고친 뒤 다른 글로 이어 가도, 뒤로 가면 앞의 글이 보여야 한다', () => {
+  const first = renderHook(() => useSceneReader());
+  act(() => first.result.current.open({ kind: 'articles', slug: 'a' }));
+  first.unmount();
+  const { result } = renderHook(() => useSceneReader());
+  act(() => result.current.open({ kind: 'articles', slug: 'b' }));
+  act(() => result.current.back());
+  expect(result.current.target).toEqual({ kind: 'articles', slug: 'a' });
+  act(() => result.current.close());
+  expect(visits.all()).toEqual(['/project?lab=1']);
 });
 
 it.each(['close', 'back'] as const)(

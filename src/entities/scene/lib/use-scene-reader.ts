@@ -9,6 +9,14 @@ import {
 } from '@/entities/scene/model/reader-target';
 import { usePathname, useRouter } from '@/i18n/navigation';
 
+/** 방에서 연 글이라는 표시입니다. 방문 기록에 남겨, 새로 고친 뒤에도 뒤에 방이 있는 줄 압니다. */
+const OPENED_IN_SCENE = 'openedInScene';
+
+/** 지금 화면이 방에서 연 글인지 방문 기록에서 확인합니다. */
+const wasOpenedInScene = () =>
+  typeof window !== 'undefined' &&
+  (window.history.state as Record<string, unknown> | null)?.[OPENED_IN_SCENE] === true;
+
 /**
  * 3D 위에서 읽는 것을 주소에 적어 둡니다. 그래서 휴대폰의 뒤로 가기로 창만 닫히고,
  * 새로 고쳐도 읽던 글이 열립니다.
@@ -32,7 +40,7 @@ export const useSceneReader = ({ hasResume = false }: { hasResume?: boolean } = 
    * 창이 닫힌 화면이 방문 기록의 앞쪽에 있는지입니다. 주소로 바로 들어온 사람에게는 없어서,
    * 뒤로 보내면 사이트를 떠나게 됩니다. 그때는 주소만 바꿉니다.
    */
-  const hasScene = useRef(!isOpen);
+  const hasScene = useRef(!isOpen || wasOpenedInScene());
   const [isClosing, setClosing] = useState(false);
 
   const go = useCallback(
@@ -58,6 +66,8 @@ export const useSceneReader = ({ hasResume = false }: { hasResume?: boolean } = 
       hasScene.current = true;
       setClosing(false);
     } else if (isClosing) latestBack.current();
+    else if (hasScene.current && !wasOpenedInScene())
+      window.history.replaceState({ ...window.history.state, [OPENED_IN_SCENE]: true }, '');
   }, [isClosing, isOpen, value]);
 
   /** 창을 엽니다. 이미 열려 있으면 같은 창의 내용을 바꾸고, 뒤로 가면 앞의 글로 돌아갑니다. */

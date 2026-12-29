@@ -121,6 +121,11 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
     setPrint('idle');
     setPanel(null);
   }, [sound]);
+  // 앞으로 가기로 이력서가 다시 열리면 닫기를 거치지 않고 프린터가 사라집니다. 눌러도 안 열리는 종이가 남지 않게 합니다.
+  const isReading = reader.target !== null;
+  useEffect(() => {
+    if (isReading && panel) close();
+  }, [close, isReading, panel]);
   /** 인쇄가 시작될 때만 소리를 재생합니다. */
   const onPrintState = useCallback(
     (state: PrinterState) => {

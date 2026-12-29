@@ -78,6 +78,25 @@ it('본문의 사이트 안 글은 같은 창에서, 바깥 링크는 새 탭에
   expect(outside.getAttribute('rel')).toContain('noopener');
 });
 
+it('링크를 건 사진을 누르면 다른 글로 옮기지 않고 사진이 처리하게 두어야 한다', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      Response.json({
+        ...document,
+        html: '<a href="/ko/articles/other"><img alt="사진" data-markdown-viewer-id="1"></a>',
+      }),
+    ),
+  );
+  const { open } = openReader(morning);
+  const photo = await screen.findByRole('img', { name: '사진' });
+  const zoom = vi.fn((event: Event) => event.preventDefault());
+  photo.addEventListener('click', zoom);
+  fireEvent.click(photo);
+  expect(zoom).toHaveBeenCalledOnce();
+  expect(open).not.toHaveBeenCalled();
+});
+
 it('잠깐 실패하면 다시 시도할 수 있고, 없는 글이면 다시 시도를 권하지 않아야 한다', async () => {
   const read = vi
     .fn()
