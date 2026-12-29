@@ -33,6 +33,7 @@
     "sync:decoders": "node scripts/sync-decoders.mjs",
     "optimize:textures": "node scripts/optimize-textures.mjs",
     "build:fonts": "node scripts/build-fonts.mjs",
+    "build:handwriting": "node scripts/build-handwriting-fonts.mjs",
     "postinstall": "husky"
   },
   "lint-staged": {
