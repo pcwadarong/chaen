@@ -19,10 +19,11 @@ import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneAction, SceneFoot } from '@/entities/scene/ui/scene-foot';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { SceneSettings } from '@/entities/scene/ui/scene-settings';
+import { sceneTabItemClass, sceneTabRowClass } from '@/entities/scene/ui/scene-tab-class';
 import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import type { RoomActions } from '@/entities/walker/model/playcanvas/room-controls';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
-import { RoomButtons, stationClass, stationsClass } from '@/entities/walker/ui/room-buttons';
+import { RoomButtons } from '@/entities/walker/ui/room-buttons';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
 import { Link } from '@/i18n/navigation';
@@ -177,7 +178,7 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
           />
           {ready && (
             <div inert={isSettingsOpen}>
-              <div role="group" aria-label={t('name')} className={stationsClass}>
+              <div role="group" aria-label={t('name')} className={sceneTabRowClass}>
                 {(['game', 'resume', 'printer'] as const)
                   .filter(id => id !== near)
                   .map(id => (
@@ -185,7 +186,7 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
                       key={id}
                       type="button"
                       aria-haspopup="dialog"
-                      className={stationClass}
+                      className={sceneTabItemClass}
                       onClick={() => pick(id)}
                     >
                       {t(actions[id])}

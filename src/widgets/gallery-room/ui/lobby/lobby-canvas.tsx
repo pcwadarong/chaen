@@ -5,9 +5,10 @@ import { css } from 'styled-system/css';
 
 import { findGalleryHallBySlug } from '@/entities/gallery/model/halls';
 import { resolveDayTime } from '@/entities/scene/model/day-time';
+import { sceneTabRowClass } from '@/entities/scene/ui/scene-tab-class';
 import type { RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
-import { PropButtons, stationsClass } from '@/entities/walker/ui/room-buttons';
+import { PropButtons } from '@/entities/walker/ui/room-buttons';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
 import {
   type LobbyNearby,
@@ -98,7 +99,7 @@ export const LobbyCanvas = (props: LobbyCanvasProps) => {
     <>
       <div className={containerClass} ref={containerRef} />
       {roomProps.length > 0 && !props.isPaused ? (
-        <div className={stationsClass}>
+        <div className={sceneTabRowClass}>
           <PropButtons props={roomProps} />
         </div>
       ) : null}

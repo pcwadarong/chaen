@@ -3,10 +3,9 @@
     "ariaLabel": "Navigation principale",
     "articles": "Articles",
     "brand": "chaen",
-    "closeMenu": "Fermer le menu",
     "guest": "Livre d'or",
     "home": "Accueil",
-    "openMenu": "Ouvrir le menu",
+    "menu": "Menu",
     "resume": "CV",
     "project": "Projets",
     "gallery": "Galerie"
@@ -129,7 +128,6 @@
     "paginationPrevious": "Page précédente",
     "paginationTitle": "{title} | Page {page}",
     "searchClear": "Effacer",
-    "searchClose": "Fermer la recherche",
     "searchPlaceholder": "Rechercher des articles",
     "searchSubmit": "Rechercher",
     "retry": "Réessayer",
@@ -391,7 +389,6 @@
     "touchHint": "Marchez avec le joystick, glissez pour regarder",
     "showReading": "Lire en texte (Lo-fi)",
     "showRoom": "Voir en 3D",
-    "leaveToVillage": "Retour au village",
     "leaveToLobby": "Retour au hall"
   },
   "RoomProps": {
@@ -475,6 +472,8 @@
     "openPdf": "Ouvrir le PDF"
   },
   "Village": {
+    "intro": "Développement frontend axé sur l’expérience utilisateur et des interfaces interactives et soignées",
+    "enter": "Entrer dans le village 3D",
     "name": "Village",
     "jump": "Sauter",
     "unavailable": "Le village 3D ne peut pas s’ouvrir sur cet appareil. Vous pouvez entrer directement ici",

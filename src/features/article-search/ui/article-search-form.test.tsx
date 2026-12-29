@@ -188,47 +188,12 @@ describe('ArticleSearchForm', () => {
     expect(screen.getByRole('button', { name: '검색' })).toBeTruthy();
   });
 
-  it('submit-only 모드에서는 입력만으로는 이동하지 않고 제출 시에만 이동한다', () => {
-    const onSubmitComplete = vi.fn();
-
+  it('같은 검색어를 다시 제출하면, 이동하지 않아야 한다', () => {
     render(
       <ArticleSearchForm
         clearText="초기화"
-        onSubmitComplete={onSubmitComplete}
         pendingText="검색 중"
         placeholder="검색어 입력"
-        searchMode="submit-only"
-        searchQuery="next"
-        submitText="검색"
-      />,
-    );
-
-    fireEvent.change(screen.getByRole('searchbox', { name: '검색어 입력' }), {
-      target: { value: 'react' },
-    });
-
-    act(() => {
-      vi.advanceTimersByTime(1000);
-    });
-
-    expect(replaceMock).not.toHaveBeenCalled();
-
-    fireEvent.submit(screen.getByRole('search'));
-
-    expect(replaceMock).toHaveBeenCalledWith('/articles?q=react');
-    expect(onSubmitComplete).toHaveBeenCalledTimes(1);
-  });
-
-  it('현재 query와 같은 값을 제출하면 onSubmitComplete를 즉시 호출한다', () => {
-    const onSubmitComplete = vi.fn();
-
-    render(
-      <ArticleSearchForm
-        clearText="초기화"
-        onSubmitComplete={onSubmitComplete}
-        pendingText="검색 중"
-        placeholder="검색어 입력"
-        searchMode="submit-only"
         searchQuery="next"
         submitText="검색"
       />,
@@ -237,41 +202,6 @@ describe('ArticleSearchForm', () => {
     fireEvent.submit(screen.getByRole('search'));
 
     expect(replaceMock).not.toHaveBeenCalled();
-    expect(onSubmitComplete).toHaveBeenCalledTimes(1);
-  });
-
-  it('rerender 이후 최신 onSubmitComplete를 사용한다', () => {
-    const staleOnSubmitComplete = vi.fn();
-    const nextOnSubmitComplete = vi.fn();
-    const { rerender } = render(
-      <ArticleSearchForm
-        clearText="초기화"
-        onSubmitComplete={staleOnSubmitComplete}
-        pendingText="검색 중"
-        placeholder="검색어 입력"
-        searchMode="submit-only"
-        searchQuery="next"
-        submitText="검색"
-      />,
-    );
-
-    rerender(
-      <ArticleSearchForm
-        clearText="초기화"
-        onSubmitComplete={nextOnSubmitComplete}
-        pendingText="검색 중"
-        placeholder="검색어 입력"
-        searchMode="submit-only"
-        searchQuery="next"
-        submitText="검색"
-      />,
-    );
-
-    fireEvent.submit(screen.getByRole('search'));
-
-    expect(replaceMock).not.toHaveBeenCalled();
-    expect(staleOnSubmitComplete).not.toHaveBeenCalled();
-    expect(nextOnSubmitComplete).toHaveBeenCalledTimes(1);
   });
 
   it('transition이 시작되면 pending 상태 변경을 바깥으로 알린다', () => {

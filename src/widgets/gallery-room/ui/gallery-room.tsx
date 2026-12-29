@@ -112,7 +112,7 @@ const WalkInRoom = ({ hallId, items, name }: GalleryRoomProps & { hallId: WalkIn
   if (isWebglAvailable === false) {
     return (
       <div className={fallbackClass}>
-        <GalleryRoomBar canToggle={false} hallId={hallId} isReading />
+        <GalleryRoomBar hallId={hallId} isReading />
         <GalleryReadingList items={items} />
       </div>
     );

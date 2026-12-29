@@ -39,10 +39,20 @@ describe('SceneBar', () => {
     expect(screen.queryByRole('link', { name: '마을로 나가기' })).not.toBeInTheDocument();
   });
 
-  it('3D를 그리지 못했다면, 나가는 링크 대신 전역 메뉴를 남긴다고 표시해야 한다', () => {
-    renderBar({ exit, keepsMenu: true });
+  it('메뉴를 누르면, 마을의 그 건물 앞으로 가야 한다', () => {
+    renderBar({ exit });
+
+    expect(screen.getByRole('link', { name: '이력' })).toHaveAttribute('href', '/?at=office');
+    expect(screen.getByRole('link', { name: '기록' })).toHaveAttribute('href', '/?at=lab');
+  });
+
+  it('3D를 그리지 못했다면, 나가는 링크 없이 메뉴가 글 화면으로 이어져야 한다', () => {
+    renderBar({ exit, isSceneless: true });
 
     expect(screen.queryByRole('link', { name: '마을로 나가기' })).not.toBeInTheDocument();
-    expect(screen.getByRole('navigation')).toHaveAttribute('data-scene-menu');
+    expect(screen.getByRole('link', { name: '갤러리' })).toHaveAttribute(
+      'href',
+      '/gallery?reading=1',
+    );
   });
 });

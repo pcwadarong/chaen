@@ -23,10 +23,11 @@ import { SceneAction, SceneFoot } from '@/entities/scene/ui/scene-foot';
 import { sceneGlassPillClass, sceneGlassThemeClass } from '@/entities/scene/ui/scene-glass';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { SceneSettings } from '@/entities/scene/ui/scene-settings';
+import { sceneTabItemClass, sceneTabRowClass } from '@/entities/scene/ui/scene-tab-class';
 import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import type { RoomActions } from '@/entities/walker/model/playcanvas/room-controls';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
-import { RoomButtons, stationClass, stationsClass } from '@/entities/walker/ui/room-buttons';
+import { RoomButtons } from '@/entities/walker/ui/room-buttons';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { useBrowseProjects } from '@/features/browse-projects/model/use-browse-projects';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
@@ -327,14 +328,14 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
               {/* 걷지 않아도 쓸 수 있게, Tab으로 고르는 같은 버튼을 둡니다. 초점이 오면 화면에도 보입니다. */}
               <div
                 aria-label={t('name')}
-                className={stationsClass}
+                className={sceneTabRowClass}
                 role="group"
                 inert={isSettingsOpen}
               >
                 <RoomButtons actions={controls} />
                 {STATIONS.filter(id => id !== near).map(id => (
                   <button
-                    className={stationClass}
+                    className={sceneTabItemClass}
                     key={id}
                     onClick={() => pick(id)}
                     ref={id === 'desk' ? computerButton : undefined}

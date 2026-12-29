@@ -14,24 +14,16 @@ import { Link } from '@/i18n/navigation';
 import { ArrowUpIcon } from '@/shared/ui/icons/app-icons';
 
 type GalleryRoomBarProps = {
-  /** 3D를 그릴 수 없으면 전환할 곳이 없습니다. */
-  canToggle?: boolean;
   className?: string;
   hallId: GalleryHallId;
   isReading?: boolean;
 };
 
 /**
- * 전시실 위에 놓는 되돌아가기와 보기 전환입니다. 글 버전에서도 같은 자리에 있습니다.
+ * 전시실 위에 놓는 되돌아가기와 보기 전환입니다. 글 버전의 전환은 전역 메뉴에 있습니다.
  */
-export const GalleryRoomBar = ({
-  canToggle = true,
-  className,
-  hallId,
-  isReading = false,
-}: GalleryRoomBarProps) => {
+export const GalleryRoomBar = ({ className, hallId, isReading = false }: GalleryRoomBarProps) => {
   const t = useTranslations('Gallery');
-  const pathname = buildGalleryHallPath(hallId);
 
   return (
     <nav
@@ -46,12 +38,11 @@ export const GalleryRoomBar = ({
       >
         <ArrowUpIcon aria-hidden="true" className={backIconClass} size="md" />
       </Link>
-      {canToggle ? (
+      {isReading ? null : (
         <SceneModeToggle
-          href={isReading ? pathname : { pathname, query: { reading: '1' } }}
-          isReading={isReading}
+          href={{ pathname: buildGalleryHallPath(hallId), query: { reading: '1' } }}
         />
-      ) : null}
+      )}
     </nav>
   );
 };

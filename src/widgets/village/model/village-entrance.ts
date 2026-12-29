@@ -13,7 +13,7 @@ export const PLACE_ENTRIES = {
   studio: null,
 } as const satisfies Record<VillagePlaceId, { href: string; id: string } | null>;
 
-/** 글로 된 마을에서 건물마다 열리는 페이지입니다. 연구실에서 3D로 보던 것은 두 목록으로 나뉩니다. */
+/** 걷지 않고 갈 때 건물마다 열리는 페이지입니다. 연구실에서 3D로 보던 것은 두 목록으로 나뉩니다. */
 export const PLACE_PAGES = {
   board: [{ href: '/guest', id: 'guest' }],
   gallery: [{ href: '/gallery?reading=1', id: 'gallery' }],

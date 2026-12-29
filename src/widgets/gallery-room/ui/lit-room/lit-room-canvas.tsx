@@ -4,9 +4,10 @@ import React, { type RefObject, useEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
 import { resolveDayTime } from '@/entities/scene/model/day-time';
+import { sceneTabRowClass } from '@/entities/scene/ui/scene-tab-class';
 import type { RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
-import { PropButtons, stationsClass } from '@/entities/walker/ui/room-buttons';
+import { PropButtons } from '@/entities/walker/ui/room-buttons';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
 import type { MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { startPlaycanvasRoom } from '@/widgets/gallery-room/model/playcanvas/start-playcanvas-room';
@@ -92,7 +93,7 @@ export const LitRoomCanvas = (props: LitRoomCanvasProps) => {
     <>
       <div className={containerClass} ref={containerRef} />
       {plants.length > 0 && !props.isPaused && props.activeIndex < 0 && !props.isFigureFocused ? (
-        <div className={stationsClass}>
+        <div className={sceneTabRowClass}>
           <PropButtons props={plants} />
         </div>
       ) : null}

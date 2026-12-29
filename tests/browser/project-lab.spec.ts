@@ -180,7 +180,6 @@ test('연구실에서 책상 앞까지 걸어가 E를 누르면 디스켓을 고
 test('연구실에서 문간으로 걸어 들어가면, 버튼 없이 마을로 나가야 한다', async ({ page }) => {
   await page.goto('/ko/test/project-lab');
   await expect(page.getByRole('button', { name: '컴퓨터 보기' })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('button', { name: '메뉴 열기' })).toHaveCount(0);
   await page.keyboard.down('s');
   await expect(page).toHaveURL(/\/ko$/, { timeout: 30_000 });
   await page.keyboard.up('s');

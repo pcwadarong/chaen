@@ -1,8 +1,8 @@
 'use client';
 import { useTranslations } from 'next-intl';
 import React, { useSyncExternalStore } from 'react';
-import { css } from 'styled-system/css';
 
+import { sceneTabItemClass } from '@/entities/scene/ui/scene-tab-class';
 import type { RoomActions } from '@/entities/walker/model/playcanvas/room-controls';
 import type { RoomLamps } from '@/entities/walker/model/playcanvas/room-lamps';
 
@@ -14,7 +14,7 @@ const LampButton = ({ lamps, index }: { lamps: RoomLamps; index: number }) => {
   const on = useSyncExternalStore(lamps.subscribe, () => lamps.isOn(index));
   return (
     <button
-      className={stationClass}
+      className={sceneTabItemClass}
       type="button"
       aria-pressed={on}
       onClick={() => lamps.toggle(index)}
@@ -44,31 +44,8 @@ export const RoomButtons = ({
 export const PropButtons = ({ props }: { props: RoomActions['props'] }) => {
   const t = useTranslations('RoomProps');
   return props.map(({ name, touch }) => (
-    <button type="button" key={name} className={stationClass} onClick={touch}>
+    <button type="button" key={name} className={sceneTabItemClass} onClick={touch}>
       {t(name)}
     </button>
   ));
 };
-
-export const stationsClass = css({
-  position: 'absolute',
-  insetInline: '4',
-  bottom: '[calc(var(--scene-bleed, 0px) + max(1.75rem, env(safe-area-inset-bottom)) + 4rem)]',
-  display: 'flex',
-  justifyContent: 'center',
-});
-export const stationClass = css({
-  srOnly: true,
-  _focusVisible: {
-    srOnly: false,
-    minHeight: '12',
-    px: '5',
-    borderRadius: 'full',
-    backgroundColor: '[rgb(38 38 43 / 0.94)]',
-    color: 'white',
-    fontWeight: 'semibold',
-    pointerEvents: 'auto',
-    outline: '[2px solid white]',
-    outlineOffset: '[2px]',
-  },
-});

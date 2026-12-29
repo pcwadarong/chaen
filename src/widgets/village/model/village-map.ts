@@ -229,11 +229,11 @@ export const VILLAGE_PATHS: readonly VillagePath[] = [
   },
 ];
 
-/** 마을 안의 나무입니다. 길과 문 앞, 광장에서 갤러리로 트인 자리를 비워 하나씩 놓았습니다. */
+/** 마을 안의 나무입니다. 길과 문 앞, 문 앞에 섰을 때 카메라가 오는 뒤쪽, 광장에서 갤러리로 트인 자리를 비워 하나씩 놓았습니다. */
 const INNER_TREES: readonly Tree[] = [
   { scale: 1.1, x: -19.5, z: 5 },
   { scale: 0.85, x: -9.4, z: 11.6 },
-  { scale: 1, x: -15, z: 13 },
+  { scale: 1, x: -16.6, z: 15.8 },
   { scale: 0.9, x: -10, z: -1.6 },
   { scale: 1.1, x: -12.5, z: -12.5 },
   { scale: 0.9, x: -18, z: -13.5 },

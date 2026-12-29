@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl';
 import React, { type ComponentProps, type ReactNode } from 'react';
 import { css } from 'styled-system/css';
 
+import { useSceneMenu } from '@/entities/scene/lib/use-scene-menu';
 import { sceneIconButtonClass } from '@/entities/scene/ui/scene-glass';
 import { SceneModeToggle } from '@/entities/scene/ui/scene-mode-toggle';
 import { Link } from '@/i18n/navigation';
@@ -14,35 +15,32 @@ type SceneBarProps = {
   back?: { label: string; onBack: () => void };
   /** 걸어서 나가는 곳입니다. 걷지 않는 사람도 나갈 수 있게, Tab으로 초점이 왔을 때만 보이는 링크를 둡니다. */
   exit?: { href: SceneHref; label: string };
-  /** 3D를 그리지 못해 걸어 나갈 수 없는 화면입니다. 전역 메뉴를 그대로 둡니다. */
-  keepsMenu?: boolean;
+  /** 3D를 그리지 못한 화면이면 참입니다. 메뉴가 마을 대신 글 화면으로 이어집니다. */
+  isSceneless?: boolean;
   /** 같은 내용을 글로 보여 주는 주소입니다. */
   readingHref: SceneHref;
-  /** 설정 버튼입니다. */
+  /** 설정 버튼입니다. 좁은 화면에서는 메뉴도 그 안에 있습니다. */
   settings?: ReactNode;
 };
 
 /**
- * 3D 화면의 위쪽입니다. 오른쪽에 보기 전환과 설정이 있고, 왼쪽에는 가까이 들여다볼 때만 물러나는 화살표가 있습니다.
+ * 3D 화면의 위쪽입니다. 오른쪽에 메뉴, 보기 전환, 설정이 있습니다. 메뉴는 넓은 화면에서만 펼치고 좁으면 설정 창에 넣습니다.
+ * 왼쪽은 전역 헤더의 로고 자리이고, 가까이 들여다볼 때는 물러나는 화살표가 대신합니다.
  */
 export const SceneBar = ({
   back,
   exit,
-  keepsMenu = false,
+  isSceneless = false,
   readingHref,
   settings,
 }: SceneBarProps) => {
   const t = useTranslations('Scene');
+  const menu = useSceneMenu(isSceneless);
 
   return (
     <>
       <div aria-hidden="true" className={shadeClass} />
-      <nav
-        aria-label={t('menu')}
-        className={barClass}
-        data-scene-exit={exit && !keepsMenu ? '' : undefined}
-        data-scene-menu={keepsMenu ? '' : undefined}
-      >
+      <nav aria-label={t('menu')} className={barClass} data-scene-back={back ? '' : undefined}>
         {back ? (
           <button
             aria-label={back.label}
@@ -52,12 +50,21 @@ export const SceneBar = ({
           >
             <ArrowUpIcon aria-hidden="true" className={backIconClass} color="current" size={26} />
           </button>
-        ) : exit && !keepsMenu ? (
-          <Link className={exitClass} href={exit.href} prefetch={false}>
+        ) : exit && !isSceneless ? (
+          <Link className={exitClass} data-scene-exit="" href={exit.href} prefetch={false}>
             {exit.label}
           </Link>
         ) : null}
         <div className={actionsClass}>
+          <ul className={menuClass}>
+            {menu.map(({ href, id, label }) => (
+              <li key={id}>
+                <Link className={menuLinkClass} href={href} prefetch={false}>
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
           <SceneModeToggle href={readingHref} />
           {settings}
         </div>
@@ -77,7 +84,7 @@ const shadeClass = css({
   pointerEvents: 'none',
 });
 
-/* 위에 얹힌 전역 메뉴와 같은 높이입니다. 전역 메뉴를 두는 화면에서만 오른쪽 끝에 햄버거의 자리를 비웁니다. */
+/* 위에 얹힌 전역 헤더와 같은 높이입니다. */
 const barClass = css({
   position: 'absolute',
   top: '[var(--scene-bleed, 0px)]',
@@ -93,12 +100,6 @@ const barClass = css({
   pr: {
     base: '[max(var(--spacing-2), env(safe-area-inset-right))]',
     md: '[max(var(--spacing-4), env(safe-area-inset-right))]',
-  },
-  '&[data-scene-menu]': {
-    pr: {
-      base: '[calc(max(var(--spacing-2), env(safe-area-inset-right)) + var(--spacing-11))]',
-      md: '[calc(max(var(--spacing-4), env(safe-area-inset-right)) + var(--spacing-12))]',
-    },
   },
   display: 'flex',
   alignItems: 'center',
@@ -122,6 +123,35 @@ const exitClass = css({
 const backIconClass = css({
   flexShrink: '0',
   transform: '[rotate(-90deg)]',
+});
+
+/* 글 화면의 메뉴와 간격이 같아, 화면을 바꿔도 항목이 제자리에 있습니다. */
+const menuClass = css({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '2',
+  mr: '2',
+  pr: '4',
+  borderRight: '[1px solid rgb(255 255 255 / 0.4)]',
+  _tabletDown: { display: 'none' },
+});
+
+const menuLinkClass = css({
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: '10',
+  px: '3',
+  borderRadius: 'full',
+  color: 'white',
+  fontSize: 'sm',
+  fontWeight: 'semibold',
+  letterSpacing: '[0.04em]',
+  textShadow: '[0 1px 5px rgb(0 0 0 / 0.5)]',
+  pointerEvents: 'auto',
+  transition: '[background-color 160ms ease-out]',
+  '@media (hover: hover)': { _hover: { backgroundColor: '[rgb(255 255 255 / 0.16)]' } },
+  _focusVisible: { outline: '[2px solid white]', outlineOffset: '[2px]' },
+  _motionReduce: { transition: '[none]' },
 });
 
 const actionsClass = css({

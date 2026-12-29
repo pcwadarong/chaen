@@ -3,10 +3,9 @@
     "ariaLabel": "主要ナビゲーション",
     "articles": "記事",
     "brand": "chaen",
-    "closeMenu": "メニューを閉じる",
     "guest": "ゲストブック",
     "home": "ホーム",
-    "openMenu": "メニューを開く",
+    "menu": "メニュー",
     "resume": "履歴書",
     "project": "作品",
     "gallery": "ギャラリー"
@@ -129,7 +128,6 @@
     "paginationPrevious": "前のページ",
     "paginationTitle": "{title} | {page}ページ",
     "searchClear": "クリア",
-    "searchClose": "検索を閉じる",
     "searchPlaceholder": "記事を検索",
     "searchSubmit": "検索",
     "retry": "再試行",
@@ -391,7 +389,6 @@
     "touchHint": "スティックで歩き、画面をドラッグして見回します",
     "showReading": "文章で見る (Lo-fi)",
     "showRoom": "3Dで見る",
-    "leaveToVillage": "村へ出る",
     "leaveToLobby": "ロビーへ出る"
   },
   "RoomProps": {
@@ -475,6 +472,8 @@
     "openPdf": "PDFを開く"
   },
   "Village": {
+    "intro": "使いやすさと、細部まで磨いたインタラクティブなUIにこだわるフロントエンド開発者",
+    "enter": "3Dの村に入る",
     "name": "村",
     "jump": "ジャンプ",
     "unavailable": "この端末では3Dの村を開けません。下から直接入れます",

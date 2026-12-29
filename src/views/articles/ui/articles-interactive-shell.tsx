@@ -125,16 +125,14 @@ export const ArticlesInteractiveShell = ({
         <aside className={sidebarClass}>
           <div className={sidebarPanelClass}>
             {showSearchFormInSidebar ? (
-              <div className={desktopSearchFormClass}>
-                <ArticleSearchForm
-                  clearText={searchClearText}
-                  onPendingChange={setIsFeedPending}
-                  pendingText={loadingText}
-                  placeholder={searchPlaceholderText}
-                  searchQuery={query}
-                  submitText={searchSubmitText}
-                />
-              </div>
+              <ArticleSearchForm
+                clearText={searchClearText}
+                onPendingChange={setIsFeedPending}
+                pendingText={loadingText}
+                placeholder={searchPlaceholderText}
+                searchQuery={query}
+                submitText={searchSubmitText}
+              />
             ) : null}
             {showTagFilterInSidebar ? (
               <DeferredArticleTagFilterList
@@ -206,13 +204,6 @@ const sidebarClass = css({
 const sidebarPanelClass = css({
   display: 'grid',
   gap: '4',
-});
-
-const desktopSearchFormClass = css({
-  display: 'none',
-  _desktopUp: {
-    display: 'block',
-  },
 });
 
 const pendingFeedClass = css({

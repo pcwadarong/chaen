@@ -3,7 +3,6 @@ import React from 'react';
 import { css } from 'styled-system/css';
 
 import { buildGalleryHallPath } from '@/entities/gallery/model/halls';
-import { SceneModeToggle } from '@/entities/scene/ui/scene-mode-toggle';
 import { TicketForm } from '@/features/gallery-ticket/ui/ticket-form';
 import { Link } from '@/i18n/navigation';
 import { GalleryLobby, type GalleryLobbyHall } from '@/widgets/gallery-room';
@@ -35,11 +34,7 @@ export const GalleryLobbyPage = ({ halls, isReading }: GalleryLobbyPageProps) =>
 
   return (
     <PageShell>
-      <PageHeader
-        action={<SceneModeToggle href="/gallery" isReading />}
-        description={t('lobbyDescription')}
-        title={t('lobbyTitle')}
-      />
+      <PageHeader description={t('lobbyDescription')} title={t('lobbyTitle')} />
       {openHalls.length > 0 ? (
         <PageSection title={t('openHalls')}>
           <ul className={doorListClass}>
