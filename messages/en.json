@@ -394,6 +394,13 @@
     "leaveToVillage": "Back to the village",
     "leaveToLobby": "Back to the lobby"
   },
+  "RoomLights": {
+    "desk": "Desk lamp",
+    "wallLeft": "Left wall lamp",
+    "wallRight": "Right wall lamp",
+    "platformLeft": "Left platform lamp",
+    "platformRight": "Right platform lamp"
+  },
   "Lab": {
     "close": "Close",
     "scopeTitle": "Telescope",

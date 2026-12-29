@@ -74,11 +74,11 @@ export const addSketchTable = (add: Add) => {
   const { x, z, radius } = SKETCH_TABLE;
   const y = heightAt(x, z);
   const iron = '#375545';
-  add(cone(0.29, 0.24, 0.094, 20), { at: [x, y + 0.045, z], color: iron });
-  add(cone(0.167, 0.082, 0.17, 16), { at: [x, y + 0.174, z], color: iron });
-  add(post(0.082, 0.39, 12), { at: [x, y + 0.431, z], color: iron });
+  add(cone(0.29, 0.24, 0.094, 20), { at: [x, y + 0.045, z], finish: 'iron', color: iron });
+  add(cone(0.167, 0.082, 0.17, 16), { at: [x, y + 0.174, z], finish: 'iron', color: iron });
+  add(post(0.082, 0.39, 12), { at: [x, y + 0.431, z], finish: 'iron', color: iron });
   add(post(0.102, 0.033, 16), { at: [x, y + 0.276, z], color: '#e9b864' });
-  add(cone(0.085, 0.25, 0.135, 16), { at: [x, y + 0.592, z], color: iron });
+  add(cone(0.085, 0.25, 0.135, 16), { at: [x, y + 0.592, z], finish: 'iron', color: iron });
   add(post(radius - 0.04, 0.067, 32), { at: [x, y + 0.662, z], color: '#9f5e31', surface: 'wood' });
   add(cone(radius, radius - 0.012, 0.072, 32), {
     at: [x, y + 0.726, z],

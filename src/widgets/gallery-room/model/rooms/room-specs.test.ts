@@ -95,11 +95,12 @@ describe.each(Object.entries(ROOM_SPECS) as [string, RoomSpec][])('%s 방', (_, 
 
     [
       ...readMeshes(model),
+      ...(decor ? readMeshes(decor.model) : []),
       ...readMeshes(SHARED_PROPS_MODEL).filter(({ name }) =>
         kinds.some(kind => name.startsWith(`${kind}_`)),
       ),
     ].forEach(({ name }) => {
-      const finish = /__(metal|satin|woven)$/.exec(name)?.[1];
+      const finish = /__(metal|satin|woven|paint|stone|leaf)$/.exec(name)?.[1];
       if (finish) expect(Object.keys(spec.finishes ?? {}), name).toContain(finish);
     });
   });

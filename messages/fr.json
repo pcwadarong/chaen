@@ -394,6 +394,13 @@
     "leaveToVillage": "Retour au village",
     "leaveToLobby": "Retour au hall"
   },
+  "RoomLights": {
+    "desk": "Lampe de bureau",
+    "wallLeft": "Applique gauche",
+    "wallRight": "Applique droite",
+    "platformLeft": "Lampe gauche de la plateforme",
+    "platformRight": "Lampe droite de la plateforme"
+  },
   "Lab": {
     "close": "Fermer",
     "scopeTitle": "Télescope",

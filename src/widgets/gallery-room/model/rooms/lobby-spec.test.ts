@@ -30,6 +30,11 @@ const readMeshes = () => {
 };
 
 describe('로비', () => {
+  it('로비와 전시실에서 같은 칠과 금속은 같은 광택과 반사 기준을 써야 한다', () => {
+    expect(LOBBY_SPEC.finishes.metal).toEqual(GALLERY_FINISHES.metal);
+    expect(LOBBY_SPEC.finishes.paint).toEqual(GALLERY_FINISHES.paint);
+  });
+
   it('로비의 카펫과 전시실 천은 같은 직조 무늬와 강도를 써야 한다', () => {
     expect(readMeshes().get('props__woven')).toHaveProperty('COLOR_0');
     expect(LOBBY_SPEC.assets.maps.weave).toEqual(GALLERY_MAPS.weave);

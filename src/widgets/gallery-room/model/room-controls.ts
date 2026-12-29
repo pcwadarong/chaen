@@ -1,8 +1,10 @@
+import { lampBrightness, stepLampPhase } from '@/entities/scene/model/lamp-fade';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import {
   dragRadians,
   KEY_TURN_SPEED,
   KEY_ZOOM_SPEED,
+  TAP_DISTANCE,
   wheelFactor,
   zoomKey,
 } from '@/entities/walker/model/camera-input';
@@ -96,9 +98,8 @@ const TRAVEL_RATE = 6.2;
 const WALK_DISTANCE = 5.65;
 const WALK_ZOOM_LIMIT = 1.7;
 const EFFECT_DAMPING = 5;
-const LAMP_DAMPING = 9;
+const LAMPS: readonly RoomLamp[] = ['stand', 'shelf'];
 const OVERVIEW_ART_LIGHT = 0.62;
-const TAP_DISTANCE = 6;
 const TOUCH_OFFSETS = [
   [0, 0],
   [-12, 0],
@@ -246,10 +247,24 @@ export const createRoomControls = ({
     }
   };
 
-  /** 걷어내기, 작품의 빛, 장식, 조명을 목표로 한 걸음 옮기고 남은 차이를 돌려줍니다. */
-  const stepEffects = (effectStep: number, lampStep: number, hasDecor: boolean) => {
-    const { activeIndex, isFigureFocused, lamps, slots } = getProps();
-    const { effects, lampLevel } = room;
+  const phases = { stand: 1, shelf: 1 };
+  /** 끝 밝기에 정확히 닿을 때까지 반사를 다시 찍지 않습니다. 시간대별 밝기는 곡선에 한 번만 곱합니다. */
+  const stepLamps = (delta: number) => {
+    const { lamps, reducedMotion } = getProps();
+    let fading = false;
+    for (const id of LAMPS) {
+      const phase = stepLampPhase(phases[id], lamps[id], delta, reducedMotion);
+      phases[id] = phase;
+      room.effects.lamps[id] = room.lampLevel * lampBrightness(phase);
+      if (phase !== Number(lamps[id])) fading = true;
+    }
+    return fading;
+  };
+
+  /** 걷어내기, 작품의 빛, 장식을 목표로 한 걸음 옮기고 남은 차이를 돌려줍니다. */
+  const stepEffects = (effectStep: number, hasDecor: boolean) => {
+    const { activeIndex, isFigureFocused, slots } = getProps();
+    const { effects } = room;
     const slot = slots.at(activeIndex < 0 ? slots.length : activeIndex);
     const subject = slot ?? (isFigureFocused ? { clearance: FIGURE_CLEARANCE } : null);
     let rest = 0;
@@ -270,9 +285,6 @@ export const createRoomControls = ({
     effects.artLight = approach(effects.artLight, slot ? 0 : OVERVIEW_ART_LIGHT, effectStep);
     effects.walker = approach(effects.walker, subject ? 0 : 1, effectStep);
     effects.appear = approach(effects.appear, hasDecor ? 1 : 0, effectStep);
-    // 켜 둔 조명은 그 때의 세기까지 밝아집니다. 밤에는 낮보다 밝습니다.
-    effects.lamps.stand = approach(effects.lamps.stand, lamps.stand ? lampLevel : 0, lampStep);
-    effects.lamps.shelf = approach(effects.lamps.shelf, lamps.shelf ? lampLevel : 0, lampStep);
 
     return rest;
   };
@@ -583,13 +595,10 @@ export const createRoomControls = ({
         state.transition ? TRAVEL_RATE : FOLLOW_RATE,
       );
       state.isPlaced = true;
-      const rest = stepEffects(
-        isInstant ? 1 : 1 - Math.exp(-EFFECT_DAMPING * delta),
-        reducedMotion ? 1 : 1 - Math.exp(-LAMP_DAMPING * delta),
-        hasDecor,
-      );
+      const fading = stepLamps(delta);
+      const rest = stepEffects(isInstant ? 1 : 1 - Math.exp(-EFFECT_DAMPING * delta), hasDecor);
 
-      state.isMoving = !isSettled(now, velocity, goal) || rest >= 0.004;
+      state.isMoving = fading || !isSettled(now, velocity, goal) || rest >= 0.004;
       if (!state.isMoving) state.transition = null;
 
       return { fov: lens().fov, isMoving: state.isMoving, pose: resolvePose(now) };

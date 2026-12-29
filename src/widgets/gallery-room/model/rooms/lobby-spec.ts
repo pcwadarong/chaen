@@ -128,13 +128,7 @@ export const LOBBY_SPEC = {
     },
   },
   doors: [door('illustration', -2.9), door('commission', 0), door('photo', 2.9)],
-  finishes: {
-    leaf: { blur: 4, sheen: 0.06 },
-    metal: { blur: 1.5, sheen: 0.7 },
-    paint: { blur: 4, sheen: 0.05 },
-    stone: { blur: 4, sheen: 0.06 },
-    woven: GALLERY_FINISHES.woven,
-  },
+  finishes: GALLERY_FINISHES,
   floor: { color: '#d3a479', tileMeters: 1.6 },
   glows: {
     door: { closed: '#3a3029', locked: '#e0aa62' },

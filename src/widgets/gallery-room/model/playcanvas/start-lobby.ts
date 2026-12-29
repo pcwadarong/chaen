@@ -11,6 +11,7 @@ import {
   dragRadians,
   KEY_TURN_SPEED,
   KEY_ZOOM_SPEED,
+  TAP_DISTANCE,
   wheelFactor,
 } from '@/entities/walker/model/camera-input';
 import { isSteppingOut } from '@/entities/walker/model/doorway';
@@ -40,8 +41,6 @@ import type { Point } from '@/widgets/gallery-room/model/room-view';
 import { ROOM_PACE } from '@/widgets/gallery-room/model/room-walk';
 import { stepSpring } from '@/widgets/gallery-room/model/spring';
 
-/** 이보다 멀리 끌면 누른 것으로 보지 않습니다. */
-const TAP_DISTANCE = 6;
 const TURN_RATE = 9;
 const SETTLED_YAW = 0.0002;
 /** 카메라가 캐릭터를 뒤따르는 빠르기와, 처음 걸을 때 홀 전체에서 다가가는 빠르기입니다. */

@@ -5,28 +5,56 @@ import {
   FILTER_LINEAR_MIPMAP_LINEAR,
   type GraphicsDevice,
   PIXELFORMAT_RGBA8,
+  ShaderChunks,
   SHADERLANGUAGE_GLSL,
   type StandardMaterial,
   Texture,
 } from 'playcanvas';
 
-import { DETAIL_LAYERS, SURFACE_SIZE } from '@/entities/walker/model/playcanvas/surface';
+import {
+  DETAIL_LAYERS,
+  FINISH_START,
+  SURFACE_SIZE,
+  SURFACE_STRIDE,
+} from '@/entities/walker/model/playcanvas/surface';
+import {
+  BATCH_RESPONSE,
+  RESPONSE,
+  SURFACE_REFLECTION,
+  surfaceParams,
+} from '@/entities/walker/model/playcanvas/surface-response';
 
 const DETAIL_URL = '/textures/village_detail.v3.webp';
 /** 칸마다 둘레에 덧그려 둔 폭입니다. `scripts/build-village-detail.mjs`의 `GUTTER`와 같아야 합니다. */
 const DETAIL_GUTTER = 16;
 
-/**
- * 겉면마다의 윤기(0~1)입니다. 첫 값은 결이 없는 매끈한 겉면이고, 나머지는 `DETAIL_LAYERS` 순서입니다.
- * 모두 같으면 나무도 돌도 한 가지 재료로 만든 것처럼 보입니다.
- */
-const GLOSS = [0.5, 0.12, 0.1, 0.34, 0.2, 0.58, 0.62];
-
 /** 엔진이 색을 먼저, 면의 방향을 나중에 구해서, 결은 색을 구할 때 한 번만 읽어 둡니다. */
-const SAMPLE = /* glsl */ `
+const DETAIL_SAMPLE = /* glsl */ `
 uniform mediump sampler2DArray uDetail;
 uniform vec3 material_diffuse;
-const float GLOSS[${GLOSS.length}] = float[${GLOSS.length}](${GLOSS.map(value => value.toFixed(2)).join(', ')});
+${BATCH_RESPONSE}
+/* 노멀의 두 축과 밝기입니다. 모두 0이 평평한 값입니다. */
+vec3 dDetail;
+
+vec3 readDetail(vec2 at, float layer) {
+  return texture(uDetail, vec3(at, layer)).rgb * 2. - 1.;
+}
+`;
+/** 방과 마을의 정점 알파를 같은 규칙으로 풉니다. 마감이 없는 돌만 이끼 농도를 넘깁니다. */
+export const PROP_SAMPLE = /* glsl */ `
+${DETAIL_SAMPLE}
+float readSurface() {
+  float code = floor(vVertexColor.a * 255. + .5);
+  float kind = floor(code / ${SURFACE_STRIDE}.);
+  float tag = code - kind * ${SURFACE_STRIDE}.;
+  float slot = tag < ${FINISH_START}. ? kind : ${DETAIL_LAYERS.length + 1}. + tag - ${FINISH_START}.;
+  dSurface = SURFACES[int(slot)];
+  dDetail = readDetail(vUv0, max(0., kind - 1.)) * step(.5, kind);
+  return tag;
+}
+`;
+
+const MOSS = /* glsl */ `
 /* 물가에만 기존 풀 텍스처를 겹칩니다. 두 방향에서 읽어 가파른 돌에서도 결이 늘어지지 않게 합니다. */
 vec3 withMoss(vec3 base, float mask) {
   if (mask < .025) return base;
@@ -39,13 +67,6 @@ vec3 withMoss(vec3 base, float mask) {
   vec3 moss = mix(vec3(.093, .146, .032), vec3(.258, .34, .083), clamp(.45 + grain * 6., 0., 1.));
   return mix(base, moss, .83 * coverage);
 }
-/* 노멀의 두 축과 밝기입니다. 모두 0이 평평한 값입니다. */
-vec3 dDetail;
-float dSheen;
-
-vec3 readDetail(vec2 at, float layer) {
-  return texture(uDetail, vec3(at, layer)).rgb * 2. - 1.;
-}
 `;
 const NORMAL = /* glsl */ `
 void getNormal() {
@@ -54,21 +75,27 @@ void getNormal() {
 `;
 const GLOSSINESS = /* glsl */ `
 void getGlossiness() {
-  dGlossiness = dSheen;
+  dGlossiness = dSurface.x;
 }
 `;
 
 /** 하늘이 겉면에 비친 빛입니다. 환경맵을 굽지 않고 하늘의 두 색으로 셈해, 폰에서도 거의 공짜입니다. */
-const SKY_SHEEN = /* glsl */ `
+const SKY_LIGHT = /* glsl */ `
+${SURFACE_REFLECTION}
 uniform vec3 uSkyHigh;
 uniform vec3 uSkyLow;
-void getEmission() {
+vec3 skyLight(vec4 surface) {
   float up = reflect(-dViewDirW, dNormalW).y;
   vec3 sky = mix(uSkyLow, uSkyHigh, smoothstep(0., .9, up)) * smoothstep(-.35, .25, up);
-  float slant = 1. - max(0., dot(dViewDirW, dNormalW));
-  dEmission = sky * dGlossiness * dGlossiness * (.05 + .6 * slant * slant * slant * slant);
+  return sky * .25 * surfaceReflection(surface, dot(dViewDirW, dNormalW));
 }
 `;
+
+/** 엔진이 반사색을 선형으로 바꾸므로 칠의 선형 반사율을 먼저 감마 색으로 돌려줍니다. */
+const paintSpecular = () => {
+  const { specular } = RESPONSE.paint;
+  return new Color(specular, specular, specular).gamma();
+};
 
 /** 가로등의 빛이 닿는 거리(m)입니다. */
 const LAMP_REACH = 5.2;
@@ -97,20 +124,19 @@ float getReflectionOcclusion() {
 
 /** 건물과 나무입니다. 겉면의 종류를 점의 색에서 읽습니다. */
 const PROP_ALBEDO = /* glsl */ `
-${SAMPLE}
+${PROP_SAMPLE}
+${MOSS}
 void getAlbedo() {
-  float kind = floor(vVertexColor.a * 255. / 32. + .5);
-  dDetail = readDetail(vUv0, max(0., kind - 1.)) * step(.5, kind);
-  dSheen = GLOSS[int(kind)];
-  /* 재질 번호는 32 간격입니다. 하위 15단계는 돌 위 이끼의 농도입니다. */
-  float mask = (vVertexColor.a * 255. - kind * 32.) / 15.;
+  float tag = readSurface();
+  float mask = tag < ${FINISH_START}. ? tag / ${FINISH_START - 1}. : 0.;
   dAlbedo = material_diffuse * withMoss(vVertexColor.rgb, mask) * (1. + dDetail.z);
 }
 `;
 
 /** 땅입니다. 풀, 흙, 돌의 자리를 그린 그림대로 세 결을 섞고, 물건 밑을 어둡게 합니다. */
 const GROUND_ALBEDO = /* glsl */ `
-${SAMPLE}
+${DETAIL_SAMPLE}
+${MOSS}
 uniform sampler2D uPainting;
 uniform sampler2D uKinds;
 uniform vec3 uWalker;
@@ -135,7 +161,7 @@ void getAlbedo() {
   /* 광장은 메시의 색, 풀과 길은 바닥 그림의 색을 씁니다. */
   vec3 base = mix(texture(uPainting, grassUv).rgb, vVertexColor.rgb, plaza);
   dAlbedo = material_diffuse * withMoss(base, groundMask.x) * (1. + dDetail.z * mix(1.42, .92, plaza)) * mix(vec3(1.), vec3(.36, .33, .38), max(shade, foot));
-  dSheen = mix(mix(GLOSS[1], GLOSS[2], dirtMask), GLOSS[3], plaza);
+  dSurface = mix(mix(SURFACES[1], SURFACES[2], dirtMask), SURFACES[3], plaza);
 }
 `;
 
@@ -192,22 +218,10 @@ export const loadDetail = (signal: AbortSignal) => readLayers(signal).catch(() =
 export type Detail = Awaited<ReturnType<typeof loadDetail>>;
 
 /**
- * 재질에 결을 입히는 함수를 만듭니다. 결은 한 텍스처에 층으로 담아, 겉면이 여러 종류여도 한 번에 그립니다.
- *
- * @param device 텍스처를 올릴 장치입니다.
- * @param detail 받아 둔 결입니다.
- * @param lamps 각 등불의 월드 좌표입니다.
- * @param mood 겉면에 비칠 하늘과 가로등의 빛입니다.
+ * 마을과 실내에 같은 결, 노멀, 윤기 계산을 연결합니다.
+ * 재질을 여러 개 묶어도 장면당 텍스처 배열은 한 번만 올립니다.
  */
-export const createDetail = (
-  device: GraphicsDevice,
-  { layers, size }: Detail,
-  mood: { sky: readonly [string, string, string]; glow: string; lamp: number },
-  lamps: readonly [number, number, number][],
-) => {
-  const [high, , low] = mood.sky.map(toLinear);
-  const lampLight = toLinear(mood.glow).map(value => value * mood.lamp);
-
+export const createDetailMaps = (device: GraphicsDevice, { layers, size }: Detail) => {
   const texture = new Texture(device, {
     addressU: ADDRESS_REPEAT,
     addressV: ADDRESS_REPEAT,
@@ -232,19 +246,61 @@ export const createDetail = (
     width: 1,
   });
 
-  /** `ground`를 주면 땅으로 보고, 칠한 그림 위에 겉면의 종류대로 결을 섞습니다. */
-  return (material: StandardMaterial, ground?: { kinds: Texture; painting: Texture }) => {
+  /** 실내외에서 공통으로 쓰는 셰이더 조각을 먼저 붙입니다. */
+  return (material: StandardMaterial) => {
     material.shaderChunksVersion = '2.25';
     material.normalMap = flat;
     const chunks = material.getShaderChunks(SHADERLANGUAGE_GLSL);
     // 윤기의 밝기입니다. 0이면 엔진이 윤기를 셈하지 않습니다.
-    material.specular = new Color(0.22, 0.22, 0.22);
+    material.specular = paintSpecular();
+    chunks.set(
+      'specularPS',
+      /* glsl */ `
+      void getSpecularity() {
+        dSpecularity = vec3(dSurface.y);
+      }
+    `,
+    );
     chunks.set('normalMapPS', NORMAL);
     chunks.set('glossPS', GLOSSINESS);
-    chunks.set('emissivePS', SKY_SHEEN);
+    material.setParameter('uDetail', texture);
+    return chunks;
+  };
+};
+
+/**
+ * 재질에 결을 입히는 함수를 만듭니다. 결은 한 텍스처에 층으로 담아, 겉면이 여러 종류여도 한 번에 그립니다.
+ *
+ * @param device 텍스처를 올릴 장치입니다.
+ * @param detail 받아 둔 결입니다.
+ * @param lamps 각 등불의 월드 좌표입니다.
+ * @param mood 겉면에 비칠 하늘과 가로등의 빛입니다.
+ */
+export const createDetail = (
+  device: GraphicsDevice,
+  detail: Detail,
+  mood: { sky: readonly [string, string, string]; glow: string; lamp: number },
+  lamps: readonly [number, number, number][],
+) => {
+  const [high, , low] = mood.sky.map(toLinear);
+  const lampLight = toLinear(mood.glow).map(value => value * mood.lamp);
+
+  const applyMaps = createDetailMaps(device, detail);
+
+  /** `ground`를 주면 땅으로 보고, 칠한 그림 위에 겉면의 종류대로 결을 섞습니다. */
+  const applyDetail = (
+    material: StandardMaterial,
+    ground?: { kinds: Texture; painting: Texture },
+  ) => {
+    const chunks = applyMaps(material);
+    chunks.set(
+      'emissivePS',
+      /* glsl */ `${SKY_LIGHT}
+      void getEmission() { dEmission = skyLight(dSurface); }
+    `,
+    );
     chunks.set('ambientModifierPS', ambient(lamps.length));
     chunks.set('diffusePS', ground ? GROUND_ALBEDO : PROP_ALBEDO);
-    material.setParameter('uDetail', texture);
     material.setParameter('uSkyHigh', high);
     material.setParameter('uSkyLow', low);
     material.setParameter('uLamps[0]', lamps.flat());
@@ -255,4 +311,30 @@ export const createDetail = (
     }
     material.update();
   };
+
+  /** 외관 GLB는 칠과 발광체만 구분합니다. 원래 벽등의 발광에 칠의 하늘 반사를 더합니다. */
+  const applyExteriorPaint = (paint: StandardMaterial) => {
+    const emission = ShaderChunks.get(device, SHADERLANGUAGE_GLSL).get('emissivePS')?.trimEnd();
+    if (!emission?.endsWith('}')) throw new Error('엔진의 발광 조각(emissivePS)이 바뀌었습니다.');
+    paint.shaderChunksVersion = '2.25';
+    paint.glossInvert = false;
+    paint.useMetalness = false;
+    paint.gloss = RESPONSE.paint.gloss;
+    paint.specular = paintSpecular();
+    paint.getShaderChunks(SHADERLANGUAGE_GLSL).set(
+      'emissivePS',
+      /* glsl */ `
+      ${SKY_LIGHT}
+      uniform vec4 uSurface;
+      ${emission.slice(0, -1)}
+        dEmission += skyLight(uSurface);
+      }
+    `,
+    );
+    paint.setParameter('uSurface', surfaceParams('paint'));
+    paint.setParameter('uSkyHigh', high);
+    paint.setParameter('uSkyLow', low);
+    paint.update();
+  };
+  return { applyDetail, applyExteriorPaint };
 };

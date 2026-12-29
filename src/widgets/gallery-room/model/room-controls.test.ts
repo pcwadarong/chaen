@@ -111,6 +111,23 @@ describe('createRoomControls', () => {
   });
   afterEach(() => destroy());
 
+  it('전시실 등 하나를 끄면 그 등만 서서히 어두워지고 다 꺼진 뒤에만 반사를 갱신할 수 있어야 한다', () => {
+    const { controls, props, room } = setup();
+    room.lampLevel = 0.8;
+    props.lamps = { stand: false, shelf: true };
+    for (let i = 0; i < 12; i++) expect(controls.step(1 / 60, false).isMoving).toBe(true);
+    expect(room.effects.lamps.stand).toBeCloseTo(0.4);
+    expect(room.effects.lamps.shelf).toBe(0.8);
+    for (let i = 0; i < 11; i++) expect(controls.step(1 / 60, false).isMoving).toBe(true);
+    expect(controls.step(1 / 60, false).isMoving).toBe(false);
+    expect(room.effects.lamps.stand).toBe(0);
+
+    props.reducedMotion = true;
+    props.lamps = { stand: true, shelf: true };
+    expect(controls.step(1 / 60, false).isMoving).toBe(false);
+    expect(room.effects.lamps.stand).toBe(0.8);
+  });
+
   it('처음 걸으면 전경에서 더 가까이 다가가고, 멈췄다 다시 걸어도 거리가 유지돼야 한다', () => {
     const { controls } = setup();
     const initial = controls.step(1 / 60, false).pose.position[2];

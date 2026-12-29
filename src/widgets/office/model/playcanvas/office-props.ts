@@ -10,6 +10,7 @@ import {
 
 import { DESK_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { drawHills, ink, loop, panel } from '@/entities/walker/model/playcanvas/room-binder';
+import type { RoomLamp } from '@/entities/walker/model/playcanvas/room-lamps';
 import {
   type DeskBatch,
   deskBatch,
@@ -18,17 +19,25 @@ import {
 import { lathe, type Point, RAD } from '@/entities/walker/model/playcanvas/room-shapes';
 import { ball, extrude } from '@/entities/walker/model/playcanvas/shape-batch';
 
-const BRASS = '#e9a440';
+/** 첫 칸은 스탠드, 그 다음은 시계 양옆의 벽등입니다. */
+export const OFFICE_LAMPS: readonly RoomLamp[] = [
+  { at: [-1.045, 1.49, -0.086], center: [-0.99, 1.39, -0.086], half: [0.34, 0.42, 0.21] },
+  ...[-1, 1].map(
+    (side): RoomLamp => ({ at: [side * 1.19, 2.452, -1.988], half: [0.225, 0.265, 0.22] }),
+  ),
+];
+const BRASS = { color: '#e9a440', finish: 'brass' } as const;
 const IVORY = '#f3daaf';
 const PAPER = '#ffefc9';
 const PRINT = [2.42, 1.23, -1.43] as const;
 type Shape = Parameters<DeskBatch['add']>[0];
+type Paint = Pick<Parameters<DeskBatch['add']>[1], 'color' | 'finish'>;
 
 /** 기울어진 표지와 게임기에 붙은 조각을 방의 고정 메시 안에 함께 담습니다. */
 const pose = (batch: DeskBatch, origin: Point, angles: Point) => {
   const rotation = new Quat().setFromEulerAngles(...angles);
   /** 면의 방향과 위치에 같은 회전을 적용합니다. */
-  return (shape: Shape, offset: Point, color: string, tilt?: Point) => {
+  return (shape: Shape, offset: Point, paint: string | Paint, tilt?: Point) => {
     const p = rotation.transformVector(new Vec3(...offset));
     const a =
       tilt &&
@@ -38,7 +47,7 @@ const pose = (batch: DeskBatch, origin: Point, angles: Point) => {
         .getEulerAngles();
     batch.add(shape, {
       at: [origin[0] + p.x, origin[1] + p.y, origin[2] + p.z],
-      color,
+      ...(typeof paint === 'string' ? { color: paint } : paint),
       turn: a ? [a.x, a.y, a.z] : angles,
     });
   };
@@ -114,7 +123,7 @@ const binder = (batch: DeskBatch) => {
     [1, 1, 180],
     [-1, 1, 270],
   ])
-    place(corner, [-0.338 + 0.204 * dx, 0.16 + 0.173 * dy, 0.086], BRASS, [0, 0, angle]);
+    place(corner, [-0.338 + 0.204 * dx, 0.16 + 0.173 * dy, 0.086], BRASS.color, [0, 0, angle]);
   for (const [i, width] of [0.4, 0.369, 0.265].entries())
     place(panel(width, 0.014), [-0.536 + width / 2, -0.117 - i * 0.077, 0.072], '#bc885b');
   for (const top of [0.29, -0.058]) {
@@ -193,7 +202,7 @@ const lamp = (batch: DeskBatch, light: DeskBatch) => {
       ],
       18,
     ),
-    { at: [x, y, z], color: BRASS },
+    { at: [x, y, z], ...BRASS },
   );
   const r = 0.255,
     dx = r * (1 - Math.sin(36 * RAD)),
@@ -203,12 +212,12 @@ const lamp = (batch: DeskBatch, light: DeskBatch) => {
   batch.add(loop(r, 0.026, 7, 36, 90), {
     at: [x - r, y + 0.23, z],
     turn: [-90, 0, 0],
-    color: BRASS,
+    ...BRASS,
   });
   batch.add(loop(r, 0.026, 7, -144, -90), {
     at: [arm + r, hinge, z],
     turn: [-90, 0, 0],
-    color: BRASS,
+    ...BRASS,
   });
   batch.add(
     lathe(
@@ -218,7 +227,7 @@ const lamp = (batch: DeskBatch, light: DeskBatch) => {
       ],
       8,
     ),
-    { at: [arm, hinge, z], color: BRASS },
+    { at: [arm, hinge, z], ...BRASS },
   );
   batch.add(
     lathe(
@@ -232,7 +241,7 @@ const lamp = (batch: DeskBatch, light: DeskBatch) => {
       ],
       12,
     ),
-    { at: [arm, hinge + 0.074, z], turn: [0, 0, -90], color: BRASS },
+    { at: [arm, hinge + 0.074, z], turn: [0, 0, -90], ...BRASS },
   );
   const at: Point = [arm + 0.36, hinge - 0.016, z];
   const shade = lathe(
@@ -256,7 +265,7 @@ const lamp = (batch: DeskBatch, light: DeskBatch) => {
     shade.normals[i + 1] = Math.max(0, shade.positions[i + 1] - 0.072);
     shade.normals[i + 2] = shade.positions[i + 2];
   }
-  batch.add(shade, { at, scale: [1.72, 1, 1], color: '#478152' });
+  batch.add(shade, { at, scale: [1.72, 1, 1], color: '#478152', finish: 'glass' });
   light.add(
     lathe(
       [
@@ -267,7 +276,7 @@ const lamp = (batch: DeskBatch, light: DeskBatch) => {
       ],
       18,
     ),
-    { at, scale: [1.56, 1, 1], color: '#ffecab' },
+    { at, scale: [1.56, 1, 1], color: '#ffecab', bulb: 0 },
   );
 };
 
@@ -396,6 +405,7 @@ export const addOfficeProps = (
   parent: Entity,
   batch: DeskBatch,
   material: Material,
+  bulbs: Material,
 ) => {
   batch.add(panel(2.68, 1.122, 0.075, 0.016), {
     at: [0, DESK_HEIGHT, 0],
@@ -405,10 +415,10 @@ export const addOfficeProps = (
   binder(batch);
   pen(batch);
   const light = deskBatch();
-  for (const s of [-1, 1])
-    light.add(ball(0.154, 10), { at: [s * 1.19, 2.452, -1.988], color: '#fff2ba' });
+  for (const bulb of [1, 2])
+    light.add(ball(0.154, 10), { at: OFFICE_LAMPS[bulb].at, color: '#fff2ba', bulb });
   lamp(batch, light);
   consoleDock(batch, light);
-  glow(app, parent, light, 'desk-lights', '#ffffff');
+  mountPart(app, parent, 'desk-lights', light.build(app.graphicsDevice), bulbs, false);
   return printer(app, parent, batch, material);
 };

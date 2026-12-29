@@ -1,25 +1,21 @@
-import {
-  Color,
-  Entity,
-  SHADOW_VSM_16F,
-  SHADOWUPDATE_THISFRAME,
-  StandardMaterial,
-} from 'playcanvas';
+import { Color, Entity, SHADOW_VSM_16F, SHADOWUPDATE_THISFRAME } from 'playcanvas';
 
 import { resolveDayTime } from '@/entities/scene/model/day-time';
 import { INTERIOR_MAPS, WINDOW_VIEWS } from '@/entities/scene/model/interior-maps';
 import { loadTextures } from '@/entities/scene/model/playcanvas/load-room-files';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
-import { dragRadians, KEY_TURN_SPEED, KEY_ZOOM_SPEED } from '@/entities/walker/model/camera-input';
 import { isSteppingOut } from '@/entities/walker/model/doorway';
-import { listenLook } from '@/entities/walker/model/listen-look';
-import { createDetail } from '@/entities/walker/model/playcanvas/create-detail';
 import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
+import {
+  bindRoomControls,
+  type RoomActions,
+} from '@/entities/walker/model/playcanvas/room-controls';
 import { loadRoomDetail } from '@/entities/walker/model/playcanvas/room-detail';
 import { ROOM_BACKGROUND } from '@/entities/walker/model/playcanvas/room-floor';
-import { polar } from '@/entities/walker/model/playcanvas/room-shapes';
+import { createBulbMaterial, createRoomLamps } from '@/entities/walker/model/playcanvas/room-lamps';
+import { createRoomSurface } from '@/entities/walker/model/playcanvas/room-surface';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { LAB_ENTRY, resolveLabView } from '@/widgets/project-lab/model/lab-camera';
@@ -34,16 +30,15 @@ import {
 } from '@/widgets/project-lab/model/lab-walk';
 import { createLabBook } from '@/widgets/project-lab/model/playcanvas/lab-book';
 import { createLabDesk } from '@/widgets/project-lab/model/playcanvas/lab-desk';
-import { WALL_LIGHTS } from '@/widgets/project-lab/model/playcanvas/lab-interior';
 import { isOnDesk, type LabTarget, pickLab } from '@/widgets/project-lab/model/playcanvas/lab-pick';
-import { createLabRoom } from '@/widgets/project-lab/model/playcanvas/lab-room';
+import { createLabRoom, LAB_LAMPS } from '@/widgets/project-lab/model/playcanvas/lab-room';
 
 export type LabProps = LabScene & {
   input: WalkInputSource;
   paused: boolean;
   /** 설정을 연 동안에는 걷지 않되, 고른 화질이 바로 보이게 계속 그립니다. */
   isSettingsOpen: boolean;
-  onReady: () => void;
+  onReady: (actions: RoomActions) => void;
   onNearby: (station: Station | null) => void;
   onPick: (target: LabTarget) => void;
   /** 책상을 보는 동안 책상 밖의 빈 곳을 누르면 부릅니다. */
@@ -52,7 +47,6 @@ export type LabProps = LabScene & {
   onExit: () => void;
   onLoaded: (id: string | undefined) => void;
 };
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** 한 장면 안에서 걸을 때와 컴퓨터를 들여다볼 때의 시점을 이어 줍니다. 초당 위치 갱신은 React 밖에서 처리합니다. */
 export const startLab = async (
@@ -77,20 +71,13 @@ export const startLab = async (
   signal.throwIfAborted();
   const device = app.graphicsDevice;
   const night = time === 'evening';
-  const painted = new StandardMaterial();
-  painted.diffuseVertexColor = true;
-  painted.vertexColorGamma = true;
-  createDetail(
-    device,
-    detail,
-    { sky: ['#bad8fc', '#ffddaa', '#ffc682'], glow: '#ffcd7b', lamp: night ? 0.34 : 0.19 },
-    [
-      [-4.26, 1.936, -1.39],
-      [DESK.x + 3.76 * DESK.scale, DESK.y + 2.53 * DESK.scale, DESK.z - 1.69 * DESK.scale],
-      ...WALL_LIGHTS.map(a => [...polar(5.61, a, 3.51)] as [number, number, number]),
-      [-1.98, 1.936, -1.39],
-    ],
-  )(painted);
+  const lamps = createRoomLamps(LAB_LAMPS, levels => {
+    const dim = night ? 0.28 : 0.68;
+    book.setDeskBrightness(dim + (1 - dim) * levels[0]);
+    app.renderNextFrame = true;
+  });
+  const painted = createRoomSurface(device, detail, lamps, night, night ? 0.34 : 0.19);
+  const bulbs = createBulbMaterial(app.root, lamps);
   app.scene.ambientLight = new Color().fromString(night ? '#8a859a' : '#b4a9a1');
   const sun = new Entity('lab-sun', app);
   sun.addComponent('light', {
@@ -110,8 +97,8 @@ export const startLab = async (
   sun.setEulerAngles(0, -32, 0);
   sun.rotateLocal(52, 0, 0);
   app.root.addChild(sun);
-  const room = createLabRoom(app, painted, maps, night);
-  const desk = createLabDesk(app, painted);
+  const room = createLabRoom(app, painted, maps, night, bulbs);
+  const desk = createLabDesk(app, painted, bulbs);
   desk.root.setLocalPosition(DESK.x, DESK.y, DESK.z);
   desk.root.setLocalScale(DESK.scale, DESK.scale, DESK.scale);
   app.root.addChild(room.root);
@@ -132,10 +119,11 @@ export const startLab = async (
   const figure = createFigure(app, painted, LAB_PACE.run.speed);
   app.root.addChild(figure.root);
   const { input } = getProps();
-  const isAway = () => {
-    const { atDesk, isSettingsOpen, paused } = getProps();
-    return paused || isSettingsOpen || atDesk || !visible();
+  const isCovered = () => {
+    const { isSettingsOpen, paused } = getProps();
+    return paused || isSettingsOpen || !visible();
   };
+  const isAway = () => getProps().atDesk || isCovered();
   const stopKeys = input.listen(isAway);
   let nearby: Station | null = null;
   let hasLeft = false;
@@ -148,63 +136,24 @@ export const startLab = async (
   const book = createLabBook(app, desk.root, painted, () => {
     refreshPaper = true;
   });
-  let deskWeight = 0;
-  let last: LabProps | undefined;
-  const goal = { yaw: 0, pitch: LAB_ENTRY.pitch, zoom: 1 };
-  const look = { ...goal };
   let walkYaw = 0;
-  const aim = (turn: number, pitch: number, zoom: number) => {
-    goal.yaw = clamp(goal.yaw + turn, -0.58, 0.58);
-    goal.pitch = clamp(goal.pitch + pitch, 0.025, 0.94);
-    goal.zoom = clamp(goal.zoom * zoom, 0.84, 3.55);
-  };
-  const stopLook = listenLook(canvas, {
-    onDrag: (x, y) => {
-      if (!isAway())
-        aim(-dragRadians(x, canvas.clientHeight), dragRadians(y, canvas.clientHeight), 1);
-    },
-    onZoom: factor => {
-      if (!isAway()) aim(0, 0, factor);
+  let last: LabProps | undefined;
+  const controls = bindRoomControls({
+    canvas,
+    lens,
+    input,
+    signal,
+    lamps,
+    isCovered,
+    limits: { pitch: LAB_ENTRY.pitch, maxYaw: 0.58, vertical: [0.025, 0.94], zoom: [0.84, 3.55] },
+    mode: () => (getProps().atDesk ? 'desk' : 'walk'),
+    pick: ray => pickLab(ray, getProps().atDesk, getProps().disks.length),
+    onPick: target => getProps().onPick(target),
+    onMiss: ray => {
+      const { atDesk, onLeave } = getProps();
+      if (atDesk && !isOnDesk(ray)) onLeave();
     },
   });
-  let tap: PointerEvent | null = null;
-  /** 캔버스 안에서 누른 자리입니다. */
-  const pointOf = (event: PointerEvent): [x: number, y: number] => {
-    const { left, top } = canvas.getBoundingClientRect();
-    return [event.clientX - left, event.clientY - top];
-  };
-  const pick = (event: PointerEvent) =>
-    pickLab(lens, ...pointOf(event), getProps().atDesk, getProps().disks.length);
-  canvas.addEventListener(
-    'pointerdown',
-    event => {
-      tap = event.isPrimary && event.button === 0 ? event : null;
-    },
-    { signal },
-  );
-  canvas.addEventListener(
-    'pointermove',
-    event => {
-      if (tap && Math.hypot(event.clientX - tap.clientX, event.clientY - tap.clientY) > 6)
-        tap = null;
-      if (!event.buttons && event.pointerType === 'mouse')
-        canvas.style.cursor = pick(event) !== undefined ? 'pointer' : 'grab';
-    },
-    { signal },
-  );
-  canvas.addEventListener(
-    'pointerup',
-    event => {
-      if (tap?.pointerId !== event.pointerId || getProps().paused) return;
-      tap = null;
-      if (getProps().isSettingsOpen) return;
-      const { atDesk, onLeave, onPick } = getProps();
-      const target = pick(event);
-      if (target !== undefined) onPick(target);
-      else if (atDesk && !isOnDesk(lens, ...pointOf(event))) onLeave();
-    },
-    { signal },
-  );
   followSceneQuality(app, canvas, signal, () => {
     refreshScene = true;
   });
@@ -214,12 +163,11 @@ export const startLab = async (
   signal.addEventListener(
     'abort',
     () => {
-      stopLook();
       stopKeys();
     },
     { once: true },
   );
-  app.once('postrender', () => getProps().onReady());
+  app.once('postrender', () => getProps().onReady(controls.actions));
   app.on('update', (elapsed: number) => {
     const props = getProps();
     if (!visible() || (props.paused && !props.reading)) {
@@ -232,19 +180,11 @@ export const startLab = async (
     last = props;
     const walking = !atDesk && !props.reading;
     const stick = input.readMove();
-    const keys = input.readLook();
-    if (walking && (keys.turn || keys.zoom))
-      aim(keys.turn * KEY_TURN_SPEED * dt, 0, Math.exp(keys.zoom * KEY_ZOOM_SPEED * dt));
-
     // 걷기를 멈춘 뒤에만 팔다리가 제자리로 돌아오는 시간을 둡니다.
     if (walking && (stick.x || stick.y || speedOf(walker) > 0.02 || !walker.isGrounded))
       settleWalk = 0.45;
     const step = walking && settleWalk > 0;
-    const moveCamera =
-      look.yaw !== goal.yaw ||
-      look.pitch !== goal.pitch ||
-      look.zoom !== goal.zoom ||
-      deskWeight !== Number(atDesk);
+    const moveCamera = controls.update(dt, reduced);
     const updateShadow =
       refreshScene ||
       change === 'scene' ||
@@ -257,13 +197,6 @@ export const startLab = async (
     const updateFigure = walking && (step || refreshScene || change === 'scene');
     refreshScene = false;
     refreshPaper = false;
-    const ease = reduced ? 1 : 1 - Math.exp(-12 * dt);
-    const blend = (v: number, end: number) =>
-      Math.abs(end - v) < 0.0002 ? end : v + (end - v) * ease;
-    look.yaw = blend(look.yaw, goal.yaw);
-    look.pitch = blend(look.pitch, goal.pitch);
-    look.zoom = blend(look.zoom, goal.zoom);
-    deskWeight = blend(deskWeight, atDesk ? 1 : 0);
     if (updateFigure) {
       settleWalk = Math.max(0, settleWalk - dt);
       stepWalker(
@@ -284,7 +217,7 @@ export const startLab = async (
         props.onNearby(next);
       }
     }
-    figure.root.enabled = deskWeight < 0.28;
+    figure.root.enabled = controls.look.focus < 0.28;
     if (change === 'scene') room.aim(props.aim.yaw, props.aim.pitch);
     const { loaded: current, moving } = desk.update(dt, disks, selected, reduced);
     movingDisk = moving;
@@ -295,7 +228,7 @@ export const startLab = async (
       props.onLoaded(loadedId);
     }
     const h = Math.max(1, canvas.clientHeight - 2 * bleed);
-    const view = resolveLabView(walker, canvas.clientWidth / h, look, deskWeight);
+    const view = resolveLabView(walker, canvas.clientWidth / h, controls.look, controls.look.focus);
     if (!atDesk) walkYaw = view.yaw;
     lens.fov = widenFov(view.fov, canvas.clientHeight / h);
     const r = view.distance * Math.cos(view.pitch);

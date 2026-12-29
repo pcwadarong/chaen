@@ -24,7 +24,9 @@ import { sceneGlassPillClass, sceneGlassThemeClass } from '@/entities/scene/ui/s
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { SceneSettings } from '@/entities/scene/ui/scene-settings';
 import { WalkHint } from '@/entities/scene/ui/walk-hint';
+import type { RoomActions } from '@/entities/walker/model/playcanvas/room-controls';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
+import { RoomButtons, stationClass, stationsClass } from '@/entities/walker/ui/room-buttons';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { useBrowseProjects } from '@/features/browse-projects/model/use-browse-projects';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
@@ -84,7 +86,8 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
     locale,
   });
   const [input] = useState(createWalkInput);
-  const [ready, setReady] = useState(false);
+  const [controls, onReady] = useState<RoomActions>();
+  const ready = controls !== undefined;
   const [atDesk, setDesk] = useState(false);
   const [overlay, setOverlay] = useState<'scope' | 'notes' | null>(null);
   const [page, onPage] = useState<NotebookPage | null>(null);
@@ -122,7 +125,6 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
     if (atDesk && disks.length < PER_TRAY && hasMore && !isLoadingMore && !errorMessage)
       void loadMore();
   }, [atDesk, disks.length, hasMore, isLoadingMore, errorMessage, loadMore]);
-  const onReady = useCallback(() => setReady(true), []);
   /** 물건 앞까지 걸어 보면 걷는 법을 더 안내하지 않습니다. */
   const handleNearby = useCallback(
     (station: Station | null) => {
@@ -232,7 +234,15 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
           />
 
           {!ready ? null : atDesk ? (
-            <div role="group" aria-label={t('desk')} ref={tray} tabIndex={-1} className={trayClass}>
+            <div
+              role="group"
+              aria-label={t('desk')}
+              ref={tray}
+              tabIndex={-1}
+              className={trayClass}
+              inert={isSettingsOpen}
+            >
+              <RoomButtons actions={controls} deskOnly />
               <div aria-live="polite" className={row}>
                 {path && current ? (
                   <Link className={openClass} href={path} prefetch={false}>
@@ -315,7 +325,13 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
           ) : (
             <>
               {/* 걷지 않아도 쓸 수 있게, Tab으로 고르는 같은 버튼을 둡니다. 초점이 오면 화면에도 보입니다. */}
-              <div aria-label={t('name')} className={stationsClass} role="group">
+              <div
+                aria-label={t('name')}
+                className={stationsClass}
+                role="group"
+                inert={isSettingsOpen}
+              >
+                <RoomButtons actions={controls} />
                 {STATIONS.filter(id => id !== near).map(id => (
                   <button
                     className={stationClass}
@@ -432,29 +448,6 @@ const row = css({
   alignItems: 'center',
   gap: '1',
   flexWrap: 'wrap',
-});
-/* 앞에 선 것의 버튼 바로 위입니다. 자리만 잡고 있다가 초점이 온 버튼만 보입니다. */
-const stationsClass = css({
-  position: 'absolute',
-  insetInline: '4',
-  bottom: '[calc(var(--scene-bleed, 0px) + max(1.75rem, env(safe-area-inset-bottom)) + 4rem)]',
-  display: 'flex',
-  justifyContent: 'center',
-});
-const stationClass = css({
-  srOnly: true,
-  _focusVisible: {
-    srOnly: false,
-    minHeight: '12',
-    px: '5',
-    borderRadius: 'full',
-    backgroundColor: '[rgb(38 38 43 / 0.94)]',
-    color: 'white',
-    fontWeight: 'semibold',
-    pointerEvents: 'auto',
-    outline: '[2px solid white]',
-    outlineOffset: '[2px]',
-  },
 });
 const trayClass = css({
   position: 'absolute',

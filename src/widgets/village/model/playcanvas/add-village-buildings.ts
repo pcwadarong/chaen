@@ -252,8 +252,8 @@ const addSignpost = (put: Put) => {
   const brass = '#d99742';
   put(post(0.1, 2.4, 12), { at: [0, 1.2, 0], color: DARK_WOOD, surface: 'wood' });
   put(cone(0.19, 0.14, 0.32, 10), { at: [0, 0.13, 0], color: WOOD, surface: 'wood' });
-  put(post(0.16, 0.06, 12), { at: [0, 0.28, 0], color: brass });
-  put(post(0.13, 0.07, 12), { at: [0, 2.34, 0], color: brass });
+  put(post(0.16, 0.06, 12), { at: [0, 0.28, 0], finish: 'brass', color: brass });
+  put(post(0.13, 0.07, 12), { at: [0, 2.34, 0], finish: 'brass', color: brass });
   put(ball(0.15, 12), { at: [0, 2.45, 0], color: '#f0cf7a' });
   // 기둥 앞에 붙인 판입니다. 광장에서도 그림이 보이도록 맨 아래 판은 살짝 돌려 둡니다.
   const boards = [
@@ -271,7 +271,7 @@ const addSignpost = (put: Put) => {
       v: number,
       depth: number,
       tint: string,
-      surface?: 'wood',
+      material?: 'wood' | 'brass',
     ) => {
       const across = x + u * direction;
       put(shape, {
@@ -282,7 +282,8 @@ const addSignpost = (put: Put) => {
         ],
         turn: [0, yaw + (direction < 0 ? 180 : 0), 0],
         color: tint,
-        surface,
+        surface: material === 'wood' ? material : undefined,
+        finish: material === 'brass' ? material : undefined,
       });
     };
     /** 바탕 나무와 색을 칠한 안쪽 판이 같은 폭의 테두리를 남기도록 깎습니다. */
@@ -304,7 +305,7 @@ const addSignpost = (put: Put) => {
     };
     place(arrow(0, 0.1), 0, 0, 0.14, WOOD, 'wood');
     place(arrow(0.035, 0.04), 0, 0, 0.196, color, 'wood');
-    for (const end of [-0.425, 0.39]) place(ball(0.036, 5), end, 0, 0.219, brass);
+    for (const end of [-0.425, 0.39]) place(ball(0.036, 5), end, 0, 0.219, brass, 'brass');
 
     if (icon === 'frame') {
       const hill: Outline = [
@@ -428,15 +429,15 @@ const addTree = (put: Put, { scale, x, z }: Tree, index: number) => {
 
 /** 길가의 육각등입니다. 유리 한가운데가 주변을 비추는 광원의 높이와 일치합니다. */
 const addLamp: Builder = (put, glow) => {
-  const iron = '#433e38';
-  const bronze = '#9a6a3d';
+  const iron = { color: '#433e38', finish: 'iron' } as const;
+  const bronze = { color: '#9a6a3d', finish: 'brass' } as const;
   const stem = LAMP_HEIGHT - 0.21;
-  put(post(0.15, 0.1), { at: [0, 0.02, 0], color: iron });
-  put(cone(0.122, 0.078, 0.29), { at: [0, 0.21, 0], color: iron });
-  put(post(0.084, 0.036), { at: [0, 0.36, 0], color: bronze });
-  put(cone(0.067, 0.049, stem), { at: [0, stem / 2, 0], color: iron });
-  put(cone(0.05, 0.18, 0.1, 6), { at: [0, stem, 0], color: iron });
-  put(post(0.19, 0.032, 6), { at: [0, stem + 0.05, 0], color: bronze });
+  put(post(0.15, 0.1), { at: [0, 0.02, 0], ...iron });
+  put(cone(0.122, 0.078, 0.29), { at: [0, 0.21, 0], ...iron });
+  put(post(0.084, 0.036), { at: [0, 0.36, 0], ...bronze });
+  put(cone(0.067, 0.049, stem), { at: [0, stem / 2, 0], ...iron });
+  put(cone(0.05, 0.18, 0.1, 6), { at: [0, stem, 0], ...iron });
+  put(post(0.19, 0.032, 6), { at: [0, stem + 0.05, 0], ...bronze });
 
   glow(cone(0.151, 0.217, 0.32, 6), { at: [0, LAMP_HEIGHT, 0], color: '#fff2c2' });
   const rib = post(0.016, 0.34, 6);
@@ -444,13 +445,17 @@ const addLamp: Builder = (put, glow) => {
     const angle = (turn * Math.PI) / 180;
     put(rib, {
       at: [0.184 * Math.sin(angle), LAMP_HEIGHT, 0.184 * Math.cos(angle)],
-      color: iron,
+      ...iron,
       turn: [11.65, turn, 0],
     });
   }
-  put(post(0.279, 0.036, 6), { at: [0, LAMP_HEIGHT + 0.17, 0], color: iron });
-  put(cone(0.277, 0.052, 0.144, 6), { at: [0, LAMP_HEIGHT + 0.26, 0], color: '#524740' });
-  put(ball(0.049, 5), { at: [0, LAMP_HEIGHT + 0.35, 0], color: bronze });
+  put(post(0.279, 0.036, 6), { at: [0, LAMP_HEIGHT + 0.17, 0], ...iron });
+  put(cone(0.277, 0.052, 0.144, 6), {
+    at: [0, LAMP_HEIGHT + 0.26, 0],
+    finish: 'iron',
+    color: '#524740',
+  });
+  put(ball(0.049, 5), { at: [0, LAMP_HEIGHT + 0.35, 0], ...bronze });
 };
 
 /**

@@ -18,6 +18,7 @@ import {
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { toDoorwayUniform } from '@/entities/walker/model/playcanvas/doorway-fade';
+import { surfaceParams } from '@/entities/walker/model/playcanvas/surface-response';
 import type { Walker } from '@/entities/walker/model/walk';
 import type { LobbyDoorAccess, LobbySpec } from '@/widgets/gallery-room/model/lobby';
 import { addRoomLights } from '@/widgets/gallery-room/model/playcanvas/add-room-lights';
@@ -34,8 +35,6 @@ import { ROOM_FIGURE_SCALE, ROOM_PACE } from '@/widgets/gallery-room/model/room-
 
 /** 로비는 위아래를 어둠으로 덮지 않고 문간 옆만 자릅니다. 덮는 구간은 보이지 않는 먼 곳에 둡니다. */
 const NO_FADE = [100, 101, 100, 101];
-/** 나무의 윤기입니다. */
-const WOOD_SHEEN = { blur: 3.5, sheen: 0.07 } as const;
 const FOCUS_COLOR = '#fff1c9';
 /** 캐릭터가 밟는 칠입니다. 발밑에 그늘이 집니다. */
 const TRODDEN = ['stone', 'woven'];
@@ -155,11 +154,11 @@ export const createLobby = ({
     const finish = spec.finishes[name];
     if (!finish) throw new Error(`로비에 칠 ${name}이(가) 없습니다.`);
 
-    const { blur = 0, detail, sheen } = finish;
+    const { kind, detail } = finish;
     const material = createLit(
       [
         ...(detail ? ['DETAIL' as const] : []),
-        ...(sheen ? ['SHEEN' as const] : []),
+        'SHEEN',
         ...(TRODDEN.includes(name) ? ['FEET' as const] : []),
         ...extra,
       ],
@@ -174,7 +173,7 @@ export const createLobby = ({
               ],
             }
           : {}),
-        ...(sheen ? { uSheen: sheen, uSheenBlur: blur } : {}),
+        uSurface: surfaceParams(kind),
       },
     );
     // 잎은 한 겹이라 뒷면도 보입니다.
@@ -199,8 +198,7 @@ export const createLobby = ({
 
   const createWood = () => {
     const material = createLit(['SHEEN', 'FEET'], {
-      uSheen: WOOD_SHEEN.sheen,
-      uSheenBlur: WOOD_SHEEN.blur,
+      uSurface: surfaceParams('wood'),
     });
     material.diffuseMap = maps.grain;
     material.diffuseMapChannel = 'rrr';

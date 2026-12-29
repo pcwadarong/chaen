@@ -34,9 +34,9 @@ const drawers = (batch: DeskBatch) => {
       }
       block([x, y, z], [0.566, 0.311, 0.091], i === 1 ? '#b56332' : '#c5733c', 0.017, true);
       add(bookPrint, { at: [x, y + 0.062, z + 0.048], scale: [0.261, 0.115, 1], color: '#9d592c' });
-      block([x, y + 0.071, z + 0.069], [0.251, 0.098, 0.022], gold, 0.007);
+      block([x, y + 0.071, z + 0.069], [0.251, 0.098, 0.022], gold, 0.007, 'brass');
       add(bookPrint, { at: [x, y + 0.071, z + 0.082], scale: [0.198, 0.057, 1], color: '#ffe1a1' });
-      add(ball(0.051, 6), { at: [x, y - 0.052, z + 0.071], color: gold });
+      add(ball(0.051, 6), { at: [x, y - 0.052, z + 0.071], color: gold, finish: 'brass' });
     }
   }
   block([2.415, 2.129, -1.815], [1.87, 0.099, 0.678], oak, 0.028, true);
@@ -107,7 +107,7 @@ const writingDesk = (batch: DeskBatch) => {
         90,
         270,
       ),
-      { at: [1.01, y - 0.038, 0.59], turn: [90, 0, 0], color: gold },
+      { at: [1.01, y - 0.038, 0.59], turn: [90, 0, 0], color: gold, finish: 'brass' },
     );
   }
 };
@@ -129,7 +129,7 @@ const deskChair = ({ add, block }: DeskBatch) => {
   for (const x of [-0.35, 0.35])
     for (const z of [-0.26, 0.26])
       add(leg, { at: [x, 0, chairZ + z], color: edge, surface: 'wood' });
-  block([0, seatBase + 0.068, chairZ], [0.9, 0.136, 0.746], '#556337', 0.06);
+  block([0, seatBase + 0.068, chairZ], [0.9, 0.136, 0.746], '#556337', 0.06, 'cloth');
 
   const arm = shoulder - 0.166;
   for (const x of [-0.437, 0.437]) {
@@ -140,7 +140,7 @@ const deskChair = ({ add, block }: DeskBatch) => {
       0.015,
       true,
     );
-    block([x, arm, chairZ], [0.114, 0.114, 0.63], '#516431', 0.052);
+    block([x, arm, chairZ], [0.114, 0.114, 0.63], '#516431', 0.052, 'cloth');
   }
 
   // 등받이 윗선을 완만하게 휘어 양쪽 모서리까지 이어 줍니다.
@@ -198,7 +198,7 @@ const deskChair = ({ add, block }: DeskBatch) => {
     }
     add(
       { positions, normals, indices, shades },
-      { at: [0, 0, backZ], color: panel ? '#506233' : '#5b6b37' },
+      { at: [0, 0, backZ], color: panel ? '#506233' : '#5b6b37', finish: 'cloth' },
     );
   }
 
@@ -213,7 +213,12 @@ const deskChair = ({ add, block }: DeskBatch) => {
     10,
   );
   for (const x of [-0.152, 0.152])
-    add(button, { at: [x, crest - 0.27, backZ + 0.099], turn: [90, 0, 0], color: gold });
+    add(button, {
+      at: [x, crest - 0.27, backZ + 0.099],
+      turn: [90, 0, 0],
+      color: gold,
+      finish: 'brass',
+    });
 };
 /** 바닥 쪽으로 벌어지는 세 발과 둥근 상판으로 게임기 받침을 만듭니다. */
 const gameTable = (batch: DeskBatch) => {

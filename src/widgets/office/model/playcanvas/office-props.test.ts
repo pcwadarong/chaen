@@ -20,7 +20,7 @@ it('프린터가 출력하는 동안 용지는 배출구 앞으로 전진하고 
   app.init(options);
   const paint = new StandardMaterial();
   try {
-    const { update } = addOfficeProps(app, app.root, deskBatch(), paint);
+    const { update } = addOfficeProps(app, app.root, deskBatch(), paint, paint);
     const paper = app.root.findByName('printout')!;
     const rest = paper.getPosition().clone();
     update(0.5, 'green');

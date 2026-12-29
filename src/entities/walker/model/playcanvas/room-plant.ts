@@ -60,6 +60,7 @@ export const addPlant = (batch: ShapeBatch, [x, y, z]: Point, scale: number, com
     const h = (0.48 + 0.29 * (i % 3) + 0.11 * Math.sin(i * 2)) * scale;
     const length = (0.61 - (i % 3) * 0.09) * scale;
     batch.add(leaf, {
+      finish: 'leaf',
       at: root,
       turn: [0, i * 137.5, 0],
       scale: [0.86 * scale, h, length],
@@ -135,6 +136,7 @@ export const addHangingPlant = (
       const tip: Point = [prev[0] + dx, prev[1] + dy, prev[2] + dz];
       rod(batch, prev, tip, 0.008, '#66872b');
       batch.add(leaf, {
+        finish: 'leaf',
         at: tip,
         turn: [94 + 7 * Math.cos(i + j), angle - 180, side * 19],
         scale: [size * 2, 0.091, size],

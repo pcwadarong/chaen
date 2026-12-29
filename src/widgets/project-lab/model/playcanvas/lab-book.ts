@@ -18,7 +18,7 @@ const makeCover = (app: AppBase, desk: Entity, material: Material) => {
   pages.add(panel(coverWidth, coverHeight, 0.068, 0.214), { turn, color: '#89462d' });
   const ring = loop(0.09, 0.016, 6, -90, 90, 4);
   for (const z of [-0.66, -0.23, 0.23, 0.66]) {
-    pages.add(ring, { at: [0, 0.284, z], turn, color: '#e9a440' });
+    pages.add(ring, { at: [0, 0.284, z], turn, color: '#e9a440', finish: 'brass' });
   }
   for (const side of [-1, 1]) {
     const x = side * (pageWidth / 2 + 0.009);
@@ -58,6 +58,13 @@ export const createLabBook = (
   shown.print(null);
   let spare: ReturnType<typeof makeSpread> | null = null;
   let page: NotebookPage | null = null;
+  let deskBrightness = 1;
+  /** 펼쳐 읽는 동안은 글의 명암을 유지하고 내려놓을 때 책상 조명을 따릅니다. */
+  const setDeskBrightness = (value: number) => {
+    if (deskBrightness === value) return;
+    deskBrightness = value;
+    if (!page) shown.setBrightness(value);
+  };
   let forward = true,
     turn = 1,
     lift = 0;
@@ -116,6 +123,7 @@ export const createLabBook = (
       spare.right.bend(0);
     }
     page = next;
+    shown.setBrightness(next ? 1 : deskBrightness);
     shown.print(next);
   };
 
@@ -144,9 +152,10 @@ export const createLabBook = (
     // 책상에 완전히 닿을 때만 돌아갑니다. 늦게 도착한 썸네일도 이때 무효가 됩니다.
     if (!reading && lift === 0 && turn === 1 && page) {
       page = null;
+      shown.setBrightness(deskBrightness);
       shown.print(null);
     }
     return lift !== goal ? 'lift' : turn < 1 ? 'turn' : 'idle';
   };
-  return { update };
+  return { update, setDeskBrightness };
 };

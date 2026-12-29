@@ -1,6 +1,7 @@
 import type { PlacedHallId } from '@/entities/gallery/model/hall-walls';
 import type { DayTime } from '@/entities/scene/model/day-time';
 import type { Doorway } from '@/entities/walker/model/doorway';
+import type { MaterialKind } from '@/entities/walker/model/playcanvas/surface-response';
 
 type Vector3Tuple = readonly [x: number, y: number, z: number];
 
@@ -238,12 +239,10 @@ export type RoomBackdrop = {
  * 윤기는 바닥에 되비치려고 한 번 찍어 둔 방을 되비춥니다. 따로 찍지 않아 비용이 거의 없습니다.
  */
 export type RoomFinish = {
-  /** 되비친 방을 흐리는 정도입니다. 찍어 둔 방의 작은 그림 단계로, 클수록 무딘 윤기입니다. */
-  blur?: number;
+  /** 마을과 실내에서 같은 반사 기준을 쓰는 재질입니다. */
+  kind: MaterialKind;
   /** 방의 좌표에 맞춰 1m에 `perMeter`번 되풀이해 곱하는 명암 무늬입니다. */
   detail?: { map: string; perMeter: number; strength?: number };
-  /** 되비친 방을 더하는 세기입니다. */
-  sheen?: number;
 };
 
 /** 방과 작품을 보여준 뒤에 받는 장식입니다. */
