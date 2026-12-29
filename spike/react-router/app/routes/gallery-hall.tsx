@@ -1,4 +1,10 @@
-import { findGalleryHallBySlug } from '@/entities/gallery/model/halls';
+import { redirect } from 'react-router';
+
+import {
+  buildGalleryHallPath,
+  findGalleryHallBySlug,
+  findRenamedGalleryHall,
+} from '@/entities/gallery/model/halls';
 import { getGalleryMetadata } from '@/views/gallery/model/get-gallery-metadata';
 import {
   getGalleryHallPageData,
@@ -19,6 +25,12 @@ export const headers = () => ({ 'Cache-Control': 'private, no-store' });
  * 주소를 옮기지 않아야 코드 입력란이 그 자리에서 다시 쓰입니다.
  */
 export const loader = async ({ params, request }: Route.LoaderArgs) => {
+  const renamedHallId = findRenamedGalleryHall(params.hall);
+  if (renamedHallId) {
+    const { search } = new URL(request.url);
+    throw redirect(`/${params.locale}${buildGalleryHallPath(renamedHallId)}${search}`, 301);
+  }
+
   const hallId = findGalleryHallBySlug(params.hall);
   if (!hallId) throw new Response(null, { status: 404 });
 
