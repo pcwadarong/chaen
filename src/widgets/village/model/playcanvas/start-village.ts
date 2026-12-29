@@ -20,12 +20,12 @@ import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { resolveScenePixelRatio } from '@/entities/scene/model/scene-render-quality';
 import { listenLook } from '@/entities/walker/model/listen-look';
 import { loadDetail } from '@/entities/walker/model/playcanvas/create-detail';
+import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
 import { speedOf, toGround, type Walker } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { createVillage } from '@/widgets/village/model/playcanvas/create-village';
 import { loadVillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
 import { createObservatory } from '@/widgets/village/model/playcanvas/observatory';
-import { createOfficeClock } from '@/widgets/village/model/playcanvas/office-clock';
 import {
   createFollowCamera,
   dragCamera,

@@ -130,7 +130,7 @@ describe('VillageWorld', () => {
     const { onEntrance } = openVillage();
 
     act(() => onEntrance('office'));
-    expect(screen.getByRole('link').getAttribute('href')).toBe('/resume');
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/resume?office=1');
     act(() => onEntrance(null));
     expect(screen.queryByRole('link')).toBeNull();
   });

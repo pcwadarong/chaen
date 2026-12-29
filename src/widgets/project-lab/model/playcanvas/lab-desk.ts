@@ -1,14 +1,14 @@
 import { type AppBase, Color, Entity, type Material, StandardMaterial } from 'playcanvas';
 
-import { archOutline, ball, extrude, post } from '@/entities/walker/model/playcanvas/shape-batch';
-import { DESK, STOOL } from '@/widgets/project-lab/model/lab-walk';
-import { createLabComputer } from '@/widgets/project-lab/model/playcanvas/lab-computer';
 import {
   type DeskBatch,
   deskBatch,
   mountPart,
-} from '@/widgets/project-lab/model/playcanvas/lab-parts';
-import { lathe, rod } from '@/widgets/project-lab/model/playcanvas/lab-shapes';
+} from '@/entities/walker/model/playcanvas/room-parts';
+import { lathe, rod } from '@/entities/walker/model/playcanvas/room-shapes';
+import { archOutline, ball, extrude, post } from '@/entities/walker/model/playcanvas/shape-batch';
+import { DESK, STOOL } from '@/widgets/project-lab/model/lab-walk';
+import { createLabComputer } from '@/widgets/project-lab/model/playcanvas/lab-computer';
 
 const BRASS = '#e9a440';
 const WALNUT = '#97502e';
@@ -211,7 +211,7 @@ const addLamp = (app: AppBase, root: Entity, batch: DeskBatch) => {
   batch.add(post(0.018, 0.76, 8), { at: [4.38, 1.93, -1.63], color: BRASS });
   batch.add(ball(0.069, 7), { at: [4.38, 1.57, -1.63], scale: [1, 1.25, 1], color: '#ffc44b' });
 
-  const glass = deskBatch();
+  const glass = deskBatch(DESK.scale);
   glass.block([3.76, 2.204, -1.67], [1.55, 0.21, 0.84], '#ffffff', 0.1);
   const glow = new StandardMaterial();
   glow.useLighting = false;
@@ -230,7 +230,7 @@ const addLamp = (app: AppBase, root: Entity, batch: DeskBatch) => {
  */
 export const createLabDesk = (app: AppBase, material: Material) => {
   const root = new Entity('project-desk', app);
-  const base = deskBatch();
+  const base = deskBatch(DESK.scale);
   addCabinets(base);
   // 상판 아래 가구만 세로로 조정합니다. 컴퓨터와 디스켓은 원래 종횡비를 유지합니다.
   const rise = DESK.y / 3.2;
@@ -265,7 +265,7 @@ export const createLabDesk = (app: AppBase, material: Material) => {
     rise / DESK.scale,
     1,
   );
-  const batch = deskBatch();
+  const batch = deskBatch(DESK.scale);
   addLamp(app, root, batch);
   addKeyboard(batch);
   addMouse(batch);

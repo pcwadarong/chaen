@@ -1,15 +1,8 @@
-import {
-  type AppBase,
-  Color,
-  type Entity,
-  SHADERLANGUAGE_GLSL,
-  StandardMaterial,
-  type Texture,
-} from 'playcanvas';
+import type { AppBase, Entity, Texture } from 'playcanvas';
 
+import { addRoomFloor } from '@/entities/walker/model/playcanvas/room-floor';
+import { lathe, type Point, polar } from '@/entities/walker/model/playcanvas/room-shapes';
 import { createShapeBatch, type ShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
-import { mountPart } from '@/widgets/project-lab/model/playcanvas/lab-parts';
-import { lathe, type Point, polar } from '@/widgets/project-lab/model/playcanvas/lab-shapes';
 
 const RUG: Point = [0.25, 0, 1.65];
 
@@ -118,35 +111,6 @@ const starRug = () => {
   return batch;
 };
 
-/** 일러스트관의 참나무 무늬를 같은 크기로 입히고, 러그 지름에 직조 무늬가 두 번 반복되게 합니다. 두 무늬의 수명은 방이 관리합니다. */
-export const addLabFloor = (app: AppBase, root: Entity, floor: Texture, weave: Texture) => {
-  for (const [batch, map, name, tile] of [
-    [oakFloor(), floor, 'oak', 3.4],
-    [starRug(), weave, 'rug', 1.7],
-  ] as const) {
-    const paint = new StandardMaterial();
-    paint.diffuseVertexColor = true;
-    paint.vertexColorGamma = true;
-    paint.diffuseMap = map;
-    paint.diffuseMapTiling.set(1 / tile, 1 / tile);
-    if (map === floor) {
-      // 갤러리의 유백색 보정을 똑같이 적용해 가는 판재 이음매의 대비를 낮춥니다.
-      paint.shaderChunksVersion = '2.25';
-      paint.getShaderChunks(SHADERLANGUAGE_GLSL).set(
-        'diffusePS',
-        /* glsl */ `
-        void getAlbedo() {
-          vec3 oak = texture2D({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}).rgb;
-          dAlbedo = vVertexColor.rgb * mix(oak, vec3(.62, .56, .5), .32);
-        }
-      `,
-      );
-      paint.specular = new Color(0.11, 0.08, 0.05);
-      paint.gloss = 0.27;
-    }
-    paint.update();
-    mountPart(app, root, name, batch.build(app.graphicsDevice), paint, false).once('destroy', () =>
-      paint.destroy(),
-    );
-  }
-};
+/** 연구실의 원형 마루와 별무늬 러그에 공통 재질을 입힙니다. */
+export const addLabFloor = (app: AppBase, root: Entity, floor: Texture, weave: Texture) =>
+  addRoomFloor(oakFloor(), starRug(), app, root, floor, weave);

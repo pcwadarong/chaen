@@ -16,6 +16,8 @@ import { listenLook } from '@/entities/walker/model/listen-look';
 import { createDetail } from '@/entities/walker/model/playcanvas/create-detail';
 import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
+import { loadRoomDetail } from '@/entities/walker/model/playcanvas/room-detail';
+import { polar } from '@/entities/walker/model/playcanvas/room-shapes';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { LAB_ENTRY, resolveLabView } from '@/widgets/project-lab/model/lab-camera';
@@ -29,11 +31,9 @@ import {
 } from '@/widgets/project-lab/model/lab-walk';
 import { createLabBook } from '@/widgets/project-lab/model/playcanvas/lab-book';
 import { createLabDesk } from '@/widgets/project-lab/model/playcanvas/lab-desk';
-import { loadLabDetail } from '@/widgets/project-lab/model/playcanvas/lab-detail';
 import { WALL_LIGHTS } from '@/widgets/project-lab/model/playcanvas/lab-interior';
 import { type LabTarget, pickLab } from '@/widgets/project-lab/model/playcanvas/lab-pick';
 import { createLabRoom } from '@/widgets/project-lab/model/playcanvas/lab-room';
-import { polar } from '@/widgets/project-lab/model/playcanvas/lab-shapes';
 
 export type LabProps = LabScene & {
   input: WalkInputSource;
@@ -58,7 +58,7 @@ export const startLab = async (
   );
   const app = await createRoomApp(canvas, signal);
   const [detail, maps] = await Promise.all([
-    loadLabDetail(signal),
+    loadRoomDetail(signal),
     loadTextures(
       app.graphicsDevice,
       { ...INTERIOR_MAPS, backdrop: { color: true, path: WINDOW_VIEWS[time] } },

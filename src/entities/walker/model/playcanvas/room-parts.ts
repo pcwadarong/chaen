@@ -12,7 +12,6 @@ import {
 } from 'playcanvas';
 
 import { box, createShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
-import { DESK } from '@/widgets/project-lab/model/lab-walk';
 
 type Point = readonly [number, number, number];
 type Draw = (context: CanvasRenderingContext2D) => void;
@@ -64,8 +63,8 @@ const fillet = (size: Point, radius: number) => {
 };
 
 /** 같은 물체에 붙는 고정 장식들을 모읍니다. 좌표는 부품 한가운데 기준입니다. */
-export const deskBatch = () => {
-  const batch = createShapeBatch(DESK.scale);
+export const deskBatch = (scale = 1) => {
+  const batch = createShapeBatch(scale);
   let count = 0;
   /** 꽂이의 단마다 그리기를 멈출 위치를 알 수 있도록 꼭짓점 인덱스 수를 셉니다. */
   const add: typeof batch.add = (shape, placement) => {
@@ -119,7 +118,7 @@ export const mountPaintedMesh = (
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('연구실의 그림판을 만들 수 없습니다.');
+  if (!context) throw new Error('그림판을 만들 수 없습니다.');
   const texture = new Texture(app.graphicsDevice, {
     name,
     width,

@@ -1,3 +1,4 @@
+import { lathe, type Point, polar, ring } from '@/entities/walker/model/playcanvas/room-shapes';
 import {
   ball,
   box,
@@ -5,7 +6,6 @@ import {
   post,
   type ShapeBatch,
 } from '@/entities/walker/model/playcanvas/shape-batch';
-import { lathe, type Point, polar, ring } from '@/widgets/project-lab/model/playcanvas/lab-shapes';
 
 const GOLD = '#e7a444';
 const GREEN = '#31584b';

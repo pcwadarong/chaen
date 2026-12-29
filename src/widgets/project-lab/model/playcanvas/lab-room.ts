@@ -7,6 +7,7 @@ import {
   type Texture,
 } from 'playcanvas';
 
+import { mountPart } from '@/entities/walker/model/playcanvas/room-parts';
 import { createShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
 import { addLabDome } from '@/widgets/project-lab/model/playcanvas/lab-dome';
 import { addLabFloor } from '@/widgets/project-lab/model/playcanvas/lab-floor';
@@ -15,7 +16,6 @@ import { addLabWalls } from '@/widgets/project-lab/model/playcanvas/lab-interior
 import { addLabLibrary } from '@/widgets/project-lab/model/playcanvas/lab-library';
 import { addFloorLight } from '@/widgets/project-lab/model/playcanvas/lab-light';
 import { addLabOutlook } from '@/widgets/project-lab/model/playcanvas/lab-outlook';
-import { mountPart } from '@/widgets/project-lab/model/playcanvas/lab-parts';
 import {
   addLabMount,
   addLabPlatform,

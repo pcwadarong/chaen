@@ -1,5 +1,6 @@
 import type { AppBase, Entity, StandardMaterial } from 'playcanvas';
 
+import { createDecal } from '@/entities/walker/model/playcanvas/room-parts';
 import {
   NOTEBOOK,
   type NotebookEntry,
@@ -7,7 +8,6 @@ import {
   type NotebookPage,
   paperEdge,
 } from '@/widgets/project-lab/model/notebook-page';
-import { createDecal } from '@/widgets/project-lab/model/playcanvas/lab-parts';
 
 const WIDTH = NOTEBOOK.pageWidth;
 const HEIGHT = NOTEBOOK.pageHeight;

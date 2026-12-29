@@ -1,5 +1,5 @@
+import { lathe, type Point, polar, ring } from '@/entities/walker/model/playcanvas/room-shapes';
 import { ball, box, post, type ShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
-import { lathe, type Point, polar, ring } from '@/widgets/project-lab/model/playcanvas/lab-shapes';
 
 export const WALL_LIGHTS = [179, 214] as const;
 export const WINDOWS = [148, 194, 254] as const;

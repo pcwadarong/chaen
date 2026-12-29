@@ -3,7 +3,7 @@
 import { GraphNode } from 'playcanvas';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createOfficeClock } from '@/widgets/village/model/playcanvas/office-clock';
+import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
 
 describe('사무실 시계', () => {
   afterEach(() => {

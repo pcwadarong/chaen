@@ -10,7 +10,7 @@ export type VillageLinkId = 'articles' | 'gallery' | 'guest' | 'project' | 'resu
 export const PLACE_LINKS: Record<VillagePlaceId, readonly { href: string; id: VillageLinkId }[]> = {
   board: [{ href: '/guest', id: 'guest' }],
   gallery: [{ href: '/gallery', id: 'gallery' }],
-  office: [{ href: '/resume', id: 'resume' }],
+  office: [{ href: '/resume?office=1', id: 'resume' }],
   lab: [
     { href: '/project?lab=1', id: 'project' },
     { href: '/articles', id: 'articles' },

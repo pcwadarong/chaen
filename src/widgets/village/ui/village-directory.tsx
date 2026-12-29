@@ -17,11 +17,7 @@ export const VillageDirectory = () => {
         {VILLAGE_PLACES.flatMap(({ id: placeId }) =>
           PLACE_LINKS[placeId].map(({ href, id }) => (
             <li key={id}>
-              <Link
-                className={linkClass}
-                href={id === 'project' ? '/project' : href}
-                prefetch={false}
-              >
+              <Link className={linkClass} href={href.split('?')[0]} prefetch={false}>
                 <span className={placeClass}>{t(`places.${placeId}`)}</span>
                 {t(`links.${id}`)}
               </Link>

@@ -1,9 +1,9 @@
 import { type AppBase, Color, type Entity, Mesh, StandardMaterial, type Texture } from 'playcanvas';
 
+import { mountPart } from '@/entities/walker/model/playcanvas/room-parts';
+import { polar, RAD } from '@/entities/walker/model/playcanvas/room-shapes';
 import { SLIT, SPRING } from '@/widgets/project-lab/model/playcanvas/lab-dome';
 import { WINDOWS } from '@/widgets/project-lab/model/playcanvas/lab-interior';
-import { mountPart } from '@/widgets/project-lab/model/playcanvas/lab-parts';
-import { polar, RAD } from '@/widgets/project-lab/model/playcanvas/lab-shapes';
 
 /**
  * 같은 그림에서 둥근 창은 지평선, 관측구는 그 위 하늘을 봅니다.

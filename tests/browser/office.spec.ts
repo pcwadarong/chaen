@@ -1,0 +1,163 @@
+import { expect, type Page, test } from '@playwright/test';
+
+/** 장면이 준비된 뒤 사무실에서 선택한 물건의 창을 키보드로 엽니다. */
+const openStation = async (page: Page, name: string) => {
+  await page.goto('/ko/test/office?time=morning');
+  const trigger = page.getByRole('button', { name: name === '공개 이력서' ? /이력서/ : name });
+  await expect(trigger).toBeEnabled({ timeout: 30_000 });
+  await trigger.press('Enter');
+  const panel = page.getByRole('dialog', { name });
+  await expect(panel).toBeVisible();
+  return { trigger, panel };
+};
+
+test('이력서 끝까지 키보드로 읽고 Escape로 닫으면 이력서 버튼에 포커스가 돌아와야 한다', async ({
+  page,
+}) => {
+  const { trigger, panel } = await openStation(page, '공개 이력서');
+  const title = panel.getByRole('heading', { name: '이력서', level: 1 });
+  const project = panel.getByRole('link', { name: '프로젝트 보기' });
+  await expect(title).toBeInViewport();
+  await expect(project).not.toBeInViewport();
+  await expect(panel.locator(':focus')).toHaveCount(1);
+  await page.keyboard.press('End');
+  await expect(project).toBeInViewport();
+  await expect(title).not.toBeInViewport();
+  await page.keyboard.press('Tab');
+  await expect(project).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('button', { name: '닫기' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+test('프린터에서 공개 문서를 고르면 해당 문서의 언어만 조회하고 출력된 PDF 링크에 포커스가 가야 한다', async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  await page.route('**/api/pdf/options/**', route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    requests.push(request.method() + ' ' + url.pathname + url.search);
+    const kind = url.pathname.split('/').at(-1);
+    return route.fulfill({
+      json: [
+        { assetKey: kind + '-ko', locale: 'ko', href: '/' + kind + '-ko.pdf' },
+        { assetKey: kind + '-en', locale: 'en', href: null },
+      ],
+    });
+  });
+  const { panel } = await openStation(page, '프린터');
+  expect(requests).toEqual([]);
+  const expected: string[] = [];
+  for (const [label, kind, source] of [
+    ['공개 이력서', 'resume', 'resume-page'],
+    ['포트폴리오', 'portfolio', 'project-page'],
+  ]) {
+    await panel.getByRole('button', { name: label }).click();
+    const korean = panel.getByRole('button', { name: '한국어' });
+    await expect(korean).toBeVisible();
+    expected.push('GET /api/pdf/options/' + kind + '?source=' + source);
+    expect(requests).toEqual(expected);
+    await expect(panel.getByRole('button', { name: 'English' })).toHaveCount(0);
+    await korean.click();
+    const link = panel.getByRole('link', { name: 'PDF 다운로드' });
+    await expect(link).toBeFocused();
+    await expect(link).toHaveAttribute('href', '/' + kind + '-ko.pdf');
+    await panel.getByRole('button', { name: '돌아가기' }).click();
+    await expect(link).toHaveCount(0);
+  }
+});
+
+test('회사 코드가 틀리면 재입력을 안내하고 올바른 코드로 다시 요청하면 임시 PDF 링크를 제공해야 한다', async ({
+  page,
+}) => {
+  await page.route('**/api/office/document**', route => {
+    const request = route.request();
+    if (request.postDataJSON()?.code !== 'trial') return route.fulfill({ status: 403 });
+    return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4' });
+  });
+  const { panel } = await openStation(page, '프린터');
+  await panel.getByRole('button', { name: '회사 코드' }).click();
+  const code = panel.getByLabel('회사 코드');
+  const link = panel.getByRole('link', { name: 'PDF 열기' });
+  await expect(code).toBeFocused();
+  await code.fill('wrong');
+  await code.press('Enter');
+  await expect(panel.getByRole('alert')).toContainText('코드가 맞지 않아요');
+  await expect(link).toHaveCount(0);
+  await code.fill('trial');
+  const submitted = page.waitForRequest('**/api/office/document**');
+  await code.press('Enter');
+  const request = await submitted;
+  expect(request.method()).toBe('POST');
+  expect(new URL(request.url()).search).toBe('');
+  expect(request.headers()['content-type']).toContain('application/json');
+  expect(request.postDataJSON()).toEqual({ code: 'trial' });
+  await expect(link).toBeFocused();
+  await expect(link).toHaveAttribute('href', /^blob:/);
+  await expect(link).toHaveAttribute('target', '_blank');
+});
+
+test('게임 기록 계정이 없으면 게임기는 외부 링크 없이 준비 중 안내를 보여 주고 Escape로 닫혀야 한다', async ({
+  page,
+}) => {
+  const { trigger, panel } = await openStation(page, '게임기');
+  await expect(panel.getByRole('status')).toContainText('게임 기록을 모으고 있어요');
+  await expect(panel.getByRole('link')).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: '닫기' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+test.describe('세로로 든 사무실', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    contextOptions: { reducedMotion: 'reduce' },
+  });
+  test('세 물건을 직접 터치할 수 있고 인쇄된 종이는 선택한 공개 PDF를 가리켜야 한다', async ({
+    page,
+  }) => {
+    await page.route('**/api/pdf/options/resume*', route =>
+      route.fulfill({ json: [{ assetKey: 'resume-ko', locale: 'ko', href: '/office-test.pdf' }] }),
+    );
+    await page
+      .context()
+      .route('**/office-test.pdf', route =>
+        route.fulfill({ contentType: 'application/pdf', body: '테스트 출력물' }),
+      );
+    await page.goto('/ko/test/office?time=morning');
+    await expect(page.getByRole('button', { name: '프린터' })).toBeVisible({ timeout: 30000 });
+    // 첫 구도에서 바인더 중앙, 왼쪽 게임기와 오른쪽 프린터를 차례로 누릅니다.
+    for (const [x, y, name] of [
+      [191, 422, '공개 이력서'],
+      [27, 436, '게임기'],
+      [335, 382, '프린터'],
+    ] as const) {
+      await page.touchscreen.tap(x, y);
+      const dialog = page.getByRole('dialog', { name });
+      await expect(dialog).toBeVisible();
+      if (name !== '프린터') {
+        await dialog.getByRole('button', { name: '닫기' }).tap();
+        await expect(dialog).toHaveCount(0);
+        // 닫힌 뒤 다음 프레임에서 PlayCanvas가 원래 카메라와 클릭 광선을 복원합니다.
+        await page.evaluate(
+          () =>
+            new Promise<void>(resolve =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            ),
+        );
+      }
+    }
+    const printer = page.getByRole('dialog', { name: '프린터' });
+    await printer.getByRole('button', { name: '공개 이력서' }).tap();
+    await printer.getByRole('button', { name: '한국어' }).tap();
+    await expect(printer.getByRole('link', { name: 'PDF 다운로드' })).toBeVisible();
+    const next = page.waitForEvent('download', { timeout: 6000 });
+    await page.touchscreen.tap(187, 407);
+    expect((await next).url()).toMatch(/\/office-test\.pdf$/);
+  });
+});

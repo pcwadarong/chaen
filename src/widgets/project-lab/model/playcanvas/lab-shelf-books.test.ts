@@ -2,7 +2,7 @@
 import { Quat, Vec3 } from 'playcanvas';
 import { expect, it } from 'vitest';
 
-import { bookPose } from '@/widgets/project-lab/model/playcanvas/lab-shelf-books';
+import { bookPose } from '@/entities/walker/model/playcanvas/room-book';
 
 it('곡면 책장에서 책을 기울여도 표지와 금박이 책등의 같은 축을 따라야 한다', () => {
   const { at, turn } = bookPose([1, 2, 3], -67, 10);
