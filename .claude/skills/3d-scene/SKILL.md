@@ -1,6 +1,6 @@
 ---
 name: 3d-scene
-description: chaen의 3D 장면(홈 히어로, contact, 마을, 갤러리, 연구실)과 소품을 만들거나 고칠 때 쓴다. 이미지 시안, 재질 재사용, 나뭇결과 천, 가구 비례, 스타일 통일, 삼각형 최적화에 적용한다. "버벅여", "화질이 흐려", "폰이 뜨거워", "dpr", "LOD", "방 들어갈 때 멈춰", "장면 전환", "로딩이 길어", "빈 화면이 보여", "PlayCanvas로 옮기자", "방이 어두워", "조명 바꿔줘" 같은 요청에 쓴다. 화질과 DPR, 렌더 루프 멈추기, 로딩, 장면 전환, 자원 해제, PlayCanvas 이전 때 지킬 것을 담고 있다. Canvas나 useFrame이 있는 파일을 바꾸기 전에 읽는다. GLB·텍스처 파일은 3d-gltf-pipeline, 로비를 굽는 일은 3d-baked-room을 쓴다.
+description: chaen의 3D 장면(홈 히어로, contact, 마을, 갤러리, 연구실)과 소품을 만들거나 고칠 때 쓴다. 이미지 시안, 재질 재사용, 나뭇결과 천, 가구 비례, 스타일 통일, 삼각형 최적화에 적용한다. "버벅여", "화질이 흐려", "폰이 뜨거워", "dpr", "LOD", "방 들어갈 때 멈춰", "장면 전환", "로딩이 길어", "빈 화면이 보여", "3D 화면 버튼", "3D UI", "안내 문구 위치", "PlayCanvas로 옮기자", "방이 어두워", "조명 바꿔줘" 같은 요청에 쓴다. 화질과 DPR, 렌더 루프 멈추기, 로딩, 장면 전환, 자원 해제, PlayCanvas 이전 때 지킬 것을 담고 있다. Canvas나 useFrame이 있는 파일을 바꾸기 전에 읽는다. GLB·텍스처 파일은 3d-gltf-pipeline, 로비를 굽는 일은 3d-baked-room을 쓴다.
 ---
 
 # 3D 장면 제작과 실행
@@ -12,6 +12,8 @@ description: chaen의 3D 장면(홈 히어로, contact, 마을, 갤러리, 연�
 ## 재질을 고르기 전에
 
 공간이나 소품을 만들거나 바꿀 때는 [공통 재질표](references/materials.md)에서 같은 용도의 모델, 텍스처와 마감 설정을 먼저 찾는다. 나무, 쿠션과 천, 풀과 잎, 쇠와 황동 등 금속은 장면이 바뀌어도 재사용한다. 렌더러를 공유하면 외벽의 홈이나 야외용 반사까지 따라오는지 확인한다. 새 재질은 기존 재질로 부족한 이유와 쓸 곳을 표에 남긴 경우에만 추가한다.
+
+버튼, 안내, 창처럼 장면 위에 얹는 것을 만들거나 고치면 [3D 화면의 UI 규칙](references/scene-ui.md)을 먼저 읽는다.
 
 PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](references/playcanvas-migration.md)를 먼저 읽는다.
 
@@ -41,19 +43,21 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 
 ## 지금 있는 캔버스
 
-| 캔버스                                              | DPR 상한                | 루프           | 그림자                    |
-| --------------------------------------------------- | ----------------------- | -------------- | ------------------------- |
-| 홈 히어로 `home-hero-stage-canvas.tsx`              | stacked 1.25, wide 2    | always / never | wide만                    |
-| contact `contact-scene-canvas.tsx`                  | 좁으면 1.35, 넓으면 1.5 | always / never | 켬                        |
-| 갤러리 로비(PlayCanvas) `lobby-canvas.tsx`          | 1.75                    | demand / never | 천장빛과 볕, 한 번만 그림 |
-| 갤러리 방(코드로 만든 방) `gallery-room-canvas.tsx` | 1.75                    | always / never | 켬                        |
-| 갤러리 방(PlayCanvas) `lit-room-canvas.tsx`         | 1.75                    | demand / never | 천장빛과 볕, 한 번만 그림 |
+| 캔버스                                              | DPR 상한                | 루프                                        | 그림자                    |
+| --------------------------------------------------- | ----------------------- | ------------------------------------------- | ------------------------- |
+| 홈 히어로 `home-hero-stage-canvas.tsx`              | stacked 1.25, wide 2    | always / never                              | wide만                    |
+| contact `contact-scene-canvas.tsx`                  | 좁으면 1.35, 넓으면 1.5 | always / never                              | 켬                        |
+| 갤러리 로비(PlayCanvas) `lobby-canvas.tsx`          | 1.75                    | demand / never                              | 천장빛과 볕, 한 번만 그림 |
+| 갤러리 방(코드로 만든 방) `gallery-room-canvas.tsx` | 1.75                    | always / never                              | 켬                        |
+| 갤러리 방(PlayCanvas) `lit-room-canvas.tsx`         | 1.75                    | demand / never                              | 천장빛과 볕, 한 번만 그림 |
+| 마을(PlayCanvas) `village-canvas.tsx`               | 1.75                    | 보이는 동안 매 프레임, 방명록이 열리면 멈춤 | 매 프레임                 |
+| 연구실(PlayCanvas) `lab-canvas.tsx`                 | 1.75                    | 바뀔 때만                                   | 바뀔 때만                 |
 
 홈에는 캔버스가 둘이고 같은 텍스처가 각각 GPU에 올라간다. 텍스처 하나를 더하면 두 배로 센다.
 
 ## 화질과 DPR
 
-- 홈과 contact의 값은 `src/entities/scene/model/scene-render-quality.ts` 한 곳에 있다. 캔버스 파일에 숫자를 새로 적지 않는다. 갤러리 캔버스 셋에는 `[1, 1.75]`가 직접 적혀 있으니, 갤러리 화질을 바꾸는 작업이면 이 파일로 옮긴다
+- 홈과 contact의 값은 `src/entities/scene/model/scene-render-quality.ts` 한 곳에 있다. 캔버스 파일에 숫자를 새로 적지 않는다. 걸어 다니는 장면(마을, 로비, PlayCanvas 전시실, 연구실)은 `scene-quality.ts`의 `followSceneQuality`가 배율을 정한다. 설정의 화질 단계를 따르고, 자동이면 느릴 때 단계를 내린다. 새로 걷는 장면도 이 함수를 부른다
 - **상한을 새로 정할 때는 배율이 아니라 픽셀 총량을 기준으로 한다.** 지금 값은 화면이 커져도 배율이 그대로라 큰 태블릿과 모니터에서 픽셀이 면적만큼 늘어난다. `Math.sqrt(최대 픽셀 / 화면 면적)`으로 줄이면 기기 종류로 나눌 때처럼 경계에서 화질이 뚝 떨어지지 않는다
 - 폭으로만 나눈 분기는 큰 태블릿을 데스크톱처럼 다룬다. wide 분기를 고치면 태블릿 세로와 가로를 같이 본다
 - 낮은 화질에서도 안티앨리어싱은 남긴다. 끄면 액자 테두리와 기타 줄 같은 얇은 선에 계단이 보인다
@@ -123,4 +127,5 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 - [ ] 다른 페이지로 갔다 돌아와도 캐릭터 애니메이션과 텍스처가 멀쩡하다
 - [ ] 성능을 주장하면 같은 장면에서 전후를 번갈아 세 번 재고, 기기와 화면 크기를 적었다
 - [ ] 실제 폰과 Safari는 안 봤으면 "미실행"이라고 적었다
+- [ ] 장면 위의 UI를 바꿨으면 [UI 규칙의 확인](references/scene-ui.md#확인)을 했다
 - [ ] 새 상수가 `scene-render-quality.ts`처럼 테스트가 있는 순수 함수에 있다
