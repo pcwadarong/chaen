@@ -12,7 +12,7 @@ import {
 } from 'playcanvas';
 
 import { box, createShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
-import type { RoomFinish } from '@/entities/walker/model/playcanvas/surface';
+import type { Finish } from '@/entities/walker/model/playcanvas/surface';
 
 type Point = readonly [number, number, number];
 type Draw = (context: CanvasRenderingContext2D) => void;
@@ -78,7 +78,7 @@ export const deskBatch = (scale = 1) => {
     size: Point,
     color: string,
     radius = 0.018,
-    finish: boolean | RoomFinish = false,
+    finish: boolean | Finish = false,
   ) => {
     const [w, h, d] = size;
     const smooth = radius >= 0.065;

@@ -139,7 +139,8 @@ const addBench = (add: Add, { turn, x, z }: Spot & { turn: number }) => {
       surface: 'wood',
       turn: [0, turn, 0],
     });
-    for (const side of sides) add(pin, { at: at(side, SEAT_HEIGHT, front), color: brass });
+    for (const side of sides)
+      add(pin, { at: at(side, SEAT_HEIGHT, front), finish: 'brass', color: brass });
   }
   add(box(1.5, 0.29, 0.083, 0.024), {
     at: at(0, 0.58, -0.218),
@@ -161,22 +162,34 @@ const addBench = (add: Add, { turn, x, z }: Spot & { turn: number }) => {
   const foot = ball(0.053, 4);
   for (const side of sides) {
     for (const sign of [-1, 1]) {
-      add(foot, { at: at(side, 0.027, sign * leg[0][0]), color: iron });
+      add(foot, { at: at(side, 0.027, sign * leg[0][0]), finish: 'iron', color: iron });
       for (let index = 1; index < leg.length; index += 1) {
         const [from, low] = leg[index - 1];
         const [to, high] = leg[index];
         add(bar, {
           at: at(side, (low + high) / 2, (sign * (from + to)) / 2),
+          finish: 'iron',
           color: iron,
           scale: [1, Math.hypot(to - from, high - low) + 0.037, 1],
           turn: [(Math.atan2(sign * (to - from), high - low) * 180) / Math.PI, turn, 0],
         });
       }
     }
-    add(box(0.094, 0.071, 0.51), { at: at(side, 0.32, 0), color: iron, turn: [0, turn, 0] });
-    add(bar, { at: at(side, 0.58, -0.29), color: iron, scale: [1, 0.53, 1], turn: [-12, turn, 0] });
-    add(foot, { at: at(side, 0.83, -0.343), color: iron });
-    add(pin, { at: at(side, 0.73, -0.207), color: brass, turn: [78, turn, 0] });
+    add(box(0.094, 0.071, 0.51), {
+      at: at(side, 0.32, 0),
+      finish: 'iron',
+      color: iron,
+      turn: [0, turn, 0],
+    });
+    add(bar, {
+      at: at(side, 0.58, -0.29),
+      finish: 'iron',
+      color: iron,
+      scale: [1, 0.53, 1],
+      turn: [-12, turn, 0],
+    });
+    add(foot, { at: at(side, 0.83, -0.343), finish: 'iron', color: iron });
+    add(pin, { at: at(side, 0.73, -0.207), finish: 'brass', color: brass, turn: [78, turn, 0] });
   }
 };
 
@@ -205,6 +218,7 @@ const sprig = (add: Add, x: number, y: number, z: number, seed: number, size: nu
     const angle = i * 101 + scatter(seed, 17) * 360;
     const reach = size * (1.06 + scatter(seed + i, 25) * 0.49);
     add(GARDEN_LEAF, {
+      finish: 'leaf',
       at: [x, y - 0.009, z],
       color: LEAF_COLORS[i % LEAF_COLORS.length],
       scale: [reach * 1.19, reach, reach],
@@ -222,6 +236,7 @@ const addBenchLeaves = (add: Add, { x, z }: Spot, base: number, seed: number) =>
     const length = (outer ? 0.295 : 0.243) * (0.89 + scatter(i, seed + 91) * 0.25);
     const pitch = (outer ? 8 : -18) + scatter(i, seed + 96) * 13;
     add(GARDEN_LEAF, {
+      finish: 'leaf',
       at: [x + Math.sin(angle) * radius, base - 0.006, z + Math.cos(angle) * radius],
       color: LEAF_COLORS[(i + seed) % LEAF_COLORS.length],
       scale: length,

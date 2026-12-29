@@ -1,11 +1,10 @@
-import { WINDOW_VIEWS } from '@/entities/scene/model/interior-maps';
+import { OAK_FLOOR, WINDOW_VIEWS } from '@/entities/scene/model/interior-maps';
 import { createWallLight } from '@/widgets/gallery-room/model/room-lights';
 import type { FrameStyle, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
 import {
   GALLERY_FINISHES,
   GALLERY_MAPS,
-  OAK_FLOOR,
 } from '@/widgets/gallery-room/model/rooms/gallery-materials';
 
 const FACING_LEFT = -Math.PI / 2;

@@ -20,3 +20,13 @@ export const INTERIOR_MAPS = {
   floor: { color: true, path: '/textures/illustration_floor.v2.webp', repeat: 1 },
   weave: { color: false, gain: 1.09, path: '/textures/gallery_weave.v1.webp', repeat: 1 },
 } as const;
+
+/** 일러스트관 마루의 원래 선형 색에 밝기 보정 1.45를 적용한 값입니다. */
+export const OAK_FLOOR = {
+  kind: 'tinted',
+  map: 'floor',
+  sheen: 0.16,
+  tileMeters: 3.4,
+  tint: [0.996, 0.369, 0.142],
+  wash: { amount: 0.32, color: [0.62, 0.56, 0.5] },
+} as const;

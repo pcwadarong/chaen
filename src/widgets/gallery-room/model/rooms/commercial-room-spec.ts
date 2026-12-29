@@ -61,9 +61,8 @@ export const COMMERCIAL_ROOM_SPEC = {
     width: 0.2,
   },
   finishes: {
-    metal: GALLERY_FINISHES.metal,
+    ...GALLERY_FINISHES,
     satin: GALLERY_FINISHES.paint,
-    woven: GALLERY_FINISHES.woven,
   },
   floor: { kind: 'reflective', map: 'tile', tileMeters: 1.72 },
   frameColor: '#a8683a',

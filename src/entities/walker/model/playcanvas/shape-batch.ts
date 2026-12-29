@@ -13,8 +13,9 @@ import {
 
 import {
   encodeSurface,
-  ROOM_FINISH,
-  type RoomFinish,
+  type Finish,
+  FINISH_START,
+  FINISH_TAG,
   type Surface,
   SURFACE_SIZE,
 } from '@/entities/walker/model/playcanvas/surface';
@@ -42,8 +43,8 @@ type Placement = {
   color: string;
   /** 입힐 결입니다. 없으면 매끈합니다. */
   surface?: Surface;
-  /** 실내 마감은 마을 이끼와 같은 하위 비트를 다른 셰이더에서 읽습니다. */
-  finish?: RoomFinish;
+  /** 실내외에서 같은 마감 번호를 씁니다. 이끼가 있는 도형과는 구분합니다. */
+  finish?: Finish;
   /** 발광 메시 전용 스위치 번호입니다. 지정하지 않으면 항상 켜집니다. */
   bulb?: number;
   /** x, y, z 축으로 돈 각도(°)입니다. */
@@ -256,8 +257,9 @@ export const createShapeBatch = (modelScale = 1) => {
     const matrix = new Mat4().setTRS(new Vec3(...at), rotation, new Vec3(...size));
     const start = positions.length / 3;
     const rgb = readColor(color);
+    if (shape.surfaceMask && finish) throw new Error('이끼와 마감을 한 도형에 겹칠 수 없습니다.');
     const code =
-      bulb !== undefined ? bulb + 1 : encodeSurface(surface) + (finish ? ROOM_FINISH[finish] : 0);
+      bulb !== undefined ? bulb + 1 : encodeSurface(surface) + (finish ? FINISH_TAG[finish] : 0);
     const point = new Vec3();
     const local = new Vec3();
     const tile = surface ? SURFACE_SIZE[surface] / modelScale : 1;
@@ -311,7 +313,9 @@ export const createShapeBatch = (modelScale = 1) => {
       rotation.transformVector(point, point);
       normals.push(point.x, point.y, point.z);
       const lift = shape.shades?.[vertex] ?? (shape.rims?.has(vertex) ? RIM : 1);
-      const mask = shape.surfaceMask ? Math.round(shape.surfaceMask[vertex] * 15) : 0;
+      const mask = shape.surfaceMask
+        ? Math.round(shape.surfaceMask[vertex] * (FINISH_START - 1))
+        : 0;
       colors.push(...rgb.map(value => Math.min(255, value * lift)), code + mask);
     }
     shape.indices.forEach(index => indices.push(start + index));

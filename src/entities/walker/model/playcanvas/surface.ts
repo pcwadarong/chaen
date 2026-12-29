@@ -14,9 +14,16 @@ export const SURFACE_SIZE: Record<Surface, number> = {
   wood: 1.5,
 };
 
-export const ROOM_FINISH = { brass: 1, cloth: 2, glass: 3 } as const;
-export type RoomFinish = keyof typeof ROOM_FINISH;
+export const FINISHES = ['brass', 'cloth', 'glass', 'iron', 'leaf'] as const;
+export type Finish = (typeof FINISHES)[number];
+
+/** 알파 하위 5비트 중 0~15는 이끼의 농도, 16부터는 결 위에 입히는 마감입니다. */
+export const FINISH_START = 16;
+export const SURFACE_STRIDE = 32;
+export const FINISH_TAG = Object.fromEntries(
+  FINISHES.map((name, index) => [name, FINISH_START + index]),
+) as Record<Finish, number>;
 
 /** 점의 색에서 남는 네 번째 값에 겉면의 종류를 적습니다. 없으면 매끈합니다. */
 export const encodeSurface = (surface?: Surface) =>
-  surface ? (DETAIL_LAYERS.indexOf(surface) + 1) * 32 : 0;
+  surface ? (DETAIL_LAYERS.indexOf(surface) + 1) * SURFACE_STRIDE : 0;

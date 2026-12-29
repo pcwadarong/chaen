@@ -3,32 +3,28 @@ import { Color, type GraphicsDevice, StandardMaterial } from 'playcanvas';
 import {
   createDetailMaps,
   type Detail,
-  DETAIL_SAMPLE,
+  PROP_SAMPLE,
 } from '@/entities/walker/model/playcanvas/create-detail';
 import type { RoomLamps } from '@/entities/walker/model/playcanvas/room-lamps';
-import { encodeSurface, ROOM_FINISH } from '@/entities/walker/model/playcanvas/surface';
+import { FINISH_TAG } from '@/entities/walker/model/playcanvas/surface';
+import { SURFACE_REFLECTION } from '@/entities/walker/model/playcanvas/surface-response';
 
-/** 야외의 이끼 대신 점 색상의 하위 비트로 소품의 마감을 구분합니다. */
+/** 정점 마감 중 황동과 유리에만 창과 벽의 윤곽을 더합니다. */
 const PAINT = /* glsl */ `
-${DETAIL_SAMPLE}
+${PROP_SAMPLE}
 uniform float uNight;
-float brass, cloth, glass, wood;
+float brass, glass;
 void getAlbedo() {
-  float code = floor(vVertexColor.a * 255. + .5);
-  float kind = floor(code / 32. + .5);
-  float tag = code - kind * 32.;
-  brass = float(tag == ${ROOM_FINISH.brass}.);
-  cloth = float(tag == ${ROOM_FINISH.cloth}.);
-  glass = float(tag == ${ROOM_FINISH.glass}.);
-  wood = float(kind == ${encodeSurface('wood') / 32}.);
-  dDetail = readDetail(vUv0, max(0., kind - 1.)) * step(.5, kind);
-  dSheen = GLOSS[int(kind)] - .10 * wood + .105 * brass - .3 * cloth + .15 * glass;
+  float tag = readSurface();
+  brass = float(tag == ${FINISH_TAG.brass}.);
+  glass = float(tag == ${FINISH_TAG.glass}.);
   dAlbedo = material_diffuse * vVertexColor.rgb * (1. + dDetail.z);
 }
 `;
 
 /** 실내의 벽과 창이 황동과 유리의 곡면에 비치는 폭을 정합니다. 천에는 약한 테두리 빛만 남깁니다. */
 const BOUNCE = /* glsl */ `
+${SURFACE_REFLECTION}
 void getEmission() {
   vec3 bounce = reflect(-dViewDirW, dNormalW);
   float edge = 1. - clamp(dot(dViewDirW, dNormalW), 0., 1.);
@@ -36,13 +32,13 @@ void getEmission() {
   vec3 wall = mix(vec3(.50,.26,.10), vec3(.82,.76,.61), upstairs);
   vec3 tint = mix(wall, vec3(.36,.30,.32), .52 * uNight);
   float rim = edge * edge * edge;
-  dEmission = tint * (.009 + .136 * rim) * (1. - .85 * cloth);
+  dEmission = tint * .23 * surfaceReflection(dSurface, dot(dViewDirW, dNormalW));
   if (brass + glass > 0.) {
     float strip = smoothstep(.50,.91,abs(dot(bounce,vec3(.91,.32,.26))));
     float glint = smoothstep(.92,1.,dot(bounce,vec3(-.76,.46,.45)));
-    dEmission += brass * vec3(1.,.71,.27) * (.020 + .125*upstairs + .21*strip + .15*rim) * (1. - .32*uNight);
+    dEmission += brass * vec3(1.,.71,.27) * (.09*upstairs + .21*strip + .11*rim) * (1. - .32*uNight);
     dEmission += (brass + glass*.6) * glint * vec3(.49,.39,.22);
-    dEmission += glass * vec3(.035,.083,.03) * (.65 + rim + strip);
+    dEmission += glass * vec3(.035,.083,.03) * (.3 + rim + strip);
   }
 }
 `;
@@ -97,15 +93,6 @@ export const createRoomSurface = (
   material.vertexColorGamma = true;
   const chunks = createDetailMaps(device, detail)(material);
   chunks.set('diffusePS', PAINT);
-  chunks.set(
-    'specularPS',
-    /* glsl */ `
-    uniform vec3 material_specular;
-    void getSpecularity(){
-      dSpecularity = material_specular * (1. - .78*cloth - .36*wood + .23*brass + .2*glass);
-    }
-  `,
-  );
   chunks.set('emissivePS', BOUNCE);
   chunks.set('ambientModifierPS', ambient(lamps.levels.length));
   chunks.set('combinePS', COMBINE);

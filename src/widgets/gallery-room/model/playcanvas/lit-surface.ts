@@ -5,6 +5,7 @@ import {
   StandardMaterial,
 } from 'playcanvas';
 
+import { SURFACE_REFLECTION } from '@/entities/walker/model/playcanvas/surface-response';
 import {
   ROOM_DECLARATION,
   ROOM_DISCARD,
@@ -73,8 +74,8 @@ const DECLARATION = /* glsl */ `
     uniform vec3 uDetailScale;
   #endif
   #ifdef SHEEN
-    uniform float uSheen;
-    uniform float uSheenBlur;
+    uniform vec4 uSurface;
+    ${SURFACE_REFLECTION}
   #endif
 
   float peakOf(vec3 color) {
@@ -184,9 +185,9 @@ const END = /* glsl */ `
   #ifdef SHEEN
     /* 둥근 모서리에는 방의 빛이 조금 더 비칩니다. */
     vec3 gaze = normalize(vPositionW - view_position);
-    float rim = 1. - abs(dot(gaze, litArgs_worldNormal));
-    vec3 sheen = textureLod(roomCube, reflect(gaze, litArgs_worldNormal), uSheenBlur).rgb;
-    gl_FragColor.rgb += sheen * (uSheen + .12 * rim * rim * rim);
+    float blur = mix(4., 1.5, smoothstep(.42, .61, uSurface.x));
+    vec3 sheen = textureLod(roomCube, reflect(gaze, litArgs_worldNormal), blur).rgb;
+    gl_FragColor.rgb += sheen * surfaceReflection(uSurface, dot(gaze, litArgs_worldNormal));
   #endif
 
   #if defined(FEET) && !defined(ART)
