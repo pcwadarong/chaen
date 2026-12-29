@@ -103,6 +103,8 @@ export const RIVER_LINE: readonly RiverPoint[] = (() => {
 export const findRiver = ({ x, z }: Spot) => {
   const nearest = { distance: Number.POSITIVE_INFINITY, level: 0, x: 0, z: 0 };
 
+  // 지형의 모든 꼭짓점에서 선분을 훑습니다. 실제 거리는 가장 가까운 점 하나만 구합니다.
+  let bestSquared = Number.POSITIVE_INFINITY;
   for (let index = 1; index < RIVER_LINE.length; index += 1) {
     const from = RIVER_LINE[index - 1];
     const to = RIVER_LINE[index];
@@ -112,13 +114,14 @@ export const findRiver = ({ x, z }: Spot) => {
     const t = Math.min(1, Math.max(0, along));
     const centerX = from.x + spanX * t;
     const centerZ = from.z + spanZ * t;
-    const distance = Math.hypot(x - centerX, z - centerZ);
-    if (distance >= nearest.distance) continue;
-    nearest.distance = distance;
+    const squared = (x - centerX) ** 2 + (z - centerZ) ** 2;
+    if (squared >= bestSquared) continue;
+    bestSquared = squared;
     nearest.level = from.level + (to.level - from.level) * t;
     nearest.x = centerX;
     nearest.z = centerZ;
   }
 
+  nearest.distance = Math.sqrt(bestSquared);
   return nearest;
 };

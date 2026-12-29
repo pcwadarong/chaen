@@ -213,20 +213,22 @@ export const archOutline = (width: number, height: number) => {
   return [[-radius, 0] as const, [radius, 0] as const, ...curve];
 };
 
-/**
- * 평평한 면을 펼친 자리입니다. 가로는 수평이고 세로는 비탈을 따라가서, 기와가 처마와 나란히 놓입니다.
- *
- * @param point 도형 안의 자리입니다.
- * @param normal 면의 방향입니다.
- */
-const unfold = (point: Vec3, normal: Vec3) => {
-  const across =
-    Math.abs(normal.y) > 0.95
-      ? new Vec3(1, 0, 0)
-      : new Vec3().cross(new Vec3(0, 1, 0), normal).normalize();
-  const along = new Vec3().cross(normal, across);
-
-  return { across, along, u: point.dot(across), v: point.dot(along) };
+/** 목재에서 가장 긴 축을 고릅니다. 상자는 바닥이 원점이라 높이만 절반으로 셉니다. */
+const grainAxis = (positions: number[], size: Triple) => {
+  let x = 0,
+    y = 0,
+    z = 0,
+    low = 0;
+  for (let i = 0; i < positions.length; i += 3) {
+    x = Math.max(x, Math.abs(positions[i]));
+    y = Math.max(y, Math.abs(positions[i + 1]));
+    z = Math.max(z, Math.abs(positions[i + 2]));
+    low = Math.min(low, positions[i + 1]);
+  }
+  x *= size[0];
+  y *= size[1] * (low < 0 ? 1 : 0.5);
+  z *= size[2];
+  return x >= y && x >= z ? 'x' : y >= z ? 'y' : 'z';
 };
 
 /** 깎은 모서리를 밝게 하는 배수입니다. */
@@ -240,7 +242,7 @@ const readColor = (color: string) =>
  * 여러 도형을 색까지 담아 메시 하나로 모읍니다. 건물과 나무가 몇 개든 한 번에 그립니다.
  * @param modelScale 장면에 배치할 때 적용할 배율입니다. 축소한 가구에도 같은 간격으로 결을 입힙니다.
  */
-export const createShapeBatch = (modelScale = 1) => {
+export const createShapeData = (modelScale = 1) => {
   const positions: number[] = [];
   const normals: number[] = [];
   const colors: number[] = [];
@@ -266,23 +268,14 @@ export const createShapeBatch = (modelScale = 1) => {
     // 같은 결이 나란히 되풀이되지 않게, 도형마다 다른 자리에서 시작합니다.
     const shift = (start * 0.618) % 1;
     // 나뭇결은 가장 긴 쪽으로 흐릅니다. 결 텍스처에서는 가로 방향입니다.
-    const extent = [0, 1, 2].map(
-      axis =>
-        size[axis] *
-        shape.positions.reduce(
-          (most, value, index) => (index % 3 === axis ? Math.max(most, Math.abs(value)) : most),
-          0,
-        ),
-    );
-    if (shape.positions.length > 0) {
-      const low = Math.min(...shape.positions.filter((_, index) => index % 3 === 1));
-      // 상자는 바닥이 원점이라 높이만 절반으로 셉니다.
-      if (low >= 0) extent[1] /= 2;
-    }
-    const girth = Math.max(0, ...(shape.wrap ?? []).filter((_, index) => index % 2 === 0));
+    const axis = surface === 'wood' ? grainAxis(shape.positions, size) : undefined;
+    const across = new Vec3(),
+      along = new Vec3();
+    let girth = 0;
+    if (shape.wrap)
+      for (let i = 0; i < shape.wrap.length; i += 2) girth = Math.max(girth, shape.wrap[i]);
     const wrapped = girth * Math.max(size[0], size[2]);
     const around = girth ? (Math.max(1, Math.round(wrapped / tile)) * tile) / girth : 0;
-    const longest = extent.indexOf(Math.max(...extent));
 
     for (let index = 0; index < shape.positions.length; index += 3) {
       point.set(shape.positions[index], shape.positions[index + 1], shape.positions[index + 2]);
@@ -296,19 +289,22 @@ export const createShapeBatch = (modelScale = 1) => {
         shape.normals[index + 2] / size[2],
       );
       point.normalize();
-      const { across, along, u, v } = unfold(local, point);
       const vertex = index / 3;
-      const [wide, tall] = shape.wrap
-        ? [
-            // 둘레에 결이 딱 맞게 들어가야 뒤쪽에 이어 붙인 줄이 생기지 않습니다.
-            shape.wrap[vertex * 2] * around,
-            shape.wrap[vertex * 2 + 1] * size[1],
-          ]
-        : [u, v];
-      const axis = (['x', 'y', 'z'] as const)[longest];
-      const isTurned =
-        surface === 'wood' &&
-        (shape.wrap ? longest === 1 : Math.abs(along[axis]) > Math.abs(across[axis]));
+      let wide: number, tall: number, isTurned: boolean;
+      if (shape.wrap) {
+        // 둘레에 결이 딱 맞게 들어가야 뒤쪽에 이어 붙인 줄이 생기지 않습니다.
+        wide = shape.wrap[vertex * 2] * around;
+        tall = shape.wrap[vertex * 2 + 1] * size[1];
+        isTurned = axis === 'y';
+      } else {
+        // 경사를 따라 펼칩니다. 꼭짓점마다 벡터를 새로 만들지 않습니다.
+        if (Math.abs(point.y) > 0.95) across.set(1, 0, 0);
+        else across.set(point.z, 0, -point.x).normalize();
+        along.cross(point, across);
+        wide = local.dot(across);
+        tall = local.dot(along);
+        isTurned = axis !== undefined && Math.abs(along[axis]) > Math.abs(across[axis]);
+      }
       uvs.push((isTurned ? tall : wide) / tile + shift, (isTurned ? wide : tall) / tile + shift);
       rotation.transformVector(point, point);
       normals.push(point.x, point.y, point.z);
@@ -316,26 +312,49 @@ export const createShapeBatch = (modelScale = 1) => {
       const mask = shape.surfaceMask
         ? Math.round(shape.surfaceMask[vertex] * (FINISH_START - 1))
         : 0;
-      colors.push(...rgb.map(value => Math.min(255, value * lift)), code + mask);
+      colors.push(
+        Math.min(255, rgb[0] * lift),
+        Math.min(255, rgb[1] * lift),
+        Math.min(255, rgb[2] * lift),
+        code + mask,
+      );
     }
     shape.indices.forEach(index => indices.push(start + index));
   };
 
-  return {
-    add,
-    /** 모은 도형을 메시로 만듭니다. */
-    build: (device: GraphicsDevice) => {
-      const mesh = new Mesh(device);
-      mesh.setPositions(positions);
-      mesh.setNormals(normals);
-      mesh.setColors32(colors);
-      mesh.setUvs(0, uvs);
-      mesh.setIndices(indices);
-      mesh.update();
+  const data = { positions, normals, colors, uvs, indices };
+  /** 워커에서는 복사 없이 소유권을 넘길 수 있도록 모은 값을 한 번만 변환합니다. */
+  const pack = () => ({
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    colors: new Uint8Array(colors),
+    uvs: new Float32Array(uvs),
+    indices: new Uint32Array(indices),
+  });
+  return { add, data, pack };
+};
 
-      return mesh;
-    },
-  };
+type ShapeData = ReturnType<typeof createShapeData>;
+
+/** 워커에서 받은 배열과 장면에서 직접 만든 배열을 같은 방식으로 올립니다. */
+export const buildShapeMesh = (
+  device: GraphicsDevice,
+  { positions, normals, colors, uvs, indices }: ShapeData['data'] | ReturnType<ShapeData['pack']>,
+) => {
+  const mesh = new Mesh(device);
+  mesh.setPositions(positions);
+  mesh.setNormals(normals);
+  mesh.setColors32(colors);
+  mesh.setUvs(0, uvs);
+  mesh.setIndices(indices);
+  mesh.update();
+  return mesh;
+};
+
+/** 즉시 그릴 소품은 배열 변환 없이 장면에서 메시로 만듭니다. */
+export const createShapeBatch = (modelScale = 1) => {
+  const { add, data } = createShapeData(modelScale);
+  return { add, build: (device: GraphicsDevice) => buildShapeMesh(device, data) };
 };
 
 export type ShapeBatch = ReturnType<typeof createShapeBatch>;
