@@ -76,7 +76,7 @@ describe('PHOTO_ROOM_SPEC', () => {
   it.each([390 / 844, 1232 / 776])(
     '화면 비율이 %s일 때 아래 필름은 틀만 남기고 트롤리 위 소품을 걷어내며 위 필름은 벽등을 보존해야 한다',
     aspect => {
-      // photo_room.v8, photo_decor.v7, gallery_props.v3에서 잰 방 좌표입니다.
+      // photo_room.v9, photo_decor.v7, gallery_props.v3에서 잰 방 좌표입니다.
       const frameFront = -2.374;
       const propBack = -2.052;
       const lampFront = PHOTO_ROOM_SPEC.bounds.back + 0.188;

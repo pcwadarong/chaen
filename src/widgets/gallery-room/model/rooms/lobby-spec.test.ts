@@ -4,6 +4,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { GALLERY_SHOWN_HALL_IDS } from '@/entities/gallery/model/halls';
+import {
+  GALLERY_FINISHES,
+  GALLERY_MAPS,
+} from '@/widgets/gallery-room/model/rooms/gallery-materials';
 import { LOBBY_SPEC } from '@/widgets/gallery-room/model/rooms/lobby-spec';
 
 type GltfJson = {
@@ -26,6 +30,12 @@ const readMeshes = () => {
 };
 
 describe('로비', () => {
+  it('로비의 카펫과 전시실 천은 같은 직조 무늬와 강도를 써야 한다', () => {
+    expect(readMeshes().get('props__woven')).toHaveProperty('COLOR_0');
+    expect(LOBBY_SPEC.assets.maps.weave).toEqual(GALLERY_MAPS.weave);
+    expect(LOBBY_SPEC.finishes.woven).toEqual(GALLERY_FINISHES.woven);
+  });
+
   it('받는 파일이 모두 public에 있어야 한다', () => {
     [
       LOBBY_SPEC.assets.model,

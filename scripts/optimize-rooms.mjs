@@ -23,9 +23,9 @@ const OUTPUTS = {
   gallery_props: 'v3',
   illustration_decor: 'v5',
   illustration_room: 'v5',
-  lobby: 'v3',
+  lobby: 'v6',
   photo_decor: 'v7',
-  photo_room: 'v8',
+  photo_room: 'v9',
   village_gallery: 'v1',
   village_workshops: 'v1',
 };

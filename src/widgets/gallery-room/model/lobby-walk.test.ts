@@ -50,6 +50,18 @@ const findReachable = (access: LobbyDoorAccess) => {
 };
 
 describe('로비에서 걷기', () => {
+  it('고양이 석상에 비스듬히 다가가면 원형 받침대 둘레에서 멈추고 바깥은 지날 수 있어야 한다', () => {
+    const ground = createGround('open');
+    const center = { x: 3, z: -0.45 };
+    const near = ground.pushOut({ x: center.x + 0.3, z: center.z + 0.3 }, ground.radius, 0);
+
+    expect(Math.hypot(near.x - center.x, near.z - center.z)).toBeCloseTo(0.3 + ground.radius, 3);
+    const clear = { x: center.x + 0.4, z: center.z + 0.4 };
+    const kept = ground.pushOut(clear, ground.radius, 0);
+    expect(kept.x).toBeCloseTo(clear.x, 3);
+    expect(kept.z).toBeCloseTo(clear.z, 3);
+  });
+
   it('입구와 관의 문 앞이, 막힌 것에 겹치지 않아야 한다', () => {
     const ground = createGround('open');
 
