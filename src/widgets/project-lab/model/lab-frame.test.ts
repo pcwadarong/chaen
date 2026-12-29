@@ -32,15 +32,10 @@ it('노트를 들거나 빛을 가리는 물체가 바뀌면 그림자를 갱신
       page: {
         locale: 'ko',
         index: 1,
-        left: {
-          title: '글',
-          date: null,
-          thumbnail: null,
-          summary: '',
-          linkLabel: null,
-          href: null,
-        },
-        right: null,
+        heading: null,
+        left: [{ title: '글', date: null, thumbnail: null, href: null }],
+        right: [],
+        marked: null,
       },
     }),
   ).toBe('paper');

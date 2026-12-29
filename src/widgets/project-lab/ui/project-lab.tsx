@@ -253,6 +253,7 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
                 {slug && current ? (
                   <Link
                     aria-haspopup="dialog"
+                    aria-label={`${current.title} ${project('viewProject')}`}
                     className={openClass}
                     href={`/project/${slug}`}
                     onClick={event => {
@@ -262,7 +263,7 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
                     }}
                     prefetch={false}
                   >
-                    {current.title}
+                    {project('viewProject')}
                   </Link>
                 ) : selected >= 0 ? (
                   <span className={cx(sceneGlassThemeClass, sceneGlassPillClass, notice)}>

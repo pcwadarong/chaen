@@ -6,6 +6,30 @@ import { useState } from 'react';
 import { WINDOW_VIEWS } from '@/entities/scene/model/interior-maps';
 import { ProjectLab } from '@/widgets/project-lab';
 
+const { morning, sunset, evening } = WINDOW_VIEWS;
+/** 두 펼침면을 채우는 글입니다. 여러 줄 제목과 썸네일이 없는 글을 함께 넣어 둡니다. */
+const NOTES = (
+  [
+    ['morning', '아침의 관측소', morning],
+    ['sunset', '해 질 무렵', sunset],
+    ['moon', '달이 뜨는 밤', evening],
+    ['walk', '3D 방을 걸어 다니는 포트폴리오를 만들며 조이스틱과 카메라를 맞춘 기록', morning],
+    ['heat', '휴대폰에서 뜨거워지지 않는 3D 화면', null],
+    ['button', '버튼을 하나만 남기기까지', sunset],
+    ['editor', '글쓰기 에디터를 패키지로 떼어내기', null],
+    ['color', '다크 모드 색을 다시 고른 이유', evening],
+    ['stars', '망원경에 별자리를 그려 넣기', evening],
+    ['guestbook', '방명록을 쪽지처럼 바꾼 날', null],
+  ] as const
+).map(([slug, title, thumbnail_url], index) => ({
+  id: String(index + 1),
+  slug,
+  title,
+  description: null,
+  thumbnail_url,
+  publish_at: `2026-06-${String(14 - index).padStart(2, '0')}`,
+}));
+
 /** 공개 목록을 바꾸지 않고 여덟 칸, 다음 묶음, 노트 넘김을 확인하는 연구실입니다. */
 const LabFixture = () => {
   // 같은 탭에서 목록 보기로 나가도 가상 디스켓이 공개 프로젝트 캐시에 남지 않게 합니다.
@@ -34,34 +58,9 @@ const LabFixture = () => {
           thumbnail_url: null,
         }))}
         sample={{
-          items: [
-            {
-              id: '1',
-              slug: 'morning',
-              title: '아침의 관측소',
-              description: '나뭇잎 사이로 흘러가는 구름을 그렸다.',
-              thumbnail_url: WINDOW_VIEWS.morning,
-              publish_at: '2026-06-04',
-            },
-            {
-              id: '2',
-              slug: 'sunset',
-              title: '해 질 무렵',
-              description: '서쪽 능선에 분홍빛이 남았다.',
-              thumbnail_url: WINDOW_VIEWS.sunset,
-              publish_at: '2026-06-03',
-            },
-            {
-              id: '3',
-              slug: 'moon',
-              title: '달이 뜨는 밤',
-              description: '구름 뒤로 숨은 달이 다시 보였다.',
-              thumbnail_url: WINDOW_VIEWS.evening,
-              publish_at: '2026-06-02',
-            },
-          ],
+          items: NOTES,
           nextCursor: null,
-          totalCount: 3,
+          totalCount: NOTES.length,
         }}
         fallback={<p>3D unavailable</p>}
       />

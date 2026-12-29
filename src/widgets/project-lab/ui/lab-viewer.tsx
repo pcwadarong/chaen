@@ -4,9 +4,9 @@ import React, { type PropsWithChildren, useRef } from 'react';
 import { css, cx } from 'styled-system/css';
 import { useTranslations } from 'use-intl';
 
+import { SceneBackCorner } from '@/entities/scene/ui/scene-back-button';
 import { useBodyScrollLock } from '@/shared/lib/react/use-body-scroll-lock';
 import { useDialogFocusManagement } from '@/shared/lib/react/use-dialog-focus-management';
-import { XButton } from '@/shared/ui/x-button/x-button';
 
 type LabViewerProps = PropsWithChildren<{
   className: string;
@@ -31,7 +31,7 @@ export const LabViewer = ({ children, className, title, onClose, onKeyDown }: La
       className={cx(viewerClass, className)}
       onKeyDown={onKeyDown}
     >
-      <XButton ariaLabel={t('close')} className={closeClass} onClick={onClose} />
+      <SceneBackCorner label={t('close')} onBack={onClose} />
       {children}
     </section>
   );
@@ -52,19 +52,4 @@ const viewerClass = css({
   pb: '[max(1rem,env(safe-area-inset-bottom))]',
   px: '[1rem]',
   '& :focus-visible': { outline: '[2px solid currentColor]', outlineOffset: '[0.22rem]' },
-});
-const closeClass = css({
-  '&&': {
-    position: 'absolute',
-    top: '[max(0.8rem,env(safe-area-inset-top))]',
-    right: '[max(0.8rem,env(safe-area-inset-right))]',
-    zIndex: 2,
-    w: '[2.75rem]',
-    h: '[2.75rem]',
-    borderRadius: 'full',
-    bg: '[#231913]',
-    color: '[#ffedbf]',
-    border: '[1px solid #e5be7c]',
-    _hover: { bg: '[#564535]' },
-  },
 });

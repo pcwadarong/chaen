@@ -3,10 +3,9 @@ import { css } from 'styled-system/css';
 import { useTranslations } from 'use-intl';
 
 import { useSceneMenu } from '@/entities/scene/lib/use-scene-menu';
-import { sceneIconButtonClass } from '@/entities/scene/ui/scene-glass';
+import { SceneBackButton } from '@/entities/scene/ui/scene-back-button';
 import { SceneModeToggle } from '@/entities/scene/ui/scene-mode-toggle';
 import { Link } from '@/i18n/navigation';
-import { ArrowUpIcon } from '@/shared/ui/icons/app-icons';
 
 type SceneHref = ComponentProps<typeof Link>['href'];
 
@@ -41,14 +40,7 @@ export const SceneBar = ({
       <div aria-hidden="true" className={shadeClass} />
       <nav aria-label={t('menu')} className={barClass} data-scene-back={back ? '' : undefined}>
         {back ? (
-          <button
-            aria-label={back.label}
-            className={sceneIconButtonClass}
-            onClick={back.onBack}
-            type="button"
-          >
-            <ArrowUpIcon aria-hidden="true" className={backIconClass} color="current" size={26} />
-          </button>
+          <SceneBackButton {...back} />
         ) : exit && !isSceneless ? (
           <Link className={exitClass} data-scene-exit="" href={exit.href} prefetch={false}>
             {exit.label}
@@ -127,11 +119,6 @@ const exitClass = css({
   fontWeight: 'semibold',
   pointerEvents: 'auto',
   _focusVisible: { outline: '[2px solid white]', outlineOffset: '[2px]' },
-});
-
-const backIconClass = css({
-  flexShrink: '0',
-  transform: '[rotate(-90deg)]',
 });
 
 /* 글 화면의 메뉴와 간격이 같아, 화면을 바꿔도 항목이 제자리에 있습니다. */

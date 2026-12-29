@@ -2,6 +2,7 @@ import {
   BoundingBox,
   Color,
   Entity,
+  Quat,
   SHADOW_VSM_16F,
   SHADOWUPDATE_THISFRAME,
   Vec3,
@@ -33,6 +34,7 @@ import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/m
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import {
   nearbyStation,
+  noteDistance,
   OFFICE_DOORWAY,
   OFFICE_ENTRY,
   OFFICE_GROUND,
@@ -41,9 +43,11 @@ import {
   officeView,
   printerFrame,
   type PrinterState,
+  stepLift,
 } from '@/widgets/office/model/office';
 import { officeFloor } from '@/widgets/office/model/playcanvas/office-floor';
 import { addOfficeFurniture } from '@/widgets/office/model/playcanvas/office-furniture';
+import type { OfficeNote } from '@/widgets/office/model/playcanvas/office-note';
 import { addOfficeProps, OFFICE_LAMPS } from '@/widgets/office/model/playcanvas/office-props';
 import { addOfficeWalls } from '@/widgets/office/model/playcanvas/office-walls';
 
@@ -53,6 +57,8 @@ export type OfficeProps = {
   isSettingsOpen: boolean;
   station: OfficeStation | null;
   print: PrinterState;
+  /** 프린터가 종이에 인쇄할 글입니다. */
+  note: OfficeNote;
   bleed: number;
   reduced: boolean;
   /** 문간으로 걸어 나갈 때 한 번만 부릅니다. */
@@ -60,14 +66,14 @@ export type OfficeProps = {
   onReady: (actions: RoomActions) => void;
   onFirstStep: () => void;
   onNearby: (id: OfficeStation | null) => void;
-  onPick: (id: OfficeStation | 'paper') => void;
+  onPick: (id: OfficeStation) => void;
+  /** 들어 올린 종이를 보다가 장면을 누르면 부릅니다. */
+  onPutBack: () => void;
 };
 const interactive: [OfficeStation, BoundingBox][] = [
-  ['game', new BoundingBox(new Vec3(-2.55, 1.05, 0.32), new Vec3(0.299, 0.355, 0.238))],
   ['resume', new BoundingBox(new Vec3(0, DESK_HEIGHT + 0.19, 0), new Vec3(0.73, 0.216, 0.47))],
   ['printer', new BoundingBox(new Vec3(2.42, 1.5, -1.36), new Vec3(0.49, 0.28, 0.5))],
 ];
-const paper = new BoundingBox(new Vec3(2.385, 1.295, -0.974), new Vec3(0.256, 0.09, 0.185));
 
 /** 한 장면 안에서 걸을 때와 사무실 물건을 들여다볼 때의 시점을 이어 줍니다. 초당 위치 갱신은 React 밖에서 처리합니다. */
 export const startOffice = async (
@@ -144,7 +150,15 @@ export const startOffice = async (
       true,
     ),
   ];
-  const props = addOfficeProps(app, root, furniture, painted, createBulbMaterial(root, lamps));
+  const props = addOfficeProps(
+    app,
+    root,
+    furniture,
+    painted,
+    createBulbMaterial(root, lamps),
+    night ? 0.5 : undefined,
+  );
+  actions.push(props.toy);
   mountPart(app, root, 'office-furniture', furniture.build(device), painted);
   const tick = createOfficeClock(root);
   app.root.once('destroy', () => {
@@ -179,10 +193,13 @@ export const startOffice = async (
   let refreshScene = true;
   let settleWalk = 0;
   let walkYaw = 0;
-  let target: OfficeStation = 'game';
   let last: OfficeProps | undefined;
   let start = 0;
   let printing = false;
+  let fed = 0;
+  let lift = 0;
+  const held = new Vec3();
+  const facing = new Quat();
   const controls = bindRoomControls({
     app,
     canvas,
@@ -194,15 +211,13 @@ export const startOffice = async (
     props: actions,
     limits: { pitch: 0.211, maxYaw: 0.42, vertical: [0.06, 0.89], zoom: [0.87, 2.88] },
     mode: () => (getProps().station ? 'station' : 'walk'),
-    pick: ray => {
-      const { station, print } = getProps();
-      if (station)
-        return station === 'printer' && print === 'ready' && paper.intersectsRay(ray)
-          ? 'paper'
-          : undefined;
-      return interactive.find(([, box]) => box.intersectsRay(ray))?.[0];
-    },
+    pick: ray =>
+      getProps().station ? undefined : interactive.find(([, box]) => box.intersectsRay(ray))?.[0],
     onPick: target => getProps().onPick(target),
+    onMiss: () => {
+      const { station, print, onPutBack } = getProps();
+      if (station === 'printer' && print === 'ready') onPutBack();
+    },
   });
   followSceneQuality(app, canvas, signal, () => {
     refreshScene = true;
@@ -238,9 +253,15 @@ export const startOffice = async (
     if (printing || last?.print !== print || last?.reduced !== reduced) {
       const now = performance.now();
       if (last?.print !== print) start = now;
+      if (print === 'printing')
+        props.write(scene.note, () => {
+          app.renderNextFrame = true;
+        });
       const frame = printerFrame(print, now - start, reduced);
       printing = frame.active;
-      if (props.update(frame.progress, frame.led)) app.renderNextFrame = true;
+      // 물러난 뒤에도 뽑은 종이는 배출구에 남아 있습니다.
+      if (print !== 'idle') fed = frame.progress;
+      if (props.update(fed, frame.led)) app.renderNextFrame = true;
     }
     const stick = input.readMove();
     const walking = Boolean(stick.x || stick.y);
@@ -251,12 +272,19 @@ export const startOffice = async (
     if (canWalk && (walking || speedOf(walker) > 0.02 || !walker.isGrounded)) settleWalk = 0.45;
     const step = canWalk && settleWalk > 0;
     const cameraMoving = controls.update(dt, reduced);
+    const nextLift = stepLift(lift, print === 'ready', dt, reduced);
+    const isLifting = nextLift !== lift;
+    lift = nextLift;
     const change =
-      refreshScene || step || cameraMoving || last?.station !== station || last?.bleed !== bleed;
+      refreshScene ||
+      isLifting ||
+      step ||
+      cameraMoving ||
+      last?.station !== station ||
+      last?.bleed !== bleed;
     last = scene;
     if (!change) return;
     sun.light!.shadowUpdateMode = SHADOWUPDATE_THISFRAME;
-    if (station) target = station;
     if (canWalk && (step || refreshScene)) {
       settleWalk = Math.max(0, settleWalk - dt);
       stepWalker(
@@ -282,10 +310,23 @@ export const startOffice = async (
     figure.root.enabled = controls.look.focus < 0.24;
     const height = Math.max(1, canvas.clientHeight - 2 * bleed);
     const aspect = Math.max(0.31, canvas.clientWidth / height);
-    const view = officeView(walker, aspect, controls.look, controls.look.focus, target);
+    const view = officeView(walker, aspect, controls.look, controls.look.focus);
     camera.setPosition(view.x, view.y, view.z);
     camera.setEulerAngles((-view.pitch * 180) / Math.PI, (view.yaw * 180) / Math.PI, 0);
     walkYaw = view.yaw;
+    if (lift || isLifting) {
+      // 다가가는 중에도 종이가 흔들리지 않게, 다 다가간 뒤의 시점 앞에 둡니다.
+      const close = officeView(walker, aspect, controls.look, 1);
+      const away = noteDistance(aspect, close.fov);
+      const flat = Math.cos(close.pitch) * away;
+      facing.setFromEulerAngles((-close.pitch * 180) / Math.PI, (close.yaw * 180) / Math.PI, 0);
+      held.set(
+        close.x - flat * Math.sin(close.yaw),
+        close.y - away * Math.sin(close.pitch),
+        close.z - flat * Math.cos(close.yaw),
+      );
+      props.hold(lift, held, facing);
+    }
     lens.fov = widenFov(view.fov, canvas.clientHeight / height);
     app.renderNextFrame = true;
   });

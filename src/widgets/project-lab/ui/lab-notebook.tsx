@@ -2,11 +2,12 @@
 
 import { useInfiniteQuery } from '@tanstack/react-query';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { isNotebookThumbnail } from '@/entities/article/lib/notebook-thumbnail';
 import type { ArticleListItem, ArticleListPage } from '@/entities/article/model/types';
+import { sceneGlassPillClass, sceneGlassThemeClass } from '@/entities/scene/ui/scene-glass';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { dedupeById } from '@/shared/lib/array/dedupe-by-id';
@@ -20,6 +21,7 @@ import {
   NOTEBOOK,
   type NotebookEntry,
   type NotebookPage,
+  rowsTop,
   turnDirection,
 } from '@/widgets/project-lab/model/notebook-page';
 import { createPageSound } from '@/widgets/project-lab/model/notebook-sound';
@@ -38,16 +40,19 @@ const pageLayout = (columns: number) => {
 const portrait = `(max-aspect-ratio: ${NOTEBOOK.singleAspect})`;
 const singleSize = pageLayout(1),
   spreadSize = pageLayout(2);
-const linkTop = { top: `${100 * NOTEBOOK.linkRatio}%` };
+/** 종이에 적힌 줄과 누르는 자리를 같은 높이에 둡니다. */
+const rowsPlace = (titled: boolean) => ({
+  top: `${100 * rowsTop(titled)}%`,
+  height: `${100 * NOTEBOOK.rows * NOTEBOOK.rowHeight}%`,
+  gridTemplateRows: `repeat(${NOTEBOOK.rows}, 1fr)`,
+});
 
 /** 실제 링크와 그림에 같은 글 주소와 제목을 사용합니다. */
-const entry = (item: ArticleListItem, label: string): NotebookEntry => {
+const entry = (item: ArticleListItem): NotebookEntry => {
   const path = item.thumbnail_url?.trim();
   const thumbnail = path?.startsWith('/') ? path : normalizeImageUrl(path);
-  const href = item.slug?.trim() ? `/articles/${resolvePublicContentPathSegment(item)}` : null;
   return {
     title: item.title,
-    summary: item.description ?? '',
     date: formatYearMonthDay(item.publish_at),
     thumbnail:
       thumbnail && isNotebookThumbnail(thumbnail)
@@ -55,42 +60,91 @@ const entry = (item: ArticleListItem, label: string): NotebookEntry => {
         : thumbnail
           ? createImageViewerUrl(thumbnail)
           : null,
-    linkLabel: href ? label : null,
-    href,
+    href: item.slug?.trim() ? `/articles/${resolvePublicContentPathSegment(item)}` : null,
   };
 };
 
-/** 그림에 인쇄한 링크를 키보드, 스크린 리더와 터치로 열 수 있도록 겹칩니다. */
-const Paper = ({ content, onRead }: { content: NotebookEntry; onRead: (slug: string) => void }) => (
-  <article className={paper}>
-    <div className={css({ srOnly: true })}>
-      <h2>{content.title}</h2>
-      {content.date && <time dateTime={content.date}>{content.date}</time>}
-      {content.summary && <p>{content.summary}</p>}
-    </div>
-    {content.href && (
-      <Link
-        href={content.href}
-        draggable={false}
-        prefetch={false}
-        className={read}
-        style={linkTop}
-        aria-haspopup="dialog"
-        aria-label={`${content.title} · ${content.linkLabel}`}
-        onClick={event => {
-          if (!content.href || !isPlainClick(event)) return;
-          event.preventDefault();
-          onRead(content.href.slice('/articles/'.length));
-        }}
-      />
-    )}
-  </article>
+/** 왼쪽 첫 줄부터 세어 초점이 있는 줄을 찾습니다. 책 바깥에 있으면 -1입니다. */
+const focusedSlot = (book: HTMLElement) => {
+  const item = document.activeElement?.closest('li');
+  const rows = item?.parentElement;
+  if (!item || !rows || !book.contains(rows)) return -1;
+  return (
+    Array.from(rows.children).indexOf(item) +
+    Array.from(book.children).indexOf(rows.parentElement as Element) * NOTEBOOK.rows
+  );
+};
+
+/** 왼쪽 첫 줄부터 세어 그 줄의 링크를 찾습니다. */
+const linkAt = (book: HTMLElement, slot: number) =>
+  book
+    .querySelectorAll('ul')
+    [Math.floor(slot / NOTEBOOK.rows)]?.children[slot % NOTEBOOK.rows]?.querySelector('a');
+
+/** 그림에 적힌 줄을 키보드, 화면낭독기와 터치로 열 수 있도록 줄 전체에 링크를 겹칩니다. */
+const Paper = ({
+  entries,
+  first,
+  titled,
+  onMark,
+  onRead,
+}: {
+  entries: NotebookEntry[];
+  /** 이 쪽의 첫 줄 번호입니다. */
+  first: number;
+  titled: boolean;
+  onMark: React.Dispatch<React.SetStateAction<number | null>>;
+  onRead: (slug: string) => void;
+}) => (
+  <div className={paper}>
+    <ul className={rows} style={rowsPlace(titled)}>
+      {entries.map(({ title, date, href }, row) => {
+        const slot = first + row;
+        const mark = () => onMark(slot);
+        const unmark = () => onMark(now => (now === slot ? null : now));
+        const text = (
+          <span className={css({ srOnly: true })}>
+            {title} {date && <time dateTime={date}>{date}</time>}
+          </span>
+        );
+        return (
+          // 넘긴 뒤에도 초점이 같은 줄에 남도록 글이 아니라 줄 번호를 키로 씁니다.
+          <li key={slot}>
+            {href ? (
+              <Link
+                href={href}
+                draggable={false}
+                prefetch={false}
+                className={read}
+                aria-haspopup="dialog"
+                onFocus={mark}
+                onBlur={unmark}
+                onPointerEnter={event => {
+                  if (event.pointerType === 'mouse') mark();
+                }}
+                onPointerLeave={unmark}
+                onClick={event => {
+                  if (!isPlainClick(event)) return;
+                  event.preventDefault();
+                  onRead(href.slice('/articles/'.length));
+                }}
+              >
+                {text}
+              </Link>
+            ) : (
+              text
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  </div>
 );
 
 /** API가 겹치는 글을 돌려주어도 한 글은 한 번만 보여 줍니다. */
 const flatten = (pages: ArticleListPage[]) => dedupeById(pages.flatMap(page => page.items));
 
-/** 좌우 한 쪽에 한 글씩 보여 주고, 현재 펼침면에 필요한 묶음까지만 가져옵니다. */
+/** 한 쪽에 네 글씩 손글씨 목차로 보여 주고, 현재 펼침면에 필요한 묶음까지만 가져옵니다. */
 export const LabNotebook = ({
   onClose,
   onPage,
@@ -113,6 +167,8 @@ export const LabNotebook = ({
   const gesture = useRef<{ x: number; y: number; id: number } | null>(null);
   // 글 번호를 기억해 화면을 돌려도 읽던 글이 펼침면 안에 남습니다.
   const [index, setIndex] = useState(0);
+  // 형광펜을 칠할 줄입니다. 넘겨도 커서와 초점은 같은 자리에 남으므로 글이 아니라 줄을 기억합니다.
+  const [marked, setMarked] = useState<number | null>(null);
   const [query] = useState(() => window.matchMedia?.(portrait));
   const [single, setSingle] = useState(!!query?.matches);
   useEffect(() => {
@@ -120,17 +176,17 @@ export const LabNotebook = ({
     /** 오른쪽 링크가 사라지기 전에 남는 링크로 초점을 옮기고, 읽던 글을 한 쪽에 표시합니다. */
     const resize = () => {
       if (query.matches && book.current?.contains(document.activeElement)) {
-        const [left, right] = book.current.querySelectorAll('article');
-        const onRight = right?.contains(document.activeElement);
-        setIndex(i => i - (i % 2) + (onRight ? 1 : 0));
-        if (onRight) (left?.querySelector('a') ?? panel.current)?.focus();
+        const slot = focusedSlot(book.current);
+        const onRight = slot >= NOTEBOOK.rows;
+        setIndex(i => i - (i % (2 * NOTEBOOK.rows)) + (onRight ? NOTEBOOK.rows : 0));
+        if (onRight) (linkAt(book.current, slot - NOTEBOOK.rows) ?? panel.current)?.focus();
       }
       setSingle(query.matches);
     };
     query.addEventListener('change', resize);
     return () => query.removeEventListener('change', resize);
   }, [query]);
-  const columns = single ? 1 : 2;
+  const perPage = (single ? 1 : 2) * NOTEBOOK.rows;
   const { data, isFetching, isError, isFetchNextPageError, refetch, fetchNextPage, hasNextPage } =
     useInfiniteQuery({
       queryKey: articles.notebook(locale, !!sample),
@@ -140,7 +196,7 @@ export const LabNotebook = ({
       getNextPageParam: (last: ArticleListPage, _pages, _param, cursors) =>
         sample || cursors.includes(last.nextCursor) ? null : last.nextCursor,
       queryFn: async ({ pageParam, signal }): Promise<ArticleListPage> => {
-        const params = new URLSearchParams({ locale, limit: '10' });
+        const params = new URLSearchParams({ locale, limit: '16' });
         if (pageParam) params.set('cursor', pageParam);
         const response = await fetch(`/api/articles?${params}`, { signal });
         if (!response.ok) throw new Error('articleFeed.loadFailed');
@@ -152,40 +208,39 @@ export const LabNotebook = ({
   const items = useMemo(() => flatten(data?.pages ?? []), [data]);
   const count = data?.pages[0]?.totalCount ?? (hasNextPage ? null : items.length);
   const current = Math.min(
-    Math.floor(index / columns),
-    Math.max(0, Math.ceil(items.length / columns) - 1),
+    Math.floor(index / perPage),
+    Math.max(0, Math.ceil(items.length / perPage) - 1),
   );
-  const left = items[current * columns],
-    right = single ? undefined : items[current * columns + 1];
-  const canAdvance =
-    !!(single ? left : right) && ((current + 1) * columns < items.length || hasNextPage);
-  const label = t('notesOpen');
-  const spread = useMemo(
-    () =>
-      left
-        ? {
-            locale,
-            index: current,
-            left: entry(left, label),
-            right: right ? entry(right, label) : null,
-          }
-        : null,
-    [left, right, current, label, locale],
-  );
+  const start = current * perPage;
+  const isFull = items.length >= start + perPage;
+  const canAdvance = isFull && (items.length > start + perPage || hasNextPage);
+  const heading = t('notesHeading');
+  const contents = useMemo(() => {
+    const entries = items.slice(start, start + perPage).map(entry);
+    if (!entries.length) return null;
+    return {
+      locale,
+      index: current,
+      heading: current === 0 ? heading : null,
+      left: entries.slice(0, NOTEBOOK.rows),
+      right: entries.slice(NOTEBOOK.rows),
+    };
+  }, [items, start, perPage, current, heading, locale]);
+  const spread = useMemo(() => contents && { ...contents, marked }, [contents, marked]);
   useEffect(() => {
     onPage?.(spread);
   }, [spread, onPage]);
 
-  /** 커서 경계가 홀수 번째 글에 걸리면 다음 묶음의 첫 글까지 같은 펼침면에 담습니다. */
+  /** 커서 경계가 펼침면 중간에 걸리면 다음 묶음에서 이어 받아 빈 줄을 채웁니다. */
   useEffect(() => {
-    if (!single && !right && hasNextPage && !isFetching && !isError)
+    if (items.length && !isFull && hasNextPage && !isFetching && !isError)
       void fetchNextPage({ cancelRefetch: false });
-  }, [single, right, hasNextPage, isFetching, isError, fetchNextPage]);
+  }, [items.length, isFull, hasNextPage, isFetching, isError, fetchNextPage]);
 
-  /** 불러오기에 실패하면 현재 장을 유지합니다. 한 쪽만 남았을 때는 왼쪽 링크로 초점을 옮깁니다. */
+  /** 불러오기에 실패하면 현재 장을 유지합니다. 새 장에 같은 줄이 없으면 첫 줄로 초점을 옮깁니다. */
   const turn = async (direction: 1 | -1) => {
     if (isFetching || (direction === -1 ? current === 0 : !canAdvance)) return;
-    const target = (current + direction) * columns;
+    const target = (current + direction) * perPage;
     let entries = items;
     if (target >= entries.length) {
       const result = await fetchNextPage({ cancelRefetch: false });
@@ -193,10 +248,9 @@ export const LabNotebook = ({
       entries = flatten(result.data.pages);
       if (!entries[target]) return;
     }
-    if (book.current?.contains(document.activeElement) && (single || !entries[target + 1]?.slug)) {
-      const first = book.current.querySelector('a');
-      (first && entries[target]?.slug ? first : panel.current)?.focus();
-    }
+    const slot = book.current ? focusedSlot(book.current) : -1;
+    if (book.current && slot >= 0 && !entries[target + slot]?.slug)
+      ((entries[target]?.slug && linkAt(book.current, 0)) || panel.current)?.focus();
     sound.rustle();
     setIndex(target);
   };
@@ -244,24 +298,28 @@ export const LabNotebook = ({
           gesture.current = null;
         }}
       >
-        <div
-          ref={book}
-          aria-live="polite"
-          className={surface}
-          style={single ? singleSize : spreadSize}
-        >
-          {spread && <Paper content={spread.left} onRead={onRead} />}
-          {spread?.right && <Paper content={spread.right} onRead={onRead} />}
+        <div ref={book} className={surface} style={single ? singleSize : spreadSize}>
+          {contents &&
+            (single ? [contents.left] : [contents.left, contents.right]).map((entries, side) => (
+              <Paper
+                key={side}
+                entries={entries}
+                first={side * NOTEBOOK.rows}
+                titled={side === 0 && !!contents.heading}
+                onMark={setMarked}
+                onRead={onRead}
+              />
+            ))}
         </div>
       </div>
       <footer className={controls} ref={panel} tabIndex={-1}>
         {isFetching && (
-          <p role="status" className={notice}>
+          <p role="status" className={cx(glass, notice)}>
             {t('notesLoading')}
           </p>
         )}
-        {isError && (!isFetchNextPageError || (current + 1) * columns >= items.length) && (
-          <p role="alert" className={notice}>
+        {isError && (!isFetchNextPageError || start + perPage >= items.length) && (
+          <p role="alert" className={cx(glass, notice)}>
             {t('notesError')}{' '}
             <button
               type="button"
@@ -269,7 +327,7 @@ export const LabNotebook = ({
               onClick={() => {
                 panel.current?.focus();
                 if (!isFetchNextPageError) void refetch();
-                else if (right) void turn(1);
+                else if (isFull) void turn(1);
                 else void fetchNextPage();
               }}
             >
@@ -277,9 +335,11 @@ export const LabNotebook = ({
             </button>
           </p>
         )}
-        {!spread && !isFetching && !isError && <p className={notice}>{t('notesEmpty')}</p>}
+        {!spread && !isFetching && !isError && (
+          <p className={cx(glass, notice)}>{t('notesEmpty')}</p>
+        )}
         {spread && (
-          <div className={row}>
+          <div className={cx(glass, row)}>
             <button
               type="button"
               aria-label={t('notesPrev')}
@@ -289,9 +349,9 @@ export const LabNotebook = ({
             >
               ←
             </button>
-            <span>
+            <span aria-live="polite">
               {current + 1}
-              {count != null && ` / ${Math.ceil(count / columns)}`}
+              {count != null && ` / ${Math.ceil(count / perPage)}`}
             </span>
             <button
               type="button"
@@ -309,6 +369,7 @@ export const LabNotebook = ({
   );
 };
 
+const glass = cx(sceneGlassThemeClass, sceneGlassPillClass);
 const viewer = css({
   color: '[#fff0cd]',
   background:
@@ -330,31 +391,27 @@ const controls = css({
   gap: '2',
   maxWidth: '[95vw]',
 });
-const pill = {
-  bg: '[rgb(46 27 19)]',
-  border: '[1px solid #deb777]',
-  fontSize: 'sm',
-  fontWeight: 'bold',
-  borderRadius: 'full',
-  boxShadow: '[0 4px 10px #2d140c40]',
-} as const;
-const row = css(pill, {
+const row = css({
   display: 'flex',
-  gap: '[clamp(.4rem,2vw,1rem)]',
+  gap: '2',
   alignItems: 'center',
   padding: '1',
+  fontSize: 'sm',
+  fontWeight: 'semibold',
   fontVariantNumeric: 'tabular-nums',
 });
-const notice = css(pill, { px: '4', py: '2' });
+const notice = css({ px: '5', py: '2.5', fontSize: 'sm', fontWeight: 'medium' });
 const retry = css({ cursor: 'pointer', textDecoration: 'underline' });
 const arrow = css({
   cursor: 'pointer',
-  width: '[2.75rem]',
-  height: '[2.75rem]',
+  width: '11',
+  height: '11',
   fontSize: 'xl',
   borderRadius: 'full',
-  _disabled: { opacity: 0.4, cursor: 'default' },
-  '&[aria-disabled="false"]:hover': { bg: '[#664630]' },
+  '&[aria-disabled="true"]': { opacity: '0.4', cursor: 'default' },
+  '@media (hover: hover)': {
+    '&[aria-disabled="false"]:hover': { backgroundColor: 'surfaceMuted' },
+  },
 });
 const surface = css({
   position: 'absolute',
@@ -363,15 +420,17 @@ const surface = css({
   display: 'grid',
 });
 const paper = css({ position: 'relative' });
-const read = css({
+const rows = css({
   position: 'absolute',
-  left: '[50%]',
-  transform: '[translate(-50%,-50%)]',
-  width: '[90%]',
-  height: '[max(2.75rem,13%)]',
-  borderRadius: '[.45rem]',
+  left: '[4%]',
+  width: '[92%]',
+  display: 'grid',
+  listStyle: 'none',
+});
+const read = css({
+  display: 'block',
+  height: 'full',
+  borderRadius: 'lg',
   cursor: 'pointer',
-  color: '[#532408]',
-  _hover: { backgroundColor: '[rgba(130,56,10,.08)]' },
-  _focusVisible: { boxShadow: '[0 0 0 3px #fff4d3]' },
+  _focusVisible: { boxShadow: '[inset 0 0 0 3px #994f32]' },
 });

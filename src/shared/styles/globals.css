@@ -165,3 +165,33 @@ kbd:lang(ja),
 samp:lang(ja) {
   font-family: var(--fonts-mono);
 }
+
+/* 연구실 망원경의 별과 별똥별입니다. */
+@keyframes sky-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* 대부분의 시간은 비워 두고 처음에만 스쳐 갑니다. */
+@keyframes sky-meteor {
+  0% {
+    opacity: 0;
+    transform: translateX(-60px);
+  }
+  1.5% {
+    opacity: 1;
+  }
+  7% {
+    opacity: 0;
+    transform: translateX(260px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(260px);
+  }
+}

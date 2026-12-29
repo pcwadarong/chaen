@@ -1,14 +1,15 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import { useTranslations } from 'use-intl';
 
+import { sceneGlassPillClass, sceneGlassThemeClass } from '@/entities/scene/ui/scene-glass';
 import { wheelFactor } from '@/entities/walker/model/camera-input';
+import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import {
   CONSTELLATIONS,
   dragSky,
-  getStarBands,
   LENS_SIZE,
   locateSky,
   SKY_HOME,
@@ -16,6 +17,12 @@ import {
   type SkyAim,
   zoomSky,
 } from '@/widgets/project-lab/model/sky';
+import {
+  Constellation,
+  Meteors,
+  SkyPaints,
+  StarField,
+} from '@/widgets/project-lab/ui/lab-night-sky';
 import { LabViewer } from '@/widgets/project-lab/ui/lab-viewer';
 
 type TelescopeProps = {
@@ -30,73 +37,6 @@ const angle = (degrees: number) => {
   const rounded = Math.round(degrees);
   return rounded > 0 ? `+${rounded}` : String(rounded);
 };
-
-/** 배경은 렌즈 바깥 그룹의 이동과 확대를 그대로 따릅니다. */
-const StarFieldBase = () => (
-  <>
-    {getStarBands().map(({ color, path, size }) => (
-      <path
-        key={color}
-        d={path}
-        stroke={color}
-        strokeWidth={size}
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    ))}
-  </>
-);
-const StarField = React.memo(StarFieldBase);
-
-/** 드래그 중에는 별자리 이름이 렌즈 가장자리를 지날 때만 해당 별자리를 다시 그립니다. */
-const ConstellationBase = ({
-  group,
-  zoom,
-  label,
-}: {
-  group: (typeof CONSTELLATIONS)[number];
-  zoom: number;
-  label: string | null;
-}) => {
-  const {
-    stars,
-    route,
-    caption: [x, y],
-  } = group;
-  return (
-    <g>
-      <polyline
-        fill="none"
-        stroke="#ffe2a8"
-        strokeOpacity=".64"
-        strokeWidth="1.25"
-        vectorEffect="non-scaling-stroke"
-        points={route.map(i => stars[i]?.join(',')).join(' ')}
-      />
-      {stars.map(([sx, sy], index) => (
-        <g key={sx} transform={`translate(${sx} ${sy}) scale(${1 / zoom})`}>
-          <circle r={index === 0 ? 9 : 7} fill="#ffdf9d" opacity=".18" />
-          <circle r={index === 0 ? 3.6 : 2.8} fill="#fff0c2" />
-          {index === 0 && (
-            <path d="M-12 0L0 -.9L12 0L0 .9Z M0 -12L.9 0L0 12L-.9 0Z" fill="#fff3d2" />
-          )}
-        </g>
-      ))}
-      {label && (
-        <text
-          transform={`translate(${x} ${y}) scale(${1 / zoom})`}
-          fill="#ffedc4"
-          fontSize="12"
-          fontWeight="600"
-          textAnchor="middle"
-        >
-          {label}
-        </text>
-      )}
-    </g>
-  );
-};
-const Constellation = React.memo(ConstellationBase);
 
 /** 렌즈를 끌거나 두 손가락을 벌려 별지도를 둘러봅니다. 돔과 경통에는 배율을 뺀 각도만 전달합니다. */
 export const LabTelescope = ({ initialAim, onAim, onClose }: TelescopeProps) => {
@@ -189,7 +129,6 @@ export const LabTelescope = ({ initialAim, onAim, onClose }: TelescopeProps) => 
 
   return (
     <LabViewer title={t('scopeTitle')} className={skyClass} onClose={onClose} onKeyDown={keys}>
-      <p className={captionClass}>{t('scopeTitle')}</p>
       <div
         ref={lens}
         className={lensClass}
@@ -206,6 +145,7 @@ export const LabTelescope = ({ initialAim, onAim, onClose }: TelescopeProps) => 
           role="img"
           aria-label={t(closest(view))}
         >
+          <SkyPaints />
           <g transform={`translate(${at.x} ${at.y}) scale(${zoom})`}>
             <StarField />
             {CONSTELLATIONS.map(group => {
@@ -222,12 +162,14 @@ export const LabTelescope = ({ initialAim, onAim, onClose }: TelescopeProps) => 
               );
             })}
           </g>
+          <Meteors />
         </svg>
       </div>
-      <output className={readoutClass}>
+      <output className={srOnlyClass}>
         {t('scopeReadout', { yaw: angle(yaw), pitch: angle(pitch), zoom: zoom.toFixed(1) })}
       </output>
-      <div className={controlsClass}>
+      <p className={srOnlyClass}>{t('scopeHint')}</p>
+      <div className={cx(sceneGlassThemeClass, sceneGlassPillClass, controlsClass)}>
         <button
           type="button"
           aria-label={t('scopeZoomOut')}
@@ -248,7 +190,6 @@ export const LabTelescope = ({ initialAim, onAim, onClose }: TelescopeProps) => 
           +
         </button>
       </div>
-      <p className={hintClass}>{t('scopeHint')}</p>
     </LabViewer>
   );
 };
@@ -264,68 +205,49 @@ const closest = (view: SkyAim) => {
 };
 
 const skyClass = css({
-  background: '[radial-gradient(ellipse at 50% 41%, #324d60, #101e2a 65%, #080f1b)]',
-  color: '[#ffe8b7]',
-  gap: '[clamp(0.6rem,2dvh,1.4rem)]',
+  background: '[radial-gradient(ellipse at 50% 45%, #101529, #070914 55%, #020308)]',
+  color: 'white',
+  gap: '3',
   userSelect: 'none',
 });
-const captionClass = css({
-  fontSize: '[1rem]',
-  letterSpacing: '[0.1em]',
-  fontWeight: 'bold',
-  mb: '[1rem]',
-});
-const readoutClass = css({
-  fontVariantNumeric: 'tabular-nums',
-  fontSize: '[clamp(0.85rem,3.5vw,1rem)]',
-  mt: '[1rem]',
-  fontWeight: 'bold',
-});
-const hintClass = css({
-  color: '[#b3c5d3]',
-  fontSize: '[0.875rem]',
-  textAlign: 'center',
-  '@media (max-height: 33rem)': { display: 'none' },
-});
+/* 바깥이 어두울수록 렌즈 안의 별이 밝아 보입니다. 테두리는 얇은 놋쇠 한 줄만 둡니다. */
 const lensClass = css({
   position: 'relative',
-  width: '[min(83vw,56dvh,calc(100dvh - 13rem),38rem)]',
+  width: '[min(90vw, calc(100dvh - 11rem), 44rem)]',
   aspectRatio: '[1]',
   flexShrink: 0,
   touchAction: 'none',
   cursor: 'grab',
   _active: { cursor: 'grabbing' },
   borderRadius: 'full',
-  background: '[radial-gradient(ellipse at 40% 61%, #455784, #292f61 56%, #0a1035 80%)]',
+  background: '[#050816]',
   boxShadow:
-    '[inset 0 0 44px 7px #030923, 0 0 0 0.18rem #34251e, 0 0 0 0.38rem #a3713c, 0 0 0 0.5rem #ffe2a2, 0 0 0 0.85rem #cc984e, 0 0 0 0.98rem #603c26, 0 0.7rem 2.5rem 1rem #070f1b99]',
+    '[0 0 0 0.12rem #c79a5b, 0 0 0 0.5rem #14121a, 0 0 0 0.56rem rgb(199 154 91 / 0.35), 0 0 5rem 0.5rem rgb(82 92 190 / 0.22)]',
   '& svg': { display: 'block', borderRadius: 'full', overflow: 'hidden' },
+  // 렌즈 가장자리로 갈수록 어두워집니다.
   _after: {
     content: '""',
     position: 'absolute',
-    inset: '[-0.85rem]',
+    inset: '0',
     borderRadius: 'full',
-    background: '[repeating-conic-gradient(#73512a 0deg 0.55deg, transparent 0.55deg 5deg)]',
-    maskImage: '[radial-gradient(closest-side,transparent 97%,black 97%)]',
+    background: '[radial-gradient(closest-side, transparent 72%, rgb(2 3 10 / 0.85))]',
     pointerEvents: 'none',
   },
 });
 const controlsClass = css({
   display: 'flex',
   alignItems: 'center',
-  gap: '[0.9rem]',
+  mt: '4',
+  p: '1',
   '& button': {
     cursor: 'pointer',
-    minWidth: '[2.8rem]',
-    height: '[2.8rem]',
-    fontSize: '[1.25rem]',
-    fontWeight: 'bold',
-    color: '[inherit]',
+    minWidth: '11',
+    height: '11',
+    px: '3',
+    fontWeight: 'semibold',
     borderRadius: 'full',
-    border: '[1px solid #d8ab6e]',
-    background: '[#172734]',
-    _hover: { background: '[#324455]' },
-    _disabled: { opacity: 0.45, cursor: 'default' },
+    '@media (hover: hover)': { _hover: { backgroundColor: 'surfaceMuted' } },
+    '&[aria-disabled="true"]': { opacity: '0.45', cursor: 'default' },
+    _focusVisible: { outline: '[2px solid var(--colors-focus-ring)]' },
   },
-  '& button:nth-child(2)': { fontSize: '[0.93rem]', px: '[1.3rem]' },
 });

@@ -1,8 +1,8 @@
 import { type Doorway, keepOnFloor } from '@/entities/walker/model/doorway';
 import type { Spot, WalkGround } from '@/entities/walker/model/walk';
 
-export type OfficeStation = 'resume' | 'printer' | 'game';
-export type PrinterState = 'idle' | 'error' | 'printing' | 'ready';
+export type OfficeStation = 'resume' | 'printer';
+export type PrinterState = 'idle' | 'printing' | 'ready';
 /** 입장할 때는 문간에서 한 걸음 떨어져 책상을 봅니다. */
 export const OFFICE_ENTRY = { heading: Math.PI, x: 0, z: 2.18 };
 /** 마을로 나가는 문간입니다. 기본 구도에서 문턱이 보이는 자리에서 시작합니다. */
@@ -31,35 +31,47 @@ export const OFFICE_GROUND: WalkGround = {
 /** 3D 물체를 직접 누르는 대신 가까운 물건을 키로 고를 수 있습니다. */
 export const nearbyStation = ({ x, z }: Spot): OfficeStation | null => {
   if (x > 1.65 && z < 0.38) return 'printer';
-  if (x < -1.73 && z < 1.62) return 'game';
   return Math.abs(x) < 1.47 && z < 1.51 ? 'resume' : null;
 };
 /** 화면 밖에서 출력이 끝나도 돌아올 때 실제 상태로 즉시 맞춥니다. */
 export const printerFrame = (state: PrinterState, ms: number, reduced: boolean) => {
-  const flashing = state === 'error' && !reduced && ms < 470;
-  const led =
-    state === 'error'
-      ? reduced || (flashing && (ms < 155 || ms >= 315))
-        ? 'red'
-        : 'off'
-      : state === 'idle'
-        ? 'off'
-        : 'green';
+  const led = state === 'idle' ? 'off' : 'green';
   const progress =
     state === 'ready' ? 1 : state === 'printing' ? (reduced ? 1 : Math.min(1, ms / 1380)) : 0;
-  const active = flashing || (state === 'printing' && progress < 1);
+  const active = state === 'printing' && progress < 1;
   return { progress, led, active } as const;
+};
+
+/** 종이가 배출구를 다 빠져나오면 알리는 시간입니다. */
+export const PRINT_MS = 1500;
+/** 뽑은 종이를 들거나 내려놓는 시간(초)입니다. */
+const LIFT_SECONDS = { up: 0.6, down: 0.28 };
+
+/** 다 나온 종이는 눈앞으로 들어 올리고, 물러나면 배출구에 내려놓습니다. */
+export const stepLift = (lift: number, isHeld: boolean, dt: number, reduced: boolean) => {
+  if (reduced) return Number(isHeld);
+  return isHeld
+    ? Math.min(1, lift + dt / LIFT_SECONDS.up)
+    : Math.max(0, lift - dt / LIFT_SECONDS.down);
+};
+
+/** 들어 올린 종이가 화면에 다 들어오는 거리입니다. 세로 화면은 너비에, 가로 화면은 높이에 맞춥니다. */
+export const noteDistance = (aspect: number, fov: number) => {
+  const visible = 2 * Math.tan((fov * Math.PI) / 360);
+  return Math.max(0.46 / (0.86 * visible * aspect), 0.46 / (0.7 * visible));
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** 책상으로 가까이 가면 머리 너머로 책이 보이게 시점을 높이고, 벽 근처에서는 회전 반경 안에서 볼 수 있는 각도까지만 돕니다. */
+/**
+ * `focus`가 1이면 프린터 앞에 섭니다.
+ * 책상으로 가까이 가면 머리 너머로 책이 보이게 시점을 높이고, 벽 근처에서는 회전 반경 안에서 볼 수 있는 각도까지만 돕니다.
+ */
 export const officeView = (
   walker: Spot,
   aspect: number,
   look: { yaw: number; pitch: number; zoom: number },
   focus: number,
-  target: OfficeStation,
 ) => {
   const portrait = clamp((1.18 - aspect) / 0.72, 0, 1);
   const follow = clamp(
@@ -68,14 +80,10 @@ export const officeView = (
     1,
   );
   const approach = clamp((OFFICE_ENTRY.z - walker.z) / 1.28, 0, 1);
-  const printer = target === 'printer';
   const mix = (v: number, close: number) => v + (close - v) * focus;
   // 세로에서는 양쪽 물건이 보이도록 높은 곳에서 내려다보고, 확대하면 다시 사람을 따라갑니다.
   const wide = portrait * (1 - follow);
-  const distance = mix(
-    (10.31 + wide * 3.31) / look.zoom,
-    Math.max(printer ? 2.76 : 2.82, (printer ? 2.05 : 1.44) / aspect),
-  );
+  const distance = mix((10.31 + wide * 3.31) / look.zoom, Math.max(2.76, 2.05 / aspect));
   const pitch = mix(
     Math.min(
       0.99,
@@ -83,21 +91,21 @@ export const officeView = (
         0.16 * wide +
         approach * (0.09 + 0.465 * clamp((1.78 - Math.abs(walker.x)) / 0.84, 0, 1)),
     ),
-    printer ? 0.358 : 0.132,
+    0.358,
   );
-  const desired = mix(look.yaw, printer ? -0.146 : 0.186);
-  const x = mix(walker.x * (0.31 + 0.69 * follow), printer ? 2.42 : -2.55);
+  const desired = mix(look.yaw, -0.146);
+  const x = mix(walker.x * (0.31 + 0.69 * follow), 2.42);
   const y = mix(
     1.34 -
       0.32 * (1 - portrait) * (1 - follow) -
       0.37 * follow -
       0.265 * approach +
       0.27 * follow * approach,
-    (printer ? 1.49 : 1.052) - distance * 0.088,
+    1.49 - distance * 0.088,
   );
   const z = mix(
     0.12 + (walker.z - OFFICE_ENTRY.z) * 0.46 + follow * (1.6 - 0.81 * approach),
-    printer ? -1.364 : 0.32,
+    -1.364,
   );
 
   const r = distance * Math.cos(pitch);

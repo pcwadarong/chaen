@@ -36,14 +36,15 @@ export const zoomSky = (view: SkyAim, factor: number) => {
   return next.zoom === view.zoom ? view : next;
 };
 
+/** 0 이상 1 미만의 일정한 수열을 만듭니다. 관측대를 다시 열어도 별이 같은 자리에 있습니다. */
+const createRandom = (seed: number) => () => {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+};
+
 /** 별지도를 그릴 때마다 별이 움직이지 않게 한 번만 같은 위치와 밝기로 만듭니다. */
 const scatterStars = () => {
-  let seed = 34;
-  /** 0 이상 1 미만의 일정한 수열입니다. */
-  const random = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
+  const random = createRandom(34);
   return Array.from({ length: 4 }, (_, band) => ({
     color: ['#92b1ea', '#dfecff', '#fff1c9', '#b3dbff'][band],
     size: [0.7, 1.15, 1.6, 2.1][band],
@@ -59,7 +60,28 @@ let bands: ReturnType<typeof scatterStars> | undefined;
 /** 첫 관측 때만 배경 별의 경로를 만듭니다. 관측대를 다시 열어도 같은 경로를 씁니다. */
 export const getStarBands = () => (bands ??= scatterStars());
 
-/** 관측대에서 찾아볼 별자리입니다. 꼭짓점 번호 순서로 이어 같은 별을 두 번 그리지 않습니다. */
+const GLINT_COUNT = 44;
+const GLINT_HUES = ['white', 'blue', 'white', 'amber', 'rose'] as const;
+
+/** 배경 별 사이에서 반짝이는 밝은 별을 흩어 놓습니다. 하나씩 따로 움직이므로 수를 적게 둡니다. */
+const scatterGlints = () => {
+  const random = createRandom(7);
+  return Array.from({ length: GLINT_COUNT }, (_, index) => ({
+    delay: -Math.round(random() * 60) / 10,
+    hue: GLINT_HUES[index % GLINT_HUES.length],
+    period: 2.6 + Math.round(random() * 40) / 10,
+    size: 0.45 + Math.round(random() * 55) / 100,
+    x: Math.round((random() - 0.5) * 1100),
+    y: Math.round((random() - 0.5) * 660),
+  }));
+};
+
+let glints: ReturnType<typeof scatterGlints> | undefined;
+
+/** 첫 관측 때만 반짝이는 별의 자리를 만듭니다. */
+export const getGlints = () => (glints ??= scatterGlints());
+
+/** 관측대에서 찾아볼 별자리입니다. `hues`는 별마다의 색이고, 오리온의 붉은 베텔게우스와 푸른 리겔은 실제 색을 따릅니다. 꼭짓점 번호 순서로 이어 같은 별을 두 번 그리지 않습니다. */
 export const CONSTELLATIONS = [
   {
     name: 'orion',
@@ -72,6 +94,7 @@ export const CONSTELLATIONS = [
       [-52, 77],
       [53, 72],
     ],
+    hues: ['amber', 'blue', 'white', 'blue', 'white', 'blue', 'blue'],
     route: [0, 1, 2, 3, 4, 0, 4, 5, 6, 2],
     caption: [0, 107],
   },
@@ -84,6 +107,7 @@ export const CONSTELLATIONS = [
       [338, -37],
       [382, -107],
     ],
+    hues: ['blue', 'white', 'amber', 'white', 'blue'],
     route: [0, 1, 2, 3, 4],
     caption: [281, 27],
   },
@@ -98,6 +122,7 @@ export const CONSTELLATIONS = [
       [-179, -14],
       [-251, 1],
     ],
+    hues: ['blue', 'white', 'white', 'blue', 'amber', 'white', 'blue'],
     route: [0, 1, 2, 3, 4, 5, 6, 3],
     caption: [-277, 73],
   },

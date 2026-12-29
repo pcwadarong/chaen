@@ -140,8 +140,6 @@
     "loadError": "Failed to load projects.",
     "loadMoreEnd": "You have reached the end of the projects.",
     "loading": "Loading projects.",
-    "portfolioDownload": "Download portfolio",
-    "portfolioDownloadUnavailable": "Portfolio unavailable",
     "retry": "Retry",
     "showcaseDescription": "I organize the projects I worked on and the records accumulated within them.",
     "showcaseTitle": "Project archive",
@@ -330,7 +328,7 @@
     "ticketLimited": "Too many attempts. Please try again in 10 minutes.",
     "empty": "Exhibition in preparation",
     "roomHint": "Select a frame, or drag to look around",
-    "openHint": "Select again to enlarge",
+    "enlarge": "View larger",
     "emptyFrame": "Empty frame",
     "roomNavigation": "Exhibition view",
     "wholeRoom": "Whole room",
@@ -412,7 +410,8 @@
     "hangingPlant": "Move a leaf on the hanging plant",
     "globe": "Spin the globe",
     "floorPlant": "Sway the floor plant",
-    "shelfPlant": "Sway the shelf plant"
+    "shelfPlant": "Sway the shelf plant",
+    "gameConsole": "Make the game console sparkle"
   },
   "RoomLights": {
     "desk": "Desk lamp",
@@ -436,9 +435,9 @@
     "notesLoading": "Loading entries…",
     "notesError": "Could not load entries.",
     "notesEmpty": "No public entries yet.",
-    "notesOpen": "Keep reading",
-    "notesPrev": "Previous entry",
-    "notesNext": "Next entry",
+    "notesHeading": "Research log",
+    "notesPrev": "Previous page",
+    "notesNext": "Next page",
     "notesRetry": "Retry",
     "desk": "Computer",
     "name": "Observatory",
@@ -453,33 +452,16 @@
   },
   "Office": {
     "name": "Office",
-    "gameView": "View console",
-    "printerView": "Use printer",
-    "resume": "Public résumé",
     "printer": "Printer",
-    "game": "Game console",
     "reading": "Read résumé",
     "loading": "Getting the office ready…",
-    "return": "Back",
     "close": "Close",
-    "gamePending": "Game highlights are coming soon to Reels.",
-    "gameIntro": "A few moments from my games.",
-    "openReels": "Watch Reels",
-    "choose": "What would you like to print?",
-    "portfolio": "Portfolio",
-    "companyCode": "Company code",
-    "codeHint": "Enter the code you received.",
     "print": "Print",
-    "language": "Select a language to print.",
-    "fetching": "Looking for documents…",
-    "missing": "No files to print yet.",
-    "invalidCode": "That code didn’t work. Please check it and try again.",
-    "unavailable": "Can’t load the document right now. Please try again later.",
-    "checking": "Checking your code…",
     "printing": "Printing…",
-    "ready": "All done! Tap the printed page.",
-    "downloadPdf": "Download PDF",
-    "openPdf": "Open PDF"
+    "noteGreeting": "I’m a frontend developer focused on user experience and visually refined, interactive UI.",
+    "noteResume": "My full résumé is in the notebook on the desk.",
+    "noteProjects": "You can find my projects in the lab.",
+    "noteTitle": "Hi, I’m Chaewon Park."
   },
   "Village": {
     "intro": "Frontend developer focused on user experience and visually refined, interactive UI",
@@ -500,7 +482,8 @@
       "articles": "Read articles",
       "project": "See projects",
       "guest": "Open guestbook",
-      "lab": "Enter the lab"
+      "lab": "Enter the lab",
+      "office": "Enter the office"
     },
     "locked": "It’s locked for now"
   }

@@ -183,13 +183,12 @@ describe('VillageWorld', () => {
   it('문 앞에 서면 들어가는 링크가 보이고, 떠나면 사라져야 한다', () => {
     const { onEntrance } = openVillage();
 
-    // Tab으로만 보이는 링크가 늘 하나 있습니다.
-    expect(screen.getAllByRole('link', { name: 'links.resume' })).toHaveLength(1);
     act(() => onEntrance('office'));
-    const links = screen.getAllByRole('link', { name: 'links.resume' });
-    expect(links.map(link => link.getAttribute('href'))).toEqual(['/resume', '/resume?office=1']);
+    expect(screen.getByRole('link', { name: 'links.office' }).getAttribute('href')).toBe(
+      '/resume?office=1',
+    );
     act(() => onEntrance(null));
-    expect(screen.getAllByRole('link', { name: 'links.resume' })).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: 'links.office' })).toBeNull();
   });
 
   it('걷는 중에 설정을 열면, 걸음을 멈추고 닫으면 다시 걸어야 한다', () => {

@@ -72,9 +72,7 @@ for (const { isNarrow, label, viewport } of [
     await page.getByRole('link', { exact: true, name: '이력' }).click();
 
     await expect(page).toHaveURL(/\/ko$/);
-    await expect(
-      page.getByRole('link', { name: '이력 보기' }).filter({ hasText: 'E' }),
-    ).toBeVisible({
+    await expect(page.getByRole('link', { name: '사무실 들어가기' })).toBeVisible({
       timeout: 30_000,
     });
   });

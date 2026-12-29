@@ -73,8 +73,6 @@ export const LitGalleryRoom = ({
   const [nearby, setNearby] = useState<NearbySubject>(null);
   const [lamps, setLamps] = useState({ shelf: true, stand: true });
   const [originRect, setOriginRect] = useState<FrameRect | null>(null);
-  /** 한 번 해 본 조작은 더 안내하지 않습니다. */
-  const [hasOpened, setHasOpened] = useState(false);
   const measureFrameRef = useRef<MeasureFrame | null>(null);
   // 방에서 고른 번호는 액자 자리이고, 감상 화면의 번호는 작품입니다. 걸린 작품까지만 둘이 같습니다.
   // 빈 자리 번호로 작품을 찾으면 벽에 걸리지 않은 다른 작품의 제목이 빈 액자에 뜹니다.
@@ -84,7 +82,6 @@ export const LitGalleryRoom = ({
    * 화면에 보이는 액자 자리에서부터 감상 화면을 엽니다.
    */
   const openArtwork = useCallback((index: number) => {
-    setHasOpened(true);
     setOriginRect(measureFrameRef.current?.(index) ?? null);
     setIsArtworkOpen(true);
   }, []);
@@ -93,7 +90,6 @@ export const LitGalleryRoom = ({
    * 걸린 작품이 하나도 없을 때 벽 밖의 작품부터 감상 화면으로 봅니다. 돌아갈 액자가 없어 펼침 효과는 없습니다.
    */
   const openUnhung = useCallback(() => {
-    setHasOpened(true);
     setActiveIndex(0);
     setOriginRect(null);
     setIsArtworkOpen(true);
@@ -254,8 +250,7 @@ export const LitGalleryRoom = ({
   const isWalking = !activeSlot && !isFigureFocused && !isArtworkOpen;
   const nearbyTitle = typeof nearby === 'number' ? works[nearby]?.item.title : undefined;
   const title = activeItem?.title ?? (activeSlot ? t('emptyFrame') : '');
-  const hint =
-    items.length === 0 && !activeSlot ? t('empty') : activeItem ? !hasOpened && t('openHint') : '';
+  const hint = items.length === 0 && !activeSlot ? t('empty') : '';
 
   const readingList = (
     <div className={fallbackClass}>
@@ -322,6 +317,15 @@ export const LitGalleryRoom = ({
             <p aria-hidden="true" className={hintClass}>
               {hint}
             </p>
+          ) : null}
+          {activeSlot && works[activeIndex] ? (
+            <SceneAction
+              about={works[activeIndex].item.title}
+              onAct={() => openArtwork(activeIndex)}
+              opensDialog
+            >
+              {t('enlarge')}
+            </SceneAction>
           ) : null}
         </div>
         {isReady && isWalking && !isLeaving ? (
@@ -391,7 +395,7 @@ const captionClass = css({
   pt: '24',
   pb: '[calc(var(--scene-bleed, 0px) + max(1.75rem, env(safe-area-inset-bottom)))]',
   background:
-    '[linear-gradient(to top, rgb(16 17 21 / 0.86), rgb(16 17 21 / 0.5) 45%, transparent)]',
+    '[linear-gradient(to top, rgb(16 17 21 / 0.92), rgb(16 17 21 / 0.78) 50%, transparent)]',
   color: 'white',
   textAlign: 'center',
   pointerEvents: 'none',
@@ -399,7 +403,15 @@ const captionClass = css({
   transition: '[opacity 280ms cubic-bezier(0.23, 1, 0.32, 1)]',
   '&[data-visible="true"]': { opacity: '1' },
   _motionReduce: { transition: '[none]' },
-  // 터치 기기에서는 조이스틱 위에 적습니다.
+  // 가로로 든 휴대폰은 낮아서, 세로로 쌓으면 그림을 가립니다. 한 줄에 놓습니다.
+  '@media (max-height: 30rem)': {
+    gridAutoFlow: 'column',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: '5',
+    pt: '8',
+    pb: '[calc(var(--scene-bleed, 0px) + max(0.75rem, env(safe-area-inset-bottom)))]',
+  },
 });
 
 const titleClass = css({

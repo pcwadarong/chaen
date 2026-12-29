@@ -36,7 +36,7 @@ test('연구실에서 디스켓을 바꾸면 선택한 프로젝트만 열리고
   // 책상 위의 노트를 직접 누릅니다.
   await page.mouse.click(541, 258);
   await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('link', { name: /자세히 보러가기/ })).toHaveCount(2);
+  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(8);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Photo Diary/ })).toBeVisible();
@@ -108,39 +108,39 @@ test.describe('세로로 든 터치 기기', () => {
     await expect(menu.getByRole('option', { name: 'Photo Diary' })).toHaveCount(1);
     await expect(page.getByRole('button', { name: '꺼내기' })).toHaveCount(0);
   });
-  test('펼친 연구 노트를 쓸어 넘기면 한 글씩 넘어가고 닫은 뒤 노트 버튼으로 돌아와야 한다', async ({
+  test('펼친 연구 노트를 쓸어 넘기면 네 글씩 넘어가고 닫은 뒤 노트 버튼으로 돌아와야 한다', async ({
     page,
   }) => {
     await page.goto('/ko/test/project-lab');
     const open = page.getByRole('button', { name: '노트 보기' });
     await open.press('Enter', { timeout: 30000 });
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading', { name: '아침의 관측소' })).toBeAttached();
+    const rows = dialog.getByRole('listitem');
+    const morning = dialog.getByRole('link', { name: /아침의 관측소/ });
+    await expect(morning).toHaveAttribute('href', '/ko/articles/morning');
     await expect(page.getByRole('combobox')).toHaveCount(0);
-    await expect(
-      dialog.getByRole('link', { name: '아침의 관측소 · 자세히 보러가기' }),
-    ).toHaveAttribute('href', '/ko/articles/morning');
-    await expect(dialog.getByRole('link', { name: /자세히 보러가기/ })).toHaveCount(1);
+    await expect(rows).toHaveCount(4);
     await page.mouse.move(310, 410);
     await page.mouse.down();
     await page.mouse.move(74, 410, { steps: 8 });
     await page.mouse.up();
-    await expect(
-      dialog.getByRole('link', { name: '해 질 무렵 · 자세히 보러가기' }),
-    ).toHaveAttribute('href', '/ko/articles/sunset');
+    const heat = dialog.getByRole('link', { name: /뜨거워지지 않는/ });
+    await expect(heat).toHaveAttribute('href', '/ko/articles/heat');
+    await expect(morning).toHaveCount(0);
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect(dialog.getByRole('link', { name: /자세히 보러가기/ })).toHaveCount(2);
-    const sunset = dialog.getByRole('link', { name: '해 질 무렵 · 자세히 보러가기' });
-    await sunset.focus();
+    await expect(rows).toHaveCount(8);
+    await expect(morning).toHaveCount(1);
+    // 오른쪽 쪽의 글에 초점을 두고 세로로 돌리면 그 글이 있는 쪽만 남아야 합니다.
+    await heat.focus();
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(sunset).toBeFocused();
-    await expect(dialog.getByRole('heading', { name: '아침의 관측소' })).toHaveCount(0);
+    await expect(heat).toBeFocused();
+    await expect(morning).toHaveCount(0);
     await page.keyboard.press('ArrowRight');
-    await expect(dialog.getByRole('heading', { name: '달이 뜨는 밤' })).toBeAttached();
+    await expect(dialog.getByRole('link', { name: /별자리를 그려 넣기/ })).toBeFocused();
+    await expect(rows).toHaveCount(2);
     await page.keyboard.press('ArrowLeft');
-    await expect(dialog.getByRole('link', { name: /자세히 보러가기/ })).toHaveCount(1);
     await page.keyboard.press('ArrowLeft');
-    await expect(dialog.getByRole('heading', { name: '아침의 관측소' })).toBeAttached();
+    await expect(morning).toBeFocused();
     await page.getByRole('button', { name: '닫기' }).tap();
     await expect(open).toBeFocused();
   });
@@ -181,10 +181,10 @@ test.describe('휴대폰에서 연구 노트', () => {
     await page.goto('/ko/test/project-lab');
     await page.getByRole('button', { name: '노트 보기' }).press('Enter', { timeout: 30_000 });
     await page.getByRole('button', { name: '다음 장' }).tap();
-    const sunset = page.getByRole('link', { name: '해 질 무렵 · 자세히 보러가기' });
-    await sunset.tap();
+    const editor = page.getByRole('link', { name: /패키지로 떼어내기/ });
+    await editor.tap();
     const reader = page.getByRole('dialog', { name: '기록' });
-    await expect(reader.getByRole('heading', { name: 'sunset 제목' })).toBeVisible();
+    await expect(reader.getByRole('heading', { name: 'editor 제목' })).toBeVisible();
     expect(await reader.boundingBox()).toEqual({ height: 844, width: 390, x: 0, y: 0 });
     await expect(reader.getByRole('button', { name: '닫기' })).toHaveCount(0);
     // 가로로 돌려도 창으로 바뀌지 않습니다.
@@ -194,10 +194,10 @@ test.describe('휴대폰에서 연구 노트', () => {
     await reader.getByRole('link', { name: '이어서 읽기' }).tap();
     await expect(reader.getByRole('heading', { name: 'moon 제목' })).toBeVisible();
     await page.goBack();
-    await expect(reader.getByRole('heading', { name: 'sunset 제목' })).toBeVisible();
+    await expect(reader.getByRole('heading', { name: 'editor 제목' })).toBeVisible();
     await reader.getByRole('button', { name: '돌아가기' }).tap();
     await expect(reader).toHaveCount(0);
-    await expect(sunset).toBeFocused();
+    await expect(editor).toBeFocused();
     await expect(page).toHaveURL(/\/ko\/test\/project-lab$/);
   });
 
@@ -205,7 +205,7 @@ test.describe('휴대폰에서 연구 노트', () => {
     await serveDocuments(page);
     await page.goto('/ko/test/project-lab');
     await page.getByRole('button', { name: '노트 보기' }).press('Enter', { timeout: 30_000 });
-    const morning = page.getByRole('link', { name: '아침의 관측소 · 자세히 보러가기' });
+    const morning = page.getByRole('link', { name: /아침의 관측소/ });
     await morning.tap();
     const reader = page.getByRole('dialog', { name: '기록' });
     await reader.getByRole('link', { name: '이어서 읽기' }).tap();
@@ -223,7 +223,7 @@ test('글을 읽다 새로 고치고 이어 읽어도, 뒤로 가면 앞의 글�
   await serveDocuments(page);
   await page.goto('/ko/test/project-lab');
   await page.getByRole('button', { name: '노트 보기' }).press('Enter', { timeout: 30_000 });
-  await page.getByRole('link', { name: '아침의 관측소 · 자세히 보러가기' }).click();
+  await page.getByRole('link', { name: /아침의 관측소/ }).click();
   const reader = page.getByRole('dialog', { name: '기록' });
   await expect(reader.getByRole('heading', { name: 'morning 제목' })).toBeVisible();
   await page.reload();
@@ -254,7 +254,7 @@ test('공개 프로젝트 목록에서 연구실로 들어가면 노트가 공�
   const visit = page.getByRole('link', { name: '3D로 보기' });
   await visit.click();
   await page.getByRole('button', { name: '노트 보기' }).press('Enter', { timeout: 30000 });
-  await expect(page.getByRole('link', { name: '연구실에서 · 자세히 보러가기' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: '연구실에서' })).toHaveAttribute(
     'href',
     '/ko/articles/observatory',
   );

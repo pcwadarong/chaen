@@ -1,18 +1,24 @@
 import type { AppBase, Entity, StandardMaterial } from 'playcanvas';
 
+import { paperLines } from '@/entities/walker/model/paper-lines';
 import { drawHills } from '@/entities/walker/model/playcanvas/room-binder';
 import { createDecal } from '@/entities/walker/model/playcanvas/room-parts';
 import {
   NOTEBOOK,
   type NotebookEntry,
-  notebookLines,
   type NotebookPage,
   paperEdge,
+  rowsTop,
 } from '@/widgets/project-lab/model/notebook-page';
 
 const WIDTH = NOTEBOOK.pageWidth;
 const HEIGHT = NOTEBOOK.pageHeight;
 const STRIPS = 20;
+/** 글자가 작은 목차도 고해상도 화면에서 번지지 않는 그림판 너비입니다. */
+const PIXELS = 1024;
+/** 목차의 자리와 글자 크기를 적을 때 쓰는 종이 크기입니다. 그림판보다 작아 그릴 때 늘립니다. */
+const W = 768;
+const H = (W * HEIGHT) / WIDTH;
 type Pen = CanvasRenderingContext2D;
 
 /** 공책 한 면을 책등에서 바깥으로 여러 띠로 나눠 구부립니다. 반대편에는 뒷면을 인쇄합니다. */
@@ -24,7 +30,7 @@ const makeSheet = (app: AppBase, parent: Entity, left: boolean) => {
     [0, 0.286, 0],
     WIDTH,
     HEIGHT,
-    768,
+    PIXELS,
     true,
   );
   sheet.entity.setLocalEulerAngles(-90, 0, 0);
@@ -72,20 +78,21 @@ const makeSheet = (app: AppBase, parent: Entity, left: boolean) => {
 };
 
 // 류류체에는 가나와 한자, 프랑스어 악센트가 없어 해당 언어는 한 면 전체에 같은 서체를 씁니다.
-const handwritingStyle = {
-  title: '59px Ryurue, sans-serif',
-  body: '45px Ryurue, sans-serif',
-  link: '58px Ryurue, sans-serif',
-};
 const french = '"Chalkboard SE", "Segoe Print", "Chaen Sans", sans-serif';
 const japanese = '"Chaen Sans JP", "Chaen Sans", "Hiragino Sans", "Yu Gothic", sans-serif';
-const styles = {
-  ko: handwritingStyle,
-  en: { ...handwritingStyle, title: '51px Ryurue, sans-serif', body: '42px Ryurue, sans-serif' },
-  ja: { title: '600 43px ' + japanese, body: '400 34px ' + japanese, link: '500 43px ' + japanese },
-  fr: { title: '500 44px ' + french, body: '400 34px ' + french, link: '500 43px ' + french },
+const handwritten = {
+  heading: '66px Ryurue, sans-serif',
+  title: '52px Ryurue, sans-serif',
+  line: 55,
 };
-type PaperStyle = typeof handwritingStyle;
+const styles = {
+  ko: handwritten,
+  en: { ...handwritten, title: '46px Ryurue, sans-serif', line: 50 },
+  ja: { heading: '600 50px ' + japanese, title: '500 33px ' + japanese, line: 45 },
+  fr: { heading: '500 54px ' + french, title: '500 34px ' + french, line: 45 },
+};
+type PaperStyle = typeof handwritten;
+const DATE = '500 25px "Chaen Sans", sans-serif';
 
 let handwriting: Promise<void> | undefined;
 let fontReady = false;
@@ -162,151 +169,288 @@ const deskPreview = (c: Pen, left: boolean) => {
   c.restore();
 };
 
-/** 인화지와 반투명 종이테이프를 한 장에 그려 넣습니다. 책을 넘겨도 사진은 같은 각도로 붙어 있습니다. */
-const photograph = (c: Pen, image: HTMLImageElement, left: boolean) => {
-  const scale = Math.min(456 / image.naturalWidth, 248 / image.naturalHeight);
-  const w = image.naturalWidth * scale,
-    h = image.naturalHeight * scale;
-  c.save();
-  c.translate(c.canvas.width / 2, 231);
-  c.rotate(left ? -0.057 : 0.043);
-  c.save();
-  c.shadowBlur = 13;
-  c.shadowOffsetY = 6;
-  c.shadowColor = '#6f513840';
-  c.fillStyle = '#fffefb';
-  c.fillRect(-w / 2 - 11, -h / 2 - 11, w + 22, h + 27);
-  c.restore();
-  c.drawImage(image, -w / 2, -h / 2, w, h);
-  c.translate(left ? -20 : 14, -h / 2 - 9);
-  c.rotate(left ? 0.105 : -0.12);
-  c.fillStyle = left ? '#deb46e99' : '#98ae8d99';
-  c.beginPath();
-  c.moveTo(-84, -22);
-  c.lineTo(84, -22);
-  for (let i = 1; i <= 10; i++) c.lineTo(i % 2 ? 79 : 84, -22 + 4.4 * i);
-  c.lineTo(-84, 22);
-  for (let i = 1; i <= 10; i++) c.lineTo(i % 2 ? -79 : -84, 22 - 4.4 * i);
-  c.fill();
-  c.restore();
-};
+/** 줄마다 사진을 붙인 각도와 테이프 색입니다. 반듯하면 표처럼 보여 조금씩 틀어 놓습니다. */
+const TILTS = [-3, 2.2, -1.6, 3, 2.4, -2.6, 1.8, -2].map(degree => (degree * Math.PI) / 180);
+const TAPES = ['#deb46eaa', '#98ae8daa', '#d99a86aa', '#8fb0c4aa'];
+const PHOTO = { width: 184, height: 126, border: 9, foot: 22 };
 
-/** 글자 폭을 먼저 재어 화살표와 글자가 한 덩어리로 링크 가운데에 오도록 합니다. */
-const drawLink = (c: Pen, label: string, font: string) => {
+/** 손으로 그린 네 갈래 별입니다. */
+const star = (c: Pen, x: number, y: number, size: number, color: string, turn = 0) => {
   c.save();
-  c.translate(c.canvas.width / 2, c.canvas.height * NOTEBOOK.linkRatio);
-  c.font = font;
-  const width = Math.min(520, c.measureText(label).width);
-  c.translate(-(width + 74) / 2, 0);
-  c.lineCap = 'round';
+  c.translate(x, y);
+  c.rotate(turn);
+  c.strokeStyle = color;
+  c.lineWidth = 3;
   c.lineJoin = 'round';
-  c.fillStyle = c.strokeStyle = '#326354';
-  c.lineWidth = 5;
   c.beginPath();
-  c.moveTo(0, 2);
-  c.quadraticCurveTo(20, -2, 49, 0);
-  c.moveTo(32, -16);
-  c.lineTo(49, 0);
-  c.lineTo(32, 17);
+  c.moveTo(0, -size);
+  for (let i = 1; i <= 4; i++) {
+    const angle = (i * Math.PI) / 2;
+    const middle = angle - Math.PI / 4;
+    c.quadraticCurveTo(
+      Math.sin(middle) * size * 0.2,
+      -Math.cos(middle) * size * 0.2,
+      Math.sin(angle) * size,
+      -Math.cos(angle) * size,
+    );
+  }
   c.stroke();
-  c.fillText(label, 74, 0, width);
   c.restore();
 };
 
-/** 한 장에 한 글을 인쇄합니다. 사진이 없으면 빈 액자를 그리지 않고 글에 더 많은 줄을 줍니다. */
+/** 썸네일이 없는 글의 사진 자리에 넣는 그림입니다. 달, 고리 행성, 별자리, 새싹을 돌려 씁니다. */
+const sketch = (c: Pen, slot: number) => {
+  const { width: w, height: h } = PHOTO;
+  const kind = slot % 4;
+  c.fillStyle = ['#dfe6ea', '#f3dfc6', '#d8dfd0', '#f2e6bd'][kind];
+  c.fillRect(-w / 2, -h / 2, w, h);
+  c.strokeStyle = c.fillStyle = '#6d5644';
+  c.lineWidth = 3.5;
+  c.lineCap = c.lineJoin = 'round';
+  c.beginPath();
+  if (kind === 0) {
+    c.arc(-8, 0, 34, 0.75, 5.1);
+    c.quadraticCurveTo(-22, 6, 17, 23);
+    c.stroke();
+    star(c, 38, -22, 11, '#6d5644');
+    star(c, 50, 20, 7, '#6d5644');
+  } else if (kind === 1) {
+    c.arc(0, 0, 27, 0, Math.PI * 2);
+    c.stroke();
+    c.beginPath();
+    c.ellipse(0, 0, 52, 13, -0.35, -0.55, Math.PI + 0.55);
+    c.stroke();
+    star(c, -56, -34, 9, '#6d5644');
+  } else if (kind === 2) {
+    const points = [
+      [-62, -26],
+      [-38, -24],
+      [-18, -10],
+      [4, 0],
+      [12, 30],
+      [46, 28],
+      [54, -4],
+    ];
+    for (const [x, y] of points) c.lineTo(x, y);
+    c.lineTo(4, 0);
+    c.lineWidth = 2;
+    c.stroke();
+    for (const [x, y] of points) {
+      c.beginPath();
+      c.arc(x, y, 5, 0, Math.PI * 2);
+      c.fill();
+    }
+  } else {
+    c.moveTo(0, 40);
+    c.quadraticCurveTo(-5, 14, 0, -8);
+    c.quadraticCurveTo(-42, -4, -44, -36);
+    c.quadraticCurveTo(-8, -38, 0, -8);
+    c.quadraticCurveTo(4, -34, 40, -32);
+    c.quadraticCurveTo(38, -2, 0, -8);
+    c.moveTo(-34, 41);
+    c.lineTo(34, 41);
+    c.stroke();
+  }
+};
+
+/** 인화지에 사진을 채우고 위쪽을 종이테이프로 붙입니다. 받는 중에는 빈 인화지만 보입니다. */
+const photograph = (c: Pen, slot: number, picture: Picture | null) => {
+  const { width: w, height: h, border, foot } = PHOTO;
+  c.save();
+  c.rotate(TILTS[slot]);
+  c.save();
+  c.shadowBlur = 14;
+  c.shadowOffsetY = 5;
+  c.shadowColor = '#6f513845';
+  c.fillStyle = '#fffefb';
+  c.fillRect(-w / 2 - border, -h / 2 - border, w + border * 2, h + border + foot);
+  c.restore();
+  if (picture instanceof HTMLImageElement) {
+    const { naturalWidth, naturalHeight } = picture;
+    const scale = Math.max(w / naturalWidth, h / naturalHeight);
+    const [sw, sh] = [w / scale, h / scale];
+    c.drawImage(
+      picture,
+      (naturalWidth - sw) / 2,
+      (naturalHeight - sh) / 2,
+      sw,
+      sh,
+      -w / 2,
+      -h / 2,
+      w,
+      h,
+    );
+  } else if (picture === 'loading') {
+    c.fillStyle = '#efe6d6';
+    c.fillRect(-w / 2, -h / 2, w, h);
+  } else {
+    c.save();
+    sketch(c, slot);
+    c.restore();
+  }
+  c.translate(0, -h / 2 - border);
+  c.rotate(-2 * TILTS[slot]);
+  c.fillStyle = TAPES[slot % TAPES.length];
+  c.fillRect(-38, -13, 76, 26);
+  c.restore();
+};
+
+/** 첫 장에만 적는 제목입니다. 글자 너비만큼 물결 밑줄을 긋습니다. */
+const writeHeading = (c: Pen, heading: string, font: string) => {
+  c.save();
+  c.translate(61, 76);
+  c.font = font;
+  c.textBaseline = 'middle';
+  c.fillStyle = c.strokeStyle = '#36291f';
+  c.lineWidth = 1.2;
+  c.fillText(heading, 0, 0, 520);
+  c.strokeText(heading, 0, 0, 520);
+  const width = Math.min(520, c.measureText(heading).width) + 60;
+  c.strokeStyle = '#e0a63c';
+  c.lineWidth = 4.5;
+  c.lineCap = 'round';
+  c.beginPath();
+  for (let x = 0; x <= width; x += 4) c.lineTo(x, 46 + 4 * Math.sin(x / 19));
+  c.stroke();
+  c.restore();
+};
+
+/** 목차 한 줄을 적습니다. 짝수 번째 줄은 들여 쓰고, 고른 줄은 글자 아래에 형광펜을 칠합니다. */
 const writeEntry = (
   c: Pen,
   entry: NotebookEntry,
-  left: boolean,
+  slot: number,
   style: PaperStyle,
-  image?: HTMLImageElement,
+  picture: Picture | null,
+  marked: boolean,
 ) => {
-  if (image) photograph(c, image, left);
-  const measure = (line: string) => c.measureText(line).width;
-  const { title: titleFont, body: bodyFont } = style;
-  c.font = titleFont;
-  const title = notebookLines(entry.title, 578, measure, 3);
-  c.font = bodyFont;
-  const summary = notebookLines(entry.summary, 562, measure, (image ? 7 : 11) - title.length);
-
-  // 가운데 접힌 부분과 아래 링크를 비우고, 짧은 글도 사진과 링크 사이 가운데에 놓습니다.
-  const center = c.canvas.width / 2;
-  const height = title.length * 64 + (summary.length ? 26 + summary.length * 56 : 0);
-  let y = (image ? 628 : 484) - height / 2;
-  c.textBaseline = 'middle';
+  const right = slot >= NOTEBOOK.rows;
+  // 가운데 접힌 쪽의 여백을 바깥쪽보다 넓게 둡니다.
+  const start = (right ? 84 : 61) + (slot % 2 ? 37 : 0);
+  const photoWidth = PHOTO.width + PHOTO.border * 2;
   c.save();
-  c.textAlign = 'center';
-  c.font = titleFont;
-  c.fillStyle = c.strokeStyle = '#36291f';
-  c.lineWidth = 1.4;
-  for (const line of title) {
-    c.fillText(line, center, y + 32);
-    c.strokeText(line, center, y + 32);
-    y += 64;
-  }
-  y += 26;
-  c.font = bodyFont;
-  c.fillStyle = c.strokeStyle = '#49382d';
-  c.lineWidth = 0.75;
-  for (const line of summary) {
-    c.fillText(line, center, y + 28);
-    c.strokeText(line, center, y + 28);
-    y += 56;
-  }
+  c.translate(start + photoWidth / 2, -4);
+  photograph(c, slot, picture);
   c.restore();
-  if (entry.linkLabel) drawLink(c, entry.linkLabel, style.link);
+  const x = start + photoWidth + 32;
+  c.font = style.title;
+  const lines = paperLines(
+    entry.title,
+    W - (right ? 56 : 78) - x,
+    line => c.measureText(line).width,
+    3,
+  );
+  let y = -(lines.length * style.line + (entry.date ? 34 : 0)) / 2;
+  c.textBaseline = 'middle';
+  c.lineWidth = 0.9;
+  for (const line of lines) {
+    if (marked) {
+      c.fillStyle = '#f6d68a';
+      c.fillRect(x - 4, y + style.line * 0.54, c.measureText(line).width + 8, style.line * 0.36);
+    }
+    c.fillStyle = c.strokeStyle = '#36291f';
+    c.fillText(line, x, y + style.line / 2);
+    c.strokeText(line, x, y + style.line / 2);
+    y += style.line;
+  }
+  if (!entry.date) return;
+  c.font = DATE;
+  c.fillStyle = '#806247';
+  c.fillText(entry.date.replaceAll('-', '.'), x, y + 21);
 };
 
-/** 사진과 폰트가 다른 순서로 도착해도 현재 장만 다시 인쇄합니다. */
+/** 받는 중이거나 받지 못한 썸네일도 구분해, 빈 인화지와 그림 중 하나를 고릅니다. */
+type Picture = HTMLImageElement | 'loading' | 'failed';
+
+/** 사진과 폰트가 다른 순서로 도착해도 지금 펼친 장만 다시 인쇄합니다. */
 export const createSpread = (app: AppBase, parent: Entity, requestRender: () => void) => {
   const left = makeSheet(app, parent, true);
   const right = makeSheet(app, parent, false);
-  let revision = 0;
+  /** 형광펜만 바뀌어 다시 인쇄할 때 사진을 새로 받지 않습니다. 지금 장의 사진만 남깁니다. */
+  const pictures = new Map<string, Picture>();
+  let page: NotebookPage | null = null;
   parent.once('destroy', () => {
-    revision++;
+    page = null;
+    pictures.clear();
   });
-  /** 두 쪽은 같은 글꼴을 기다리되, 각 썸네일은 도착 즉시 보여 줍니다. */
-  const print = (page: NotebookPage | null) => {
-    const current = ++revision;
-    const locale = page?.locale ?? 'ko';
-    const style = styles[locale];
-    const paint = (sheet: typeof left, entry?: NotebookEntry | null) => {
-      let image: HTMLImageElement | undefined;
-      const draw = () =>
-        sheet.draw(c => {
-          paper(c, sheet === left);
-          if (!page) deskPreview(c, sheet === left);
-          else if (entry) writeEntry(c, entry, sheet === left, style, image);
+
+  const draw = () => {
+    for (const sheet of [left, right]) {
+      const isLeft = sheet === left;
+      sheet.draw(c => {
+        paper(c, isLeft);
+        if (!page) return deskPreview(c, isLeft);
+        const heading = isLeft ? page.heading : null;
+        const style = styles[page.locale];
+        c.save();
+        c.scale(c.canvas.width / W, c.canvas.width / W);
+        if (heading) {
+          writeHeading(c, heading, style.heading);
+          star(c, 620, 80, 21, '#e0a63c', 0.2);
+        } else if ((isLeft ? page.left : page.right).length) {
+          star(c, 670, H * 0.945, 21, '#7d9a72', -0.17);
+        }
+        for (const [row, entry] of (isLeft ? page.left : page.right).entries()) {
+          const slot = row + (isLeft ? 0 : NOTEBOOK.rows);
+          c.save();
+          c.translate(0, H * (rowsTop(!!heading) + NOTEBOOK.rowHeight * (row + 0.5)));
+          const picture = entry.thumbnail ? (pictures.get(entry.thumbnail) ?? null) : null;
+          writeEntry(c, entry, slot, style, picture, page.marked === slot);
+          c.restore();
+        }
+        c.restore();
+      });
+    }
+  };
+
+  /** 기다리는 사이 노트를 내려놓았거나 책장이 숨었으면 다시 그리지 않습니다. */
+  const refresh = () => {
+    if (!page || !parent.enabled) return;
+    draw();
+    requestRender();
+  };
+
+  /** 아직 없는 글꼴을 요청합니다. 웹 글꼴은 글자별로 나뉘어 있어 이 장에 필요한 조각만 받습니다. */
+  const requestFonts = ({ locale, heading, left, right }: NotebookPage) => {
+    const entries = [...left, ...right];
+    const wanted = [[DATE, entries.map(entry => entry.date ?? '').join('')]];
+    if (locale === 'ko' || locale === 'en') {
+      if (!fontReady)
+        void loadHandwriting().then(() => {
+          if (fontReady) refresh();
         });
-      draw();
-      if (!entry) return;
-      const refresh = () => {
-        if (current !== revision || !parent.enabled) return;
-        draw();
-        requestRender();
-      };
-      if (locale === 'ko' || locale === 'en') {
-        if (!fontReady)
-          void loadHandwriting().then(() => {
-            if (fontReady) refresh();
-          });
-      } else {
-        // 웹 글꼴은 글자별로 나뉘어 있습니다. 이 글에 필요한 조각이 도착하면 줄 너비를 다시 잽니다.
-        const text = entry.title + entry.summary + (entry.linkLabel ?? '');
-        if (!document.fonts.check(style.body, text))
-          void document.fonts.load(style.body, text).then(refresh, () => undefined);
-      }
-      if (!entry.thumbnail) return;
+    } else {
+      wanted.push([styles[locale].title, entries.map(entry => entry.title).join('')]);
+      if (heading) wanted.push([styles[locale].heading, heading]);
+    }
+    for (const [font, text] of wanted)
+      if (text && !document.fonts.check(font, text))
+        void document.fonts.load(font, text).then(refresh, () => undefined);
+  };
+
+  /** 글씨는 바로 적고, 썸네일은 도착하는 대로 하나씩 붙입니다. */
+  const print = (next: NotebookPage | null) => {
+    page = next;
+    const urls = new Set(
+      [...(next?.left ?? []), ...(next?.right ?? [])].flatMap(entry => entry.thumbnail ?? []),
+    );
+    for (const url of pictures.keys()) if (!urls.has(url)) pictures.delete(url);
+    for (const url of urls) {
+      if (pictures.has(url)) continue;
+      pictures.set(url, 'loading');
       const photo = new Image();
       photo.crossOrigin = 'anonymous';
-      photo.onload = () => {
-        image = photo;
+      const settle = (picture: Picture) => {
+        if (!pictures.has(url)) return;
+        pictures.set(url, picture);
         refresh();
       };
-      photo.src = entry.thumbnail;
-    };
-    paint(left, page?.left);
-    paint(right, page?.right);
+      photo.onload = () => settle(photo);
+      photo.onerror = () => settle('failed');
+      photo.src = url;
+    }
+    draw();
+    if (next) requestFonts(next);
   };
   /** 책상 위의 양쪽 종이에 같은 밝기를 적용합니다. */
   const setBrightness = (value: number) => {
