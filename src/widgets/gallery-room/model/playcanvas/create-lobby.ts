@@ -163,7 +163,16 @@ export const createLobby = ({
         ...extra,
       ],
       {
-        ...(detail ? { uDetail: maps.weave, uDetailScale: [detail.perMeter, 1.09, 1] } : {}),
+        ...(detail
+          ? {
+              uDetail: maps.weave,
+              uDetailScale: [
+                detail.perMeter,
+                spec.assets.maps.weave.gain ?? 1,
+                detail.strength ?? 1,
+              ],
+            }
+          : {}),
         ...(sheen ? { uSheen: sheen, uSheenBlur: blur } : {}),
       },
     );

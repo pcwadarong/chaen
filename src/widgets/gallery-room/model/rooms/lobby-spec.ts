@@ -3,6 +3,10 @@ import type { LobbyDoor, LobbySpec } from '@/widgets/gallery-room/model/lobby';
 import { createWallLight } from '@/widgets/gallery-room/model/room-lights';
 import type { RoomBackdrop, RoomLight, RoomSolid } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
+import {
+  GALLERY_FINISHES,
+  GALLERY_MAPS,
+} from '@/widgets/gallery-room/model/rooms/gallery-materials';
 
 /** 2층 바닥의 높이와 뒷벽, 옆벽의 자리입니다. */
 const MEZZANINE = 2.55;
@@ -31,10 +35,10 @@ const SOLIDS: readonly RoomSolid[] = [
   // 매표소와, 매표소 뒤의 벽입니다.
   { halfX: 1.56, halfZ: 1.07, rotationY: 0.96, x: -4.74, z: 3.58 },
   { halfX: 0.9, halfZ: 0.1, x: -4.42, z: 2.48 },
-  // 화분 둘, 모금함, 긴 의자입니다.
+  // 화분 둘, 원형 받침대에 앉은 고양이 석상, 2인용 소파입니다.
   { radius: 0.4, x: -2.68, z: -0.12 },
   { radius: 0.4, x: 4.36, z: -0.08 },
-  { halfX: 0.3, halfZ: 0.26, x: 3, z: -0.45 },
+  { radius: 0.3, x: 3, z: -0.45 },
   { halfX: 0.4, halfZ: 0.92, x: 4.9, z: 2.6 },
 ];
 
@@ -92,9 +96,9 @@ export const LOBBY_SPEC = {
     maps: {
       grain: { color: false, path: '/textures/lobby_grain.v1.webp', repeat: 1 },
       tile: { color: false, path: '/textures/gallery_tile.v1.webp', repeat: 1 },
-      weave: { color: false, gain: 1.09, path: '/textures/gallery_weave.v1.webp', repeat: 1 },
+      weave: GALLERY_MAPS.weave,
     },
-    model: '/models/lobby.v2.glb',
+    model: '/models/lobby.v6.glb',
   },
   backdrop: {
     maps: WINDOW_VIEWS,
@@ -129,13 +133,13 @@ export const LOBBY_SPEC = {
     metal: { blur: 1.5, sheen: 0.7 },
     paint: { blur: 4, sheen: 0.05 },
     stone: { blur: 4, sheen: 0.06 },
-    woven: { detail: { map: 'weave', perMeter: 6 } },
+    woven: GALLERY_FINISHES.woven,
   },
   floor: { color: '#d3a479', tileMeters: 1.6 },
   glows: {
     door: { closed: '#3a3029', locked: '#e0aa62' },
     globe: '#ffeccb',
-    hall: '#ffd89a',
+    hall: '#100e0d',
     shade: '#ffe3ad',
   },
   ground: [0.3, 0.22, 0.15],

@@ -60,6 +60,32 @@ const createPlainMaterial = (usesFog: boolean) => {
   return material;
 };
 
+/**
+ * 아틀리에와 사무실 외벽의 정점 알파에 담은 세기로 전구와 주변을 함께 밝힙니다.
+ * 같은 원본 재질을 쓰는 연구실과 시계 바늘에는 빛이 번지지 않도록 외벽만 복사본을 공유합니다.
+ *
+ * @param root 마을 외관을 붙인 루트입니다.
+ * @param mood 시간대별 벽등의 색과 밝기입니다.
+ */
+const lightWorkshopLamps = (root: Entity, mood: VillageMood) => {
+  if (!mood.lamp) return;
+  const shells = ['studio', 'office-shell'].flatMap(name => {
+    const node = root.findByName(name);
+    return node instanceof Entity ? (node.render?.meshInstances ?? []) : [];
+  });
+  const original = shells[0]?.material;
+  if (!(original instanceof StandardMaterial)) return;
+
+  const paint = original.clone();
+  paint.emissive = new Color().fromString(mood.glow);
+  paint.emissiveIntensity = mood.lamp;
+  paint.emissiveVertexColor = true;
+  paint.emissiveVertexColorChannel = 'aaa';
+  paint.update();
+  for (const shell of shells) shell.material = paint;
+  root.once('destroy', () => paint.destroy());
+};
+
 /** 높이에 따라 색이 이어지는 하늘입니다. */
 const createSkyMesh = (device: GraphicsDevice, [top, middle, horizon]: VillageMood['sky']) => {
   const shape = ball(SKY_RADIUS, 24);
@@ -129,6 +155,7 @@ export const createVillage = (
   const solid = createShapeBatch();
   const light = createShapeBatch();
   exterior.models.forEach(model => root.addChild(model));
+  lightWorkshopLamps(root, mood);
   addVillageBuildings(solid, light, exterior.placed, mood.glow);
   addVillageNature(solid, light);
   addMesh('buildings', solid.build(device), painted, true);

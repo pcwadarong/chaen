@@ -84,7 +84,7 @@ export type LobbyWalk = {
  * 갤러리 로비입니다. 2층 뒷벽에 관마다 아치 문이 있고, 1층 왼쪽에 매표소가 있습니다.
  *
  * 모델의 메시 이름이 재질을 정합니다. `props__<칠>`은 `finishes`의 칠을 더하고, `focus_<관 또는 booth>`는 고른 것의
- * 테두리입니다. `chandelier__metal`과 `glow_chandelier`는 2층에서 걷어내는 샹들리에입니다. 문은 상태마다 다른 메시를 보입니다. `door_open__<칠>_<관>`과 `glow_hall_<관>`(문 안쪽의 빛)은 열린 문,
+ * 테두리입니다. `chandelier__metal`과 `glow_chandelier`는 2층에서 걷어내는 샹들리에입니다. 문은 상태마다 다른 메시를 보입니다. `door_open__<칠>_<관>`과 `glow_hall_<관>`(문 안쪽을 가리는 뒤판)은 열린 문,
  * `door_shut__<칠>_<관>`과 `glow_door_<관>`(유리)은 닫힌 문, `rope_<관>`은 관리자가 닫은 문 앞의 줄입니다.
  */
 export type LobbySpec = {

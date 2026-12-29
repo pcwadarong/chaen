@@ -10,6 +10,7 @@ import type { RoomControlsProps } from '@/widgets/gallery-room/model/room-contro
 import type { NearbySubject } from '@/widgets/gallery-room/model/room-walk';
 import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
 import { ILLUSTRATION_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/illustration-room-spec';
+import { PHOTO_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/photo-room-spec';
 import { LitGalleryRoom } from '@/widgets/gallery-room/ui/lit-room/lit-gallery-room';
 
 import '@testing-library/jest-dom/vitest';
@@ -243,6 +244,18 @@ describe('LitGalleryRoom', () => {
 
     press('KeyL');
     expect(canvas().lamps).toEqual({ shelf: true, stand: true });
+  });
+
+  it('사진관에서 스탠드를 끈 뒤 L을 누르면, 필름 빛과 무관하게 스탠드가 다시 켜져야 한다', () => {
+    render(
+      <NextIntlClientProvider locale="ko" messages={koMessages}>
+        <LitGalleryRoom items={createItems(3)} name="Photography" spec={PHOTO_ROOM_SPEC} />
+      </NextIntlClientProvider>,
+    );
+    React.act(() => canvas().onToggleLamp('stand'));
+    press('KeyL');
+
+    expect(canvas().lamps.stand).toBe(true);
   });
 
   it('Enter를 길게 눌러 키가 반복되면, 작품 앞까지만 가고 감상 화면은 열지 않아야 한다', () => {

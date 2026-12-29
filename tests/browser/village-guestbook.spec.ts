@@ -46,7 +46,7 @@ test.describe('모바일 게시판', () => {
     await entrance.tap();
     const dialog = page.getByRole('dialog', { name: '마을 방명록' });
     await expect(dialog).toBeVisible();
-    const label = page.getByText('아틀리에 (준비 중)', { exact: true });
+    const label = page.getByText('아틀리에 (잠김)', { exact: true });
     const before = await label.evaluate(node => node.getBoundingClientRect().x);
     await page.setViewportSize({ width: 844, height: 390 });
     await expect

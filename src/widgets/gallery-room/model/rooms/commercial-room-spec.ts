@@ -1,4 +1,5 @@
 import type { FrameStyle, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
+import { ROOM_POUF_SCALE } from '@/widgets/gallery-room/model/room-walk';
 import {
   GALLERY_FINISHES,
   GALLERY_MAPS,
@@ -28,11 +29,11 @@ export const COMMERCIAL_ROOM_SPEC = {
     /** 태블릿, 조형물, 책, 피규어 같은 장식입니다. */
     decor: {
       maps: { figure: { color: true, path: '/textures/commercial_figure.v2.webp' } },
-      model: '/models/commercial_decor.v6.glb',
+      model: '/models/commercial_decor.v7.glb',
       screen: 'C05_screen',
     },
     maps: { tile: GALLERY_MAPS.tile, weave: GALLERY_MAPS.weave },
-    model: '/models/commercial_room.v6.glb',
+    model: '/models/commercial_room.v7.glb',
   },
   background: '#14151a',
   bounds: { back: -2.35, height: 4.2, left: -3.84, right: 3.69 },
@@ -47,7 +48,7 @@ export const COMMERCIAL_ROOM_SPEC = {
     pitch: (18 * Math.PI) / 180,
   },
   fade: { y: [2.5, 3.6], z: [2.3, 4.9] },
-  /** 작은 탁자 위 피규어입니다. */
+  /** 둥근 진열대 위 피규어입니다. */
   figure: {
     height: 0.4,
     map: 'figure',
@@ -124,7 +125,7 @@ export const COMMERCIAL_ROOM_SPEC = {
   panLimit: { maxX: 2.3, maxZ: 2.6, minX: -2.45, minZ: -1.3 },
   props: [
     { kind: 'lamp', position: [-1.725, 0.528, 0.255], scale: 0.75 },
-    { kind: 'pouf', position: [0.47, 0, 1.38] },
+    { kind: 'pouf', position: [0.47, 0, 1.38], scale: ROOM_POUF_SCALE },
     { kind: 'cushion', position: [2.7, 0.245, 1.32], rotationY: FACING_RIGHT },
     { kind: 'cushion', position: [2.7, 0.245, 0.58], rotationY: FACING_RIGHT },
   ],

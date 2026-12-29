@@ -409,7 +409,7 @@
     "places": {
       "gallery": "Gallery",
       "office": "Office",
-      "studio": "Atelier (coming soon)",
+      "studio": "Atelier (locked)",
       "board": "Notice board",
       "lab": "Lab"
     },

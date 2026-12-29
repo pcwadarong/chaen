@@ -81,6 +81,7 @@ export const resolveLightOutput = (
   ) as [number, number, number];
   const outputs: Record<RoomLightKind, { color: LinearColor; level: number } | null> = {
     ceiling: { color: ceiling, level: 1 },
+    film: { color: MORNING_WHITE, level: mood.lamp },
     key: ambient,
     shelf: { color: MORNING_WHITE, level: 1 },
     sky: ambient,

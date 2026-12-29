@@ -17,17 +17,17 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUTPUTS = {
-  commercial_decor: 'v6',
-  commercial_room: 'v6',
+  commercial_decor: 'v7',
+  commercial_room: 'v7',
   // 세 전시실이 돌려 쓰는 램프, 벽등, 화분, 의자, 방석이다. 놓는 자리는 방 정보의 `props`에 있다.
-  gallery_props: 'v2',
+  gallery_props: 'v3',
   illustration_decor: 'v5',
   illustration_room: 'v5',
-  lobby: 'v2',
-  photo_decor: 'v6',
-  photo_room: 'v7',
-  village_gallery: 'v1',
-  village_workshops: 'v1',
+  lobby: 'v6',
+  photo_decor: 'v7',
+  photo_room: 'v9',
+  village_gallery: 'v2',
+  village_workshops: 'v2',
 };
 
 /**
@@ -37,24 +37,24 @@ const OUTPUTS = {
  * @type {Record<string, Record<string, number>>}
  */
 const TARGETS = {
-  commercial_decor: { C13_figure: 8200, decor__paint: 7000 },
-  commercial_room: { C01__cloth: 3600, props__satin: 3600, rug__cloth: 700 },
-  gallery_props: { plant__paint: 4200, pouf__cloth: 1800 },
+  commercial_decor: { C13_figure: 7900, decor__paint: 6450 },
+  commercial_room: { C01__cloth: 3600, props__satin: 3280, rug__cloth: 700 },
+  gallery_props: { plant__paint: 4200 },
   illustration_decor: { check__dtex: 1000, decor__paint: 4850 },
   illustration_room: {
     props__paint: 3000,
     props__woven: 3000,
     wood__tex: 8000,
   },
-  // 로비는 처음부터 웹에 맞는 수로 만들어 더 줄이지 않는다.
-  lobby: {},
-  photo_decor: { decor__paint: 12200 },
+  // 전구와 난간은 그대로 두고, 가지의 단면과 잎의 안쪽에서만 줄인다.
+  lobby: { chandelier__metal: 10400, props__leaf: 7400 },
+  photo_decor: { decor__paint: 8500 },
   // 마을 외관과 게시판은 내보낼 때 장식의 모서리를 줄이고 정점 색에 그늘을 담았다.
   village_gallery: {},
   village_workshops: {},
   photo_room: {
-    props__paint: 5500,
-    wood__tex: 1800,
+    props__paint: 5970,
+    wood__tex: 2320,
   },
 };
 /** 앱이 그림을 입히는 메시다. 나머지는 UV를 쓰지 않는다. */
@@ -76,8 +76,9 @@ const countTriangles = document =>
  * 메시 하나를 목표 수까지 줄인다.
  * @param {import('@gltf-transform/core').Primitive} primitive
  * @param {number} target
+ * @param {boolean} keepSeams 피규어의 머리와 옷에 옆 무늬가 섞이지 않도록 UV 경계를 지킨다.
  */
-const simplify = (primitive, target) => {
+const simplify = (primitive, target, keepSeams) => {
   const position = primitive.getAttribute('POSITION');
   const indices = primitive.getIndices();
   if (!position || !indices || indices.getCount() / 3 <= target) return 0;
@@ -114,7 +115,7 @@ const simplify = (primitive, target) => {
     null,
     target * 3,
     MAX_ERROR,
-    ['Permissive', 'Prune'],
+    keepSeams ? ['Prune'] : ['Permissive', 'Prune'],
   );
   indices.setArray(result);
 
@@ -157,7 +158,7 @@ for (const [name, version] of Object.entries(OUTPUTS)) {
       if (!mesh || !key) return;
       mesh.listPrimitives().forEach(primitive => {
         const from = (primitive.getIndices()?.getCount() ?? 0) / 3;
-        const error = simplify(primitive, TARGETS[name][key]);
+        const error = simplify(primitive, TARGETS[name][key], key === 'C13_figure');
         console.log(
           `  ${node.getName()}: ${from} → ${(primitive.getIndices()?.getCount() ?? 0) / 3} (오차 ${error.toFixed(4)})`,
         );

@@ -21,7 +21,6 @@ import {
  */
 export type FlatPart =
   | 'APPEAR'
-  | 'BACKLIT'
   | 'CUTAWAY'
   | 'FADE'
   | 'MAP'
@@ -101,10 +100,6 @@ ${ROOM_DECLARATION}
   varying vec2 vUv;
   uniform sampler2D uMap;
 #endif
-#ifdef BACKLIT
-  uniform vec2 roomLamps;
-  uniform vec2 uBacklitLamp;
-#endif
 #ifdef SHADOW
   varying vec4 vShadow;
   uniform float uShadowSpread;
@@ -146,9 +141,6 @@ void main(void) {
   #endif
   #ifdef SHEEN
     color += textureCube(roomCube, vReflect).rgb * uSheen;
-  #endif
-  #ifdef BACKLIT
-    color *= mix(.3, 1., clamp(dot(roomLamps, uBacklitLamp), 0., 1.));
   #endif
   #ifdef SHADOW
     float spread = min(uShadowSpread, min(vShadow.z, vShadow.w) * .4);

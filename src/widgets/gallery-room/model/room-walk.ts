@@ -1,3 +1,4 @@
+import { SEAT_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import type { Spot, Walker, WalkGround, WalkPace } from '@/entities/walker/model/walk';
 import { pushOffBox, pushOffCircle } from '@/entities/walker/model/walk-solids';
 import type {
@@ -17,6 +18,8 @@ export const ROOM_PACE: WalkPace = {
 };
 /** 마을의 캐릭터를 이 배율로 세웁니다. 그대로면 키가 1.45m라 앞에 서기만 해도 가구와 그림을 가립니다. */
 export const ROOM_FIGURE_SCALE = 0.8;
+/** 공통 스툴 모델은 바닥부터 방석 윗면까지가 1이라 목표 좌판 높이를 그대로 배율로 씁니다. */
+export const ROOM_POUF_SCALE = SEAT_HEIGHT * ROOM_FIGURE_SCALE;
 /** 가구 사이가 좁아 마을보다 몸을 가늘게 잡습니다. */
 const BODY_RADIUS = 0.24;
 /** 나란히 놓인 가구는 서로에게 밀어내므로, 더 밀리지 않을 때까지 이 횟수 안에서 되풀이합니다. */
