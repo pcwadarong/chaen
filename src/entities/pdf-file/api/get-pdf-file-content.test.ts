@@ -1,6 +1,5 @@
 // @vitest-environment node
 
-import { unstable_cacheTag } from 'next/cache';
 import { vi } from 'vitest';
 
 import { getPdfFileContent } from '@/entities/pdf-file/api/get-pdf-file-content';
@@ -11,11 +10,6 @@ let testDatabase = createTestDatabase();
 
 vi.mock('@/shared/lib/db/client', () => ({
   getDb: () => testDatabase.database,
-}));
-
-vi.mock('next/cache', () => ({
-  unstable_cacheLife: vi.fn(),
-  unstable_cacheTag: vi.fn(),
 }));
 
 const row = (locale: string, title: string) => ({
@@ -49,11 +43,6 @@ describe('getPdfFileContent', () => {
       title: 'Resume',
       updated_at: '2026-03-30T00:00:00.000Z',
     });
-    expect(unstable_cacheTag).toHaveBeenCalledWith(
-      'pdf-files',
-      'pdf-file-content',
-      'pdf-file-content:resume',
-    );
   });
 
   it('falls back along the locale chain when the requested locale is missing', async () => {

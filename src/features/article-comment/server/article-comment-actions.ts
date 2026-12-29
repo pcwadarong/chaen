@@ -1,7 +1,6 @@
 'use server';
 
 import { and, eq, isNotNull } from 'drizzle-orm';
-import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 
 import { getArticleComments } from '@/entities/article/comment/api/get-article-comments';
@@ -16,11 +15,6 @@ import {
   resolveArticleCommentErrorCode,
 } from '@/entities/article/comment/error';
 import type { ArticleComment, ArticleCommentPage } from '@/entities/article/comment/model';
-import {
-  ARTICLE_COMMENTS_CACHE_TAG,
-  createArticleCommentCacheTag,
-  createArticleCommentsCacheTag,
-} from '@/entities/article/comment/model';
 import { locales } from '@/i18n/routing';
 import {
   type ActionResult,
@@ -29,6 +23,7 @@ import {
 } from '@/shared/lib/action/action-result';
 import { validateActionInput } from '@/shared/lib/action/validate-action-input';
 import { getServerAuthState } from '@/shared/lib/auth/get-server-auth-state';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import { normalizeCommentComposePassword } from '@/shared/lib/comment-compose';
 import { getDb } from '@/shared/lib/db/client';
 import { articles } from '@/shared/lib/db/schema';
@@ -132,7 +127,6 @@ const createArticleCommentSchema = (messages: ArticleCommentActionMessages) =>
 const articleCommentsPageSchema = (messages: ArticleCommentActionMessages) =>
   z.object({
     articleId: z.string().trim().min(1, messages.articleNotFound),
-    fresh: z.boolean().optional().default(false),
     page: z.number().int().min(1).default(1),
     sort: z.enum(['latest', 'oldest']).default('latest'),
   });
@@ -168,7 +162,7 @@ type ArticleCommentDeleteActionData = {
  * 댓글 캐시 무효화 중 발생한 오류를 서버 로그로 남깁니다.
  */
 const logArticleCommentRevalidationError = (
-  phase: 'path' | 'slug' | 'tag',
+  phase: 'path' | 'slug',
   metadata: {
     articleId: string;
     articleSlug?: string | null;
@@ -201,29 +195,9 @@ const getArticleSlugById = async (articleId: string): Promise<string | null> => 
 };
 
 /**
- * 댓글 태그와 locale별 상세 페이지 HTML 캐시를 함께 갱신합니다.
+ * 댓글이 달린 글의 언어별 상세 화면을 다시 만들게 합니다.
  */
 const revalidateArticleCommentCaches = async (articleId: string, commentId?: string) => {
-  try {
-    revalidateTag(ARTICLE_COMMENTS_CACHE_TAG);
-  } catch (error) {
-    logArticleCommentRevalidationError('tag', { articleId, commentId }, error);
-  }
-
-  try {
-    revalidateTag(createArticleCommentsCacheTag(articleId));
-  } catch (error) {
-    logArticleCommentRevalidationError('tag', { articleId, commentId }, error);
-  }
-
-  if (commentId) {
-    try {
-      revalidateTag(createArticleCommentCacheTag(commentId));
-    } catch (error) {
-      logArticleCommentRevalidationError('tag', { articleId, commentId }, error);
-    }
-  }
-
   let articleSlug: string | null = null;
 
   try {
@@ -296,7 +270,6 @@ export const submitArticleComment = async (
  */
 export const getArticleCommentsPageAction = async (input: {
   articleId: string;
-  fresh?: boolean;
   locale?: string | null;
   page?: number;
   sort?: 'latest' | 'oldest';
@@ -315,7 +288,6 @@ export const getArticleCommentsPageAction = async (input: {
   try {
     const page = await getArticleComments({
       articleId: validation.data.articleId,
-      bypassCache: validation.data.fresh,
       page: validation.data.page,
       sort: validation.data.sort,
     });

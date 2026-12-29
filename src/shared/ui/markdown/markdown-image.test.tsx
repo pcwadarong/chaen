@@ -4,7 +4,7 @@ import React from 'react';
 import type { MarkdownImageViewerItem } from '@/shared/lib/markdown/collect-markdown-images';
 import { MarkdownImage } from '@/shared/ui/markdown/markdown-image';
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useTranslations: () => (key: string) =>
     (
       ({
@@ -89,7 +89,7 @@ describe('MarkdownImage', () => {
     expect(modal.getAttribute('data-alt')).toBe('설명');
   });
 
-  it('custom viewer labels가 주어지면, MarkdownImage는 next-intl 기본값보다 host labels를 우선 사용해야 한다', () => {
+  it('custom viewer labels가 주어지면, MarkdownImage는 번역 기본값보다 host labels를 우선 사용해야 한다', () => {
     render(
       <MarkdownImage
         alt="설명"

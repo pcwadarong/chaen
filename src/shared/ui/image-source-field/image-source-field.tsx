@@ -1,6 +1,5 @@
 'use client';
 
-import Image, { type StaticImageData } from 'next/image';
 import React from 'react';
 import { css, cx } from 'styled-system/css';
 
@@ -19,7 +18,7 @@ type ImageSourceFieldProps = {
   onFileChange: React.ChangeEventHandler<HTMLInputElement>;
   onValueChange: (value: string) => void;
   previewAlt: string;
-  previewUrl: StaticImageData | string;
+  previewUrl: string;
   uploadButtonLabel?: string;
   value: string;
 };
@@ -28,11 +27,7 @@ type ImageSourceFieldProps = {
  * 미리보기 이미지에 안전하게 전달할 수 있는 src만 추립니다.
  * 사용자 입력 문자열은 `https://` 절대 URL 또는 루트 상대 경로만 허용합니다.
  */
-const resolvePreviewImageSrc = (previewUrl: ImageSourceFieldProps['previewUrl']) => {
-  if (typeof previewUrl !== 'string') {
-    return previewUrl;
-  }
-
+const resolvePreviewImageSrc = (previewUrl: string) => {
   const trimmedPreviewUrl = previewUrl.trim();
 
   if (!trimmedPreviewUrl) return null;
@@ -102,13 +97,13 @@ export const ImageSourceField = ({
       ) : null}
       {normalizedPreviewUrl ? (
         <div className={previewFrameClass}>
-          <Image
+          <img
             alt={previewAlt}
             className={previewImageClass}
-            fill
+            decoding="async"
+            loading="lazy"
             sizes={viewportImageSizes.imageSourceField}
             src={normalizedPreviewUrl}
-            unoptimized
           />
         </div>
       ) : null}
@@ -191,7 +186,9 @@ const previewFrameClass = css({
 
 const previewImageClass = css({
   display: 'block',
+  position: 'absolute',
+  inset: '0',
   width: 'full',
-  height: '[12rem]',
+  height: 'full',
   objectFit: 'cover',
 });

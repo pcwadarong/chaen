@@ -1,7 +1,6 @@
-import Image from 'next/image';
-import { useLocale, useTranslations } from 'next-intl';
 import React from 'react';
 import { css } from 'styled-system/css';
+import { useLocale, useTranslations } from 'use-intl';
 
 import type { ArticleListItem as ArticleListItemModel } from '@/entities/article/model/types';
 import { Link } from '@/i18n/navigation';
@@ -56,13 +55,13 @@ export const ArticleListItem = ({ article }: ArticleListItemProps) => {
         </div>
         <div className={mediaClass} suppressHydrationWarning>
           {previewThumbnailSrc ? (
-            <Image
+            <img
               alt=""
               className={imageClass}
-              fill
+              decoding="async"
+              loading="lazy"
               sizes="11.75rem"
               src={previewThumbnailSrc}
-              unoptimized
             />
           ) : (
             <div aria-hidden className={imageFallbackClass} />
@@ -158,6 +157,10 @@ const mediaClass = css({
 
 const imageClass = css({
   display: 'block',
+  position: 'absolute',
+  inset: '0',
+  width: 'full',
+  height: 'full',
   objectFit: 'cover',
   transition: 'transform',
   '[data-article-list-item="true"]:hover &': {

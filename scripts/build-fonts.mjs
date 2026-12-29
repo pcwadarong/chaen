@@ -13,7 +13,7 @@ const OUT_DIR = resolve(ROOT, 'public/fonts');
 const FONT_CSS_PATH = resolve(ROOT, 'src/shared/styles/fonts.css');
 
 /**
- * 조각 파일은 1년간 immutable로 캐시된다(`next.config.ts`).
+ * 조각 파일은 1년간 immutable로 캐시된다.
  * 조각 내용이 바뀌면 반드시 올리고 `src/shared/config/font-assets.ts`도 같이 올린다.
  */
 const FONT_VERSION = 'v1';
@@ -259,7 +259,7 @@ const findDifferentGlyphs = (base, other) => {
 const GENERATED_NOTICE = `/* pnpm run build:fonts 로 만든 파일입니다. 직접 고치지 마세요. */`;
 
 /**
- * 대체 글꼴 폭과 높이 보정값. `next/font/local`이 원본 글꼴에서 계산하던 값을 그대로 옮겼다.
+ * 대체 글꼴 폭과 높이 보정값. 원본 글꼴의 폭과 높이에 맞춘 값이다.
  */
 const BASE_RULES = `:root {
   --font-pretendard: 'Chaen Sans', 'Chaen Sans Fallback';

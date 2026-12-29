@@ -1,7 +1,6 @@
-import { revalidatePath } from 'next/cache';
-
 import { ARTICLES_FIRST_PAGE_INTERNAL_PATHNAME } from '@/entities/article/model/list-route';
 import type { AppLocale } from '@/i18n/routing';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 
 /**

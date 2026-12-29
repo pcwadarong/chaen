@@ -1,5 +1,6 @@
 import { formatProjectPeriod } from '@/entities/project/model/format-project-period';
 import type { ReaderDocument } from '@/features/read-in-scene/model/use-reader-document';
+import { messagesByLocale } from '@/i18n/messages';
 import { isValidLocale } from '@/i18n/routing';
 import { resolvePublicContentPublishedAt } from '@/shared/lib/content/public-content';
 import { formatYearMonthDay } from '@/shared/lib/date/format-year-month-day';
@@ -7,7 +8,6 @@ import { createApiErrorResponse } from '@/shared/lib/http/api-response';
 import { getArticleDetailShellData } from '@/views/articles/model/get-article-detail-page-data';
 import { getProjectDetailShellData } from '@/views/project/model/get-project-detail-page-data';
 
-import { messagesByLocale } from '../messages';
 import { getBodyHtml } from '../stored-body.server';
 
 import type { Route } from './+types/api-reader';

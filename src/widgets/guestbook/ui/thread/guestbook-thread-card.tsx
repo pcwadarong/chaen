@@ -1,8 +1,8 @@
 'use client';
 
-import { useLocale } from 'next-intl';
 import React, { useActionState, useCallback, useEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
+import { useLocale } from 'use-intl';
 
 import type { GuestbookEntry, GuestbookThreadItem } from '@/entities/guestbook/model/types';
 import { verifyGuestbookSecretAction } from '@/features/guestbook-entry/api/verify-guestbook-secret';

@@ -1,14 +1,8 @@
 // @vitest-environment node
 
-import { revalidateTag } from 'next/cache';
-
 import { incrementArticleViewCount } from '@/entities/article/api/mutations/increment-article-view-count';
 import { incrementArticleViewCountAction } from '@/features/track-article-view/api/increment-article-view-count-action';
 import { getServerAuthState } from '@/shared/lib/auth/get-server-auth-state';
-
-vi.mock('next/cache', () => ({
-  revalidateTag: vi.fn(),
-}));
 
 vi.mock('@/shared/lib/auth/get-server-auth-state', () => ({
   getServerAuthState: vi.fn(),
@@ -38,7 +32,6 @@ describe('incrementArticleViewCountAction', () => {
 
     expect(getServerAuthState).toHaveBeenCalledTimes(1);
     expect(incrementArticleViewCount).toHaveBeenCalledWith('article-1');
-    expect(revalidateTag).not.toHaveBeenCalled();
     expect(result).toEqual({
       data: {
         viewCount: 34,

@@ -15,11 +15,6 @@ import { createTestDatabase } from '@/shared/lib/test/test-database';
 
 import { getSitemapEntries } from './sitemap-entries.server';
 
-vi.mock('next/cache', () => ({
-  unstable_cacheLife: vi.fn(),
-  unstable_cacheTag: vi.fn(),
-}));
-
 let testDatabase = createTestDatabase();
 
 vi.mock('@/shared/lib/db/client', () => ({

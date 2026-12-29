@@ -6,7 +6,7 @@ import { AppFrame } from '@/widgets/app-frame/ui/app-frame';
 
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useTranslations: () => (key: string) => key,
 }));
 

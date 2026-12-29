@@ -2,11 +2,11 @@ import { createRequestHandler, RouterContextProvider } from 'react-router';
 
 import { hasAuthSessionCookie } from '@/shared/lib/auth/auth-cookie';
 import { readPublicCacheVersion } from '@/shared/lib/cache/public-cache-version';
+import { runWithRequestMemo } from '@/shared/lib/cache/request-cache';
+import { runWithRequest } from '@/shared/lib/http/request-context';
 
 import { pageStateContext } from '../app/html-cache';
 import { redirectLocalizedAdmin, redirectToLocale, rememberLocale } from '../app/locale-request';
-import { runWithRequestMemo } from '../app/shims/next-cache';
-import { runWithRequest } from '../app/shims/next-headers';
 
 type WorkerContext = { waitUntil(promise: Promise<unknown>): void };
 

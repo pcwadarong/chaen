@@ -1,9 +1,9 @@
-import NextLink from 'next/link';
-import { useTranslations } from 'next-intl';
 import React from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { Link } from '@/i18n/navigation';
+import { AppLink } from '@/shared/ui/app-link/app-link';
 import { HamburgerIcon, SlidersIcon } from '@/shared/ui/icons/app-icons';
 
 export type MenuGridItem = {
@@ -29,7 +29,7 @@ export const MenuGrid = ({ items, onSelect }: MenuGridProps) => {
     <nav aria-label={t('ariaLabel')} className={gridClass}>
       {items.map(({ href, isCurrent, label }) => {
         // 관리자 화면의 주소에는 언어가 없습니다.
-        const MenuLink = href === '/admin' ? NextLink : Link;
+        const MenuLink = href === '/admin' ? AppLink : Link;
 
         return (
           <MenuLink

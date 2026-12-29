@@ -1,9 +1,9 @@
 'use client';
 
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useLocale, useTranslations } from 'next-intl';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { isNotebookThumbnail } from '@/entities/article/lib/notebook-thumbnail';
 import type { ArticleListItem, ArticleListPage } from '@/entities/article/model/types';

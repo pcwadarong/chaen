@@ -1,8 +1,8 @@
 /* @vitest-environment jsdom */
 
 import { fireEvent, render, screen } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
 import React from 'react';
+import { IntlProvider } from 'use-intl';
 
 import { buildGalleryReturnHref } from '@/entities/gallery/model/halls';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
@@ -22,8 +22,8 @@ const canvasState = vi.hoisted(() => ({
 }));
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 
-vi.mock('next/dynamic', () => ({
-  default: () => (props: unknown) => {
+vi.mock('@/shared/lib/react/client-only', () => ({
+  clientOnly: () => (props: unknown) => {
     if (canvasState.shouldFail) throw new Error('파일을 받지 못했습니다.');
     canvasState.props = props;
 
@@ -75,9 +75,9 @@ const createItems = (count: number): GalleryRoomItem[] =>
 
 const renderRoom = (count = 3) =>
   render(
-    <NextIntlClientProvider locale="ko" messages={koMessages}>
+    <IntlProvider locale="ko" messages={koMessages}>
       <LitGalleryRoom spec={COMMERCIAL_ROOM_SPEC} items={createItems(count)} name="Commercial" />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 
 const press = (key: string) => fireEvent.keyDown(window, { code: key, key });
@@ -256,9 +256,9 @@ describe('LitGalleryRoom', () => {
 
   it('사진관에서 스탠드를 끈 뒤 L을 누르면, 필름 빛과 무관하게 스탠드가 다시 켜져야 한다', () => {
     render(
-      <NextIntlClientProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages}>
         <LitGalleryRoom items={createItems(3)} name="Photography" spec={PHOTO_ROOM_SPEC} />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     React.act(() => canvas().onToggleLamp('stand'));
     press('KeyL');
@@ -320,9 +320,9 @@ describe('LitGalleryRoom', () => {
       slotId: index === 0 ? item.slotId : null,
     }));
     render(
-      <NextIntlClientProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages}>
         <LitGalleryRoom spec={COMMERCIAL_ROOM_SPEC} items={items} name="Commercial" />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     select(1);
 
@@ -333,9 +333,9 @@ describe('LitGalleryRoom', () => {
   it('걸린 작품 없이 벽 밖에만 작품이 있으면, Enter로 감상 화면을 열어야 한다', () => {
     const items = createItems(2).map(item => ({ ...item, slotId: null }));
     render(
-      <NextIntlClientProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages}>
         <LitGalleryRoom spec={COMMERCIAL_ROOM_SPEC} items={items} name="Commercial" />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     press('Enter');
 
@@ -359,9 +359,9 @@ describe('LitGalleryRoom', () => {
 
   it('피규어가 없는 방에서 F를 누르면, 아무 데도 가지 않아야 한다', () => {
     render(
-      <NextIntlClientProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages}>
         <LitGalleryRoom items={createItems(3)} name="Illustration" spec={ILLUSTRATION_ROOM_SPEC} />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     press('KeyF');
 

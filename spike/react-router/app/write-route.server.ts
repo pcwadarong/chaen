@@ -1,4 +1,4 @@
-import { flushPublicCacheVersion } from './shims/next-cache';
+import { flushPublicCacheVersion } from '@/shared/lib/cache/request-cache';
 
 /**
  * `/_action` 밖에서 쓰기를 받는 API 주소(파일 올리기)를 감쌉니다.

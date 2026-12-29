@@ -9,7 +9,7 @@ import { HomeHeroInteractionHint } from '@/widgets/home-hero-scene/ui/home-hero-
 
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useTranslations: () => (key: string) =>
     ({
       ariaLabel: '홈 장면 상호작용 안내',

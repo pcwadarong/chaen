@@ -1,9 +1,8 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-import { useTranslations } from 'next-intl';
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { buildGalleryHallPath, buildGalleryReturnHref } from '@/entities/gallery/model/halls';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
@@ -22,6 +21,7 @@ import { ScenePreferences } from '@/features/change-preferences/ui/scene-prefere
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
+import { clientOnly } from '@/shared/lib/react/client-only';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import type { FrameRect, MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { hangWorks, resolveNextIndex } from '@/widgets/gallery-room/model/room-layout';
@@ -32,12 +32,8 @@ import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-
 import { GalleryReadingList } from '@/widgets/gallery-room/ui/gallery-reading-list';
 import { GalleryRoomBar } from '@/widgets/gallery-room/ui/gallery-room-bar';
 
-const LitRoomCanvas = dynamic(
-  () =>
-    import('@/widgets/gallery-room/ui/lit-room/lit-room-canvas').then(
-      module => module.LitRoomCanvas,
-    ),
-  { ssr: false },
+const LitRoomCanvas = clientOnly(() =>
+  import('@/widgets/gallery-room/ui/lit-room/lit-room-canvas').then(module => module.LitRoomCanvas),
 );
 
 const OVERVIEW_INDEX = -1;

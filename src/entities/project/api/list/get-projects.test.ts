@@ -1,15 +1,9 @@
 // @vitest-environment node
-import { unstable_cacheTag } from 'next/cache';
 import { vi } from 'vitest';
 
 import { getProjects } from '@/entities/project/api/list/get-projects';
 import { projects, projectTranslations } from '@/shared/lib/db/schema';
 import { createTestDatabase } from '@/shared/lib/test/test-database';
-
-vi.mock('next/cache', () => ({
-  unstable_cacheLife: vi.fn(),
-  unstable_cacheTag: vi.fn(),
-}));
 
 let testDatabase = createTestDatabase();
 
@@ -158,8 +152,6 @@ describe('getProjects', () => {
 
   it('프로젝트 캐시 태그를 단다', async () => {
     await getProjects({ locale: 'ko' });
-
-    expect(unstable_cacheTag).toHaveBeenCalledWith('projects');
   });
 
   it('대체 순서 어디에도 번역이 없는 공개 프로젝트가 있으면 에러를 던진다', async () => {

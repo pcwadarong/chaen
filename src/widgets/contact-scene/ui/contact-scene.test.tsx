@@ -10,7 +10,7 @@ import { useBreakpoint } from '@/widgets/home-hero-scene/model/use-breakpoint';
 
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useTranslations: () => (key: string) =>
     ({
       webglDescription: '브라우저 fallback 설명',
@@ -18,8 +18,8 @@ vi.mock('next-intl', () => ({
     })[key] ?? key,
 }));
 
-vi.mock('next/dynamic', () => ({
-  default: () => {
+vi.mock('@/shared/lib/react/client-only', () => ({
+  clientOnly: () => {
     const DynamicComponent = () => <div data-testid="contact-scene-canvas" />;
 
     return DynamicComponent;

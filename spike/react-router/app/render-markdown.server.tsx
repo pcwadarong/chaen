@@ -2,11 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToReadableStream } from 'react-dom/server';
 import { IntlProvider } from 'use-intl';
 
+import { messagesByLocale } from '@/i18n/messages';
 import type { AppLocale } from '@/i18n/routing';
 import { collectMarkdownImages } from '@/shared/lib/markdown/collect-markdown-images';
 import { MarkdownRenderer } from '@/shared/ui/markdown/markdown-renderer';
-
-import { messagesByLocale } from './messages';
 
 /**
  * 글 본문을 HTML 문자열로 만듭니다. 변환기와 코드 색칠 도구가 브라우저로 가지 않습니다.

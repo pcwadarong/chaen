@@ -106,7 +106,7 @@ describe('guestbook-actions', () => {
       errorMessage: null,
       ok: true,
     });
-    expect(revalidateGuestbookCache).toHaveBeenCalledWith({ parentId: null });
+    expect(revalidateGuestbookCache).toHaveBeenCalled();
     expect(createGuestbookEntry).toHaveBeenCalledWith(
       expect.objectContaining({
         authorBlogUrl: 'https://example.com/',

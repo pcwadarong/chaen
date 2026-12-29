@@ -1,15 +1,9 @@
 // @vitest-environment node
-import { unstable_cacheTag } from 'next/cache';
 import { vi } from 'vitest';
 
 import { getArticleComments } from '@/entities/article/comment/api/get-article-comments';
 import { articleComments, articles } from '@/shared/lib/db/schema';
 import { createTestDatabase } from '@/shared/lib/test/test-database';
-
-vi.mock('next/cache', () => ({
-  unstable_cacheLife: vi.fn(),
-  unstable_cacheTag: vi.fn(),
-}));
 
 let testDatabase = createTestDatabase();
 
@@ -75,7 +69,6 @@ describe('getArticleComments', () => {
       totalCount: 0,
       totalPages: 0,
     });
-    expect(unstable_cacheTag).not.toHaveBeenCalled();
   });
 
   it('루트 댓글과 대댓글을 묶고, 해당 글의 댓글만 돌려준다', async () => {
@@ -95,16 +88,13 @@ describe('getArticleComments', () => {
       reply_to_comment_id: 'root-1',
     });
     expect(result.totalCount).toBe(2);
-    expect(vi.mocked(unstable_cacheTag).mock.calls.flat()).toEqual(
-      expect.arrayContaining(['article-comments', `article-comments:${ARTICLE_ID}`]),
-    );
   });
 
   it('돌려주는 댓글과 대댓글에 password_hash가 없다', async () => {
     await insertComments([{ createdAt: at(0), id: 'root-1' }]);
     await insertComments([{ createdAt: at(1), id: 'reply-1', parentId: 'root-1' }]);
 
-    const result = await getArticleComments({ articleId: ARTICLE_ID, bypassCache: true });
+    const result = await getArticleComments({ articleId: ARTICLE_ID });
     const [root] = result.items;
 
     expect(root).toBeDefined();
@@ -220,14 +210,5 @@ describe('getArticleComments', () => {
 
     expect(result.totalPages).toBe(1);
     expect(result.items[0]?.replies).toHaveLength(2);
-  });
-
-  it('bypassCache가 true면 cacheTag를 거치지 않고 DB를 바로 읽는다', async () => {
-    await insertComments([{ createdAt: at(0), id: 'root-1' }]);
-
-    const result = await getArticleComments({ articleId: ARTICLE_ID, bypassCache: true });
-
-    expect(result.items.map(item => item.id)).toEqual(['root-1']);
-    expect(unstable_cacheTag).not.toHaveBeenCalled();
   });
 });

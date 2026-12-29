@@ -144,7 +144,6 @@ export const LinkEmbedCard = ({
         target="_blank"
       >
         {data.favicon ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img alt="" aria-hidden className={faviconClass} src={data.favicon} />
         ) : (
           <span aria-hidden className={faviconFallbackClass} />
@@ -168,7 +167,6 @@ export const LinkEmbedCard = ({
         {data.description ? <span className={descriptionClass}>{data.description}</span> : null}
         <span className={urlRowClass}>
           {data.favicon ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img alt="" aria-hidden className={faviconClass} src={data.favicon} />
           ) : (
             <span aria-hidden className={faviconFallbackClass} />
@@ -177,7 +175,6 @@ export const LinkEmbedCard = ({
         </span>
       </span>
       {data.image ? (
-        // eslint-disable-next-line @next/next/no-img-element
         <img alt="" aria-hidden className={previewImageClass} src={data.image} />
       ) : null}
     </a>

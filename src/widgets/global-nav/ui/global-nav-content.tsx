@@ -1,10 +1,10 @@
-import Link from 'next/link';
 import React from 'react';
 import { css } from 'styled-system/css';
 
 import { buildReadingHref } from '@/entities/scene/model/site-menu';
 import { SceneModeToggle } from '@/entities/scene/ui/scene-mode-toggle';
 import { Link as LocalizedLink } from '@/i18n/navigation';
+import { AppLink } from '@/shared/ui/app-link/app-link';
 import { Button } from '@/shared/ui/button/button';
 import { isActiveNavigationItem } from '@/widgets/global-nav/ui/is-active-navigation-item';
 import { NavSettings } from '@/widgets/global-nav/ui/nav-settings';
@@ -43,7 +43,7 @@ export const GlobalNavContent = ({
         <ul className={listClass}>
           {menu.map(({ href, isCurrent, label }) => {
             // 관리자 화면의 주소에는 언어가 없습니다.
-            const MenuLink = href === '/admin' ? Link : LocalizedLink;
+            const MenuLink = href === '/admin' ? AppLink : LocalizedLink;
 
             return (
               <li key={href}>

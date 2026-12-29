@@ -1,10 +1,9 @@
 /* @vitest-environment node */
 
-import { revalidatePath } from 'next/cache';
-
 import { revalidateArticleListPath } from '@/entities/article/api/shared/revalidate-article-list-path';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 
-vi.mock('next/cache', () => ({
+vi.mock('@/shared/lib/cache/request-cache', () => ({
   revalidatePath: vi.fn(),
 }));
 

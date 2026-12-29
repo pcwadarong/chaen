@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import React, { type ReactNode, useState } from 'react';
 import { css, cva, cx } from 'styled-system/css';
 
@@ -19,6 +18,7 @@ import { Link as LocalizedLink } from '@/i18n/navigation';
 import { resolvePublicContentPathSegment } from '@/shared/lib/content/public-content';
 import { formatKoreanDateTime } from '@/shared/lib/date/format-korean-date-time';
 import { adminRowLinkClass } from '@/shared/ui/admin-list/admin-list';
+import { AppLink } from '@/shared/ui/app-link/app-link';
 import { DraftIcon, FileIcon, LockIcon } from '@/shared/ui/icons/app-icons';
 import { LinkPendingMark } from '@/shared/ui/link-pending/link-pending';
 import { Segmented } from '@/shared/ui/segmented/segmented';
@@ -210,9 +210,9 @@ export const AdminAnalyticsPage = ({
             {expiringTickets.map(ticket => (
               <li className={rowClass} key={ticket.id}>
                 <LockIcon aria-hidden className={rowIconClass} color="current" />
-                <Link className={adminRowLinkClass} href="/admin/gallery?view=codes">
+                <AppLink className={adminRowLinkClass} href="/admin/gallery?view=codes">
                   {ticket.label} 코드
-                </Link>
+                </AppLink>
                 <span className={cx(valueClass, soonClass)}>
                   {formatDeadline(ticket, now)} 만료
                 </span>
@@ -221,10 +221,10 @@ export const AdminAnalyticsPage = ({
             {shownDrafts.map(draft => (
               <li className={rowClass} key={draft.id}>
                 <DraftIcon aria-hidden className={rowIconClass} color="current" />
-                <Link className={adminRowLinkClass} href={buildDraftContinueHref(draft)}>
+                <AppLink className={adminRowLinkClass} href={buildDraftContinueHref(draft)}>
                   {draft.title}
-                  <LinkPendingMark />
-                </Link>
+                  <LinkPendingMark href={buildDraftContinueHref(draft)} />
+                </AppLink>
                 <span className={valueClass}>
                   {formatKoreanDateTime(draft.updatedAt).slice(5, 10).replace('-', '.')}
                 </span>

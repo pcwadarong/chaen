@@ -18,7 +18,7 @@ const authState = vi.hoisted<{
   userId: null,
 }));
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useTranslations: (namespace?: string) => (key: string) => {
     if (key === 'publishedAtLabel') return 'published';
     if (namespace === 'DetailUi' && key === 'backToList') return 'List';

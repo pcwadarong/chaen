@@ -1,6 +1,12 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-import { type CookieOptions, serializeCookie, toCookieOptions } from './serialize-cookie';
+import {
+  type CookieOptions,
+  serializeCookie,
+  toCookieOptions,
+} from '@/shared/lib/http/serialize-cookie';
+
+import 'server-only';
 
 type RequestScope = { request: Request; setCookies: string[] };
 
@@ -26,14 +32,14 @@ export const runWithRequest = async (
 
 const readScope = () => {
   const scope = currentRequest.getStore();
-  if (!scope) throw new Error('요청 밖에서 next/headers를 불렀습니다.');
+  if (!scope) throw new Error('요청을 처리하는 동안에만 headers()와 cookies()를 부를 수 있습니다.');
 
   return scope;
 };
 
 const readRequest = () => readScope().request;
 
-/** 지금 요청의 헤더입니다. Next와 달리 읽기만 합니다. */
+/** 지금 요청의 헤더입니다. 읽기만 합니다. */
 export const headers = async (): Promise<Headers> => readRequest().headers;
 
 /** 지금 요청의 쿠키를 읽고, `set`으로 응답에 쿠키를 심습니다(갤러리 입장권). */

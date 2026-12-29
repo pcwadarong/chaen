@@ -1,10 +1,9 @@
 // @vitest-environment node
 
-import { revalidatePath, revalidateTag } from 'next/cache';
-import { redirect } from 'next/navigation';
 import { vi } from 'vitest';
 
 import { deleteArticleAction } from '@/features/manage-article/api/delete-article';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import {
   articleComments,
   articles,
@@ -13,6 +12,7 @@ import {
   drafts,
   tags,
 } from '@/shared/lib/db/schema';
+import { redirect } from '@/shared/lib/navigation/route-response';
 import { createTestDatabase } from '@/shared/lib/test/test-database';
 
 let testDatabase = createTestDatabase();
@@ -21,12 +21,11 @@ vi.mock('@/shared/lib/db/client', () => ({
   getDb: () => testDatabase.database,
 }));
 
-vi.mock('next/cache', () => ({
+vi.mock('@/shared/lib/cache/request-cache', () => ({
   revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/shared/lib/navigation/route-response', () => ({
   redirect: vi.fn(),
 }));
 
@@ -92,8 +91,6 @@ describe('deleteArticleAction', () => {
 
     await deleteArticleAction({ articleId: 'article-1', articleSlug: 'article-1-slug' });
 
-    expect(revalidateTag).toHaveBeenCalledWith('articles');
-    expect(revalidateTag).toHaveBeenCalledWith('article:article-1');
     expect(revalidatePath).toHaveBeenCalledWith('/ko/articles');
     expect(revalidatePath).toHaveBeenCalledWith('/en/articles/article-1-slug');
     expect(redirect).toHaveBeenCalledWith('/ko/articles');

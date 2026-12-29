@@ -5,7 +5,7 @@ import { Modal } from '@/shared/ui/modal/modal';
 import { VillageGuestbookDialog } from '@/widgets/village/ui/village-guestbook-dialog';
 
 vi.mock('@/i18n/navigation', () => ({ Link: 'a' }));
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useLocale: () => 'ja',
   useTranslations: () => (key: string) => key,
 }));

@@ -1,12 +1,12 @@
 // @vitest-environment node
 
-import { getTranslations } from 'next-intl/server';
 import { vi } from 'vitest';
 
 import { getPdfFileContent } from '@/entities/pdf-file/api/get-pdf-file-content';
+import { getTranslations } from '@/i18n/get-translations';
 import { getResumePageData } from '@/views/resume/model/get-resume-page-data';
 
-vi.mock('next-intl/server', () => ({
+vi.mock('@/i18n/get-translations', () => ({
   getTranslations: vi.fn(),
 }));
 
@@ -29,7 +29,7 @@ describe('getResumePageData', () => {
 
     const data = await getResumePageData({ locale: 'ko' });
 
-    expect(getPdfFileContent).toHaveBeenCalledWith({ locale: 'ko', kind: 'resume' });
+    expect(getPdfFileContent).toHaveBeenCalledWith({ locale: 'ko' });
     expect(data.content.locale).toBe('ko');
     expect(data.downloadLabel).toBe('downloadButtonLabel');
     expect(data.unavailableLabel).toBe('Unavailable');

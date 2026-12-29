@@ -27,7 +27,7 @@ const noteFormProps = vi.fn();
 const useBrowseGuestbookSpy = vi.fn();
 useBrowseGuestbookSpy.mockReturnValue(hookState);
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useLocale: () => 'ko',
   useTranslations: () => (key: string) => key,
 }));

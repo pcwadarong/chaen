@@ -1,8 +1,8 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
 import React, { useActionState, useId } from 'react';
 import { css, cx } from 'styled-system/css';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { sceneGlassPanelClass, sceneGlassThemeClass } from '@/entities/scene/ui/scene-glass';
 import { enterGallery } from '@/features/gallery-ticket/api/enter-gallery';

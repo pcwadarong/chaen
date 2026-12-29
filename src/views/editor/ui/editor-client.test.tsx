@@ -37,8 +37,8 @@ const editorClientMockState = vi.hoisted(() => ({
   routerPush: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({
+vi.mock('@/shared/lib/navigation/use-app-router', () => ({
+  useAppRouter: () => ({
     push: editorClientMockState.routerPush,
   }),
 }));

@@ -1,14 +1,8 @@
-import { revalidateTag } from 'next/cache';
-
 import {
   buildPdfFileAssetDownloadPath,
   revalidatePdfDependentPaths,
   uploadPdfFile,
 } from '@/entities/pdf-file';
-import {
-  createPdfFileAvailabilityCacheTag,
-  PDF_FILES_CACHE_TAG,
-} from '@/entities/pdf-file/model/cache-tags';
 import { getPdfFileAssetStorageConfig } from '@/entities/pdf-file/model/config';
 import { PDF_FILE_API_ERROR_MESSAGE } from '@/entities/pdf-file/model/pdf-file-api-error';
 import { isPdfFileAssetKey } from '@/entities/pdf-file/model/types';
@@ -77,9 +71,6 @@ export const action = async ({ params, request }: Route.ActionArgs) =>
           filePath: storageConfig.filePath,
         });
 
-        revalidateTag(PDF_FILES_CACHE_TAG);
-        revalidateTag(createPdfFileAvailabilityCacheTag(assetKey));
-        revalidateTag(createPdfFileAvailabilityCacheTag(storageConfig.kind));
         revalidatePdfDependentPaths(storageConfig.kind);
 
         return {

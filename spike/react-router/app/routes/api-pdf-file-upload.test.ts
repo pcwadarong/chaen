@@ -1,18 +1,18 @@
-import { revalidatePath, revalidateTag } from 'next/cache';
 import { vi } from 'vitest';
 
 import type * as PdfFileEntityModule from '@/entities/pdf-file';
 import { uploadPdfFile } from '@/entities/pdf-file';
 import { PDF_FILE_API_ERROR_MESSAGE } from '@/entities/pdf-file/model/pdf-file-api-error';
 import { AdminAuthorizationError, requireAdmin } from '@/shared/lib/auth/require-admin';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 
 import { createUploadRequest, routeArgs } from '../test/route-args';
 
 import { action } from './api-pdf-file-upload';
 
-vi.mock('next/cache', () => ({
+vi.mock('@/shared/lib/cache/request-cache', () => ({
+  flushPublicCacheVersion: vi.fn(),
   revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
 }));
 
 vi.mock('@/shared/lib/auth/require-admin', () => ({
@@ -96,9 +96,6 @@ describe('api/pdf/file/[assetKey]/upload route', () => {
       filePath: 'pdf/ParkChaewon-Resume-kr.pdf',
       isPdfReady: true,
     });
-    expect(revalidateTag).toHaveBeenCalledWith('pdf-files');
-    expect(revalidateTag).toHaveBeenCalledWith('pdf-file-availability:resume-ko');
-    expect(revalidateTag).toHaveBeenCalledWith('pdf-file-availability:resume');
     expect(revalidatePath).toHaveBeenCalledWith('/ko/resume');
     expect(revalidatePath).toHaveBeenCalledWith('/en/resume');
     expect(revalidatePath).toHaveBeenCalledWith('/ja/resume');

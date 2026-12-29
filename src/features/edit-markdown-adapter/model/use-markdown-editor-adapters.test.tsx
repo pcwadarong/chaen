@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
 import React, { type ReactNode } from 'react';
+import { IntlProvider } from 'use-intl';
 
 import koMessages from '@/../messages/ko.json';
 import { uploadEditorFile } from '@/entities/editor/api/upload-editor-file';
@@ -13,9 +13,9 @@ import { useMarkdownEditorAdapters } from '@/features/edit-markdown-adapter/mode
 const queryClient = new QueryClient();
 
 const wrapper = ({ children }: { children: ReactNode }) => (
-  <NextIntlClientProvider locale="ko" messages={koMessages}>
+  <IntlProvider locale="ko" messages={koMessages}>
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  </NextIntlClientProvider>
+  </IntlProvider>
 );
 
 describe('useMarkdownEditorAdapters', () => {

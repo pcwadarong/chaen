@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import { css } from 'styled-system/css';
 
 import { Link } from '@/i18n/navigation';
@@ -106,10 +105,12 @@ export const ContentCard = ({
     <article className={contentCardRecipe}>
       <div className={thumbnailWrapClass}>
         {thumbnailSrc ? (
-          <Image
+          <img
             alt={thumbnailAlt}
             className={thumbnailClass}
+            decoding="async"
             height={720}
+            loading="lazy"
             src={thumbnailSrc}
             width={1280}
           />

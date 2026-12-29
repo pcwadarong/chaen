@@ -1,10 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import React from 'react';
 import { useFormStatus } from 'react-dom';
 import { css } from 'styled-system/css';
 
+import { AppLink } from '@/shared/ui/app-link/app-link';
 import { Button } from '@/shared/ui/button/button';
 
 type AdminDetailActionsProps = {
@@ -60,7 +60,7 @@ export const AdminDetailActions = ({
   return (
     <div className={actionsGroupClass}>
       <Button asChild className={actionButtonClass} size="sm" tone="white" variant="ghost">
-        <Link href={editHref}>{editLabel}</Link>
+        <AppLink href={editHref}>{editLabel}</AppLink>
       </Button>
       <span aria-hidden className={dividerClass} />
       <form action={deleteAction} className={deleteFormClass} onSubmit={handleDeleteSubmit}>

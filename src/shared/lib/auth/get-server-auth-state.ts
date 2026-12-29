@@ -1,7 +1,6 @@
-import { headers } from 'next/headers';
-
 import { getAuth } from '@/shared/lib/auth/auth';
 import { hasAuthSessionCookie } from '@/shared/lib/auth/auth-cookie';
+import { headers } from '@/shared/lib/http/request-context';
 
 import 'server-only';
 

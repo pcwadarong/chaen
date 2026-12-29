@@ -1,6 +1,6 @@
-import { useTranslations } from 'next-intl';
 import React from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { Link } from '@/i18n/navigation';
 import { CONTACT_GITHUB_URL, CONTACT_LINKEDIN_URL } from '@/shared/config/contact-links';

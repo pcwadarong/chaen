@@ -15,7 +15,7 @@ const homeHeroStageMockState = vi.hoisted(() => ({
   isSceneReady: false,
 }));
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useTranslations: (namespace?: string) => (key: string) => {
     if (namespace === 'Common' && key === 'pageLoading') return '페이지 로딩 중';
 
@@ -28,8 +28,8 @@ vi.mock('next-intl', () => ({
   },
 }));
 
-vi.mock('next/dynamic', () => ({
-  default: () => {
+vi.mock('@/shared/lib/react/client-only', () => ({
+  clientOnly: () => {
     const DynamicComponent = ({
       onSceneReadyChange,
     }: {

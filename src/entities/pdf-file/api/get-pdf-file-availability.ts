@@ -1,9 +1,3 @@
-import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
-
-import {
-  createPdfFileAvailabilityCacheTag,
-  PDF_FILES_CACHE_TAG,
-} from '@/entities/pdf-file/model/cache-tags';
 import {
   getPdfFileAssetStorageConfig,
   getPdfFileStorageConfig,
@@ -22,20 +16,12 @@ type GetPdfFileAvailabilityOptions = {
 };
 
 /**
- * R2에 PDF 파일이 실제로 있는지 확인하는 cached read입니다. 내용은 읽지 않고 head로 확인합니다.
+ * R2에 PDF 파일이 실제로 있는지 확인합니다. 내용은 읽지 않고 head로 확인합니다.
  */
-const readCachedPdfFileAvailability = async ({
+const readPdfFileAvailability = async ({
   assetKey,
   kind,
 }: GetPdfFileAvailabilityOptions): Promise<boolean> => {
-  'use cache';
-
-  const cacheKey = assetKey ?? kind ?? 'resume';
-
-  cacheTag(PDF_FILES_CACHE_TAG, createPdfFileAvailabilityCacheTag(cacheKey));
-  // 스토리지 조회 부하를 줄이고 놓친 태그 무효화를 보완하기 위한 TTL 캐시입니다.
-  cacheLife({ expire: 86400, revalidate: 3600, stale: 300 });
-
   const storageConfig = assetKey
     ? getPdfFileAssetStorageConfig(assetKey)
     : getPdfFileStorageConfig(kind ?? 'resume');
@@ -55,7 +41,7 @@ export const getPdfFileAvailability = async ({
   assetKey,
   kind = 'resume',
 }: GetPdfFileAvailabilityOptions = {}): Promise<boolean> =>
-  readCachedPdfFileAvailability({
+  readPdfFileAvailability({
     assetKey,
     kind,
   });

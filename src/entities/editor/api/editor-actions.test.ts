@@ -1,8 +1,6 @@
 // @vitest-environment node
 
 import { eq } from 'drizzle-orm';
-import { revalidatePath, revalidateTag } from 'next/cache';
-import { cookies } from 'next/headers';
 import { vi } from 'vitest';
 
 import type * as SlugCheckModule from '@/entities/editor/api/check-slug-duplicate';
@@ -12,6 +10,7 @@ import {
   saveEditorDraftAction,
 } from '@/entities/editor/api/editor-actions';
 import type { EditorState, PublishSettings } from '@/entities/editor/model/editor-types';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import {
   articles,
   articleTags,
@@ -23,6 +22,7 @@ import {
   tags,
   techStacks,
 } from '@/shared/lib/db/schema';
+import { cookies } from '@/shared/lib/http/request-context';
 import { createTestDatabase } from '@/shared/lib/test/test-database';
 
 let testDatabase = createTestDatabase();
@@ -33,12 +33,11 @@ vi.mock('@/shared/lib/db/client', () => ({
   getDb: () => testDatabase.database,
 }));
 
-vi.mock('next/cache', () => ({
+vi.mock('@/shared/lib/cache/request-cache', () => ({
   revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
 }));
 
-vi.mock('next/headers', () => ({
+vi.mock('@/shared/lib/http/request-context', () => ({
   cookies: vi.fn(async () => ({ get: vi.fn(() => undefined) })),
 }));
 
@@ -269,7 +268,6 @@ describe('publishEditorContentAction', () => {
     expect(await readDraft('draft-1')).toBeUndefined();
     expect(result).toEqual({ redirectPath: '/ko/articles/fresh' });
     expect(revalidatePath).toHaveBeenCalledWith('/en/articles/fresh');
-    expect(revalidateTag).toHaveBeenCalledWith(`article:${article!.id}`);
   });
 
   it('공개된 글을 고치면 번역과 태그를 바꾸고 기존 발행 시각은 그대로 둔다', async () => {

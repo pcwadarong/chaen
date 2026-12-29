@@ -1,12 +1,13 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-import { useTranslations } from 'next-intl';
 import React, { useEffect, useState } from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { SceneBrowserFallback } from '@/entities/scene/ui/scene-browser-fallback';
+import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
+import { clientOnly } from '@/shared/lib/react/client-only';
 import { HOME_HERO_STAGE_BACKGROUND } from '@/widgets/home-hero-scene/model/home-hero-scene-theme';
 import type {
   HomeHeroStageCanvasProps,
@@ -16,15 +17,10 @@ import { useHomeHeroSceneScrollLock } from '@/widgets/home-hero-scene/model/use-
 import { HomeHeroStageLoadingProgressBridge } from '@/widgets/home-hero-scene/ui/home-hero-stage-loading-bridge';
 import { HomeHeroStageLoadingOverlay } from '@/widgets/home-hero-scene/ui/home-hero-stage-loading-overlay';
 
-const HomeHeroStageCanvas = dynamic<HomeHeroStageCanvasProps>(
-  () =>
-    import('@/widgets/home-hero-scene/ui/home-hero-stage-canvas').then(
-      module => module.HomeHeroStageCanvas,
-    ),
-  {
-    ssr: false,
-    loading: () => null,
-  },
+const HomeHeroStageCanvas = clientOnly<HomeHeroStageCanvasProps>(() =>
+  import('@/widgets/home-hero-scene/ui/home-hero-stage-canvas').then(
+    module => module.HomeHeroStageCanvas,
+  ),
 );
 
 const INITIAL_BLOCKING_LOAD_READY_GRACE_MS = 600;
@@ -94,13 +90,15 @@ export const HomeHeroStage = ({ content, interaction, sceneRefs }: HomeHeroStage
           {shouldShowLoadingOverlay ? (
             <HomeHeroStageLoadingProgressBridge onLoadingChange={setIsSceneAssetLoading} />
           ) : null}
-          <HomeHeroStageCanvas
-            content={content}
-            interaction={interaction}
-            onCanvasInitializedChange={setIsCanvasInitialized}
-            onSceneReadyChange={setIsSceneReady}
-            sceneRefs={sceneRefs}
-          />
+          <SceneErrorBoundary fallback={null}>
+            <HomeHeroStageCanvas
+              content={content}
+              interaction={interaction}
+              onCanvasInitializedChange={setIsCanvasInitialized}
+              onSceneReadyChange={setIsSceneReady}
+              sceneRefs={sceneRefs}
+            />
+          </SceneErrorBoundary>
           {shouldShowLoadingOverlay ? (
             <HomeHeroStageLoadingOverlay
               className={stageLoadingOverlayClass}

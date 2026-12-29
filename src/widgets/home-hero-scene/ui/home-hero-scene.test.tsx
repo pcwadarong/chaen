@@ -43,7 +43,7 @@ const HOME_HERO_PHOTO_ITEMS = [
 
 const HOME_HERO_PHOTO_ITEMS_PROMISE = Promise.resolve(HOME_HERO_PHOTO_ITEMS);
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useTranslations: () => (key: string) => key,
 }));
 

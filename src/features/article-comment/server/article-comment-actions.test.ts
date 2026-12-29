@@ -1,6 +1,5 @@
 // @vitest-environment node
 
-import { revalidatePath, revalidateTag } from 'next/cache';
 import { vi } from 'vitest';
 
 import { getArticleComments } from '@/entities/article/comment/api/get-article-comments';
@@ -21,6 +20,7 @@ import {
   updateArticleCommentAction,
 } from '@/features/article-comment/server/article-comment-actions';
 import { getServerAuthState } from '@/shared/lib/auth/get-server-auth-state';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import { articles } from '@/shared/lib/db/schema';
 import { createTestDatabase } from '@/shared/lib/test/test-database';
 
@@ -28,9 +28,8 @@ const { getDb } = vi.hoisted(() => ({
   getDb: vi.fn(),
 }));
 
-vi.mock('next/cache', () => ({
+vi.mock('@/shared/lib/cache/request-cache', () => ({
   revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
 }));
 
 vi.mock('@/shared/lib/auth/get-server-auth-state', () => ({
@@ -134,14 +133,11 @@ describe('article-comment-actions', () => {
       password: '1234',
       replyToCommentId: null,
     });
-    expect(revalidateTag).toHaveBeenCalledWith('article-comments');
-    expect(revalidateTag).toHaveBeenCalledWith('article-comments:article-1');
-    expect(revalidateTag).toHaveBeenCalledWith('article-comment:comment-2');
     expect(revalidatePath).toHaveBeenCalledWith('/ko/articles/article-1-slug');
     expect(result.ok).toBe(true);
   });
 
-  it('댓글 페이지 action은 fresh 옵션을 bypassCache로 전달한다', async () => {
+  it('댓글 페이지 action은 요청한 페이지와 정렬로 조회한다', async () => {
     vi.mocked(getArticleComments).mockResolvedValue({
       items: [],
       page: 2,
@@ -153,7 +149,6 @@ describe('article-comment-actions', () => {
 
     const result = await getArticleCommentsPageAction({
       articleId: 'article-1',
-      fresh: true,
       locale: 'ko',
       page: 2,
       sort: 'oldest',
@@ -161,7 +156,6 @@ describe('article-comment-actions', () => {
 
     expect(getArticleComments).toHaveBeenCalledWith({
       articleId: 'article-1',
-      bypassCache: true,
       page: 2,
       sort: 'oldest',
     });

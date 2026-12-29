@@ -1,5 +1,6 @@
 import { data } from 'react-router';
 
+import { messagesByLocale } from '@/i18n/messages';
 import type { AppLocale } from '@/i18n/routing';
 import { BodyHtmlContext } from '@/shared/ui/markdown/body-html';
 import { getProjectDetailMetadata } from '@/views/project/model/get-project-detail-metadata';
@@ -13,7 +14,6 @@ import { ProjectDetailPage } from '@/views/project/ui/project-detail-page';
 
 import { createDetailErrorBoundary } from '../detail-error-boundary';
 import { pageStateContext, publicHtmlHeaders } from '../html-cache';
-import { messagesByLocale } from '../messages';
 import { toMeta } from '../seo';
 import { getBodyHtml } from '../stored-body.server';
 import { withDeadline } from '../with-deadline';

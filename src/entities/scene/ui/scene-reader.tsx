@@ -1,9 +1,9 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
 import React, { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { css } from 'styled-system/css';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { useBodyScrollLock } from '@/shared/lib/react/use-body-scroll-lock';
 import { useDialogFocusManagement } from '@/shared/lib/react/use-dialog-focus-management';

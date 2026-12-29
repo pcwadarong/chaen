@@ -2,7 +2,6 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import {
@@ -43,6 +42,7 @@ import {
 } from '@/shared/lib/action/action-result';
 import { validateActionInput } from '@/shared/lib/action/validate-action-input';
 import { AdminAuthorizationError, requireAdmin } from '@/shared/lib/auth/require-admin';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 
 const idSchema = z.object({ id: z.uuid() });

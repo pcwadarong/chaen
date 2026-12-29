@@ -1,6 +1,6 @@
-import { useTranslations } from 'next-intl';
 import React from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { buildGalleryHallPath } from '@/entities/gallery/model/halls';
 import { TicketForm } from '@/features/gallery-ticket/ui/ticket-form';

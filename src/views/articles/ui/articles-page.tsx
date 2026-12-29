@@ -1,5 +1,5 @@
-import { useTranslations } from 'next-intl';
 import React from 'react';
+import { useTranslations } from 'use-intl';
 
 import type { ArticleListItem } from '@/entities/article/model/types';
 import { ArticlesInteractiveShell } from '@/views/articles/ui/articles-interactive-shell';

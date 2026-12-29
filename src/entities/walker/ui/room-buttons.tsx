@@ -1,6 +1,6 @@
 'use client';
-import { useTranslations } from 'next-intl';
 import React, { useSyncExternalStore } from 'react';
+import { useTranslations } from 'use-intl';
 
 import { sceneTabItemClass } from '@/entities/scene/ui/scene-tab-class';
 import type { RoomActions } from '@/entities/walker/model/playcanvas/room-controls';

@@ -55,7 +55,7 @@ export const loader = async ({ params, request }: Route.LoaderArgs) => {
 const AdminEditorRoute = ({ loaderData }: Route.ComponentProps) => {
   const { availableTags, contentId, contentType, seed } = loaderData;
 
-  // Next 화면처럼 편집기가 넘기는 네 번째 값(마지막 저장 시각)까지 받아 충돌 확인에 씁니다.
+  // 편집기가 넘기는 네 번째 값(마지막 저장 시각)까지 받아 충돌 확인에 씁니다.
   const handleDraftSave = (
     state: DraftSaveArgs[0],
     settings: DraftSaveArgs[1],

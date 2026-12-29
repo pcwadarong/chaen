@@ -1,7 +1,7 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 /**
  * 아티클이 없을 때 보여주는 fallback 화면입니다.

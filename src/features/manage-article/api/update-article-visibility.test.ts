@@ -1,9 +1,9 @@
 // @vitest-environment node
 
-import { revalidatePath, revalidateTag } from 'next/cache';
 import { vi } from 'vitest';
 
 import { updateArticleVisibilityAction } from '@/features/manage-article/api/update-article-visibility';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import { articles } from '@/shared/lib/db/schema';
 import { createTestDatabase } from '@/shared/lib/test/test-database';
 
@@ -13,9 +13,8 @@ vi.mock('@/shared/lib/db/client', () => ({
   getDb: () => testDatabase.database,
 }));
 
-vi.mock('next/cache', () => ({
+vi.mock('@/shared/lib/cache/request-cache', () => ({
   revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
 }));
 
 vi.mock('@/shared/lib/auth/require-admin', () => ({
@@ -49,8 +48,6 @@ describe('updateArticleVisibilityAction', () => {
       { id: 'article-1', visibility: 'private' },
       { id: 'article-2', visibility: 'public' },
     ]);
-    expect(revalidateTag).toHaveBeenCalledWith('articles');
-    expect(revalidateTag).toHaveBeenCalledWith('article:article-1');
     expect(revalidatePath).toHaveBeenCalledWith('/admin/content');
     expect(revalidatePath).toHaveBeenCalledWith('/en/articles/article-1-slug');
     expect(revalidatePath).toHaveBeenCalledWith('/en');

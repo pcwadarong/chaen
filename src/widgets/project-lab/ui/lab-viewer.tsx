@@ -1,8 +1,8 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import React, { type PropsWithChildren, useRef } from 'react';
 import { css, cx } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { useBodyScrollLock } from '@/shared/lib/react/use-body-scroll-lock';
 import { useDialogFocusManagement } from '@/shared/lib/react/use-dialog-focus-management';

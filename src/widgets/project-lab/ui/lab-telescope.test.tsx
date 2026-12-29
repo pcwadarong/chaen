@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 
 import { LabTelescope } from '@/widgets/project-lab/ui/lab-telescope';
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useTranslations: () => (key: string, values?: { zoom: string }) => values?.zoom ?? key,
 }));
 

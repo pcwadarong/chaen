@@ -7,7 +7,7 @@ import { GuestbookFeed } from '@/widgets/guestbook/ui/guestbook-feed';
 
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useTranslations: () => (key: string) =>
     (
       ({

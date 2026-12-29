@@ -1,8 +1,8 @@
 /* @vitest-environment jsdom */
 
 import { fireEvent, render, screen } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
 import React from 'react';
+import { IntlProvider } from 'use-intl';
 
 import { koMessages } from '@/i18n/testing/ko-messages';
 import { GalleryLobby, type GalleryLobbyHall } from '@/widgets/gallery-room/ui/lobby/gallery-lobby';
@@ -18,8 +18,8 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
 }));
 
-vi.mock('next/dynamic', () => ({
-  default: () => (props: unknown) => {
+vi.mock('@/shared/lib/react/client-only', () => ({
+  clientOnly: () => (props: unknown) => {
     if (state.isBroken) throw new Error('모델을 받지 못했습니다');
     state.canvas = props;
 
@@ -65,9 +65,9 @@ const HALLS: GalleryLobbyHall[] = [
 
 const renderLobby = (halls = HALLS) =>
   render(
-    <NextIntlClientProvider locale="ko" messages={koMessages}>
+    <IntlProvider locale="ko" messages={koMessages}>
       <GalleryLobby halls={halls} />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 
 const press = (key: string, code = key) => fireEvent.keyDown(window, { code, key });

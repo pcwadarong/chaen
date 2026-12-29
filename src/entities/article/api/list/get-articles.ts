@@ -1,7 +1,5 @@
 import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
-import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
 
-import { ARTICLES_CACHE_TAG } from '@/entities/article/model/cache-tags';
 import type { ArticleListItem, ArticleListPage } from '@/entities/article/model/types';
 import { getRelatedEntityIdsByTagId, getTagIdBySlug } from '@/entities/tag/api/query-tags';
 import { dedupeById } from '@/shared/lib/array/dedupe-by-id';
@@ -400,21 +398,15 @@ const fetchSearchArticles = async (
 };
 
 /**
- * 아티클 목록 조회 결과를 `use cache`로 캐시합니다.
+ * 아티클 목록을 조회합니다.
  */
-const readCachedArticles = async (input: {
+const readArticles = async (input: {
   cursor: string | null | undefined;
   normalizedLocale: string;
   normalizedQuery: string;
   normalizedTag: string;
   pageSize: number;
 }): Promise<ArticleListPage> => {
-  'use cache';
-
-  cacheTag(ARTICLES_CACHE_TAG);
-  // 예약 발행(publish_at) 글이 태그 무효화 없이도 TTL로 노출되도록 함.
-  cacheLife({ expire: 86400, revalidate: 3600, stale: 300 });
-
   if (input.normalizedQuery) {
     return fetchSearchArticles(
       input.normalizedQuery,
@@ -441,17 +433,12 @@ const readCachedArticles = async (input: {
  *
  * 검색/태그 목록을 포함해 현재 요청 locale을 그대로 유지합니다.
  */
-const readCachedResolvedArticlesFirstPage = async (input: {
+const readResolvedArticlesFirstPage = async (input: {
   normalizedLocale: string;
   normalizedQuery: string;
   normalizedTag: string;
   pageSize: number;
 }): Promise<ResolvedArticleListPage> => {
-  'use cache';
-
-  cacheTag(ARTICLES_CACHE_TAG);
-  cacheLife({ expire: 86400, revalidate: 3600, stale: 300 });
-
   if (input.normalizedQuery) {
     return {
       page: await fetchSearchArticles(
@@ -496,7 +483,7 @@ export const getResolvedArticlesFirstPage = async ({
   const normalizedTag = normalizedQuery ? '' : normalizeArticleTag(tag);
   const pageSize = parseKeysetLimit(limit);
 
-  return readCachedResolvedArticlesFirstPage({
+  return readResolvedArticlesFirstPage({
     normalizedLocale,
     normalizedQuery,
     normalizedTag,
@@ -536,7 +523,7 @@ export const getArticles = async ({
     ).page;
   }
 
-  return readCachedArticles({
+  return readArticles({
     cursor,
     normalizedLocale,
     normalizedQuery,

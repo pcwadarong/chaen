@@ -1,8 +1,8 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import React, { type CSSProperties, useState } from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
@@ -28,8 +28,7 @@ export const GalleryReadingList = ({ items }: { items: GalleryRoomItem[] }) => {
           >
             <article className={articleClass}>
               <button className={buttonClass} onClick={() => setOpenIndex(index)} type="button">
-                {/* 권한을 확인하는 비공개 응답이 이미지 최적화 캐시에 남지 않도록 next/image를 쓰지 않습니다. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {/* 권한을 확인하는 비공개 응답이 이미지 최적화 캐시에 남지 않도록 원본 주소를 그대로 씁니다. */}
                 <img
                   alt={item.title || t('artworkLabel', { index: index + 1 })}
                   className={imageClass}

@@ -1,7 +1,6 @@
-import { revalidatePath } from 'next/cache';
-
 import { EDITOR_LOCALES } from '@/entities/editor/model/editor-types';
 import type { PdfFileKind } from '@/entities/pdf-file/model/types';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 
 import 'server-only';

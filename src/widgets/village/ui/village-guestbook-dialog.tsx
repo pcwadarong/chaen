@@ -1,9 +1,9 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
 import React, { type PropsWithChildren, Suspense, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { css, cx } from 'styled-system/css';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { sceneGlassPanelClass, sceneGlassThemeClass } from '@/entities/scene/ui/scene-glass';

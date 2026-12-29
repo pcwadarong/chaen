@@ -1,6 +1,5 @@
-import { getTranslations } from 'next-intl/server';
-
 import { getProjects } from '@/entities/project/api/list/get-projects';
+import { getTranslations } from '@/i18n/get-translations';
 import type { ProjectListPageProps } from '@/views/project/ui/project-list-page';
 
 type GetProjectListPageDataInput = {

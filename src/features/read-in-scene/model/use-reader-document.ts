@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useLocale } from 'next-intl';
+import { useLocale } from 'use-intl';
 
 import type { ReaderTarget } from '@/entities/scene/model/reader-target';
 import type { AppLocale } from '@/i18n/routing';

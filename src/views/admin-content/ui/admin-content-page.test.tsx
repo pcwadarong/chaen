@@ -3,6 +3,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React, { type AnchorHTMLAttributes, type ReactNode } from 'react';
 
+import { RouterTestWrapper } from '@/shared/lib/test/render-with-router';
 import { AdminContentPage } from '@/views/admin-content/ui/admin-content-page';
 
 import '@testing-library/jest-dom/vitest';
@@ -86,7 +87,9 @@ describe('AdminContentPage', () => {
   };
 
   it('프로젝트 탭이 기본 활성 상태일 때, 정렬 모드를 시작하면 저장 액션과 이동 컨트롤이 렌더링되어야 한다', () => {
-    render(<AdminContentPage now={now} articles={articles} projects={projects} />);
+    render(<AdminContentPage now={now} articles={articles} projects={projects} />, {
+      wrapper: RouterTestWrapper,
+    });
 
     expect(screen.getByRole('button', { name: 'Projects' })).toHaveAttribute(
       'aria-pressed',
@@ -110,6 +113,7 @@ describe('AdminContentPage', () => {
         onSaveProjectOrder={handleSaveProjectOrder}
         projects={projects}
       />,
+      { wrapper: RouterTestWrapper },
     );
 
     startOrdering();
@@ -129,6 +133,7 @@ describe('AdminContentPage', () => {
         onSaveProjectOrder={vi.fn().mockRejectedValue(new Error('failed'))}
         projects={projects}
       />,
+      { wrapper: RouterTestWrapper },
     );
 
     startOrdering();
@@ -149,7 +154,9 @@ describe('AdminContentPage', () => {
      * 정렬 모드에서 첫 프로젝트를 아래로 옮깁니다.
      */
     const changeOrder = () => {
-      render(<AdminContentPage now={now} articles={articles} projects={projects} />);
+      render(<AdminContentPage now={now} articles={articles} projects={projects} />, {
+        wrapper: RouterTestWrapper,
+      });
       startOrdering();
       fireEvent.click(screen.getByRole('button', { name: '프로젝트 1 아래로 이동' }));
     };
@@ -218,6 +225,7 @@ describe('AdminContentPage', () => {
         onSaveProjectOrder={vi.fn().mockResolvedValue(undefined)}
         projects={projects}
       />,
+      { wrapper: RouterTestWrapper },
     );
 
     startOrdering();
@@ -242,6 +250,7 @@ describe('AdminContentPage', () => {
         onToggleProjectVisibility={vi.fn().mockRejectedValue(new Error('failed'))}
         projects={projects}
       />,
+      { wrapper: RouterTestWrapper },
     );
 
     fireEvent.click(screen.getByRole('switch', { name: '프로젝트 1 공개' }));
@@ -251,7 +260,9 @@ describe('AdminContentPage', () => {
   });
 
   it('공개된 글일 때, 제목은 공개된 원본으로 가고 연필은 고치는 화면으로 가야 한다', () => {
-    render(<AdminContentPage now={now} articles={articles} projects={[]} />);
+    render(<AdminContentPage now={now} articles={articles} projects={[]} />, {
+      wrapper: RouterTestWrapper,
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Articles' }));
 
@@ -273,6 +284,7 @@ describe('AdminContentPage', () => {
         articles={[{ ...articles[0], visibility: 'private' as const }]}
         projects={[]}
       />,
+      { wrapper: RouterTestWrapper },
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Articles' }));

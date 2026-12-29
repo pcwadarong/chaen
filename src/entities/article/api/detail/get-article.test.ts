@@ -5,13 +5,11 @@ import { getArticle, getResolvedArticle } from '@/entities/article/api/detail/ge
 import { articles, articleTags, articleTranslations, tags } from '@/shared/lib/db/schema';
 import { createTestDatabase } from '@/shared/lib/test/test-database';
 
-vi.mock('next/cache', () => ({
-  unstable_cache:
+vi.mock('@/shared/lib/cache/request-cache', () => ({
+  memoizePerRequest:
     (fn: (...args: unknown[]) => unknown) =>
     (...args: unknown[]) =>
       fn(...args),
-  unstable_cacheLife: vi.fn(),
-  unstable_cacheTag: vi.fn(),
 }));
 
 let testDatabase = createTestDatabase();

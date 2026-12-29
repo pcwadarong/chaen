@@ -1,12 +1,9 @@
 'use server';
 
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { revalidatePath, revalidateTag } from 'next/cache';
-import { cookies } from 'next/headers';
 import { z } from 'zod';
 
 import { revalidateArticleListPath } from '@/entities/article/api/shared/revalidate-article-list-path';
-import { ARTICLES_CACHE_TAG, createArticleCacheTag } from '@/entities/article/model/cache-tags';
 import { checkSlugDuplicate } from '@/entities/editor/api/check-slug-duplicate';
 import {
   buildDraftFieldRecord,
@@ -22,7 +19,6 @@ import type {
   PublishActionResult,
   PublishSettings,
 } from '@/entities/editor/model/editor-types';
-import { createProjectCacheTag, PROJECTS_CACHE_TAG } from '@/entities/project/model/cache-tags';
 import { buildAdminSubPath } from '@/features/admin-session/model/admin-path';
 import {
   type AppLocale,
@@ -32,6 +28,7 @@ import {
   locales,
 } from '@/i18n/routing';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import { getDb } from '@/shared/lib/db/client';
 import {
   articles,
@@ -43,6 +40,7 @@ import {
   projectTranslations,
   resumeDrafts,
 } from '@/shared/lib/db/schema';
+import { cookies } from '@/shared/lib/http/request-context';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 import { isValidSlugFormat, normalizeSlugInput } from '@/shared/lib/slug/slug';
 import { normalizeHttpUrl } from '@/shared/lib/url/normalize-http-url';
@@ -765,15 +763,6 @@ const revalidateEditorContent = ({
     contentType,
     slug,
   });
-
-  if (contentType === 'article') {
-    revalidateTag(ARTICLES_CACHE_TAG);
-    revalidateTag(createArticleCacheTag(contentId));
-    return;
-  }
-
-  revalidateTag(PROJECTS_CACHE_TAG);
-  revalidateTag(createProjectCacheTag(contentId));
 };
 
 /**

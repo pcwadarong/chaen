@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
 import React, { type ComponentProps } from 'react';
+import { IntlProvider } from 'use-intl';
 
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { koMessages } from '@/i18n/testing/ko-messages';
@@ -18,9 +18,9 @@ vi.mock('@/i18n/navigation', () => ({
 }));
 
 const bar = (props: Partial<ComponentProps<typeof SceneBar>>) => (
-  <NextIntlClientProvider locale="ko" messages={koMessages}>
+  <IntlProvider locale="ko" messages={koMessages}>
     <SceneBar readingHref="/project" {...props} />
-  </NextIntlClientProvider>
+  </IntlProvider>
 );
 const renderBar = (props: Partial<ComponentProps<typeof SceneBar>>) => render(bar(props));
 const exit = { href: '/', label: '마을로 나가기' };

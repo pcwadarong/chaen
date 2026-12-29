@@ -1,6 +1,6 @@
-import { useTranslations } from 'next-intl';
 import React, { type ComponentProps, type ReactNode } from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { useSceneMenu } from '@/entities/scene/lib/use-scene-menu';
 import { sceneIconButtonClass } from '@/entities/scene/ui/scene-glass';

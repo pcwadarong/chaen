@@ -1,6 +1,5 @@
-import type { Metadata } from 'next';
-
 import { type AppLocale, isValidLocale, locales } from '@/i18n/routing';
+import type { PageMetadata } from '@/shared/lib/seo/metadata';
 import { buildLocaleAlternates, buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 import { buildDefaultOgImageUrl } from '@/shared/lib/seo/og-image';
 import { buildAbsoluteSiteUrl } from '@/shared/lib/seo/site-url';
@@ -12,7 +11,7 @@ import { getResumePageData } from '@/views/resume/model/get-resume-page-data';
  * @param input.locale 화면 언어입니다.
  * @returns 이력서 화면의 메타데이터입니다.
  */
-export const getResumeMetadata = async ({ locale }: { locale: string }): Promise<Metadata> => {
+export const getResumeMetadata = async ({ locale }: { locale: string }): Promise<PageMetadata> => {
   const pageData = await getResumePageData({ locale });
   const canonicalLocale = isValidLocale(pageData.content.locale)
     ? pageData.content.locale

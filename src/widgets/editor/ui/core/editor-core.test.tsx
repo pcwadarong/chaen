@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import React from 'react';
 
 import { viewportMediaQuery } from '@/shared/config/responsive';
+import { RouterTestWrapper } from '@/shared/lib/test/render-with-router';
 import { EditorCore } from '@/widgets/editor';
 
 import '@testing-library/jest-dom/vitest';
@@ -106,6 +107,7 @@ const renderEditorCore = (options?: {
       onDraftSave={onDraftSave}
       onOpenPublishPanel={onOpenPublishPanel}
     />,
+    { wrapper: RouterTestWrapper },
   );
 
   return {

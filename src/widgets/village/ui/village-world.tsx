@@ -1,10 +1,9 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-import { useSearchParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
 import React, { type ComponentProps, useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
@@ -21,6 +20,7 @@ import { ScenePreferences } from '@/features/change-preferences/ui/scene-prefere
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
+import { clientOnly } from '@/shared/lib/react/client-only';
 import { isVillageStop, type VillageArrival } from '@/widgets/village/model/village-arrival';
 import { PLACE_PAGES } from '@/widgets/village/model/village-entrance';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
@@ -30,9 +30,8 @@ import { VillageDirectory } from '@/widgets/village/ui/village-directory';
 import { VillageGuestbookDialog } from '@/widgets/village/ui/village-guestbook-dialog';
 import { VillageCover } from '@/widgets/village/ui/village-picture';
 
-const VillageCanvas = dynamic(
-  () => import('@/widgets/village/ui/village-canvas').then(module => module.VillageCanvas),
-  { ssr: false },
+const VillageCanvas = clientOnly(() =>
+  import('@/widgets/village/ui/village-canvas').then(module => module.VillageCanvas),
 );
 
 /**
@@ -70,7 +69,7 @@ export const VillageWorld = ({ canPickTime, coverFrom, guestbook }: VillageWorld
   const isPaused = isGuestbookOpen || isSettingsOpen;
   const pathname = usePathname();
   const router = useRouter();
-  const query = useSearchParams().toString();
+  const query = useSearchParams()[0].toString();
 
   // 자리를 옮기면 주소에서 지웁니다. 남겨 두면 같은 메뉴를 다시 눌러도 주소가 그대로라 옮기지 못합니다.
   useEffect(() => {

@@ -1,6 +1,4 @@
 'use client';
-import dynamic from 'next/dynamic';
-import { useTranslations } from 'next-intl';
 import React, {
   type ReactNode,
   useCallback,
@@ -10,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { useSceneExit } from '@/entities/scene/lib/use-scene-exit';
@@ -34,13 +33,13 @@ import { Link } from '@/i18n/navigation';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
+import { clientOnly } from '@/shared/lib/react/client-only';
 import type { OfficeStation, PrinterState } from '@/widgets/office/model/office';
 import { createPrinterSound } from '@/widgets/office/model/printer-sound';
 import { OfficePanels } from '@/widgets/office/ui/office-panels';
 
-const OfficeCanvas = dynamic(
-  () => import('@/widgets/office/ui/office-canvas').then(m => m.OfficeCanvas),
-  { ssr: false },
+const OfficeCanvas = clientOnly(() =>
+  import('@/widgets/office/ui/office-canvas').then(m => m.OfficeCanvas),
 );
 const actions = {
   game: 'gameView',

@@ -1,9 +1,8 @@
-import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
-
 import { getTagIdBySlug, getTagLabelMapBySlugs } from '@/entities/tag';
+import { getTranslations } from '@/i18n/get-translations';
 import { type AppLocale, locales } from '@/i18n/routing';
+import { notFound } from '@/shared/lib/navigation/route-response';
+import type { PageMetadata } from '@/shared/lib/seo/metadata';
 import { buildLocaleAlternates } from '@/shared/lib/seo/metadata';
 import { buildDefaultOgImageUrl } from '@/shared/lib/seo/og-image';
 import { buildAbsoluteSiteUrl } from '@/shared/lib/seo/site-url';
@@ -76,7 +75,7 @@ export const getArticleTagMetadata = async ({
   locale,
   search,
   tag,
-}: GetArticleTagMetadataInput): Promise<Metadata> => {
+}: GetArticleTagMetadataInput): Promise<PageMetadata> => {
   const { cursor, cursorHistory, page, q } = search;
   const normalizedPage = normalizePageParams(page);
   const normalizedCursor = normalizeCursorParams(cursor);

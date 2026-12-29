@@ -1,5 +1,6 @@
-import type { Metadata } from 'next';
 import type { MetaDescriptor } from 'react-router';
+
+import type { PageMetadata } from '@/shared/lib/seo/metadata';
 
 const SITE_TITLE = 'chaen';
 
@@ -16,13 +17,11 @@ const compact = (tags: (MetaDescriptor | false | '' | null | undefined)[]) =>
   tags.filter((tag): tag is MetaDescriptor => Boolean(tag));
 
 /**
- * 운영 화면의 `generateMetadata` 결과를 React Router `meta` 목록으로 바꿉니다.
+ * 화면의 메타데이터를 React Router `meta` 목록으로 바꿉니다.
  * 이 사이트가 실제로 쓰는 항목만 옮깁니다. 빠진 항목은 `bench/head.mjs`에서 드러납니다.
  */
-export const toMeta = (metadata: Metadata = {}): MetaDescriptor[] => {
+export const toMeta = (metadata: PageMetadata = {}): MetaDescriptor[] => {
   const { alternates, description, openGraph, pagination, robots, title, twitter } = metadata;
-  const graph = openGraph as Record<string, unknown> | null | undefined;
-  const card = twitter as Record<string, unknown> | null | undefined;
 
   return compact([
     { title: title ? `${String(title)} | ${SITE_TITLE}` : SITE_TITLE },
@@ -41,21 +40,21 @@ export const toMeta = (metadata: Metadata = {}): MetaDescriptor[] => {
         content: `${robots.index ? 'index' : 'noindex'}, ${robots.follow ? 'follow' : 'nofollow'}`,
         name: 'robots',
       },
-    ...(graph
+    ...(openGraph
       ? [
-          { content: String(graph.title), property: 'og:title' },
-          { content: String(graph.description), property: 'og:description' },
-          { content: String(graph.url), property: 'og:url' },
-          { content: String(firstImage(graph.images)), property: 'og:image' },
-          { content: String(graph.type), property: 'og:type' },
+          { content: String(openGraph.title), property: 'og:title' },
+          { content: String(openGraph.description), property: 'og:description' },
+          { content: String(openGraph.url), property: 'og:url' },
+          { content: String(firstImage(openGraph.images)), property: 'og:image' },
+          { content: String(openGraph.type), property: 'og:type' },
         ]
       : []),
-    ...(card
+    ...(twitter
       ? [
-          { content: String(card.card), name: 'twitter:card' },
-          { content: String(card.title), name: 'twitter:title' },
-          { content: String(card.description), name: 'twitter:description' },
-          { content: String(firstImage(card.images)), name: 'twitter:image' },
+          { content: String(twitter.card), name: 'twitter:card' },
+          { content: String(twitter.title), name: 'twitter:title' },
+          { content: String(twitter.description), name: 'twitter:description' },
+          { content: String(firstImage(twitter.images)), name: 'twitter:image' },
         ]
       : []),
   ]);

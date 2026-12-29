@@ -1,18 +1,9 @@
-import { revalidateTag } from 'next/cache';
-
 import {
   buildPdfFileDownloadPath,
   revalidatePdfDependentPaths,
   uploadPdfFile,
 } from '@/entities/pdf-file';
-import {
-  createPdfFileAvailabilityCacheTag,
-  PDF_FILES_CACHE_TAG,
-} from '@/entities/pdf-file/model/cache-tags';
-import {
-  getDefaultPdfFileAssetKey,
-  getPdfFileStorageConfig,
-} from '@/entities/pdf-file/model/config';
+import { getPdfFileStorageConfig } from '@/entities/pdf-file/model/config';
 import { PDF_FILE_API_ERROR_MESSAGE } from '@/entities/pdf-file/model/pdf-file-api-error';
 import { isPdfFileKind } from '@/entities/pdf-file/model/types';
 import { API_INTERNAL_ERROR_MESSAGE } from '@/shared/lib/http/api-error-catalog';
@@ -80,9 +71,6 @@ export const action = async ({ params, request }: Route.ActionArgs) =>
           filePath: storageConfig.filePath,
         });
 
-        revalidateTag(PDF_FILES_CACHE_TAG);
-        revalidateTag(createPdfFileAvailabilityCacheTag(kind));
-        revalidateTag(createPdfFileAvailabilityCacheTag(getDefaultPdfFileAssetKey(kind)));
         revalidatePdfDependentPaths(kind);
 
         return {

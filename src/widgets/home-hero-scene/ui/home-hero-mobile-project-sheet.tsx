@@ -1,9 +1,9 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import React, { type RefObject, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import type { ProjectListItem } from '@/entities/project/model/types';
 import { SCENE_VIEWPORT_MODE } from '@/entities/scene/model/breakpointConfig';

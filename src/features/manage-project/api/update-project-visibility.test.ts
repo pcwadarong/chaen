@@ -1,9 +1,9 @@
 // @vitest-environment node
 
-import { revalidatePath, revalidateTag } from 'next/cache';
 import { vi } from 'vitest';
 
 import { updateProjectVisibilityAction } from '@/features/manage-project/api/update-project-visibility';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import { projects } from '@/shared/lib/db/schema';
 import { createTestDatabase } from '@/shared/lib/test/test-database';
 
@@ -13,9 +13,8 @@ vi.mock('@/shared/lib/db/client', () => ({
   getDb: () => testDatabase.database,
 }));
 
-vi.mock('next/cache', () => ({
+vi.mock('@/shared/lib/cache/request-cache', () => ({
   revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
 }));
 
 vi.mock('@/shared/lib/auth/require-admin', () => ({
@@ -49,8 +48,6 @@ describe('updateProjectVisibilityAction', () => {
       { id: 'project-1', visibility: 'private' },
       { id: 'project-2', visibility: 'public' },
     ]);
-    expect(revalidateTag).toHaveBeenCalledWith('projects');
-    expect(revalidateTag).toHaveBeenCalledWith('project:project-1');
     expect(revalidatePath).toHaveBeenCalledWith('/admin/content');
     expect(revalidatePath).toHaveBeenCalledWith('/en/project/project-1-slug');
     expect(revalidatePath).toHaveBeenCalledWith('/en');

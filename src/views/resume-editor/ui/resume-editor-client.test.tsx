@@ -68,9 +68,10 @@ const resumeEditorClientMockState = vi.hoisted(() => ({
   routerReplace: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({
-  usePathname: () => '/admin/resume/edit',
-  useRouter: () => ({
+vi.mock('react-router', () => ({ useLocation: () => ({ pathname: '/admin/resume/edit' }) }));
+
+vi.mock('@/shared/lib/navigation/use-app-router', () => ({
+  useAppRouter: () => ({
     push: resumeEditorClientMockState.routerPush,
     refresh: resumeEditorClientMockState.routerRefresh,
     replace: resumeEditorClientMockState.routerReplace,

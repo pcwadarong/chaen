@@ -1,6 +1,4 @@
 'use client';
-import dynamic from 'next/dynamic';
-import { useLocale, useTranslations } from 'next-intl';
 import React, {
   type ReactNode,
   useCallback,
@@ -11,6 +9,7 @@ import React, {
   useState,
 } from 'react';
 import { css, cx } from 'styled-system/css';
+import { useLocale, useTranslations } from 'use-intl';
 
 import type { ArticleListPage } from '@/entities/article/model/types';
 import type { ProjectListItem } from '@/entities/project/model/types';
@@ -40,15 +39,15 @@ import { isPlainClick } from '@/shared/lib/dom/is-plain-click';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
+import { clientOnly } from '@/shared/lib/react/client-only';
 import type { Station } from '@/widgets/project-lab/model/lab-walk';
 import type { NotebookPage } from '@/widgets/project-lab/model/notebook-page';
 import type { LabTarget } from '@/widgets/project-lab/model/playcanvas/lab-pick';
 import { LabNotebook } from '@/widgets/project-lab/ui/lab-notebook';
 import { LabTelescope } from '@/widgets/project-lab/ui/lab-telescope';
 
-const LabCanvas = dynamic(
-  () => import('@/widgets/project-lab/ui/lab-canvas').then(m => m.LabCanvas),
-  { ssr: false },
+const LabCanvas = clientOnly(() =>
+  import('@/widgets/project-lab/ui/lab-canvas').then(m => m.LabCanvas),
 );
 type Props = {
   initialCursor: string | null;

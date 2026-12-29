@@ -1,15 +1,16 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-import { useTranslations } from 'next-intl';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
+import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
+import { clientOnly } from '@/shared/lib/react/client-only';
 import { Button } from '@/shared/ui/button/button';
 import type { FrameRect, MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { createGalleryRoomLayout } from '@/widgets/gallery-room/model/gallery-room-layout';
@@ -20,12 +21,12 @@ import { GalleryReadingList } from '@/widgets/gallery-room/ui/gallery-reading-li
 import { GalleryRoomBar } from '@/widgets/gallery-room/ui/gallery-room-bar';
 import { LitGalleryRoom } from '@/widgets/gallery-room/ui/lit-room/lit-gallery-room';
 
-const GalleryRoomCanvas = dynamic(
+const GalleryRoomCanvas = clientOnly(
   () =>
     import('@/widgets/gallery-room/ui/gallery-room-canvas').then(
       module => module.GalleryRoomCanvas,
     ),
-  { loading: () => <SceneLoadingShell />, ssr: false },
+  () => <SceneLoadingShell />,
 );
 
 const OVERVIEW_INDEX = -1;
@@ -121,16 +122,18 @@ const WalkInRoom = ({ hallId, items, name }: GalleryRoomProps & { hallId: WalkIn
   return (
     <section aria-label={name} className={roomClass}>
       {isWebglAvailable ? (
-        <GalleryRoomCanvas
-          activeIndex={activeIndex}
-          hallId={hallId}
-          layout={layout}
-          measureFrameRef={measureFrameRef}
-          onArrive={handleArrive}
-          onSelect={handleSelect}
-          onSwipe={handleMove}
-          reducedMotion={reducedMotion}
-        />
+        <SceneErrorBoundary fallback={<SceneLoadingShell />}>
+          <GalleryRoomCanvas
+            activeIndex={activeIndex}
+            hallId={hallId}
+            layout={layout}
+            measureFrameRef={measureFrameRef}
+            onArrive={handleArrive}
+            onSelect={handleSelect}
+            onSwipe={handleMove}
+            reducedMotion={reducedMotion}
+          />
+        </SceneErrorBoundary>
       ) : (
         <SceneLoadingShell />
       )}

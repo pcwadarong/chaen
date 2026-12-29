@@ -6,7 +6,7 @@ import { vi } from 'vitest';
 
 import type { Project } from '@/entities/project/model/types';
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useTranslations: (namespace?: string) => (key: string) => {
     if (namespace === 'ProjectDetail') {
       if (key === 'periodLabel') return 'work period';

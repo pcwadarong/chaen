@@ -1,6 +1,5 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import React, {
   type FormHTMLAttributes,
   type SyntheticEvent,
@@ -10,6 +9,7 @@ import React, {
   useState,
 } from 'react';
 import { css, cx } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import type { ActionResult } from '@/shared/lib/action/action-result';
 import {

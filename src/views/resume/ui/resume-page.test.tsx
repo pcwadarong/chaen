@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToReadableStream } from 'react-dom/server';
 
 import { createQueryClientWrapper } from '@/shared/lib/test/render-with-query-client';
+import { RouterTestWrapper } from '@/shared/lib/test/render-with-router';
 import { ResumePage } from '@/views/resume/ui/resume-page';
 
 /**
@@ -10,19 +11,21 @@ import { ResumePage } from '@/views/resume/ui/resume-page';
 const renderResumePageHtml = async () => {
   const QueryClientTestWrapper = createQueryClientWrapper();
   const stream = await renderToReadableStream(
-    <QueryClientTestWrapper>
-      <ResumePage
-        content={{
-          body: ['## 핵심 경험', '', '- Next.js App Router', '- Markdown preview'].join('\n'),
-          description: '설명',
-          locale: 'ko',
-          title: '박채원 이력서',
-          updated_at: '2026-03-20T00:00:00.000Z',
-        }}
-        downloadLabel="이력서 다운로드"
-        unavailableLabel="이력서 준비 중"
-      />
-    </QueryClientTestWrapper>,
+    <RouterTestWrapper>
+      <QueryClientTestWrapper>
+        <ResumePage
+          content={{
+            body: ['## 핵심 경험', '', '- Next.js App Router', '- Markdown preview'].join('\n'),
+            description: '설명',
+            locale: 'ko',
+            title: '박채원 이력서',
+            updated_at: '2026-03-20T00:00:00.000Z',
+          }}
+          downloadLabel="이력서 다운로드"
+          unavailableLabel="이력서 준비 중"
+        />
+      </QueryClientTestWrapper>
+    </RouterTestWrapper>,
   );
 
   return new Response(stream).text();

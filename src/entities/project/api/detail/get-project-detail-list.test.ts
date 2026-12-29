@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { unstable_cacheTag } from 'next/cache';
 import { vi } from 'vitest';
 
 import {
@@ -8,11 +7,6 @@ import {
 } from '@/entities/project/api/detail/get-project-detail-list';
 import { projects, projectTranslations } from '@/shared/lib/db/schema';
 import { createTestDatabase } from '@/shared/lib/test/test-database';
-
-vi.mock('next/cache', () => ({
-  unstable_cacheLife: vi.fn(),
-  unstable_cacheTag: vi.fn(),
-}));
 
 let testDatabase = createTestDatabase();
 
@@ -117,7 +111,6 @@ describe('getProjectDetailList', () => {
       title: 'p-1 제목',
     });
     expect(result.nextCursor).toBeNull();
-    expect(unstable_cacheTag).toHaveBeenCalledWith('projects');
   });
 
   it('비공개, 예약, 미발행 프로젝트는 아카이브에서 뺀다', async () => {

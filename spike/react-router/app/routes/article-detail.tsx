@@ -1,13 +1,14 @@
-import { useTranslations } from 'next-intl';
 import { Suspense } from 'react';
 import { Await, data } from 'react-router';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { ArticleListItem } from '@/entities/article/ui/article-list-item';
 import { getArticleDetailArchivePageAction } from '@/features/browse-article-archive/api/get-article-archive-page';
 import { deleteArticleAction } from '@/features/manage-article/api/delete-article';
 import { incrementArticleViewCountAction } from '@/features/track-article-view/api/increment-article-view-count-action';
 import { ArticleDetailMetaBar } from '@/features/track-article-view/ui/article-detail-meta-bar';
+import { messagesByLocale } from '@/i18n/messages';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import {
@@ -39,7 +40,6 @@ import { DetailPageShell } from '@/widgets/detail-page/ui/detail-page-shell';
 import { ArticleBody } from '../article-body';
 import { createDetailErrorBoundary } from '../detail-error-boundary';
 import { pageStateContext, publicHtmlHeaders } from '../html-cache';
-import { messagesByLocale } from '../messages';
 import { toMeta } from '../seo';
 import { getBodyHtml } from '../stored-body.server';
 import { withDeadline } from '../with-deadline';

@@ -10,8 +10,8 @@ vi.mock('@/shared/lib/google-search-console/query-search-analytics', () => ({
   querySearchAnalytics: mockQuery,
 }));
 
-vi.mock('next/cache', () => ({
-  unstable_cache:
+vi.mock('@/shared/lib/cache/request-cache', () => ({
+  memoizePerRequest:
     (fn: (...args: unknown[]) => unknown) =>
     (...args: unknown[]) =>
       fn(...args),

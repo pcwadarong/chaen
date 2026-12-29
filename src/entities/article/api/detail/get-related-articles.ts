@@ -1,7 +1,5 @@
 import { and, desc, eq, inArray, isNotNull, lte, ne } from 'drizzle-orm';
-import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
 
-import { ARTICLES_CACHE_TAG, createArticleCacheTag } from '@/entities/article/model/cache-tags';
 import type { ArticleListItem } from '@/entities/article/model/types';
 import { getRelatedTagIds } from '@/entities/tag/api/query-tags';
 import { getDb } from '@/shared/lib/db/client';
@@ -234,7 +232,7 @@ export const getRelatedArticles = async ({
   limit,
   locale,
 }: GetRelatedArticlesOptions): Promise<ArticleListItem[]> =>
-  readCachedRelatedArticles({
+  readRelatedArticles({
     articleId,
     limit: normalizeRelatedArticlesLimit(limit),
     locale: locale.toLowerCase(),
@@ -243,7 +241,7 @@ export const getRelatedArticles = async ({
 /**
  * 관련 아티클 조회 결과를 캐시합니다.
  */
-const readCachedRelatedArticles = async ({
+const readRelatedArticles = async ({
   articleId,
   limit,
   locale,
@@ -252,12 +250,6 @@ const readCachedRelatedArticles = async ({
   limit: number;
   locale: string;
 }): Promise<ArticleListItem[]> => {
-  'use cache';
-
-  cacheTag(ARTICLES_CACHE_TAG, createArticleCacheTag(articleId));
-  // 예약 발행(publish_at) 글이 태그 무효화 없이도 TTL로 노출되도록 함.
-  cacheLife({ expire: 86400, revalidate: 3600, stale: 300 });
-
   const candidateArticleIds = await fetchCandidateArticleIdsBySharedTags({
     articleId,
   });

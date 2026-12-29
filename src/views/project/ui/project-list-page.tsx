@@ -1,5 +1,5 @@
-import { useTranslations } from 'next-intl';
 import React, { Suspense } from 'react';
+import { useTranslations } from 'use-intl';
 
 import type { ProjectListItem } from '@/entities/project/model/types';
 import { DeferredPdfDownloadPopover } from '@/shared/ui/pdf-download-popover/deferred-pdf-download-popover';

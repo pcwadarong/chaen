@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { MarkdownEditorHostAdapters } from 'chaeditor/react';
-import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
+import { useTranslations } from 'use-intl';
 
 import { uploadEditorFileAdapter } from '@/features/edit-markdown-adapter/api/upload-editor-file-adapter';
 import { uploadEditorImageAdapter } from '@/features/edit-markdown-adapter/api/upload-editor-image-adapter';

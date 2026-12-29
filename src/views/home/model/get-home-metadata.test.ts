@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 
 import { getHomeMetadata } from '@/views/home/model/get-home-metadata';
 
-vi.mock('next-intl/server', () => ({
+vi.mock('@/i18n/get-translations', () => ({
   getTranslations: vi.fn(async () => (key: string) => {
     if (key === 'eyebrow') return '홈';
     if (key === 'description') return '홈 설명';

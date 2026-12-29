@@ -1,7 +1,7 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
 import React, { lazy, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { css } from 'styled-system/css';
 
 import { useAuth } from '@/shared/providers';
@@ -20,7 +20,7 @@ const Guestbook = lazy(async () => ({
  */
 export const VillageHomePage = ({ isPreview = false }: { isPreview?: boolean }) => {
   const { isAdmin } = useAuth();
-  const isReading = useSearchParams().get('reading') === '1';
+  const isReading = useSearchParams()[0].get('reading') === '1';
   const [coverFrom, setCoverFrom] = useState<number>();
 
   // 그림을 눌러 들어갈 때만 씁니다. 글로 돌아오면 비워, 토글로 들어갈 때 그림이 다시 커지지 않습니다.

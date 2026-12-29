@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
 import React from 'react';
+import { IntlProvider } from 'use-intl';
 
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
 import { koMessages } from '@/i18n/testing/ko-messages';
@@ -11,7 +11,9 @@ vi.mock('@/i18n/navigation', () => ({
   usePathname: () => '/gallery',
   useRouter: () => ({ replace: state.replace }),
 }));
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams('from=photo') }));
+vi.mock('react-router', () => ({
+  useSearchParams: () => [new URLSearchParams('from=photo')],
+}));
 vi.mock('next-themes', () => ({
   useTheme: () => ({ resolvedTheme: 'light', setTheme: state.setTheme, theme: 'light' }),
 }));
@@ -20,9 +22,9 @@ describe('ScenePreferences', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     render(
-      <NextIntlClientProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages}>
         <ScenePreferences />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
   });
 

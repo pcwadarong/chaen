@@ -1,7 +1,7 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import React, { useLayoutEffect, useRef } from 'react';
+import { useTranslations } from 'use-intl';
 
 import { SceneAction, SceneNotice } from '@/entities/scene/ui/scene-foot';
 import { useRouter } from '@/i18n/navigation';

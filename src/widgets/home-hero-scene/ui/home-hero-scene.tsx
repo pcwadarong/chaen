@@ -1,8 +1,8 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import React, { useCallback, useRef } from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import type { ProjectListItem } from '@/entities/project/model/types';
 import type { ImageViewerLabels } from '@/shared/ui/image-viewer/image-viewer-modal';

@@ -1,14 +1,13 @@
 import { data, Outlet } from 'react-router';
 import { IntlProvider } from 'use-intl';
 
+import { messagesByLocale } from '@/i18n/messages';
 import { isValidLocale } from '@/i18n/routing';
 import { getFontPreloadHrefs, JAPANESE_FONT_STYLESHEET_HREF } from '@/shared/config/font-assets';
 import { AuthProvider } from '@/shared/providers/auth-provider';
 import { ThemeProvider } from '@/shared/providers/theme-provider';
 import { RouteAwareAppFrame } from '@/widgets/app-frame/ui/route-aware-app-frame';
 import { GlobalNav } from '@/widgets/global-nav/ui/global-nav';
-
-import { messagesByLocale } from '../messages';
 
 import type { Route } from './+types/locale-layout';
 

@@ -1,7 +1,7 @@
 'use client';
 
-import { usePathname, useRouter } from 'next/navigation';
 import React, { useCallback, useState } from 'react';
+import { useLocation } from 'react-router';
 
 import type {
   DraftSaveResult,
@@ -11,6 +11,7 @@ import type {
 import type { ResumeEditorState } from '@/entities/resume/model/resume-editor.types';
 import { resumeContentMapToEditorTranslations } from '@/entities/resume/model/resume-editor.utils';
 import { parseResumeEditorError } from '@/entities/resume/model/resume-editor-error';
+import { useAppRouter } from '@/shared/lib/navigation/use-app-router';
 import {
   resolveResumePublishNavigationMode,
   submitResumeDraft,
@@ -48,8 +49,8 @@ export const ResumeEditorClient = ({
   onDraftSave,
   onPublishSubmit,
 }: ResumeEditorClientProps) => {
-  const pathname = usePathname();
-  const router = useRouter();
+  const { pathname } = useLocation();
+  const router = useAppRouter();
   const [draftId, setDraftId] = useState<string | null>(initialDraftId);
 
   const handleDraftSave = useCallback(

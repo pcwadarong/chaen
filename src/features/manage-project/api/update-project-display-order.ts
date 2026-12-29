@@ -1,14 +1,13 @@
 'use server';
 
 import { eq, inArray } from 'drizzle-orm';
-import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 
-import { createProjectCacheTag, PROJECTS_CACHE_TAG } from '@/entities/project/model/cache-tags';
 import { buildAdminSubPath } from '@/features/admin-session/model/admin-path';
 import { locales } from '@/i18n/routing';
 import { validateActionInput } from '@/shared/lib/action/validate-action-input';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import { getDb } from '@/shared/lib/db/client';
 import { projects } from '@/shared/lib/db/schema';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
@@ -84,9 +83,5 @@ export const updateProjectDisplayOrderAction = async (input: { orderedProjectIds
     throw new Error('project.orderUpdateFailed');
   });
 
-  revalidateTag(PROJECTS_CACHE_TAG);
-  validatedProjectIds.forEach(projectId => {
-    revalidateTag(createProjectCacheTag(projectId));
-  });
   revalidateProjectOrderPaths();
 };

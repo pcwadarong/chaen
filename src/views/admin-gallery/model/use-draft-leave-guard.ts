@@ -1,16 +1,16 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
 import type { WorkDrafts } from '@/features/manage-gallery/model/use-work-drafts';
+import { useAppRouter } from '@/shared/lib/navigation/use-app-router';
 
 /**
  * 저장하지 않은 글이 있을 때 다른 화면으로 가는 링크를 누르면, 저장을 끝낸 뒤 이동합니다.
  * 화면 안의 이동에는 `beforeunload`가 오지 않아 글이 조용히 사라집니다.
  */
 export const useDraftLeaveGuard = ({ settle, status }: Pick<WorkDrafts, 'settle' | 'status'>) => {
-  const router = useRouter();
+  const router = useAppRouter();
 
   useEffect(() => {
     if (status === 'saved') return;

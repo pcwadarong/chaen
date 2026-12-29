@@ -1,9 +1,8 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
-
+import { getTranslations } from '@/i18n/get-translations';
 import type { AppLocale } from '@/i18n/routing';
 import { resolvePublicContentPathSegment } from '@/shared/lib/content/public-content';
 import { buildPathnameByLocale, resolveCanonicalLocale } from '@/shared/lib/seo/canonical';
+import type { PageMetadata } from '@/shared/lib/seo/metadata';
 import { buildLocaleAlternates, buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 import { buildContentOgImageUrl } from '@/shared/lib/seo/og-image';
 import { buildAbsoluteSiteUrl } from '@/shared/lib/seo/site-url';
@@ -25,7 +24,7 @@ type GetArticleDetailMetadataInput = {
 export const getArticleDetailMetadata = async ({
   id,
   locale,
-}: GetArticleDetailMetadataInput): Promise<Metadata> => {
+}: GetArticleDetailMetadataInput): Promise<PageMetadata> => {
   const [resolvedArticle, t] = await Promise.all([
     getArticleDetailShellData({
       articleSlug: id,

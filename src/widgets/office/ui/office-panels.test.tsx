@@ -7,7 +7,7 @@ import type { OfficeStation } from '@/widgets/office/model/office';
 import { createPrinterSound } from '@/widgets/office/model/printer-sound';
 import { OfficePanels } from '@/widgets/office/ui/office-panels';
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useLocale: () => 'ko',
   useTranslations: () => (key: string) => key,
 }));

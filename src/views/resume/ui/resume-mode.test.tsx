@@ -10,7 +10,7 @@ beforeEach(() => {
   query.delete('noWebgl');
   query.delete('pending');
 });
-vi.mock('next/navigation', () => ({ useSearchParams: () => query }));
+vi.mock('react-router', () => ({ useSearchParams: () => [query] }));
 vi.mock('@/widgets/office', () => ({
   Office: ({ resume, fallback }: { resume: React.ReactNode; fallback: React.ReactNode }) => {
     if (query.has('pending')) throw new Promise<never>(() => {});

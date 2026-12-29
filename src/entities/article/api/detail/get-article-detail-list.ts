@@ -1,7 +1,5 @@
 import { and, asc, desc, eq, gt, inArray, isNotNull, lte, or } from 'drizzle-orm';
-import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
 
-import { ARTICLES_CACHE_TAG } from '@/entities/article/model/cache-tags';
 import type { ArticleArchivePage } from '@/entities/article/model/types';
 import { resolvePublicContentPublishedAt } from '@/shared/lib/content/public-content';
 import { getDb } from '@/shared/lib/db/client';
@@ -215,19 +213,13 @@ const fetchArticleDetailListByLocaleFallback = async (
 };
 
 /**
- * 아티클 상세 아카이브 목록을 `use cache`로 캐시합니다.
+ * 아티클 상세 아카이브 목록을 조회합니다.
  */
-const readCachedArticleDetailList = async (input: {
+const readArticleDetailList = async (input: {
   cursor: string | null | undefined;
   normalizedLocale: string;
   pageSize: number;
 }): Promise<ArticleArchivePage> => {
-  'use cache';
-
-  cacheTag(ARTICLES_CACHE_TAG);
-  // 예약 발행(publish_at) 글이 태그 무효화 없이도 TTL로 노출되도록 함.
-  cacheLife({ expire: 86400, revalidate: 3600, stale: 300 });
-
   const parsedCursor = parseLocaleAwarePublishedAtIdCursor(input.cursor);
   const requestedLocale = parsedCursor?.locale ?? input.normalizedLocale;
 
@@ -257,7 +249,7 @@ export const getArticleDetailList = async ({
   const normalizedLocale = locale.toLowerCase();
   const pageSize = parseKeysetLimit(limit);
 
-  return readCachedArticleDetailList({
+  return readArticleDetailList({
     cursor,
     normalizedLocale,
     pageSize,

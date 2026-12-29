@@ -1,15 +1,14 @@
 'use server';
 
 import { eq } from 'drizzle-orm';
-import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 
 import { revalidateArticleListPath } from '@/entities/article/api/shared/revalidate-article-list-path';
-import { ARTICLES_CACHE_TAG, createArticleCacheTag } from '@/entities/article/model/cache-tags';
 import { buildAdminSubPath } from '@/features/admin-session/model/admin-path';
 import { locales } from '@/i18n/routing';
 import { validateActionInput } from '@/shared/lib/action/validate-action-input';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import { getDb } from '@/shared/lib/db/client';
 import { articles } from '@/shared/lib/db/schema';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
@@ -80,7 +79,5 @@ export const updateArticleVisibilityAction = async (input: {
       throw new Error(ARTICLE_VISIBILITY_UPDATE_FAILED);
     });
 
-  revalidateTag(ARTICLES_CACHE_TAG);
-  revalidateTag(createArticleCacheTag(articleId));
   revalidateArticleVisibilityPaths({ articleSlug });
 };

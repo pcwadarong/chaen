@@ -4,6 +4,8 @@ import { configDefaults, coverageConfigDefaults, defineConfig } from 'vitest/con
 
 export default defineConfig({
   resolve: {
+    // 사이트 앱 폴더에도 같은 패키지가 있습니다. 두 벌을 쓰면 Router와 문구 context가 서로를 못 찾습니다.
+    dedupe: ['react', 'react-dom', 'react-router', 'use-intl'],
     alias: [
       {
         find: '@',

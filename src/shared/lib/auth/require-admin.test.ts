@@ -1,9 +1,8 @@
-import { redirect } from 'next/navigation';
-
 import { getServerAuthState } from '@/shared/lib/auth/get-server-auth-state';
 import { AdminAuthorizationError, requireAdmin } from '@/shared/lib/auth/require-admin';
+import { redirect } from '@/shared/lib/navigation/route-response';
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/shared/lib/navigation/route-response', () => ({
   redirect: vi.fn((destination: string) => {
     throw new Error(`redirect:${destination}`);
   }),
