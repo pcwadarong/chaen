@@ -14,13 +14,10 @@ import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 type SceneInteractionControllerProps = Readonly<{
   onBrowseProjects?: () => void;
   onOpenImageViewer?: () => void;
-  onPlayBassString?: (stringName: 'line1' | 'line2' | 'line3' | 'line4') => void | Promise<void>;
-  onPrepareAudioPlayback?: () => void;
   showOutlineEffect?: boolean;
-  onToggleBackgroundMusicPlayback?: () => void | Promise<void>;
 }>;
 
-const KEYBOARD_INTERACTION_TARGET_NAMES = ['laptop', 'bass_body', 'camera'] as const;
+const KEYBOARD_INTERACTION_TARGET_NAMES = ['laptop', 'camera'] as const;
 const KEYBOARD_ACTIVATION_KEYS = new Set(['Enter', ' ']);
 const KEYBOARD_NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp']);
 
@@ -31,10 +28,7 @@ const KEYBOARD_NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowLeft', 'ArrowRight'
 export const SceneInteractionController = ({
   onBrowseProjects,
   onOpenImageViewer,
-  onPlayBassString,
-  onPrepareAudioPlayback,
   showOutlineEffect = true,
-  onToggleBackgroundMusicPlayback,
 }: SceneInteractionControllerProps) => {
   const t = useTranslations('SceneInteraction');
   const { gl, scene } = useThree();
@@ -42,8 +36,6 @@ export const SceneInteractionController = ({
   const { handleMeshClick } = useInteractionActions({
     onBrowseProjects,
     onOpenImageViewer,
-    onPlayBassString,
-    onToggleBackgroundMusicPlayback,
   });
   const {
     hoveredOutlineMeshes,
@@ -96,10 +88,6 @@ export const SceneInteractionController = ({
       onPointerMove(event);
     };
     const handlePointerDownOrUp = (event: PointerEvent) => {
-      if (event.type === 'pointerdown') {
-        onPrepareAudioPlayback?.();
-      }
-
       onPointerClick(event);
     };
     const handlePointerLeave = () => {
@@ -158,7 +146,6 @@ export const SceneInteractionController = ({
 
       if (!target) return;
 
-      onPrepareAudioPlayback?.();
       syncKeyboardTargetByIndex(targetIndex, keyboardTargets);
       handleMeshClick(target);
     };
@@ -200,7 +187,6 @@ export const SceneInteractionController = ({
     clearHoveredMesh,
     gl,
     handleMeshClick,
-    onPrepareAudioPlayback,
     onPointerClick,
     onPointerMove,
     resolveCurrentKeyboardTargets,
@@ -228,7 +214,6 @@ const resolveKeyboardInteractionTargets = (scene: Object3D): Object3D[] =>
  */
 const resolveKeyboardTargetLabel = (targetName: string, t: ReturnType<typeof useTranslations>) => {
   if (targetName === 'laptop') return t('targetLaptop');
-  if (targetName === 'bass_body') return t('targetBass');
 
   return t('targetCamera');
 };

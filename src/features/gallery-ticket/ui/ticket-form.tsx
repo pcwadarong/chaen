@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import React, { useActionState, useId } from 'react';
 import { css, cx } from 'styled-system/css';
 
+import { sceneGlassPanelClass, sceneGlassThemeClass } from '@/entities/scene/ui/scene-glass';
 import { enterGallery } from '@/features/gallery-ticket/api/enter-gallery';
 import { type ActionResult, createInitialActionResult } from '@/shared/lib/action/action-result';
 import { loadDocument } from '@/shared/lib/dom/load-document';
@@ -12,6 +13,8 @@ import { Input } from '@/shared/ui/input/input';
 
 type TicketFormProps = {
   className?: string;
+  /** 3D 장면 위에 뜬 창 안에서는 유리로 만든 티켓입니다. */
+  isGlass?: boolean;
   /** 코드가 맞아 이동하기 직전에, 갈 주소를 알립니다. */
   onEnter?: (path: string) => void;
 };
@@ -19,7 +22,7 @@ type TicketFormProps = {
 /**
  * 코드를 받는 매표소입니다.
  */
-export const TicketForm = ({ className, onEnter }: TicketFormProps) => {
+export const TicketForm = ({ className, isGlass = false, onEnter }: TicketFormProps) => {
   const t = useTranslations('Gallery');
   const locale = useLocale();
   const inputId = useId();
@@ -44,7 +47,14 @@ export const TicketForm = ({ className, onEnter }: TicketFormProps) => {
   );
 
   return (
-    <form action={formAction} className={cx(formClass, className)}>
+    <form
+      action={formAction}
+      className={cx(
+        formClass,
+        isGlass ? cx(sceneGlassThemeClass, sceneGlassPanelClass, glassClass) : paperClass,
+        className,
+      )}
+    >
       <input name="locale" type="hidden" value={locale} />
       <label className={labelClass} htmlFor={inputId}>
         {t('ticketLabel')}
@@ -63,7 +73,12 @@ export const TicketForm = ({ className, onEnter }: TicketFormProps) => {
           required
           spellCheck={false}
         />
-        <Button disabled={isPending || result.ok} tone="black" type="submit">
+        <Button
+          className={submitClass}
+          disabled={isPending || result.ok}
+          tone="black"
+          type="submit"
+        >
           {t('ticketSubmit')}
         </Button>
       </div>
@@ -74,7 +89,7 @@ export const TicketForm = ({ className, onEnter }: TicketFormProps) => {
   );
 };
 
-/* 양옆에 반원 홈이 파인 종이 티켓 모양입니다. */
+/* 양옆에 반원 홈이 파인 티켓 모양입니다. */
 const formClass = css({
   display: 'grid',
   gap: '3',
@@ -82,23 +97,34 @@ const formClass = css({
   maxWidth: 'lg',
   px: '8',
   py: '6',
-  background: 'surfaceMuted',
-  borderRadius: 'xl',
   maskImage:
     '[radial-gradient(circle 0.75rem at 0 50%, transparent 98%, black), radial-gradient(circle 0.75rem at 100% 50%, transparent 98%, black)]',
   maskComposite: '[intersect]',
 });
 
+const paperClass = css({ background: 'surfaceMuted', borderRadius: '3xl' });
+
+/* 오른쪽 위에는 창의 닫기 버튼이 옵니다. */
+const glassClass = css({ width: '[min(26rem, calc(100vw - 2rem))]' });
+
 const labelClass = css({ fontWeight: 'semibold' });
 
-const rowClass = css({ display: 'flex', gap: '2', flexWrap: 'wrap' });
+const rowClass = css({ display: 'flex', gap: '2' });
 
 const inputClass = css({
-  flex: '[1 1 10rem]',
-  width: 'auto',
-  fontFamily: 'mono',
-  letterSpacing: 'wider',
-  background: 'surface',
+  flex: '1',
+  minWidth: '0',
+  // 공용 입력칸의 같은 속성을 이깁니다.
+  '&&': {
+    width: 'auto',
+    px: '5',
+    borderRadius: 'full',
+    fontFamily: 'mono',
+    letterSpacing: 'wider',
+    background: 'surface',
+  },
 });
+
+const submitClass = css({ flexShrink: '0', px: '6', borderRadius: 'full' });
 
 const errorClass = css({ color: 'error', fontSize: 'sm', _empty: { display: 'none' } });

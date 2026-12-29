@@ -1,13 +1,16 @@
 import { expect, type Page, test } from '@playwright/test';
 
+// 걷는 동안 계속 그립니다. GPU가 없는 환경에서도 제때 끝나게 화면을 줄입니다.
+test.use({ viewport: { height: 360, width: 640 } });
+
 /** 프레임 속도와 무관하게 게시판 앞 안내가 뜨는 순간 멈춥니다. */
 const walkToBoard = async (page: Page) => {
   // 카메라가 캐릭터를 따라 돌지 않게 하고 광장에서 왼쪽 위로 걷습니다.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/ko/test/village?time=morning');
-  await expect(page.getByRole('button', { name: '소리', exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
+  // 불러오는 화면은 첫 장면이 그려지면 사라집니다. 그 전에 누른 키는 듣지 않습니다.
+  await expect(page.locator('section canvas')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Loading 3D scene')).toHaveCount(0, { timeout: 30_000 });
   const entrance = page.getByRole('button', { name: '방명록 보기' });
   await page.keyboard.down('ArrowLeft');
   await page.keyboard.down('ArrowUp');
@@ -23,8 +26,7 @@ test('게시판에서 E로 방명록을 열면 입력 중에는 움직이지 않
   test.slow();
   const entrance = await walkToBoard(page);
   await page.keyboard.press('e');
-  const dialog = page.getByRole('dialog', { name: '마을 방명록' });
-  await dialog.getByRole('button', { name: '안부 남기기' }).click();
+  const dialog = page.getByRole('dialog', { name: '방명록' });
   const content = dialog.getByRole('textbox', { name: '방명록 내용' });
   await content.pressSequentially('wasd e');
   await expect(content).toHaveValue('wasd e');
@@ -38,20 +40,15 @@ test('게시판에서 E로 방명록을 열면 입력 중에는 움직이지 않
 
 test.describe('모바일 게시판', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
-  test('방명록을 연 채 가로로 돌리면 마을과 이름표가 새 화면에 맞춰지고 게시판 앞에 머물러야 한다', async ({
+  test('방명록을 연 채 가로로 돌리면 마을이 새 화면에 맞춰지고 게시판 앞에 머물러야 한다', async ({
     page,
   }) => {
     test.slow();
     const entrance = await walkToBoard(page);
     await entrance.tap();
-    const dialog = page.getByRole('dialog', { name: '마을 방명록' });
+    const dialog = page.getByRole('dialog', { name: '방명록' });
     await expect(dialog).toBeVisible();
-    const label = page.getByText('아틀리에 (잠김)', { exact: true });
-    const before = await label.evaluate(node => node.getBoundingClientRect().x);
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect
-      .poll(() => label.evaluate(node => node.getBoundingClientRect().x))
-      .not.toBe(before);
     await expect
       .poll(() =>
         page
@@ -63,18 +60,17 @@ test.describe('모바일 게시판', () => {
     await expect(entrance).toBeVisible();
   });
 
-  test('방명록을 터치해 열면 같은 창에서 비밀글을 선택하고 작성을 취소할 수 있어야 한다', async ({
+  test('방명록을 터치해 열면 목록 아래 쪽지에서 바로 비밀글을 고를 수 있어야 한다', async ({
     page,
   }) => {
     test.slow();
     const entrance = await walkToBoard(page);
     await entrance.tap();
-    const dialog = page.getByRole('dialog', { name: '마을 방명록' });
-    await dialog.getByRole('button', { name: '안부 남기기' }).tap();
-    await dialog.getByText('비밀글', { exact: true }).tap();
-    await expect(dialog.getByRole('checkbox', { name: '비밀글' })).toBeChecked();
-    await dialog.getByRole('button', { name: '취소' }).tap();
-    await expect(dialog.getByRole('button', { name: '안부 남기기' })).toBeFocused();
+    const dialog = page.getByRole('dialog', { name: '방명록' });
+    await dialog.getByRole('textbox', { name: '방명록 내용' }).tap();
+    const secret = dialog.getByRole('checkbox', { name: '비밀글로 남기기' });
+    await secret.tap();
+    await expect(secret).toBeChecked();
     await dialog.getByRole('button', { name: '닫기', exact: true }).tap();
     await expect(dialog).toHaveCount(0);
     await expect(entrance).toBeVisible();

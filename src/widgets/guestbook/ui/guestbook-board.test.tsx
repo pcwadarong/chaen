@@ -23,7 +23,7 @@ const authState = {
 };
 
 const guestbookFeedProps = vi.fn();
-const commentComposeFormProps = vi.fn();
+const noteFormProps = vi.fn();
 const useBrowseGuestbookSpy = vi.fn();
 useBrowseGuestbookSpy.mockReturnValue(hookState);
 
@@ -59,15 +59,15 @@ vi.mock('@/widgets/guestbook/ui/guestbook-feed', () => ({
   },
 }));
 
-vi.mock('@/shared/ui/comment-compose', () => ({
-  CommentComposeForm: (props: unknown) => {
-    commentComposeFormProps(props);
+vi.mock('@/features/guestbook-entry/ui/guestbook-note-form', () => ({
+  GuestbookNoteForm: (props: unknown) => {
+    noteFormProps(props);
     const [value, setValue] = React.useState('');
 
     return (
-      <div data-testid="comment-compose-form">
+      <div data-testid="guestbook-note-form">
         <input
-          aria-label="guestbook-compose-input"
+          aria-label="guestbook-note-input"
           onChange={event => setValue(event.target.value)}
           value={value}
         />
@@ -91,40 +91,24 @@ describe('GuestbookBoard', () => {
     useBrowseGuestbookSpy.mockReturnValue(hookState);
   });
 
-  it('마을 방명록의 첫 페이지가 비어 있어도 다음 커서가 있으면 목록을 유지해야 한다', () => {
-    useBrowseGuestbookSpy.mockReturnValue({ ...hookState, hasMore: true });
-    const { rerender } = render(<GuestbookBoard variant="village" />);
-    expect(guestbookFeedProps).toHaveBeenCalledWith(expect.objectContaining({ hasMore: true }));
-    expect(screen.queryByText('villageEmpty')).toBeNull();
-    useBrowseGuestbookSpy.mockReturnValue(hookState);
-    rerender(<GuestbookBoard variant="village" />);
-    expect(screen.getByText('villageEmpty')).toBeTruthy();
-  });
+  it.each([
+    ['마을의 창이라면, 말풍선 없는 목록을', 'village', true],
+    ['방명록 페이지라면, 말풍선 목록을', 'page', false],
+  ] as const)('%s 같은 쪽지 폼과 함께 보여줘야 한다', (_, variant, isPlain) => {
+    render(<GuestbookBoard variant={variant} />);
 
-  it('마을에서 안부 남기기를 선택하면 작성 폼을 열고 취소하면 목록으로 돌아가야 한다', () => {
-    render(<GuestbookBoard variant="village" />);
-    expect(screen.queryByTestId('comment-compose-form')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'villageWrite' }));
-    expect(commentComposeFormProps).toHaveBeenCalledWith(
-      expect.objectContaining({
-        layout: 'panel',
-        formAction: expect.any(Function),
-        allowSecretToggle: true,
-      }),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
-    expect(screen.getByRole('button', { name: 'villageWrite' })).toBe(document.activeElement);
-    expect(screen.queryByTestId('comment-compose-form')).toBeNull();
+    expect(guestbookFeedProps).toHaveBeenCalledWith(expect.objectContaining({ isPlain }));
+    expect(screen.getByTestId('guestbook-note-form')).toBeTruthy();
   });
 
   it('작성 폼에 Server Action과 submission 상태를 연결한다', async () => {
     render(<GuestbookBoard />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('comment-compose-form')).toBeTruthy();
+      expect(screen.getByTestId('guestbook-note-form')).toBeTruthy();
     });
 
-    expect(commentComposeFormProps).toHaveBeenCalledWith(
+    expect(noteFormProps).toHaveBeenCalledWith(
       expect.objectContaining({
         formAction: expect.any(Function),
         hiddenFields: {
@@ -147,7 +131,7 @@ describe('GuestbookBoard', () => {
     );
   });
 
-  it('일반 사용자면 답신 버튼과 관리자 전용 폼 구성을 숨긴다', () => {
+  it('방문자라면, 답신 버튼 없이 이름과 비밀번호를 적는 쪽지를 보여줘야 한다', () => {
     render(<GuestbookBoard />);
 
     expect(guestbookFeedProps).toHaveBeenCalledWith(
@@ -156,21 +140,19 @@ describe('GuestbookBoard', () => {
         onRevealSecretSuccess: expect.any(Function),
       }),
     );
-    expect(commentComposeFormProps).toHaveBeenCalledWith(
+    expect(noteFormProps).toHaveBeenCalledWith(
       expect.objectContaining({
-        allowSecretToggle: true,
-        authorMode: 'manual',
         hiddenFields: {
           locale: 'ko',
           parentId: null,
         },
-        isReplyMode: false,
+        isAdmin: false,
         replyTargetContent: null,
       }),
     );
   });
 
-  it('관리자면 답신 가능 상태와 preset 작성 모드를 사용한다', () => {
+  it('관리자라면, 답신할 수 있고 본문만 적는 쪽지를 보여줘야 한다', () => {
     authState.isAdmin = true;
 
     render(<GuestbookBoard />);
@@ -180,15 +162,13 @@ describe('GuestbookBoard', () => {
         canReply: true,
       }),
     );
-    expect(commentComposeFormProps).toHaveBeenCalledWith(
+    expect(noteFormProps).toHaveBeenCalledWith(
       expect.objectContaining({
-        allowSecretToggle: false,
-        authorMode: 'preset',
         hiddenFields: {
           locale: 'ko',
           parentId: null,
         },
-        presetAuthorName: 'admin',
+        isAdmin: true,
       }),
     );
   });
@@ -197,12 +177,12 @@ describe('GuestbookBoard', () => {
     render(<GuestbookBoard />);
 
     await waitFor(() => {
-      expect(screen.getByLabelText('guestbook-compose-input')).toBeTruthy();
+      expect(screen.getByLabelText('guestbook-note-input')).toBeTruthy();
     });
 
     expect(guestbookFeedProps).toHaveBeenCalledTimes(1);
 
-    fireEvent.change(screen.getByLabelText('guestbook-compose-input'), {
+    fireEvent.change(screen.getByLabelText('guestbook-note-input'), {
       target: { value: 'hello guestbook' },
     });
 

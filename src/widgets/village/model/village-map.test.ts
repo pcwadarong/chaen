@@ -31,7 +31,7 @@ import {
   WATER_MESH_HALF_WIDTH,
 } from '@/widgets/village/model/village-river';
 import { besideRiver } from '@/widgets/village/model/village-rocks';
-import { isCovered, isLabelBehindBuilding, pushOut } from '@/widgets/village/model/village-solids';
+import { isCovered, pushOut } from '@/widgets/village/model/village-solids';
 
 const BODY = 0.32;
 const isInside = ({ x, z }: { x: number; z: number }) =>
@@ -245,19 +245,6 @@ describe('pushOut', () => {
     expect(Math.hypot(spot.x - VILLAGE_BOUNDS.x, spot.z - VILLAGE_BOUNDS.z)).toBeCloseTo(
       VILLAGE_BOUNDS.radius,
     );
-  });
-});
-
-describe('isLabelBehindBuilding', () => {
-  it('연구실 앞에서 돔 너머의 아틀리에 이름표는 가려지고 위나 옆으로 시선을 옮기면 보여야 한다', () => {
-    const studio = VILLAGE_PLACES.find(place => place.id === 'studio')!;
-    const point = { x: studio.x, y: studio.floor + studio.height + 0.5, z: studio.z };
-    const eye = { x: 23, y: 2.25, z: 18 };
-
-    expect(isLabelBehindBuilding(eye, point)).toBe(true);
-    expect(isLabelBehindBuilding({ ...eye, y: 10 }, point)).toBe(false);
-    expect(isLabelBehindBuilding({ ...eye, x: studio.x }, point)).toBe(false);
-    expect(isLabelBehindBuilding({ ...eye, z: -5 }, point)).toBe(false);
   });
 });
 

@@ -229,35 +229,6 @@ describe('useRaycaster', () => {
     expect(onMeshClick).toHaveBeenCalledTimes(1);
   });
 
-  it('bass 계열 자식 mesh를 가리키면 hoveredMesh는 실제로 교차한 줄 mesh여야 한다', () => {
-    const bassBodyMesh = new Object3D();
-    bassBodyMesh.name = 'bass_body';
-    const lineMesh = new Object3D();
-    lineMesh.name = 'line1';
-    bassBodyMesh.add(lineMesh);
-    raycasterMockState.scene.children = [bassBodyMesh];
-    raycasterMockState.raycaster.intersectObjects.mockReturnValue([
-      {
-        object: lineMesh,
-      },
-    ]);
-
-    const { result } = renderHook(() => useRaycaster({}));
-
-    act(() => {
-      result.current.onPointerMove(
-        createPointerEvent({
-          clientX: 140,
-          clientY: 76,
-          target: createCanvasTarget(),
-          type: 'pointermove',
-        }),
-      );
-    });
-
-    expect(result.current.hoveredMesh).toBe(lineMesh);
-  });
-
   it('pointer 이동량이 5px 이상이면 onMeshClick은 호출되지 않아야 한다', () => {
     const cameraMesh = new Object3D();
     cameraMesh.name = 'camera';

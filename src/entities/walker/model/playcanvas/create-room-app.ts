@@ -14,9 +14,6 @@ import {
   RESOLUTION_AUTO,
 } from 'playcanvas';
 
-/** 이보다 촘촘하게 그리지 않습니다. */
-const MAX_PIXEL_RATIO = 1.75;
-
 /**
  * 필요한 것만 넣은 앱을 만듭니다. `Application`은 물리와 소리까지 모두 들어 있어 받는 코드가 커집니다.
  */
@@ -47,7 +44,7 @@ const destroyApp = (app: AppBase, canvas: HTMLCanvasElement) => {
  *
  * @param canvas 그릴 캔버스입니다. 떠난 뒤에는 다시 쓸 수 없습니다.
  * @param signal 떠나면 앱을 지우는 신호입니다.
- * @returns 움직이는 것이 있을 때만 그리는 앱입니다.
+ * @returns 움직이는 것이 있을 때만 그리는 앱입니다. 화소 배율은 `followSceneQuality`가 정합니다.
  * @throws 그래픽 장치를 못 만들면 오류를 냅니다. 만드는 동안 떠났으면 `signal.reason`입니다.
  */
 export const createRoomApp = async (canvas: HTMLCanvasElement, signal: AbortSignal) => {
@@ -63,7 +60,6 @@ export const createRoomApp = async (canvas: HTMLCanvasElement, signal: AbortSign
     throw signal.reason;
   }
 
-  device.maxPixelRatio = Math.max(1, Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio));
   meshoptInitialize({ decoder: MeshoptDecoder });
   const app = createApp(canvas, device);
   signal.addEventListener('abort', () => destroyApp(app, canvas), { once: true });

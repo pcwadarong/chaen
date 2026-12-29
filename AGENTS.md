@@ -28,6 +28,10 @@ The project follows FSD principles integrated with Next.js App Router best pract
 2. **이미지 시안 생성 → 디테일까지 3D 구현 → 삼각형 최적화** 순서로 작업한다. 이미 선택한 시안은 그대로 쓰고, 기존 장면을 다듬을 때는 변경 전 화면부터 찍는다.
 3. **새 에셋과 기존 에셋 모두 최적화한다.** 어느 각도와 동작에서도 보이지 않고 그림자나 반사에도 쓰이지 않는 뒷면·내부 면과 중복 형상부터 걷어낸다. 실제 화면 크기와 배치 개수에 비해 삼각형이 적절한지, 같은 수로 실루엣과 베벨을 더 잘 살릴 수 있는지 본다. 같은 시간, 구도, 화면 크기에서 전경과 근접 화면을 비교하고 전후 삼각형 수, 드로우콜, 눈에 보이는 차이를 남긴다.
 
+### 3D 화면의 UI
+
+장면 위에 버튼, 안내, 창을 얹을 때는 [3D 화면의 UI 규칙](.claude/skills/3d-scene/references/scene-ui.md)을 먼저 읽는다. 평소에는 위쪽 줄만 보이고, 할 일은 그 물건 앞에 섰을 때 아래 가운데에 버튼 하나로 보인다. 모든 장소가 `src/entities/scene/ui`의 같은 부품을 쓴다. 3D의 모양을 고치면서 Lo-fi의 모양을 바꾸지 않는다.
+
 ### 3D 가구 치수
 
 걸어 다니는 캐릭터가 쓰는 의자와 책상은 골반과 어깨 높이에 맞춘다. 기준값은 [figure-dimensions.ts](src/entities/walker/model/figure-dimensions.ts)에서 관리한다. 새 가구에는 아래 숫자를 복사하지 말고 `SEAT_HEIGHT`와 `DESK_HEIGHT`를 가져와 쓴다.

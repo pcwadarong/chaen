@@ -29,7 +29,6 @@ describe('ArticleCommentsSection interactions', () => {
           locale: 'ko',
         },
         isReplyMode: false,
-        layout: 'embedded',
         submissionResult: {
           data: null,
           errorMessage: null,

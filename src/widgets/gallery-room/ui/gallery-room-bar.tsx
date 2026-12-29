@@ -9,6 +9,7 @@ import {
   buildGalleryReturnHref,
   type GalleryHallId,
 } from '@/entities/gallery/model/halls';
+import { SceneModeToggle } from '@/entities/scene/ui/scene-mode-toggle';
 import { Link } from '@/i18n/navigation';
 import { ArrowUpIcon } from '@/shared/ui/icons/app-icons';
 
@@ -18,8 +19,6 @@ type GalleryRoomBarProps = {
   className?: string;
   hallId: GalleryHallId;
   isReading?: boolean;
-  /** 작품 앞에 서 있을 때는 로비로 나가는 대신 방 전체로 물러납니다. */
-  onBack?: () => void;
 };
 
 /**
@@ -30,7 +29,6 @@ export const GalleryRoomBar = ({
   className,
   hallId,
   isReading = false,
-  onBack,
 }: GalleryRoomBarProps) => {
   const t = useTranslations('Gallery');
   const pathname = buildGalleryHallPath(hallId);
@@ -41,33 +39,18 @@ export const GalleryRoomBar = ({
       className={cx(barClass, isReading ? readingBarClass : roomBarClass, className)}
     >
       <Link
-        aria-label={onBack ? t('wholeRoom') : t('backToLobby')}
+        aria-label={t('lobby')}
         className={backClass}
         href={buildGalleryReturnHref(hallId)}
-        onClick={event => {
-          if (!onBack || event.metaKey || event.ctrlKey || event.shiftKey) return;
-
-          event.preventDefault();
-          onBack();
-        }}
         prefetch={false}
       >
         <ArrowUpIcon aria-hidden="true" className={backIconClass} size="md" />
       </Link>
       {canToggle ? (
-        <Link
-          aria-label={isReading ? t('showRoom') : t('showReading')}
-          className={toggleClass}
+        <SceneModeToggle
           href={isReading ? pathname : { pathname, query: { reading: '1' } }}
-          prefetch={false}
-        >
-          <span className={modeClass} data-current={!isReading}>
-            3D
-          </span>
-          <span className={modeClass} data-current={isReading}>
-            Lo-fi
-          </span>
-        </Link>
+          isReading={isReading}
+        />
       ) : null}
     </nav>
   );
@@ -94,25 +77,15 @@ const roomBarClass = css({
   },
   pt: { base: '2', md: '3' },
   pb: '12',
-  // 꽉 채운 방에서는 어두운 바탕을 화면 끝까지 칠하고, 버튼은 위에 얹힌 메뉴 아래로 내립니다.
-  '[data-app-immersive] &': {
-    pt: '[calc(var(--scene-bleed, 0px) + var(--global-nav-height, 5.5rem))]',
-  },
   background:
     '[linear-gradient(to bottom, rgb(16 17 21 / 0.6), rgb(16 17 21 / 0.28) 50%, transparent)]',
   pointerEvents: 'none',
-  '--bar-line': 'rgb(255 255 255 / 0.28)',
-  '--bar-text': 'rgb(255 255 255 / 0.72)',
   '--bar-current': '#ffffff',
-  '--bar-thumb': 'rgb(255 255 255 / 0.2)',
 });
 
 const readingBarClass = css({
   ml: '-3',
-  '--bar-line': 'var(--colors-border)',
-  '--bar-text': 'var(--colors-muted)',
   '--bar-current': 'var(--colors-text)',
-  '--bar-thumb': 'var(--colors-surface-muted)',
 });
 
 const backClass = css({
@@ -129,31 +102,3 @@ const backClass = css({
 });
 
 const backIconClass = css({ transform: '[rotate(-90deg)]' });
-
-const toggleClass = css({
-  display: 'flex',
-  alignItems: 'center',
-  height: '11',
-  p: '1',
-  borderRadius: 'full',
-  border: '[1px solid var(--bar-line)]',
-  fontSize: 'sm',
-  pointerEvents: 'auto',
-  transition: '[transform 160ms cubic-bezier(0.23, 1, 0.32, 1)]',
-  _active: { transform: '[scale(0.97)]' },
-  _focusVisible: { outline: '[2px solid var(--colors-primary)]', outlineOffset: '[2px]' },
-});
-
-const modeClass = css({
-  display: 'grid',
-  placeItems: 'center',
-  height: 'full',
-  px: '4',
-  borderRadius: 'full',
-  color: '[var(--bar-text)]',
-  '&[data-current="true"]': {
-    background: '[var(--bar-thumb)]',
-    color: '[var(--bar-current)]',
-    fontWeight: 'medium',
-  },
-});

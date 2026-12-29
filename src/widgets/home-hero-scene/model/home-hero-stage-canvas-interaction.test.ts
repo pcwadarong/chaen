@@ -14,9 +14,6 @@ describe('createHomeHeroStageCanvasInteractionHandlers', () => {
 
     const handlers = createHomeHeroStageCanvasInteractionHandlers({
       onBrowseProjects,
-      onPlayBassString: vi.fn(),
-      onPrepareAudioPlayback: vi.fn(),
-      onToggleBackgroundMusicPlayback: vi.fn(),
       sceneViewportMode: SCENE_VIEWPORT_MODE.stacked,
       scrollToProjects,
       triggerElementRef: { current: null },
@@ -35,9 +32,6 @@ describe('createHomeHeroStageCanvasInteractionHandlers', () => {
 
     const handlers = createHomeHeroStageCanvasInteractionHandlers({
       onBrowseProjects,
-      onPlayBassString: vi.fn(),
-      onPrepareAudioPlayback: vi.fn(),
-      onToggleBackgroundMusicPlayback: vi.fn(),
       sceneViewportMode: SCENE_VIEWPORT_MODE.wide,
       scrollToProjects,
       triggerElementRef: { current: triggerElement },
@@ -54,9 +48,6 @@ describe('createHomeHeroStageCanvasInteractionHandlers', () => {
     const scrollToProjects = vi.fn();
 
     const handlers = createHomeHeroStageCanvasInteractionHandlers({
-      onPlayBassString: vi.fn(),
-      onPrepareAudioPlayback: vi.fn(),
-      onToggleBackgroundMusicPlayback: vi.fn(),
       sceneViewportMode: SCENE_VIEWPORT_MODE.wide,
       scrollToProjects,
       triggerElementRef,
@@ -68,30 +59,18 @@ describe('createHomeHeroStageCanvasInteractionHandlers', () => {
     expect(scrollToProjects).toHaveBeenCalledWith(triggerElementRef.current);
   });
 
-  it('bass/audio/image viewer 콜백은 변경 없이 그대로 전달해야 한다', () => {
+  it('image viewer 콜백은 변경 없이 그대로 전달해야 한다', () => {
     const onOpenImageViewer = vi.fn();
-    const onPlayBassString = vi.fn();
-    const onPrepareAudioPlayback = vi.fn();
-    const onToggleBackgroundMusicPlayback = vi.fn();
 
     const handlers = createHomeHeroStageCanvasInteractionHandlers({
       onOpenImageViewer,
-      onPlayBassString,
-      onPrepareAudioPlayback,
-      onToggleBackgroundMusicPlayback,
       sceneViewportMode: SCENE_VIEWPORT_MODE.wide,
       scrollToProjects: vi.fn(),
       triggerElementRef: { current: null },
     });
 
     handlers.onOpenImageViewer?.();
-    handlers.onPrepareAudioPlayback();
-    handlers.onPlayBassString('line3');
-    handlers.onToggleBackgroundMusicPlayback();
 
     expect(onOpenImageViewer).toHaveBeenCalledOnce();
-    expect(onPrepareAudioPlayback).toHaveBeenCalledOnce();
-    expect(onPlayBassString).toHaveBeenCalledWith('line3');
-    expect(onToggleBackgroundMusicPlayback).toHaveBeenCalledOnce();
   });
 });

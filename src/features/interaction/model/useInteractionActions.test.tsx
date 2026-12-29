@@ -57,47 +57,4 @@ describe('useInteractionActions', () => {
     expect(onOpenImageViewer).toHaveBeenCalledOnce();
     expect(onBrowseProjects).not.toHaveBeenCalled();
   });
-
-  it('bass_body click은 background music 토글 콜백을 호출해야 한다', () => {
-    const bassBodyMesh = createMesh('bass_body');
-    const onOpenImageViewer = vi.fn();
-    const onToggleBackgroundMusicPlayback = vi.fn();
-
-    const { result } = renderHook(() =>
-      useInteractionActions({
-        onOpenImageViewer,
-        onToggleBackgroundMusicPlayback,
-      }),
-    );
-
-    act(() => {
-      result.current.handleMeshClick(bassBodyMesh);
-    });
-
-    expect(onToggleBackgroundMusicPlayback).toHaveBeenCalledOnce();
-    expect(onOpenImageViewer).not.toHaveBeenCalled();
-  });
-
-  it('line1 click은 첫 번째 bass 줄 음 재생 콜백을 호출해야 한다', () => {
-    const lineMesh = createMesh('line1');
-    const onOpenImageViewer = vi.fn();
-    const onPlayBassString = vi.fn();
-    const onToggleBackgroundMusicPlayback = vi.fn();
-
-    const { result } = renderHook(() =>
-      useInteractionActions({
-        onOpenImageViewer,
-        onPlayBassString,
-        onToggleBackgroundMusicPlayback,
-      }),
-    );
-
-    act(() => {
-      result.current.handleMeshClick(lineMesh);
-    });
-
-    expect(onPlayBassString).toHaveBeenCalledWith('line1');
-    expect(onOpenImageViewer).not.toHaveBeenCalled();
-    expect(onToggleBackgroundMusicPlayback).not.toHaveBeenCalled();
-  });
 });

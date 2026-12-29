@@ -475,7 +475,6 @@ export const ArticleCommentsSection = ({
         hiddenFields={{ articleId, locale }}
         isReplyMode={false}
         isSubmittingOverride={isRootSubmitting}
-        layout="embedded"
         onReplyTargetReset={handleReplyTargetReset}
         passwordLabel={text.composePasswordLabel}
         passwordPlaceholder={text.composePasswordPlaceholder}
