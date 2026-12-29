@@ -1,7 +1,7 @@
 import { lathe, type Point, polar, ring } from '@/entities/walker/model/playcanvas/room-shapes';
-import { ball, box, post, type ShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
+import { box, post, type ShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
 
-export const WALL_LIGHTS = [179, 214] as const;
+export const WALL_LIGHTS = [214, 179] as const;
 export const WINDOWS = [148, 194, 254] as const;
 
 /** 황동 몰딩과 창살 사이로 실내 공용 풍경이 보이도록 앞쪽에 틀을 둡니다. */
@@ -80,7 +80,7 @@ const wallTrim = (inner: number, height: number) => {
 };
 
 /** 둥근 벽을 따라 회벽과 올리브색 세로 판재, 기둥, 둥근 창과 황동 벽등을 놓습니다. */
-export const addLabWalls = (wall: ShapeBatch, batch: ShapeBatch, glow: ShapeBatch) => {
+export const addLabWalls = (wall: ShapeBatch, batch: ShapeBatch) => {
   wall.add(
     lathe(
       [
@@ -143,6 +143,5 @@ export const addLabWalls = (wall: ShapeBatch, batch: ShapeBatch, glow: ShapeBatc
     });
     batch.add(post(0.056, 0.18, 12), { at: polar(5.61, a, 3.23), color: '#d69936' });
     batch.add(post(0.126, 0.085, 24), { at: polar(5.61, a, 3.31), color: '#d1923c' });
-    glow.add(ball(0.2, 12), { at: polar(5.61, a, 3.51), color: '#fff0ac' });
   }
 };

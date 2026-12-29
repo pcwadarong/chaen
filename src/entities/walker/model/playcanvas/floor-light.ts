@@ -1,4 +1,12 @@
-import { type AppBase, BLEND_NORMAL, Color, type Entity, Mesh, StandardMaterial } from 'playcanvas';
+import {
+  type AppBase,
+  BLEND_NORMAL,
+  Color,
+  type Entity,
+  Mesh,
+  SHADERLANGUAGE_GLSL,
+  StandardMaterial,
+} from 'playcanvas';
 
 import { mountPart } from '@/entities/walker/model/playcanvas/room-parts';
 
@@ -17,6 +25,7 @@ export const addFloorLight = (
       sun?: boolean,
       height?: number,
       wall?: boolean,
+      bulb?: number,
     ) => void,
   ) => void,
 ) => {
@@ -33,7 +42,11 @@ export const addFloorLight = (
     sun = false,
     height = 0.009,
     wall = false,
+    bulb?: number,
   ) => {
+    // 정점의 실수 알파에 [0, 1]은 고정 그림자와 햇살, 이후 두 칸마다 전구 한 개를 담습니다.
+    // 삼각형의 세 꼭짓점이 같은 번호를 써서 보간해도 옆 전구와 섞이지 않습니다.
+    const offset = bulb === undefined ? 0 : 2 * (bulb + 1);
     const segments = sun ? 24 : 20;
     for (const [i, scale] of [0, 0.56, 0.81, 1].entries()) {
       const alpha = opacity * [1, 0.83, 0.32, 0][i];
@@ -54,7 +67,7 @@ export const addFloorLight = (
                 ? [0.57, 0.71, 1]
                 : [1, 0.72, 0.24]
               : [0.054, 0.016, 0.004]),
-          alpha,
+          offset + alpha,
         );
         if (i === 0) continue;
         const a = start + j,
@@ -81,4 +94,22 @@ export const addFloorLight = (
   paint.depthWrite = false;
   paint.update();
   mountPart(app, room, 'window-light', mesh, paint, false).once('destroy', () => paint.destroy());
+
+  /** 벽등이 있는 방은 같은 밝기 배열을 한 번만 연결합니다. 켜고 끌 때 정점 버퍼를 다시 올리지 않습니다. */
+  return (levels: Float32Array) => {
+    paint.shaderChunksVersion = '2.25';
+    paint.getShaderChunks(SHADERLANGUAGE_GLSL).set(
+      'opacityPS',
+      /* glsl */ `
+      uniform float uLevels[${levels.length}];
+      void getOpacity() {
+        float slot = floor((vVertexColor.a + .5) * .5);
+        dAlpha = clamp(vVertexColor.a - slot * 2., 0., 1.);
+        if (slot > 0.) dAlpha *= uLevels[int(slot) - 1];
+      }
+    `,
+    );
+    paint.setParameter('uLevels[0]', levels);
+    paint.update();
+  };
 };

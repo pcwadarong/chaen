@@ -221,7 +221,12 @@ const windows = (app: AppBase, root: Entity, batch: DeskBatch, map: Texture) => 
     for (const x of [-1.04, 0, 1.04]) {
       beam(x, 0.141, 0.775, 0.984, 0.177, 0.028, '#b56635');
       const cushion = box(1.04, 0.154, 0.631, 0.046);
-      batch.add(cushion, { at: at(x, SEAT_HEIGHT - 0.154, 0.489), turn, color: '#8b994f' });
+      batch.add(cushion, {
+        at: at(x, SEAT_HEIGHT - 0.154, 0.489),
+        turn,
+        color: '#8b994f',
+        finish: 'cloth',
+      });
     }
     const pillow = ball(1, 10);
     pillow.positions = pillow.positions.map(c => Math.sign(c) * Math.abs(c) ** 0.49);
@@ -230,6 +235,7 @@ const windows = (app: AppBase, root: Entity, batch: DeskBatch, map: Texture) => 
       turn: [-13, 45, -9],
       scale: [0.341, 0.289, 0.155],
       color: '#ffbc40',
+      finish: 'cloth',
     });
   }
   const mesh = new Mesh(app.graphicsDevice);
@@ -275,7 +281,7 @@ const clock = (app: AppBase, root: Entity, batch: DeskBatch, material: Material)
       ],
       56,
     ),
-    { at: [0, y, -2.096], turn: [90, 0, 0], color: brass },
+    { at: [0, y, -2.096], turn: [90, 0, 0], color: brass, finish: 'brass' },
   );
   batch.add(
     lathe(
@@ -308,7 +314,7 @@ const clock = (app: AppBase, root: Entity, batch: DeskBatch, material: Material)
     );
   }
   batch.add(ball(0.062, 7), { at: [0, y, -1.995], color: '#8f4b26' });
-  batch.add(ball(0.031, 6), { at: [0, y, -1.95], color: brass });
+  batch.add(ball(0.031, 6), { at: [0, y, -1.95], color: brass, finish: 'brass' });
 };
 /** 박공을 받치는 리브, 황동 벽등, 뒤쪽의 책꽂이 홈입니다. */
 export const addOfficeWalls = (app: AppBase, root: Entity, material: Material, map: Texture) => {
@@ -356,8 +362,8 @@ export const addOfficeWalls = (app: AppBase, root: Entity, material: Material, m
       ),
       { at: [s * 1.19, 2.177, -2.239], turn: [90, 0, 0], color: '#bb722f' },
     );
-    batch.block([s * 1.19, 2.221, -2.064], [0.065, 0.078, 0.194], brass);
-    batch.block([s * 1.19, 2.275, -1.988], [0.063, 0.153, 0.069], brass);
+    batch.block([s * 1.19, 2.221, -2.064], [0.065, 0.078, 0.194], brass, 0.018, 'brass');
+    batch.block([s * 1.19, 2.275, -1.988], [0.063, 0.153, 0.069], brass, 0.018, 'brass');
 
     batch.add(
       lathe(
@@ -369,7 +375,7 @@ export const addOfficeWalls = (app: AppBase, root: Entity, material: Material, m
         ],
         16,
       ),
-      { at: [s * 1.19, 2.245, -1.988], color: brass },
+      { at: [s * 1.19, 2.245, -1.988], color: brass, finish: 'brass' },
     );
     // 가까운 쪽 벽은 카메라에서 안쪽 면만 보이도록 열어 두고, 바닥이 끝나는 곳까지만 세웁니다.
     const half = (OFFICE_DOORWAY.from - SIDE_WALL_BACK) / 2;

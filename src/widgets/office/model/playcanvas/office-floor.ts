@@ -75,7 +75,7 @@ export const officeFloor = (
     { color: '#ffb779' },
   );
   addRoomFloor(floor, rugMesh(), app, root, maps.floor, maps.weave, OFFICE_DOORWAY);
-  addFloorLight(app, root, night, patch => {
+  return addFloorLight(app, root, night, patch => {
     patch(0, 0, 2.34, 1.73, 0.55);
     patch(0, 0, 1.93, 1.14, 0.72, false, 0.028);
     patch(2.4, -1.44, 1.33, 0.817, 0.71);
@@ -85,8 +85,8 @@ export const officeFloor = (
     patch(2.41, -1.43, 0.709, 0.428, 0.64, false, 1.233);
     patch(-2.55, 0.32, 0.424, 0.243, 0.63, false, 0.724);
     for (const s of [-1, 1]) {
-      patch(s * 1.19, -2.228, 0.604, 0.644, night ? 0.79 : 0.55, true, 2.452, true);
-      patch(s * 1.19, -1.815, 0.302, 0.302, night ? 0.56 : 0.36, true, 2.452, true);
+      patch(s * 1.19, -2.228, 0.604, 0.644, night ? 0.79 : 0.55, true, 2.452, true, s < 0 ? 1 : 2);
+      patch(s * 1.19, -1.815, 0.302, 0.302, night ? 0.56 : 0.36, true, 2.452, true, s < 0 ? 1 : 2);
     }
     for (const s of [-1, 1])
       for (const t of [-1, 0, 1])

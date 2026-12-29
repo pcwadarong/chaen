@@ -14,6 +14,9 @@ export const SURFACE_SIZE: Record<Surface, number> = {
   wood: 1.5,
 };
 
+export const ROOM_FINISH = { brass: 1, cloth: 2, glass: 3 } as const;
+export type RoomFinish = keyof typeof ROOM_FINISH;
+
 /** 점의 색에서 남는 네 번째 값에 겉면의 종류를 적습니다. 없으면 매끈합니다. */
 export const encodeSurface = (surface?: Surface) =>
   surface ? (DETAIL_LAYERS.indexOf(surface) + 1) * 32 : 0;

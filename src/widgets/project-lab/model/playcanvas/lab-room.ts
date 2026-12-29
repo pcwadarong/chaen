@@ -1,18 +1,14 @@
-import {
-  type AppBase,
-  Color,
-  Entity,
-  type Material,
-  StandardMaterial,
-  type Texture,
-} from 'playcanvas';
+import { type AppBase, Entity, type Material, type Texture } from 'playcanvas';
 
+import type { RoomLamp } from '@/entities/walker/model/playcanvas/room-lamps';
 import { mountPart } from '@/entities/walker/model/playcanvas/room-parts';
-import { createShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
+import { polar } from '@/entities/walker/model/playcanvas/room-shapes';
+import { ball, createShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
+import { DESK } from '@/widgets/project-lab/model/lab-walk';
 import { addLabDome } from '@/widgets/project-lab/model/playcanvas/lab-dome';
 import { addLabFloor } from '@/widgets/project-lab/model/playcanvas/lab-floor';
 import { addLabGlobe } from '@/widgets/project-lab/model/playcanvas/lab-globe';
-import { addLabWalls } from '@/widgets/project-lab/model/playcanvas/lab-interior';
+import { addLabWalls, WALL_LIGHTS } from '@/widgets/project-lab/model/playcanvas/lab-interior';
 import { addLabLibrary } from '@/widgets/project-lab/model/playcanvas/lab-library';
 import { addFloorLight } from '@/widgets/project-lab/model/playcanvas/lab-light';
 import { addLabOutlook } from '@/widgets/project-lab/model/playcanvas/lab-outlook';
@@ -21,7 +17,19 @@ import {
   addLabPlatform,
   addLabTube,
   LAB_PIVOT,
+  PLATFORM_LIGHTS,
 } from '@/widgets/project-lab/model/playcanvas/lab-telescope';
+
+/** 스탠드, 벽등, 관측대 순서입니다. 광원, 전구, 터치 영역이 같은 좌표를 씁니다. */
+export const LAB_LAMPS: readonly RoomLamp[] = [
+  {
+    at: [DESK.x + 3.76 * DESK.scale, DESK.y + 2.53 * DESK.scale, DESK.z - 1.69 * DESK.scale],
+    center: [DESK.x + 3.76 * DESK.scale, DESK.y + 1.58 * DESK.scale, DESK.z - 1.69 * DESK.scale],
+    half: [0.4, 0.56, 0.24],
+  },
+  ...WALL_LIGHTS.map((a): RoomLamp => ({ at: polar(5.61, a, 3.51), half: [0.28, 0.32, 0.28] })),
+  ...PLATFORM_LIGHTS.map((at): RoomLamp => ({ at, half: [0.215, 0.235, 0.215] })),
+];
 
 /**
  * 방 껍질은 창으로 들어오는 햇빛을 가리지 않게 그림자를 끕니다.
@@ -32,6 +40,7 @@ export const createLabRoom = (
   material: Material,
   maps: Record<string, Texture>,
   night: boolean,
+  light: Material,
 ) => {
   const root = new Entity('observatory', app);
   const wall = createShapeBatch(),
@@ -43,23 +52,22 @@ export const createLabRoom = (
   addLabFloor(app, root, maps.floor, maps.weave);
   addLabOutlook(app, root, maps.backdrop);
   addFloorLight(app, root, night);
-  addLabWalls(wall, fixed, glow);
+  addLabWalls(wall, fixed);
   addLabDome(wall, glow);
-  addLabPlatform(platform, glow);
+  addLabPlatform(platform);
   addLabMount(platform);
   addLabLibrary(library, fixed);
   addLabGlobe(app, root, library);
   addLabTube(tube);
 
-  const light = new StandardMaterial();
-  light.useLighting = false;
-  light.diffuse = new Color(0, 0, 0);
-  light.emissive = new Color(1, 1, 1);
-  light.emissiveVertexColor = true;
-  light.vertexColorGamma = true;
-  light.update();
-  root.once('destroy', () => light.destroy());
-
+  for (let bulb = 1; bulb < LAB_LAMPS.length; bulb++) {
+    const wallLight = bulb <= WALL_LIGHTS.length;
+    glow.add(wallLight ? ball(0.2, 12) : ball(0.17, 10), {
+      at: LAB_LAMPS[bulb].at,
+      bulb,
+      color: wallLight ? '#fff0ac' : '#ffefa5',
+    });
+  }
   const device = app.graphicsDevice;
   mountPart(app, root, 'rotunda', wall.build(device), material, false);
   mountPart(app, root, 'furnishings', fixed.build(device), material);

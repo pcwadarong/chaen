@@ -12,6 +12,7 @@ import {
 } from 'playcanvas';
 
 import { box, createShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
+import type { RoomFinish } from '@/entities/walker/model/playcanvas/surface';
 
 type Point = readonly [number, number, number];
 type Draw = (context: CanvasRenderingContext2D) => void;
@@ -20,7 +21,7 @@ type Draw = (context: CanvasRenderingContext2D) => void;
  * 모서리 안쪽의 작은 상자를 기준으로 표면을 반지름만큼 부풀립니다.
  * 모서리의 곡면과 모퉁이의 구면이 같은 법선을 공유해 CRT의 넓은 반사광이 이어집니다.
  */
-const fillet = (size: Point, radius: number) => {
+export const fillet = (size: Point, radius: number) => {
   const positions: number[] = [];
   const normals: number[] = [];
   const indices: number[] = [];
@@ -72,7 +73,13 @@ export const deskBatch = (scale = 1) => {
     count += shape.indices.length;
   };
   /** 큰 곡면에만 정점을 더 쓰고, 가는 조각은 한 번만 모서리를 깎습니다. */
-  const block = (at: Point, size: Point, color: string, radius = 0.018, wood = false) => {
+  const block = (
+    at: Point,
+    size: Point,
+    color: string,
+    radius = 0.018,
+    finish: boolean | RoomFinish = false,
+  ) => {
     const [w, h, d] = size;
     const smooth = radius >= 0.065;
     const shape = smooth
@@ -81,7 +88,8 @@ export const deskBatch = (scale = 1) => {
     add(shape, {
       at: smooth ? at : [at[0], at[1] - h / 2, at[2]],
       color,
-      surface: wood ? 'wood' : undefined,
+      surface: finish === true ? 'wood' : undefined,
+      finish: typeof finish === 'string' ? finish : undefined,
     });
   };
   return { ...batch, add, block, indexCount: () => count };

@@ -67,7 +67,7 @@ export const addLabGlobe = (app: AppBase, parent: Entity, shelf: ShapeBatch) => 
       ],
       40,
     ),
-    { ...ring, color: '#e9a440' },
+    { ...ring, color: '#e9a440', finish: 'brass' },
   );
   shelf.add(graduations(), { ...ring, color: '#8f5125' });
   const axis = globe.getEulerAngles();

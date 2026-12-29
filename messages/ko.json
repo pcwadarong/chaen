@@ -394,6 +394,13 @@
     "leaveToVillage": "마을로 나가기",
     "leaveToLobby": "로비로 나가기"
   },
+  "RoomLights": {
+    "desk": "책상 스탠드",
+    "wallLeft": "왼쪽 벽등",
+    "wallRight": "오른쪽 벽등",
+    "platformLeft": "관측대 왼쪽 등",
+    "platformRight": "관측대 오른쪽 등"
+  },
   "Lab": {
     "close": "닫기",
     "scopeTitle": "별자리 관측",
