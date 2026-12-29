@@ -1,7 +1,10 @@
 import { type AppBase, Entity, type Material, type Texture } from 'playcanvas';
 
+import { bindLeafSway } from '@/entities/walker/model/playcanvas/leaf-sway';
 import type { RoomLamp } from '@/entities/walker/model/playcanvas/room-lamps';
+import { createSlide, type RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
 import { mountPart } from '@/entities/walker/model/playcanvas/room-parts';
+import { addRoomPlant } from '@/entities/walker/model/playcanvas/room-plant';
 import { polar } from '@/entities/walker/model/playcanvas/room-shapes';
 import { ball, createShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
 import { DESK } from '@/widgets/project-lab/model/lab-walk';
@@ -56,8 +59,27 @@ export const createLabRoom = (
   addLabDome(wall, glow);
   addLabPlatform(platform);
   addLabMount(platform);
-  addLabLibrary(library, fixed);
-  addLabGlobe(app, root, library);
+  const movable = createShapeBatch();
+  addLabLibrary(library, movable);
+  const book = movable.build(app.graphicsDevice);
+  const node = mountPart(app, root, 'shelf-book', book, material);
+  // 곡면 책장에서 책등을 방의 중심 쪽으로 빼냅니다.
+  const { x, z } = book.aabb.center;
+  const travel = -0.24 / Math.hypot(x, z);
+  const hit = book.aabb.clone();
+  hit.halfExtents.addScalar(0.056);
+  const props: RoomProp[] = [
+    { name: 'shelfBook', bounds: hit, ...createSlide(node, [x * travel, 0, z * travel]) },
+    addLabGlobe(app, root, library),
+    ...bindLeafSway(
+      material,
+      [
+        addRoomPlant(fixed, [-5.05, 0, 0.65], { scale: 1 }),
+        addRoomPlant(library, polar(5.35, 106, 3.11), { shelfAngle: 106 }),
+      ],
+      true,
+    ),
+  ];
   addLabTube(tube);
 
   for (let bulb = 1; bulb < LAB_LAMPS.length; bulb++) {
@@ -79,5 +101,5 @@ export const createLabRoom = (
   /** 별지도가 오른쪽으로 향하면 경통도 오른쪽으로 움직입니다. 입력은 방위각과 고도 변화량(도)입니다. */
   const aim = (yaw: number, pitch: number) => scope.setLocalEulerAngles(30 - pitch, 231 - yaw, 0);
   aim(0, 0);
-  return { root, aim };
+  return { root, aim, props };
 };

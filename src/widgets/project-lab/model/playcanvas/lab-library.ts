@@ -1,4 +1,3 @@
-import { addHangingPlant, addPlant } from '@/entities/walker/model/playcanvas/room-plant';
 import { lathe, polar, RAD, ring } from '@/entities/walker/model/playcanvas/room-shapes';
 import { ball, box, post, type ShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
 import { addShelfBooks } from '@/widgets/project-lab/model/playcanvas/lab-shelf-books';
@@ -13,8 +12,7 @@ const bendCrown = (positions: number[], minHeight = -Infinity) => {
 };
 
 /** 책장은 벽체의 곡률을 그대로 따릅니다. 책을 비운 칸에는 지구본과 아래로 늘어지는 덩굴을 둡니다. */
-export const addLabLibrary = (batch: ShapeBatch, floorPlant = batch) => {
-  addPlant(floorPlant, [-5.05, 0, 0.65], 1);
+export const addLabLibrary = (batch: ShapeBatch, movable: ShapeBatch) => {
   // 폭 40도인 아치를 18등분하면 안쪽 모서리와 원호 사이의 간격이 0.0012 이내입니다.
   const segments = 18;
   const back = lathe(
@@ -133,6 +131,5 @@ export const addLabLibrary = (batch: ShapeBatch, floorPlant = batch) => {
     });
     batch.add(ball(0.057, 8), { at: polar(5.063, knob, 1.052), color: '#e9ae4c' });
   }
-  addShelfBooks(batch);
-  addHangingPlant(batch, polar(5.35, 106, 3.11), 106);
+  addShelfBooks(batch, movable);
 };

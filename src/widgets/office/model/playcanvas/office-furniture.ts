@@ -1,7 +1,6 @@
 import { DESK_HEIGHT, FIGURE, SEAT_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { addVolume, bookPose, bookPrint } from '@/entities/walker/model/playcanvas/room-book';
 import type { DeskBatch } from '@/entities/walker/model/playcanvas/room-parts';
-import { addHangingPlant, addPlant } from '@/entities/walker/model/playcanvas/room-plant';
 import { lathe, type Point, polar } from '@/entities/walker/model/playcanvas/room-shapes';
 import { ball, extrude } from '@/entities/walker/model/playcanvas/shape-batch';
 
@@ -10,8 +9,8 @@ const oak = '#af6033',
   edge = '#8d4627',
   gold = '#edab49';
 /** 한 칸만 조금 빼서 위쪽에 든 색지와 속판이 보이게 합니다. 손잡이와 이름표는 앞판에 붙습니다. */
-const drawers = (batch: DeskBatch) => {
-  const { block, add } = batch;
+const drawers = (batch: DeskBatch, drawer: DeskBatch) => {
+  const { block } = batch;
   block([2.42, 0.605, -1.47], [1.88, 1.12, 0.74], edge, 0.035, true);
   for (const y of [0.065, 1.171])
     block([2.42, y, -1.43], [1.94, 0.118, 0.88], y > 1 ? honey : oak, 0.034, true);
@@ -20,6 +19,7 @@ const drawers = (batch: DeskBatch) => {
     for (let j = 0; j < 3; j++) {
       const y = 0.29 + 0.335 * j;
       const open = !i && j === 1;
+      const { block, add } = open ? drawer : batch;
       const z = open ? -0.892 : -1.053;
       if (open) {
         for (const sign of [-1, 1])
@@ -50,7 +50,6 @@ const drawers = (batch: DeskBatch) => {
       0.378 + 0.035 * (i % 3),
     );
   }
-  addHangingPlant(batch, [2.93, 2.179, -1.826], 180, true);
 };
 /** 3단 서랍과 안으로 한 단 들어간 가림판이 있는 책상입니다. */
 const writingDesk = (batch: DeskBatch) => {
@@ -254,10 +253,9 @@ const gameTable = (batch: DeskBatch) => {
   }
 };
 /** 정적 소품은 책상과 같은 그리기 묶음에 더합니다. */
-export const addOfficeFurniture = (batch: DeskBatch) => {
-  drawers(batch);
+export const addOfficeFurniture = (batch: DeskBatch, drawer: DeskBatch) => {
+  drawers(batch, drawer);
   writingDesk(batch);
   deskChair(batch);
   gameTable(batch);
-  addPlant(batch, [-3.68, 0, 0.815], 0.836, true);
 };

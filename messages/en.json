@@ -394,6 +394,18 @@
     "leaveToVillage": "Back to the village",
     "leaveToLobby": "Back to the lobby"
   },
+  "RoomProps": {
+    "shelfBook": "Pull a book from the shelf",
+    "drawer": "Slide the paper drawer",
+    "chandelier": "Swing the chandelier",
+    "leftPlant": "Move a leaf on the left plant",
+    "rightPlant": "Move a leaf on the right plant",
+    "flowerPot": "Move a leaf in the flowerpot",
+    "hangingPlant": "Move a leaf on the hanging plant",
+    "globe": "Spin the globe",
+    "floorPlant": "Sway the floor plant",
+    "shelfPlant": "Sway the shelf plant"
+  },
   "RoomLights": {
     "desk": "Desk lamp",
     "wallLeft": "Left wall lamp",

@@ -1,5 +1,14 @@
-import { type AppBase, type Entity, Mesh, Quat, SphereGeometry, Vec3 } from 'playcanvas';
+import {
+  type AppBase,
+  BoundingSphere,
+  type Entity,
+  Mesh,
+  Quat,
+  SphereGeometry,
+  Vec3,
+} from 'playcanvas';
 
+import { createSpin, type RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
 import { mountPaintedMesh } from '@/entities/walker/model/playcanvas/room-parts';
 import { lathe, polar, RAD } from '@/entities/walker/model/playcanvas/room-shapes';
 import type { ShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
@@ -49,7 +58,7 @@ const graduations = () => {
 };
 
 /** 책장과 받침은 한 번에 그리고, 구에 인쇄할 지도는 방을 열 때 한 번 그립니다. */
-export const addLabGlobe = (app: AppBase, parent: Entity, shelf: ShapeBatch) => {
+export const addLabGlobe = (app: AppBase, parent: Entity, shelf: ShapeBatch): RoomProp => {
   const { center, globe, hoop, radius, innerRadius, axle } = globeFrame();
   const at = [center.x, center.y, center.z] as const;
   const turn = hoop.getEulerAngles();
@@ -127,4 +136,9 @@ export const addLabGlobe = (app: AppBase, parent: Entity, shelf: ShapeBatch) => 
   map.entity.setLocalPosition(center);
   map.entity.setLocalRotation(globe);
   map.draw(drawGlobeMap);
+  return {
+    name: 'globe',
+    bounds: new BoundingSphere(center, innerRadius + 0.05),
+    ...createSpin(map.entity),
+  };
 };

@@ -139,12 +139,14 @@ export const startLab = async (
   let walkYaw = 0;
   let last: LabProps | undefined;
   const controls = bindRoomControls({
+    app,
     canvas,
     lens,
     input,
     signal,
     lamps,
     isCovered,
+    props: room.props,
     limits: { pitch: LAB_ENTRY.pitch, maxYaw: 0.58, vertical: [0.025, 0.94], zoom: [0.84, 3.55] },
     mode: () => (getProps().atDesk ? 'desk' : 'walk'),
     pick: ray => pickLab(ray, getProps().atDesk, getProps().disks.length),

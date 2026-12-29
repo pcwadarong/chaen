@@ -27,7 +27,14 @@ const volume = (
   addVolume(batch, pose, index, w, h);
 };
 /** 서로 높이와 두께가 다른 장정본을 곡면의 안쪽 폭에 맞게 정렬합니다. 끝의 한 권만 기대어 놓습니다. */
-const bookRow = (batch: ShapeBatch, y: number, from: number, to: number, seed: number) => {
+const bookRow = (
+  batch: ShapeBatch,
+  y: number,
+  from: number,
+  to: number,
+  seed: number,
+  movable?: ShapeBatch,
+) => {
   const gap = 0.009;
   const arc = 5.2 * RAD;
   let previousHeight = 0;
@@ -42,7 +49,15 @@ const bookRow = (batch: ShapeBatch, y: number, from: number, to: number, seed: n
     const lean = previousHeight && space > 1.25 && space < 2.15 ? -10 : 0;
     const contact = Math.min(previousHeight, height * Math.cos(lean * RAD));
     const shift = Math.max(0, contact * Math.tan(-lean * RAD) - gap) / arc;
-    volume(batch, start + span * 0.5 + shift, y, i, width, height, lean);
+    volume(
+      lean && movable ? movable : batch,
+      start + span * 0.5 + shift,
+      y,
+      i,
+      width,
+      height,
+      lean,
+    );
     previousHeight = height;
     start += span + shift;
   }
@@ -170,10 +185,10 @@ const atlases = (batch: ShapeBatch) => {
 };
 
 /** 지구본 양옆과 작은 화분 곁에 간격을 남겨 놓습니다. */
-export const addShelfBooks = (batch: ShapeBatch) => {
+export const addShelfBooks = (batch: ShapeBatch, movable: ShapeBatch) => {
   bookRow(batch, 1.551, 96.12, 108.52, 2);
   atlases(batch);
-  bookRow(batch, 1.551, 116.8, 133.76, 8);
+  bookRow(batch, 1.551, 116.8, 133.76, 8, movable);
   bookRow(batch, 2.331, 96.12, 117.46, 13);
   bookRow(batch, 2.331, 126.63, 133.76, 25);
   bookRow(batch, 3.111, 96.12, 101.87, 30);

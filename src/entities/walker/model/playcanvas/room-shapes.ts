@@ -1,4 +1,5 @@
 import { post, type ShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
+import type { Finish } from '@/entities/walker/model/playcanvas/surface';
 
 export type Point = readonly [number, number, number];
 export const RAD = Math.PI / 180;
@@ -91,12 +92,20 @@ export const ring = (
 };
 
 /** 두 점을 잇는 가는 봉을 더합니다. 별자리의 점선과 줄기처럼 공간에 비스듬히 놓인 부품에 씁니다. */
-export const rod = (batch: ShapeBatch, a: Point, b: Point, r: number, color: string) => {
+export const rod = (
+  batch: ShapeBatch,
+  a: Point,
+  b: Point,
+  r: number,
+  color: string,
+  finish?: Finish,
+) => {
   const [x, y, z] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   batch.add(post(r, Math.hypot(x, y, z), 6), {
     at: [a[0] + x / 2, a[1] + y / 2, a[2] + z / 2],
     turn: [Math.atan2(Math.hypot(x, z), y) / RAD, Math.atan2(x, z) / RAD, 0],
     color,
+    finish,
   });
 };
 

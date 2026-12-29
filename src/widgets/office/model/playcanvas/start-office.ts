@@ -16,6 +16,7 @@ import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { DESK_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
+import { bindLeafSway } from '@/entities/walker/model/playcanvas/leaf-sway';
 import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
 import {
   bindRoomControls,
@@ -24,7 +25,9 @@ import {
 import { loadRoomDetail } from '@/entities/walker/model/playcanvas/room-detail';
 import { ROOM_BACKGROUND } from '@/entities/walker/model/playcanvas/room-floor';
 import { createBulbMaterial, createRoomLamps } from '@/entities/walker/model/playcanvas/room-lamps';
+import { createSlide, type RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
 import { deskBatch, mountPart } from '@/entities/walker/model/playcanvas/room-parts';
+import { addRoomPlant } from '@/entities/walker/model/playcanvas/room-plant';
 import { createRoomSurface } from '@/entities/walker/model/playcanvas/room-surface';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
@@ -119,7 +122,28 @@ export const startOffice = async (
 
   addOfficeWalls(app, root, painted, maps.backdrop);
   const furniture = deskBatch();
-  addOfficeFurniture(furniture);
+  const drawer = deskBatch();
+  addOfficeFurniture(furniture, drawer);
+  const tray = drawer.build(device);
+  const trayNode = mountPart(app, root, 'paper-drawer', tray, painted);
+  const actions: RoomProp[] = [
+    {
+      name: 'drawer',
+      bounds: tray.aabb.clone(),
+      ...createSlide(trayNode, [0, 0, -0.161]),
+    },
+    ...bindLeafSway(
+      painted,
+      [
+        addRoomPlant(furniture, [-3.68, 0, 0.815], { scale: 0.836, compact: true }),
+        addRoomPlant(furniture, [2.93, 2.179, -1.826], {
+          shelfAngle: 180,
+          compact: true,
+        }),
+      ],
+      true,
+    ),
+  ];
   const props = addOfficeProps(app, root, furniture, painted, createBulbMaterial(root, lamps));
   mountPart(app, root, 'office-furniture', furniture.build(device), painted);
   const tick = createOfficeClock(root);
@@ -161,12 +185,14 @@ export const startOffice = async (
   let previousProgress = -1,
     previousLed = '';
   const controls = bindRoomControls({
+    app,
     canvas,
     lens,
     input,
     signal,
     lamps,
     isCovered,
+    props: actions,
     limits: { pitch: 0.211, maxYaw: 0.42, vertical: [0.06, 0.89], zoom: [0.87, 2.88] },
     mode: () => (getProps().station ? 'station' : 'walk'),
     pick: ray => {
