@@ -1,4 +1,4 @@
-import { DESK_HEIGHT, SEAT_HEIGHT } from '@/entities/walker/model/figure-dimensions';
+import { DESK_HEIGHT, FIGURE, SEAT_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { addVolume, bookPose, bookPrint } from '@/entities/walker/model/playcanvas/room-book';
 import type { DeskBatch } from '@/entities/walker/model/playcanvas/room-parts';
 import { addHangingPlant, addPlant } from '@/entities/walker/model/playcanvas/room-plant';
@@ -52,7 +52,7 @@ const drawers = (batch: DeskBatch) => {
   }
   addHangingPlant(batch, [2.93, 2.179, -1.826], 180, true);
 };
-/** 3단 서랍, 안으로 한 단 들어간 가림판, 분할된 쿠션과 좌판입니다. */
+/** 3단 서랍과 안으로 한 단 들어간 가림판이 있는 책상입니다. */
 const writingDesk = (batch: DeskBatch) => {
   const { block, add } = batch;
   const top = DESK_HEIGHT;
@@ -110,22 +110,110 @@ const writingDesk = (batch: DeskBatch) => {
       { at: [1.01, y - 0.038, 0.59], turn: [90, 0, 0], color: gold },
     );
   }
+};
+/** 좌판 높이를 기준으로 등받이를 감싸는 원목 틀과 세 폭의 쿠션을 맞춥니다. */
+const deskChair = ({ add, block }: DeskBatch) => {
   const chairZ = -1.066;
-  for (const x of [-0.32, 0.32])
+  const shoulder = SEAT_HEIGHT + FIGURE.shoulder - FIGURE.hip;
+  const backZ = chairZ - 0.29;
+  const crest = shoulder + 0.84;
+  const seatBase = SEAT_HEIGHT - 0.136;
+  // 다리 양 끝은 마루와 좌판 속에 가려지므로 옆면만 남깁니다.
+  const leg = lathe(
+    [
+      [0.036, 0],
+      [0.054, seatBase + 0.04],
+    ],
+    8,
+  );
+  for (const x of [-0.35, 0.35])
     for (const z of [-0.26, 0.26])
-      block([x, SEAT_HEIGHT / 2, chairZ + z], [0.082, SEAT_HEIGHT, 0.08], edge, 0.013, true);
-  block([0, SEAT_HEIGHT - 0.069, chairZ], [0.872, 0.138, 0.746], '#556337', 0.068);
-  block([0, 1.05, chairZ - 0.329], [0.993, 1.061, 0.304], '#425728', 0.143);
-  for (const side of [-1, 0, 1]) {
+      add(leg, { at: [x, 0, chairZ + z], color: edge, surface: 'wood' });
+  block([0, seatBase + 0.068, chairZ], [0.9, 0.136, 0.746], '#556337', 0.06);
+
+  const arm = shoulder - 0.166;
+  for (const x of [-0.437, 0.437]) {
     block(
-      [side * 0.313, 1.214, chairZ - 0.25],
-      [0.383, 0.764 - Math.abs(side) * 0.082, 0.314],
-      side ? '#506233' : '#5b6b37',
-      0.151,
+      [x, (seatBase + arm) / 2, chairZ + 0.23],
+      [0.081, arm - seatBase, 0.095],
+      oak,
+      0.015,
+      true,
+    );
+    block([x, arm, chairZ], [0.114, 0.114, 0.63], '#516431', 0.052);
+  }
+
+  // 등받이 윗선을 완만하게 휘어 양쪽 모서리까지 이어 줍니다.
+  const arch = (x: number) => crest - 0.4 * x * x;
+  const outline: [number, number][] = [
+    [-0.495, seatBase + 0.05],
+    [0.495, seatBase + 0.05],
+    [0.495, crest - 0.24],
+    [0.487, crest - 0.18],
+    [0.46, crest - 0.132],
+    ...[0.41, 0.32, 0.2, 0.1, 0, -0.1, -0.2, -0.32, -0.41].map((x): [number, number] => [
+      x,
+      arch(x),
+    ]),
+    [-0.46, crest - 0.132],
+    [-0.487, crest - 0.18],
+    [-0.495, crest - 0.24],
+  ];
+  add(extrude(outline, 0.136, 0.022), { at: [0, 0, backZ - 0.068], color: oak, surface: 'wood' });
+
+  // 쿠션 앞면만 만듭니다. 양 가장자리를 틀 속으로 말아 넣고 봉제선을 따라 명암을 낮춥니다.
+  const profile = [-1, -0.93, -0.72, -0.4, 0, 0.4, 0.72, 0.93, 1];
+  for (const panel of [-1, 0, 1]) {
+    const positions: number[] = [],
+      normals: number[] = [],
+      indices: number[] = [],
+      shades: number[] = [];
+    for (const [level, rise, tilt] of [
+      [0, 0, -1],
+      [0.035, 0.66, -0.63],
+      [0.103, 0.93, -0.21],
+      [0.37, 1, 0],
+      [0.72, 0.98, 0],
+      [0.905, 0.93, 0.19],
+      [0.965, 0.74, 0.54],
+      [0.993, 0.43, 0.85],
+      [1, 0, 1],
+    ]) {
+      for (const u of profile) {
+        const x = (panel * 2 + u) * 0.152;
+        const rounding = Math.max(0, (Math.abs(x) - 0.388) / 0.068);
+        const top = arch(x) - 0.047 - 0.104 * rounding ** 2;
+        const y = SEAT_HEIGHT - 0.038 + (top - SEAT_HEIGHT + 0.038) * level;
+        const depth = Math.sqrt(1 - u ** 4);
+        const vertex = positions.length / 3;
+        const seam = panel * u === 1 ? 0 : 0.068;
+        positions.push(x, y, -0.006 + rise * (seam + 0.106 * depth));
+        normals.push(u ** 3 + 0.8 * x * tilt, tilt, depth * Math.sqrt(1 - tilt * tilt));
+        shades.push(0.72 + 0.28 * depth * rise);
+        if (level && u !== -1) {
+          const prev = vertex - profile.length;
+          indices.push(prev - 1, prev, vertex, prev - 1, vertex, vertex - 1);
+        }
+      }
+    }
+    add(
+      { positions, normals, indices, shades },
+      { at: [0, 0, backZ], color: panel ? '#506233' : '#5b6b37' },
     );
   }
-  for (const x of [-0.437, 0.437])
-    block([x, 0.634, chairZ], [0.107, 0.123, 0.63], '#516431', 0.053);
+
+  // 봉제선에 반쯤 묻힌 단추는 뒷면을 생략합니다.
+  const button = lathe(
+    [
+      [0.033, 0],
+      [0.029, 0.022],
+      [0.02, 0.029],
+      [0, 0.031],
+    ],
+    10,
+  );
+  for (const x of [-0.152, 0.152])
+    add(button, { at: [x, crest - 0.27, backZ + 0.099], turn: [90, 0, 0], color: gold });
 };
 /** 바닥 쪽으로 벌어지는 세 발과 둥근 상판으로 게임기 받침을 만듭니다. */
 const gameTable = (batch: DeskBatch) => {
@@ -164,6 +252,7 @@ const gameTable = (batch: DeskBatch) => {
 export const addOfficeFurniture = (batch: DeskBatch) => {
   drawers(batch);
   writingDesk(batch);
+  deskChair(batch);
   gameTable(batch);
   addPlant(batch, [-3.68, 0, 0.815], 0.836, true);
 };
