@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import { isRouteErrorResponse, useRevalidator, useRouteError } from 'react-router';
 
-/** 운영 화면의 `not-found.tsx`와 `error.tsx`를 React Router의 오류 화면으로 묶습니다. */
+/** 없는 글과 불러오기 오류를 한 화면에서 안내합니다. */
 export const createDetailErrorBoundary = (
   NotFound: ComponentType,
   ErrorView: ComponentType<{ error: Error; reset: () => void }>,

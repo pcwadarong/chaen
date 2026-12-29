@@ -33,7 +33,7 @@ export const meta = ({ loaderData }: Route.MetaArgs) => loaderData?.meta ?? toMe
 
 const ResumeRoute = ({ loaderData: { bodyHtml, pageData }, params }: Route.ComponentProps) => (
   <BodyHtmlContext value={{ html: bodyHtml, id: params.locale }}>
-    <ResumePage {...pageData} prerenderResume={false} key={params.locale} />
+    <ResumePage {...pageData} key={params.locale} />
   </BodyHtmlContext>
 );
 

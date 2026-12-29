@@ -119,10 +119,13 @@ $PY merge.py /tmp/baked-room/bk_<방>
 
 ## 4. 결함 찾기: 나란히 놓고 본다
 
+> **지금은 `serve.sh`와 `shots.mjs`가 돌지 않는다.** 둘 다 예전 Next 앱과 모의 Supabase를 띄우던 스크립트다. 로비와 전시실은 `pnpm --dir spike/react-router run e2e:serve`로 띄워 `/ko/test/gallery-lobby`, `/ko/test/gallery-room`에서 본다. 시간대는 `?time=morning`처럼 붙인다. 작품이 걸린 화면을 자동으로 찍으려면 두 스크립트를 D1과 R2용으로 다시 써야 한다.
+
 ```bash
 S=<레포>/.claude/skills/3d-baked-room/scripts
-REPO=<작업 폴더> bash $S/serve.sh                                  # 빌드 + 모의 Supabase (SKIP=1 이면 빌드 생략)
-cd $S && REPO=<작업 폴더> node shots.mjs <관 주소 이름> dawn,morning,sunset,evening
+# 앱 화면: 아래 두 줄은 다시 쓰기 전까지 돌지 않는 예전 예시다. 위 안내대로 띄워 직접 찍는다.
+#   REPO=<작업 폴더> bash $S/serve.sh
+#   cd $S && REPO=<작업 폴더> node shots.mjs <관 주소 이름> dawn,morning,sunset,evening
 TOD=morning $BLENDER -b /tmp/baked-room/bk_<방>/scene.blend -P "$KIT/bake/참고그림.py" -- /tmp/baked-room/bk_<방> ref_morning
 $PY $S/crop.py /tmp/baked-room/cmp.png <앱 화면>@x0,y0,x1,y1 /tmp/baked-room/ref/ref_morning.png@x0,y0,x1,y1
 ```

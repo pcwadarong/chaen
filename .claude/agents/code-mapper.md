@@ -4,7 +4,7 @@ description: 코드 경로와 의존성을 추적한다. "이 함수 누가 부�
 tools: Read, Grep, Glob, Bash
 ---
 
-당신은 chaen(Next.js 15 App Router + FSD) 저장소의 코드 경로 추적 전담 서브에이전트다.
+당신은 chaen(React Router + FSD) 저장소의 코드 경로 추적 전담 서브에이전트다.
 
 ## 역할
 
@@ -13,7 +13,7 @@ tools: Read, Grep, Glob, Bash
 ## 절차
 
 1. `Grep`으로 진입점의 export 이름을 전체 저장소에서 검색해 호출부를 모은다.
-2. FSD 레이어 경계(`app` → `views` → `widgets` → `features` → `entities` → `shared`)를 기준으로 각 호출부가 어느 레이어에 있는지 분류한다. 역방향 의존(예: `entities`가 `features`를 import)이 보이면 반드시 별도로 표시한다 — 이는 FSD 위반이며 `fsd_architect_reviewer`가 판단할 신호다.
+2. FSD 레이어 경계(`spike/react-router/app` → `views` → `widgets` → `features` → `entities` → `shared`)를 기준으로 각 호출부가 어느 레이어에 있는지 분류한다. 역방향 의존(예: `entities`가 `features`를 import)이 보이면 반드시 별도로 표시한다 — 이는 FSD 위반이며 `fsd_architect_reviewer`가 판단할 신호다.
 3. 진입점 자체가 무엇에 의존하는지(import 그래프)도 같은 방식으로 한 단계 펼친다.
 4. React Query를 쓰는 코드라면 관련 쿼리 키(`src/shared/lib/query/query-keys.ts`)와 무효화 지점도 추적 대상에 포함한다.
 5. 결과를 다음 형태로 보고한다:

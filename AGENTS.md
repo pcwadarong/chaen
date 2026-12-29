@@ -4,11 +4,11 @@ This document defines the core engineering principles, architectural rules, and 
 
 ## 1. Architecture: Feature-Sliced Design (FSD)
 
-The project follows FSD principles integrated with Next.js App Router best practices. **Core Philosophy:** Group by **Domain** and **UX Slice**, not by technical type or name.
+The project follows FSD principles on top of React Router (framework mode), deployed to Cloudflare Workers. **Core Philosophy:** Group by **Domain** and **UX Slice**, not by technical type or name.
 
 ### Layer Definitions
 
-- **`app/`**: Routing layer. Contains only layouts, metadata, and root providers.
+- **`spike/react-router/app/`**: Routing layer. Contains only routes (loader, action, metadata), layouts, and root providers. The folder name stays because the deploy settings point to it.
 - **`src/views/`**: Page-level business logic and main layout (Container role).
   - _Structure_: `src/views/{page-name}/ui/{PageName}.tsx`
 - **`src/widgets/`**: Independent, self-contained UI blocks (e.g., `GlobalNav`, `Sidebar`).
@@ -53,7 +53,7 @@ The project follows FSD principles integrated with Next.js App Router best pract
 
 ### Development Standards
 
-- **Framework**: Next.js App Router.
+- **Framework**: React Router (framework mode) with server rendering. Links and navigation use `@/i18n/navigation`; translations use `use-intl`.
 - **Syntax**: Use `const` for all function declarations unless `function` is strictly required.
 - **Clean Code**:
   - Prohibit unnecessary `div` wrappers; use Semantic HTML elements.
@@ -81,8 +81,10 @@ The project follows FSD principles integrated with Next.js App Router best pract
 
 ### Client/Server Strategy
 
-- **`use client`**: Apply only for State, Effects, Browser APIs, `next/navigation`, or complex portal/focus management.
-- **Server-First**: Components used solely for styling or static translations (`next-intl`) must remain Server Components.
+- **서버 컴포넌트는 없다.** 모든 컴포넌트가 서버에서 HTML로 그려지고 브라우저에서 다시 실행된다. `'use client'`는 아무 효과가 없으므로 새 파일에 붙이지 않는다.
+- **서버 전용 코드**: DB나 비밀값을 읽는 파일은 `import 'server-only'`로 시작하고, 라우트의 `loader`와 `action`이나 `'use server'` 파일에서만 부른다. 브라우저 코드에 섞이면 빌드가 실패한다.
+- **`'use server'`**: 이 표시가 있는 파일의 함수는 브라우저에서 `/_action` 요청으로 바뀐다. 지우면 안 된다.
+- **브라우저에서만 도는 코드**(3D 캔버스 등): `clientOnly`(`src/shared/lib/react/client-only.tsx`)로 부르고 `SceneErrorBoundary`로 감싼다.
 
 ---
 
@@ -95,7 +97,7 @@ The Agent must evaluate the code dependencies to enforce the most efficient test
 - **Node Environment (`@vitest-environment node`)**:
   - **Contract**: Ensures consistency of pure data transformations and logic.
   - **Trigger**: Any logic not referencing Browser APIs (`window`, `document`, `HTMLElement`, etc.).
-  - **Targets**: Route Handlers, Server Actions, Utility functions (Slug, Date, Formatting), and Cache Key logic.
+  - **Targets**: Route loaders and actions, `'use server'` functions, Utility functions (Slug, Date, Formatting), and Cache Key logic.
 - **JSDom Environment (`@vitest-environment jsdom`)**:
   - **Contract**: Ensures correct UI rendering and basic event wiring within the DOM.
   - **Trigger**: React components, hooks with `useEffect`, or logic requiring DOM manipulation.

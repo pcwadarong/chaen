@@ -30,7 +30,7 @@
 
 | 쓸 때            | 부품                                                  |
 | ---------------- | ----------------------------------------------------- |
-| 화면의 틀        | `(console)/layout.tsx`의 `AdminConsoleFrame`          |
+| 화면의 틀        | `admin-console-layout.tsx`의 `AdminConsoleFrame`      |
 | 화면 하나        | `AdminConsolePage` (제목이 없으면 폭을 다 씀)         |
 | 한 줄 목록       | `AdminList`, `AdminRow`, `adminRowLinkClass`          |
 | 이름이 있는 버튼 | `ActionButton`, 링크와 팝오버에는 `actionButtonClass` |
@@ -40,12 +40,12 @@
 | 몇 가지 중 하나  | `Segmented`                                           |
 | 누른 링크의 표시 | `LinkPendingIcon`, `LinkPendingMark`                  |
 
-> **함정:** `(console)/layout.tsx`는 화면끼리 옮길 때 다시 실행되지 않는다. 권한 확인(`requireAdmin`)을 레이아웃에만 두면 이동한 화면은 확인하지 않는다. **각 `page.tsx`에 둔다.**
+> **함정:** 권한 확인(`requireAdmin`)을 레이아웃 라우트의 `loader`에만 두지 않는다. 화면의 `loader`는 레이아웃과 동시에 실행되어, 확인이 끝나기 전에 데이터를 읽는다. **각 화면의 `loader`에 둔다.**
 
 ## 이동
 
 - 누르는 즉시 눌린 표시가 나야 한다. 다음 화면이 올 때까지 이전 화면이 그대로 남는다
-- `loading.tsx`는 기본으로 붙이지 않는다. 이유와 측정값은 `data-flow` 스킬의 "서버 조회"에 있다
+- 화면 전체를 가리는 로딩 화면은 두지 않는다. 이유와 측정값은 `data-flow` 스킬의 "서버 조회"에 있다
 - 줄마다 있는 링크는 `prefetch={false}`로 둔다. 보이는 만큼 모두 미리 요청한다
 
 ## 자가 확인
@@ -54,4 +54,4 @@
 - [ ] 화면에서 채워진 버튼이 하나인가?
 - [ ] ⋮ 안에 항목이 둘 이상이고, 제목과 같은 동작이 없는가?
 - [ ] 빈 목록, 긴 제목, 실패, 다크 모드를 띄워서 봤는가?
-- [ ] `page.tsx`가 `requireAdmin`을 부르는가?
+- [ ] 각 화면 라우트의 `loader`가 `requireAdmin`을 부르는가?

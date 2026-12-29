@@ -29,6 +29,12 @@ const GALLERY_HALL_SLUGS: Record<GalleryHallId, string> = {
   portfolio: 'portfolio',
 };
 
+/** 이름을 바꾸기 전의 주소입니다. 이미 공유된 링크가 남아 있어 지우지 않습니다. */
+const RENAMED_HALL_SLUGS: Readonly<Record<string, GalleryHallId>> = {
+  commission: 'commission',
+  whimsical: 'illustration',
+};
+
 /**
  * 관 페이지의 locale 없는 경로를 만듭니다.
  */
@@ -48,3 +54,12 @@ export const buildGalleryReturnHref = (hallId: GalleryHallId) => ({
  */
 export const findGalleryHallBySlug = (slug: string): GalleryHallId | null =>
   GALLERY_SHOWN_HALL_IDS.find(hallId => GALLERY_HALL_SLUGS[hallId] === slug) ?? null;
+
+/**
+ * 이름을 바꾸기 전 주소로 들어왔을 때 옮겨 갈 관을 찾습니다.
+ *
+ * @param slug 주소에 적힌 관 이름입니다.
+ * @returns 예전 이름이 아니면 `null`입니다.
+ */
+export const findRenamedGalleryHall = (slug: string): GalleryHallId | null =>
+  Object.hasOwn(RENAMED_HALL_SLUGS, slug) ? RENAMED_HALL_SLUGS[slug] : null;

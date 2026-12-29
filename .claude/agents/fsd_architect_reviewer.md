@@ -17,7 +17,7 @@ tools: Read, Grep, Glob, Bash
 1. **레이어 배치**: `app/`은 라우팅/레이아웃/메타데이터만 담는가? 비즈니스 로직이 `app/`에 섞여 있지 않은가?
 2. **레이어 의존 방향**: `views → widgets → features → entities → shared` 순서를 거스르는 import가 없는가(`entities`가 `features`나 `widgets`를 import하는 등의 역방향)? `Grep`으로 각 슬라이스의 import 문을 훑어 확인한다.
 3. **슬라이스 응집 규칙(그룹핑)**: 같은 도메인/상태 머신/생명주기를 공유하는 로직이 서로 다른 feature 슬라이스로 쪼개져 있지 않은가? 예: `features/play-character-blink`와 `features/play-character-heart`처럼 나뉘어 있으면 위반 — `features/character-animation/model/useBlink.ts` + `useHeart.ts`처럼 한 슬라이스로 통합되어야 한다.
-4. **Client/Server 경계**: `'use client'`가 정말 State/Effect/브라우저 API/`next/navigation`/복잡한 포털-포커스 관리 때문에 붙었는가, 아니면 습관적으로 붙인 것인가? 불필요한 `'use client'`는 서버 컴포넌트로 되돌릴 수 있는지 짚는다.
+4. **서버 코드 경계**: DB나 비밀값을 읽는 파일이 `import 'server-only'`로 시작하는가? 라우트의 `loader`와 `action`, `'use server'` 함수 밖에서 불리지 않는가? 새 파일에 효과 없는 `'use client'`를 붙이지 않았는가?
 5. **`@/...` alias**: 상대 경로(`../../../`) import가 레이어 경계를 넘어 쓰이고 있지 않은가.
 
 ## 보고 형식

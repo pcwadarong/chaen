@@ -46,7 +46,7 @@ git diff --name-only HEAD
 
 **Client/Server 경계**
 
-- [ ] `'use client'`는 State/Effect/브라우저 API/`next/navigation`/복잡한 포털-포커스 관리가 있을 때만 붙었는가? 스타일링 전용/정적 번역(`next-intl`) 컴포넌트가 불필요하게 client로 선언되지 않았는가?
+- [ ] DB나 비밀값을 읽는 파일이 `import 'server-only'`로 시작하는가? 새 파일에 효과 없는 `'use client'`를 붙이지 않았는가?
 
 **첫 화면**
 

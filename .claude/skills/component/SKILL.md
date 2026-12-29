@@ -24,18 +24,19 @@ description: chaen에서 새 UI 컴포넌트·화면을 구현할 때의 절차 
 | 페이지 컨테이너(화면 전체 조립)                | `src/views/{page-name}/ui/{PageName}.tsx`       |
 
 - **기능 그룹핑 규칙**: 같은 도메인·상태 머신·라이프사이클을 공유하는 기능은 하나의 `features/` 슬라이스로 묶는다. 애니메이션 종류별로 슬라이스를 쪼개지 말고(나쁜 예: `play-character-blink`/`play-character-heart`), 상태를 공유하면 `character-animation/model/use-blink-animation.ts`+`use-heart-animation.ts`처럼 한 슬라이스 안에 모은다.
-- **`app/`은 라우팅/레이아웃/메타데이터만** — 실제 화면 UI는 위 레이어에 두고 `app/[locale]/{route}/page.tsx`는 해당 `views` 컨테이너를 렌더하는 얇은 진입점으로 유지한다.
+- **`spike/react-router/app/`은 라우팅/레이아웃/메타데이터만** — 실제 화면 UI는 위 레이어에 두고 `app/routes/{route}.tsx`는 해당 `views` 컨테이너를 렌더하는 얇은 진입점으로 유지한다.
 - **추출 시점**: 같은 패턴이 3회 이상/거의 동일할 때만 공통화. 그 전엔 인라인(이른 추상화 금지).
 
-## Step 2: Client/Server 결정
+## Step 2: 서버 코드와 브라우저 코드
 
-- 서버 컴포넌트 기본값 유지. `'use client'`는 다음 중 하나가 실제로 필요할 때만: State/Effect, 브라우저 API, `next/navigation`, 복잡한 포털·포커스 관리.
-- 스타일링 전용이거나 `next-intl` 정적 번역만 하는 컴포넌트는 client로 만들지 않는다.
+- 서버 컴포넌트는 없다. 모든 컴포넌트가 서버에서 HTML로 그려지고 브라우저에서 다시 실행된다. `'use client'`는 효과가 없으므로 붙이지 않는다.
+- DB나 비밀값을 읽는 코드는 `import 'server-only'` 파일에 두고 라우트의 `loader`나 `action`에서 부른다. 결과만 prop으로 넘긴다.
+- 캔버스처럼 브라우저에서만 도는 컴포넌트는 `clientOnly`로 부르고 `SceneErrorBoundary`로 감싼다.
 
 ### 첫 화면의 요청을 나눈다
 
 - `Suspense`는 기다리는 범위를 나눈다. 요청 자체를 늦추려면 탭을 선택하거나 화면에 들어올 때 해당 컴포넌트를 마운트한다. 무거운 코드는 동적 import로 분리하고 미리 마운트한 컴포넌트의 조회는 `enabled` 등으로 시작 시점을 정한다.
-- 서버 HTML의 `fallback`, 이미지와 `preload`도 확인한다. React Router에서 `?lab=1`로 바로 들어갈 때 목록을 잠깐만 그려도 목록 GIF를 받는다. `project-mode.tsx`는 `SceneLoadingShell`을 쓰고, `project-list-page.tsx`는 Next 정적 생성 때만 `prerenderList`로 목록을 미리 그린다. 목록 모드와 WebGL 실패 시 대체 화면은 유지한다.
+- 서버 HTML의 `fallback`, 이미지와 `preload`도 확인한다. React Router에서 `?lab=1`로 바로 들어갈 때 목록을 잠깐만 그려도 목록 GIF를 받는다. 그래서 `project-mode.tsx`는 `SceneLoadingShell`을 쓴다. 목록 모드와 WebGL 실패 시 대체 화면은 유지한다.
 - [페이지 진입과 캐시](../../../AGENTS.md#페이지-진입과-캐시)를 직접 진입과 앱 안에서 이동할 때 모두 점검한다. 연구실에서는 노트를 열기 전까지 노트 전용 글 목록과 썸네일 요청이 없어야 한다.
 
 ### 서버와 첫 화면을 맞춘다

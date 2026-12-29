@@ -140,7 +140,7 @@ chaen의 GLB는 전부 `EXT_meshopt_compression`과 `KHR_mesh_quantization`을 *
 - `app.autoRender = false`는 그리기만 멈춘다. R3F의 `never`와 달리 `update`는 계속 돈다. 화면 밖에서는 캐릭터 갱신과 소리도 따로 멈춘다
 - 갤러리 방의 demand는 `autoRender = false`와 `renderNextFrame = true`로 만든다. `invalidate()`를 부르던 자리에서 요청하되, **캔버스와 탭이 보일 때만** 요청한다. `renderNextFrame`은 화면 밖에서도 한 프레임을 그린다. 안 보이는 동안의 변경은 돌아올 때 한 프레임으로 그린다
 - 앱은 effect에서 만들고 정리 함수에서 `app.destroy()`한다. 개발 모드의 Strict Mode는 effect를 두 번 돌려, 정리가 빠지면 앱이 둘 생긴다
-- 엔진은 `next/dynamic`의 `ssr: false`로 부른다. 지금 캔버스들과 같은 방식이다
+- 엔진은 `clientOnly`로 부른다. 지금 캔버스들과 같은 방식이다
 - 옮기는 동안 두 엔진이 같이 설치된다. 한 페이지가 둘을 다 받지 않는지 번들에서 확인한다
 
 ## 장소 전환과 군중을 새로 만들 때

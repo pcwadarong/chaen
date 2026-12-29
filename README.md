@@ -36,7 +36,9 @@
 <div style="text-align: left;">
     <img src="https://img.shields.io/badge/pnpm-F69220?style=flat&logo=pnpm&logoColor=white">
     <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white">
-    <img src="https://img.shields.io/badge/Next.js-000000?style=flat&logo=next.js&logoColor=white">
+    <img src="https://img.shields.io/badge/React%20Router-CA4245?style=flat&logo=reactrouter&logoColor=white">
+    <img src="https://img.shields.io/badge/Vite-646CFF?style=flat&logo=vite&logoColor=white">
+    <img src="https://img.shields.io/badge/Cloudflare%20Workers-F38020?style=flat&logo=cloudflare&logoColor=white">
     <img src="https://img.shields.io/badge/Panda%20CSS-EDEDED?style=flat&logo=css&logoColor=111111">
     <img src="https://img.shields.io/badge/Husky-24292E?style=flat&logo=git&logoColor=white">
     <img src="https://img.shields.io/badge/lint--staged-6C47FF?style=flat&logo=lintstaged&logoColor=white">
@@ -46,7 +48,7 @@
 
 <div style="text-align: left;">
     <img src="https://img.shields.io/badge/React-61DAFB?style=flat&logo=react&logoColor=0A0A0A">
-    <img src="https://img.shields.io/badge/next--intl-000000?style=flat&logo=nextdotjs&logoColor=white">
+    <img src="https://img.shields.io/badge/use--intl-000000?style=flat&logoColor=white">
     <img src="https://img.shields.io/badge/GSAP-88CE02?style=flat&logo=greensock&logoColor=0A0A0A">
     <img src="https://img.shields.io/badge/Three.js-000000?style=flat&logo=three.js&logoColor=white">
     <img src="https://img.shields.io/badge/SVGR-FFB13B?style=flat&logo=svg&logoColor=0A0A0A">
@@ -56,7 +58,7 @@
 ### Content & Data
 
 <div style="text-align: left;">
-    <img src="https://img.shields.io/badge/Supabase-3ECF8E?style=flat&logo=supabase&logoColor=white">
+    <img src="https://img.shields.io/badge/Cloudflare%20D1%20%C2%B7%20R2-F38020?style=flat&logo=cloudflare&logoColor=white">
     <img src="https://img.shields.io/badge/Google%20APIs-4285F4?style=flat&logo=google&logoColor=white">
     <img src="https://img.shields.io/badge/Markdown-000000?style=flat&logo=markdown&logoColor=white">
 </div>

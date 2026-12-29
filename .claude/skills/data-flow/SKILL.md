@@ -5,9 +5,9 @@ description: chaen에서 데이터 읽기/쓰기 흐름(쿼리 키, useQuery/use
 
 # Data-Flow — React Query 읽기/쓰기 흐름
 
-chaen은 **서버 컴포넌트가 첫 페이지를 시드하고, 클라이언트는 React Query로 이어받는** 구조다. 클라이언트 컴포넌트에서 직접 raw `fetch`+`useState`로 로딩 상태를 굴리지 않는다.
+chaen은 **라우트의 `loader`가 첫 페이지를 시드하고, 브라우저는 React Query로 이어받는** 구조다. 컴포넌트에서 직접 raw `fetch`+`useState`로 로딩 상태를 굴리지 않는다.
 
-> 규칙 기준: `AGENTS.md` §1(FSD), §2(Client/Server 경계). 여기선 **쿼리 키 규칙과 실제 훅 배선, 서버 조회**만 다룬다.
+> 규칙 기준: `AGENTS.md` §1(FSD), §2(Client/Server Strategy). 여기선 **쿼리 키 규칙과 실제 훅 배선, 서버 조회**만 다룬다.
 
 ## 읽기(Read) 추가
 
@@ -73,16 +73,16 @@ const { data, error, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfin
 - **모르는 값은 `null`, 정말 없는 값만 0이나 `[]`이다.** 실패나 설정 누락을 빈 목록으로 돌려주면 화면에 0으로 보인다. 화면은 `null`을 `-`로 보여준다
 - **공개 여부는 `isPubliclyVisible`로 판단한다**(`src/shared/lib/content/public-content.ts`). 예약된 글도 `visibility`는 `public`이다
 - 여러 조회 중 하나가 실패해도 나머지를 보여줄 화면이면 조회마다 실패를 기록하고 대신할 값을 쓴다(`get-dashboard-page-data.ts`)
-- 비밀 값이 든 상태는 서버에서 필요한 필드만 골라 넘긴다. 클라이언트 컴포넌트의 prop은 모두 브라우저로 내려간다(`pickExpiringTickets`)
+- 비밀 값이 든 상태는 서버에서 필요한 필드만 골라 넘긴다. `loader`가 돌려준 값은 모두 브라우저로 내려간다(`pickExpiringTickets`)
 
-> **함정:** `loading.tsx`를 붙이면 느려질 수 있다. React가 불러오는 화면을 300ms 동안 유지해서, DB 왕복이 30ms일 때 관리자 Content의 도착이 113ms에서 309ms가 됐다. 빠른 화면은 `useLinkStatus`로 누른 링크에 표시하고, `loading.tsx`는 앞뒤를 재보고 붙인다.
+> **함정:** 화면을 `Suspense` 대기 화면으로 가리면 느려질 수 있다. React가 대기 화면을 300ms 동안 유지해서, DB 왕복이 30ms일 때 관리자 Content의 도착이 113ms에서 309ms가 됐다. 빠른 화면은 `LinkPendingMark`로 누른 링크에 표시하고, 대기 화면은 앞뒤를 재보고 붙인다.
 
 ## 쓰기(Write) 추가·변경 — 뮤테이션
 
 **핵심 원칙: 낙관적 업데이트를 기본으로 쓰지 않는다.** 서버가 id를 생성하거나, 페이지가 clamp되거나(예: 댓글), 삭제 후 표시 규칙이 있는 도메인은 **성공 후 결정적 재조회**로 캐시를 채운다. 실제 패턴 — `src/widgets/article-comments/ui/article-comments-section.tsx`:
 
 ```ts
-const result = await someMutationAction({ ...payload, fresh: true });
+const result = await someMutationAction(payload);
 
 if (!result.ok) {
   // 재조회 자체가 실패해도 뮤테이션은 이미 서버에 반영됨 — 무효화로 자동 복구
@@ -100,7 +100,7 @@ queryClient.invalidateQueries({ queryKey: articleComments.scope(articleId), refe
 - **성공 시**: 재조회한 최신본을 `setQueryData`로 정확한 키에 심고(즉시 UI 반영), 형제 키(같은 도메인의 다른 페이지/정렬)는 `scope(id)` prefix로 `refetchType: 'none'` 무효화해 stale만 표시(다음 접근 시 재조회, 지금 당장 네트워크 요청은 안 함).
 - **재조회 자체가 실패해도** 뮤테이션은 이미 서버에 반영됐으므로, `invalidateQueries`(기본 `refetchType`)로 활성 쿼리를 즉시 다시 불러와 UI를 서버 상태와 맞춘다. 이 실패 경로를 빼먹으면 뮤테이션은 성공했는데 화면은 갱신되지 않는 상태가 남는다.
 - **prefix 무효화용 `scope()` 키**를 도메인에 추가한다: `scope: (id) => [...domain.all, 'byId', id] as const` 형태로, 개별 `page()`/`detail()` 키가 이 prefix 아래 있도록 설계한다.
-- `router.refresh()`로 서버 컴포넌트를 재검증해 클라이언트 쿼리를 갈음하지 않는다 — 캐시는 `invalidateQueries`/`setQueryData`로 직접 다룬다.
+- `router.refresh()`로 `loader`를 다시 불러 React Query 조회를 갈음하지 않는다 — 캐시는 `invalidateQueries`/`setQueryData`로 직접 다룬다.
 
 ## 검증
 
