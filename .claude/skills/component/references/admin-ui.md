@@ -30,7 +30,7 @@
 
 | 쓸 때            | 부품                                                  |
 | ---------------- | ----------------------------------------------------- |
-| 화면의 틀        | `(console)/layout.tsx`의 `AdminConsoleFrame`          |
+| 화면의 틀        | `admin-console-layout.tsx`의 `AdminConsoleFrame`      |
 | 화면 하나        | `AdminConsolePage` (제목이 없으면 폭을 다 씀)         |
 | 한 줄 목록       | `AdminList`, `AdminRow`, `adminRowLinkClass`          |
 | 이름이 있는 버튼 | `ActionButton`, 링크와 팝오버에는 `actionButtonClass` |
@@ -54,4 +54,4 @@
 - [ ] 화면에서 채워진 버튼이 하나인가?
 - [ ] ⋮ 안에 항목이 둘 이상이고, 제목과 같은 동작이 없는가?
 - [ ] 빈 목록, 긴 제목, 실패, 다크 모드를 띄워서 봤는가?
-- [ ] `page.tsx`가 `requireAdmin`을 부르는가?
+- [ ] 각 화면 라우트의 `loader`가 `requireAdmin`을 부르는가?
