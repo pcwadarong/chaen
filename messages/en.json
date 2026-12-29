@@ -6,8 +6,6 @@
     "closeMenu": "Close menu",
     "guest": "Guest",
     "home": "Home",
-    "pauseMusic": "Pause music",
-    "playMusic": "Play music",
     "openMenu": "Open menu",
     "resume": "Resume",
     "project": "Project",
@@ -35,13 +33,7 @@
     "wideText": "Scroll down or press the bass and camera."
   },
   "Guest": {
-    "villageTitle": "Village guestbook",
-    "villageWrite": "Leave a note",
-    "villageEmpty": "No notes yet",
-    "villageFirst": "Be the first to say hello.",
-    "villagePlaceholder": "How was your visit?",
     "title": "Guestbook",
-    "description": "The password you enter is used to view, edit, and delete secret posts, and for secret admin replies.",
     "loading": "Loading guestbook entries.",
     "loadError": "Failed to load the guestbook.",
     "retry": "Retry",
@@ -56,17 +48,15 @@
     "requiredField": "This field is required.",
     "composeReplyPreviewLabel": "Reply target preview",
     "composeAuthorNameLabel": "Nickname",
-    "composeAuthorNamePlaceholder": "Nickname (1+ char)",
     "composePasswordLabel": "Password",
-    "composePasswordPlaceholder": "Password (4+ chars)",
     "passwordInput": "Enter password",
-    "composeAuthorBlogUrlLabel": "Homepage (optional)",
+    "composeAuthorBlogUrlLabel": "Website address",
     "composeAuthorBlogUrlInvalid": "Homepage URLs must start with http:// or https://.",
-    "composeAuthorBlogUrlPlaceholder": "Homepage (optional)",
+    "composeAuthorBlogUrlPlaceholder": "Website address",
     "composeContentLabel": "Guestbook content",
     "composeCharacterCountLabel": "Character count",
     "composeContentShortcutHint": "Send with Ctrl/Command + Enter.",
-    "composePlaceholder": "Please write with care and responsibility.",
+    "composePlaceholder": "Leave a note",
     "submit": "Send",
     "reply": "Reply",
     "actionMenuLabel": "Open guestbook menu",
@@ -112,7 +102,14 @@
       "submitFailed": "Failed to create the guestbook entry.",
       "updateFailed": "Failed to update the guestbook entry.",
       "verifyFailed": "Failed to verify the secret entry."
-    }
+    },
+    "composeAuthorBlogUrlOpen": "Add your website",
+    "composeAuthorBlogUrlClear": "Remove website",
+    "composeSecret": "Leave it as a secret note",
+    "composePasswordHint": "You need it to edit or delete this note later. 4 characters or more",
+    "composePasswordSecretHint": "You need it to read, edit or delete this secret note. 4 characters or more",
+    "description": "The password you enter is used to view, edit, and delete secret posts, and for secret admin replies.",
+    "villageTitle": "Guestbook"
   },
   "Articles": {
     "description": "I organize technologies I want to share or revisit.",
@@ -306,7 +303,6 @@
     "canvasAriaLabel": "Home scene interaction canvas",
     "canvasHelpText": "Use the arrow keys to move between objects, then press Enter or Space to activate the current selection.",
     "keyboardTargetStatus": "Current selection: {target}",
-    "targetBass": "Bass",
     "targetCamera": "Camera",
     "targetLaptop": "Laptop"
   },
@@ -334,15 +330,8 @@
     "ticketSubmit": "Enter",
     "ticketInvalid": "Please check the code. Expired codes no longer work.",
     "ticketLimited": "Too many attempts. Please try again in 10 minutes.",
-    "backToLobby": "Back to lobby",
-    "showReading": "Reading view",
-    "showRoom": "3D view",
     "empty": "Exhibition in preparation",
     "roomHint": "Select a frame, or drag to look around",
-    "walkHint": "Walk with arrow keys or WASD, press E or Enter in front of a picture. You can also select a picture directly",
-    "walkHintTouch": "Walk with the stick, or tap a picture directly",
-    "viewNearby": "Look closer",
-    "figure": "Figurine",
     "openHint": "Select again to enlarge",
     "emptyFrame": "Empty frame",
     "roomNavigation": "Exhibition view",
@@ -356,16 +345,54 @@
     "openHalls": "Halls you can enter",
     "addTicket": "Have another code?",
     "artworkLabel": "Work {index}",
-    "boothSign": "Tickets",
-    "lobbyHint": "Walk with arrow keys or WASD, press E or Enter in front of a door. You can also select a door directly",
-    "lobbyHintTouch": "Walk with the stick, or tap a door directly",
     "lobbyEnter": "{name} · Press Enter to go in",
-    "enterHall": "Enter",
+    "enterHall": "See the exhibition",
     "enterCode": "Add entry code",
-    "hallClosed": "{name} · Closed for now",
+    "hallClosed": "Closed for now",
     "leaveToVillage": "Back to the village",
     "lobbyEntering": "Entering the hall",
-    "closeTicket": "Close"
+    "closeTicket": "Close",
+    "backToLobby": "Back to lobby",
+    "lobby": "Lobby",
+    "viewFigure": "View figurine"
+  },
+  "Scene": {
+    "menu": "Scene menu",
+    "settings": "Settings",
+    "sound": "Sound",
+    "autoQuality": "Auto quality",
+    "quality": "Quality",
+    "qualities": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "controls": "Controls",
+    "actions": {
+      "walk": "Walk",
+      "run": "Run",
+      "jump": "Jump",
+      "look": "Look around",
+      "zoom": "Zoom"
+    },
+    "keys": {
+      "walk": "W A S D",
+      "run": "Shift",
+      "jump": "Space",
+      "look": "Drag · Z X",
+      "zoom": "Scroll · + −"
+    },
+    "touches": {
+      "walk": "Joystick",
+      "run": "Push all the way",
+      "look": "Drag the screen",
+      "zoom": "Two fingers"
+    },
+    "keyHint": "Walk with WASD, press E when you get close",
+    "touchHint": "Walk with the joystick, drag to look around",
+    "showReading": "Read as text (Lo-fi)",
+    "showRoom": "View in 3D",
+    "village": "Village"
   },
   "Lab": {
     "close": "Close",
@@ -389,22 +416,18 @@
     "notesRetry": "Retry",
     "desk": "Computer",
     "name": "Observatory",
-    "back": "Back",
-    "village": "Village",
-    "list": "List view",
     "choose": "Pick a disk",
     "reading": "Reading disk…",
     "prev": "Previous disks",
     "next": "Next disks",
     "eject": "Eject",
-    "visit": "3D lab"
+    "scopeView": "Look through the telescope",
+    "deskView": "Open the computer",
+    "notesView": "Open the notes"
   },
   "Village": {
     "name": "Village",
-    "keyHint": "Walk with arrow keys or WASD, hold Shift to run, Space to jump. Drag or press Z and X to look around, + and - to zoom",
-    "touchHint": "Push the stick all the way to run. Drag the screen to look around",
     "jump": "Jump",
-    "sound": "Sound",
     "unavailable": "The 3D village cannot open on this device. You can go straight in from here",
     "places": {
       "gallery": "Gallery",
@@ -414,11 +437,13 @@
       "lab": "Lab"
     },
     "links": {
-      "gallery": "Go in",
+      "gallery": "Enter the gallery",
       "resume": "See resume",
       "articles": "Read articles",
       "project": "See projects",
-      "guest": "Open guestbook"
-    }
+      "guest": "Open guestbook",
+      "lab": "Enter the lab"
+    },
+    "locked": "It’s locked for now"
   }
 }

@@ -6,8 +6,6 @@
     "closeMenu": "Fermer le menu",
     "guest": "Livre d'or",
     "home": "Accueil",
-    "pauseMusic": "Mettre la musique en pause",
-    "playMusic": "Lancer la musique",
     "openMenu": "Ouvrir le menu",
     "resume": "CV",
     "project": "Projets",
@@ -35,13 +33,7 @@
     "wideText": "Faites défiler ou appuyez sur la basse et l'appareil photo."
   },
   "Guest": {
-    "villageTitle": "Livre d’or du village",
-    "villageWrite": "Laisser un mot",
-    "villageEmpty": "Aucun message pour le moment",
-    "villageFirst": "Laissez le premier petit mot.",
-    "villagePlaceholder": "Racontez votre visite au village.",
     "title": "Livre d'or",
-    "description": "Le mot de passe saisi sert a consulter, modifier et supprimer les messages secrets, ainsi qu'aux reponses secretes de l'administrateur.",
     "loading": "Chargement du livre d'or.",
     "loadError": "Impossible de charger le livre d'or.",
     "retry": "Réessayer",
@@ -56,17 +48,15 @@
     "requiredField": "Ce champ est obligatoire.",
     "composeReplyPreviewLabel": "Aperçu du message auquel répondre",
     "composeAuthorNameLabel": "Pseudo",
-    "composeAuthorNamePlaceholder": "Pseudo (1 caractère min.)",
     "composePasswordLabel": "Mot de passe",
-    "composePasswordPlaceholder": "Mot de passe (4 caractères min.)",
     "passwordInput": "Saisir le mot de passe",
-    "composeAuthorBlogUrlLabel": "Site web (optionnel)",
+    "composeAuthorBlogUrlLabel": "Adresse du site",
     "composeAuthorBlogUrlInvalid": "Les URL de site web doivent commencer par http:// ou https://.",
-    "composeAuthorBlogUrlPlaceholder": "Site web (optionnel)",
+    "composeAuthorBlogUrlPlaceholder": "Adresse du site",
     "composeContentLabel": "Contenu du message",
     "composeCharacterCountLabel": "Nombre de caractères",
     "composeContentShortcutHint": "Envoi avec Ctrl/Command + Entrée.",
-    "composePlaceholder": "Merci d'écrire avec respect et responsabilité.",
+    "composePlaceholder": "Laissez un petit mot",
     "submit": "Envoyer",
     "reply": "Répondre",
     "actionMenuLabel": "Ouvrir le menu du livre d'or",
@@ -112,7 +102,14 @@
       "submitFailed": "Échec de la création du message.",
       "updateFailed": "Échec de la modification du message.",
       "verifyFailed": "Échec de la vérification du message secret."
-    }
+    },
+    "composeAuthorBlogUrlOpen": "Ajouter votre site",
+    "composeAuthorBlogUrlClear": "Retirer le site",
+    "composeSecret": "Laisser un message secret",
+    "composePasswordHint": "Il sert à modifier ou supprimer ce message plus tard. 4 caractères minimum",
+    "composePasswordSecretHint": "Il sert à relire, modifier ou supprimer ce message secret. 4 caractères minimum",
+    "description": "Le mot de passe saisi sert a consulter, modifier et supprimer les messages secrets, ainsi qu'aux reponses secretes de l'administrateur.",
+    "villageTitle": "Livre d'or"
   },
   "Articles": {
     "description": "J'organise les technologies que je veux partager ou revoir plus tard.",
@@ -306,7 +303,6 @@
     "canvasAriaLabel": "Canvas d'interaction de la scène d'accueil",
     "canvasHelpText": "Utilisez les flèches pour parcourir les objets, puis appuyez sur Entrée ou Espace pour activer la sélection courante.",
     "keyboardTargetStatus": "Sélection actuelle : {target}",
-    "targetBass": "Basse",
     "targetCamera": "Appareil photo",
     "targetLaptop": "Ordinateur portable"
   },
@@ -334,15 +330,8 @@
     "ticketSubmit": "Entrer",
     "ticketInvalid": "Vérifiez le code. Les codes expirés ne fonctionnent plus.",
     "ticketLimited": "Trop de tentatives. Réessayez dans 10 minutes.",
-    "backToLobby": "Retour au hall",
-    "showReading": "Version texte",
-    "showRoom": "Version 3D",
     "empty": "Exposition en préparation",
     "roomHint": "Choisissez un cadre ou glissez pour regarder",
-    "walkHint": "Marchez avec les flèches ou ZQSD, puis appuyez sur E ou Entrée devant une image. Vous pouvez aussi la choisir directement",
-    "walkHintTouch": "Marchez avec le joystick, ou touchez directement une image",
-    "viewNearby": "Voir de près",
-    "figure": "Figurine",
     "openHint": "Choisissez-la encore pour l’agrandir",
     "emptyFrame": "Cadre vide",
     "roomNavigation": "Affichage de l’exposition",
@@ -356,16 +345,54 @@
     "openHalls": "Salles accessibles",
     "addTicket": "Vous avez un autre code ?",
     "artworkLabel": "Œuvre {index}",
-    "boothSign": "Billets",
-    "lobbyHint": "Marchez avec les flèches ou ZQSD, puis appuyez sur E ou Entrée devant une porte. Vous pouvez aussi la choisir directement",
-    "lobbyHintTouch": "Marchez avec le joystick, ou touchez directement une porte",
     "lobbyEnter": "{name} · Appuyez sur Entrée pour entrer",
-    "enterHall": "Entrer",
+    "enterHall": "Voir l’exposition",
     "enterCode": "Saisir le code",
-    "hallClosed": "{name} · Fermé pour le moment",
+    "hallClosed": "Fermé pour le moment",
     "leaveToVillage": "Retour au village",
     "lobbyEntering": "Entrée dans la salle",
-    "closeTicket": "Fermer"
+    "closeTicket": "Fermer",
+    "backToLobby": "Retour au hall",
+    "lobby": "Hall",
+    "viewFigure": "Voir la figurine"
+  },
+  "Scene": {
+    "menu": "Menu de la scène",
+    "settings": "Réglages",
+    "sound": "Son",
+    "autoQuality": "Qualité automatique",
+    "quality": "Qualité",
+    "qualities": {
+      "low": "Basse",
+      "medium": "Moyenne",
+      "high": "Haute"
+    },
+    "controls": "Commandes",
+    "actions": {
+      "walk": "Marcher",
+      "run": "Courir",
+      "jump": "Sauter",
+      "look": "Regarder",
+      "zoom": "Zoomer"
+    },
+    "keys": {
+      "walk": "Z Q S D",
+      "run": "Maj",
+      "jump": "Espace",
+      "look": "Glisser · W X",
+      "zoom": "Molette · + −"
+    },
+    "touches": {
+      "walk": "Joystick",
+      "run": "Pousser à fond",
+      "look": "Glisser sur l'écran",
+      "zoom": "Deux doigts"
+    },
+    "keyHint": "Marchez avec ZQSD, puis appuyez sur E de près",
+    "touchHint": "Marchez avec le joystick, glissez pour regarder",
+    "showReading": "Lire en texte (Lo-fi)",
+    "showRoom": "Voir en 3D",
+    "village": "Village"
   },
   "Lab": {
     "close": "Fermer",
@@ -389,22 +416,18 @@
     "notesRetry": "Réessayer",
     "desk": "Ordinateur",
     "name": "Observatoire",
-    "back": "Retour",
-    "village": "Village",
-    "list": "Liste",
     "choose": "Choisissez une disquette",
     "reading": "Lecture…",
     "prev": "Disquettes précédentes",
     "next": "Disquettes suivantes",
     "eject": "Éjecter",
-    "visit": "Labo 3D"
+    "scopeView": "Regarder au télescope",
+    "deskView": "Voir l’ordinateur",
+    "notesView": "Voir le carnet"
   },
   "Village": {
     "name": "Village",
-    "keyHint": "Marchez avec les flèches ou ZQSD, courez avec Maj, sautez avec Espace. Glissez ou appuyez sur W et X pour regarder autour, + et - pour zoomer",
-    "touchHint": "Poussez le joystick à fond pour courir. Glissez sur l’écran pour regarder autour",
     "jump": "Sauter",
-    "sound": "Son",
     "unavailable": "Le village 3D ne peut pas s’ouvrir sur cet appareil. Vous pouvez entrer directement ici",
     "places": {
       "gallery": "Galerie",
@@ -414,11 +437,13 @@
       "lab": "Labo"
     },
     "links": {
-      "gallery": "Entrer",
+      "gallery": "Entrer dans la galerie",
       "resume": "Voir le CV",
       "articles": "Lire les articles",
       "project": "Voir les projets",
-      "guest": "Ouvrir le livre d’or"
-    }
+      "guest": "Ouvrir le livre d’or",
+      "lab": "Entrer dans le labo"
+    },
+    "locked": "C’est fermé à clé pour le moment"
   }
 }

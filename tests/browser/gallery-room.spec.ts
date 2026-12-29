@@ -27,7 +27,7 @@ test.describe('전시실 걷기 브라우저 테스트', () => {
   test('그림 앞까지 걸어가 E를 누르면, 그 그림 앞으로 다가가고 Escape로 돌아와야 한다', async ({
     page,
   }) => {
-    const prompt = page.getByRole('button', { name: /가까이 보기/ });
+    const prompt = page.getByRole('button', { name: /작품 보기/ });
     await expect(prompt).toHaveCount(0);
 
     // 들어온 자리에서 오른쪽 뒤로, 벽을 따라 그림 앞까지 걷습니다. 느린 기기에서도 버튼이 뜰 때까지 누르고 있습니다.
@@ -36,7 +36,7 @@ test.describe('전시실 걷기 브라우저 테스트', () => {
     await expect(prompt).toBeVisible({ timeout: 20_000 });
     await page.keyboard.up('KeyW');
     await page.keyboard.up('KeyD');
-    const title = (await prompt.innerText()).split('\n')[0].trim();
+    const title = ((await prompt.getAttribute('aria-label')) ?? '').replace(' 작품 보기', '');
 
     await page.keyboard.press('KeyE');
     await expect(prompt).toHaveCount(0);

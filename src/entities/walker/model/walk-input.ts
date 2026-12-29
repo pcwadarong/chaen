@@ -1,5 +1,5 @@
 import { zoomKey } from '@/entities/walker/model/camera-input';
-import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
+import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 
 /** 오른쪽과 위쪽이 양수인 방향입니다. 길이는 1을 넘지 않습니다. */
 export type StickMove = { x: number; y: number };
@@ -59,6 +59,7 @@ export const createWalkInput = () => {
     // 맥은 Command를 누른 동안 다른 키를 뗀 것을 알려 주지 않습니다.
     if (event.key === 'Meta') releaseKeys();
     if (event.altKey || event.ctrlKey || event.metaKey || isTypingTarget(event.target)) return;
+    if (isInModal(event.target)) return;
     if (event.code in KEY_MOVES) {
       event.preventDefault();
       heldKeys.add(event.code);

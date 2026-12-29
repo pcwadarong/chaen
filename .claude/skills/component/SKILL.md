@@ -7,7 +7,7 @@ description: chaen에서 새 UI 컴포넌트·화면을 구현할 때의 절차 
 
 컴포넌트를 만들 때의 레이어 배치·구조·스타일·접근성 절차. 데이터 패칭이 필요하면 **`data-flow` 스킬**과 함께 쓴다.
 `/admin` 화면이면 [references/admin-ui.md](./references/admin-ui.md)를 먼저 읽는다.
-`<Canvas>` 안에서 그리는 것이면 이 스킬이 아니라 `3d-scene`을 쓴다. 캔버스를 감싸는 HTML은 둘 다 본다.
+`<Canvas>` 안에서 그리는 것이면 이 스킬이 아니라 `3d-scene`을 쓴다. 캔버스를 감싸는 HTML은 둘 다 보고, 장면 위의 버튼과 창은 [3D 화면의 UI 규칙](../3d-scene/references/scene-ui.md)을 따른다.
 
 > 규칙 기준: `AGENTS.md` §1(FSD 아키텍처), §2(프론트엔드·스타일링 규칙), §5(접근성). 여기선 **구현 순서와 패턴**만 다룬다.
 

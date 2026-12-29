@@ -6,8 +6,6 @@
     "closeMenu": "メニューを閉じる",
     "guest": "ゲストブック",
     "home": "ホーム",
-    "pauseMusic": "音楽を一時停止",
-    "playMusic": "音楽を再生",
     "openMenu": "メニューを開く",
     "resume": "履歴書",
     "project": "作品",
@@ -35,13 +33,7 @@
     "wideText": "スクロールするか、ベースとカメラを押してみてください。"
   },
   "Guest": {
-    "villageTitle": "村のゲストブック",
-    "villageWrite": "ひとこと書く",
-    "villageEmpty": "まだメッセージはありません",
-    "villageFirst": "最初のひとことを残してみませんか。",
-    "villagePlaceholder": "村での思い出を書いてください。",
     "title": "ゲストブック",
-    "description": "入力したパスワードは、秘密投稿の閲覧・編集・削除と管理者の秘密返信に使用されます。",
     "loading": "ゲストブックを読み込み中です。",
     "loadError": "ゲストブックを読み込めませんでした。",
     "retry": "再試行",
@@ -56,17 +48,15 @@
     "requiredField": "必須項目です。",
     "composeReplyPreviewLabel": "返信先プレビュー",
     "composeAuthorNameLabel": "ニックネーム",
-    "composeAuthorNamePlaceholder": "ニックネーム1文字以上",
     "composePasswordLabel": "パスワード",
-    "composePasswordPlaceholder": "パスワード4文字以上",
     "passwordInput": "パスワード入力",
-    "composeAuthorBlogUrlLabel": "ホームページ（任意）",
+    "composeAuthorBlogUrlLabel": "ホームページのURL",
     "composeAuthorBlogUrlInvalid": "ホームページ URL は http:// または https:// で始まる必要があります。",
-    "composeAuthorBlogUrlPlaceholder": "ホームページ（任意）",
+    "composeAuthorBlogUrlPlaceholder": "ホームページのURL",
     "composeContentLabel": "ゲストブック本文",
     "composeCharacterCountLabel": "文字数",
     "composeContentShortcutHint": "Ctrl/Command + Enterで送信できます。",
-    "composePlaceholder": "配慮と責任をもってご記入ください。",
+    "composePlaceholder": "ひとこと残してください",
     "submit": "送信",
     "reply": "返信",
     "actionMenuLabel": "ゲストブックメニューを開く",
@@ -112,7 +102,14 @@
       "submitFailed": "投稿の登録に失敗しました。",
       "updateFailed": "投稿の修正に失敗しました。",
       "verifyFailed": "秘密投稿の確認に失敗しました。"
-    }
+    },
+    "composeAuthorBlogUrlOpen": "ホームページを残す",
+    "composeAuthorBlogUrlClear": "ホームページを消す",
+    "composeSecret": "秘密の書き込みにする",
+    "composePasswordHint": "あとで編集や削除をするときに使います。4文字以上",
+    "composePasswordSecretHint": "秘密の書き込みを見るとき、編集や削除をするときに使います。4文字以上",
+    "description": "入力したパスワードは、秘密投稿の閲覧・編集・削除と管理者の秘密返信に使用されます。",
+    "villageTitle": "ゲストブック"
   },
   "Articles": {
     "description": "共有したい技術や、あとで見返したい技術を整理します。",
@@ -306,7 +303,6 @@
     "canvasAriaLabel": "ホームシーン操作キャンバス",
     "canvasHelpText": "矢印キーでオブジェクトを移動し、Enter または Space で現在の選択を実行できます。",
     "keyboardTargetStatus": "現在の選択: {target}",
-    "targetBass": "ベース",
     "targetCamera": "カメラ",
     "targetLaptop": "ノートPC"
   },
@@ -334,15 +330,8 @@
     "ticketSubmit": "入場",
     "ticketInvalid": "コードをもう一度確認してください。期限が切れたコードは使えません。",
     "ticketLimited": "試行回数が多すぎます。10分後にもう一度お試しください。",
-    "backToLobby": "ロビーへ",
-    "showReading": "文章で見る",
-    "showRoom": "3Dで見る",
     "empty": "展示準備中",
     "roomHint": "額縁を選ぶか、ドラッグで見回せます",
-    "walkHint": "矢印キーかWASDで歩き、絵の前でEかEnterを押します。絵を直接選んでも見られます",
-    "walkHintTouch": "スティックで歩きます。絵を直接タップしても見られます",
-    "viewNearby": "近くで見る",
-    "figure": "フィギュア",
     "openHint": "もう一度選ぶと大きく見られます",
     "emptyFrame": "空の額縁",
     "roomNavigation": "展示の表示",
@@ -356,16 +345,54 @@
     "openHalls": "入場できる展示館",
     "addTicket": "他のコードをお持ちですか？",
     "artworkLabel": "作品 {index}",
-    "boothSign": "券売所",
-    "lobbyHint": "矢印キーかWASDで歩き、ドアの前でEかEnterを押します。ドアを直接選んでも入れます",
-    "lobbyHintTouch": "スティックで歩きます。ドアを直接タップしても入れます",
     "lobbyEnter": "{name} · Enterで入ります",
-    "enterHall": "入る",
+    "enterHall": "展示を見に行く",
     "enterCode": "入場コードを入力",
-    "hallClosed": "{name} · 今は閉まっています",
+    "hallClosed": "今は閉まっています",
     "leaveToVillage": "村へ出る",
     "lobbyEntering": "展示室に入っています",
-    "closeTicket": "閉じる"
+    "closeTicket": "閉じる",
+    "backToLobby": "ロビーへ",
+    "lobby": "ロビー",
+    "viewFigure": "フィギュアを見る"
+  },
+  "Scene": {
+    "menu": "画面メニュー",
+    "settings": "設定",
+    "sound": "サウンド",
+    "autoQuality": "画質を自動調整",
+    "quality": "画質",
+    "qualities": {
+      "low": "低",
+      "medium": "中",
+      "high": "高"
+    },
+    "controls": "操作方法",
+    "actions": {
+      "walk": "歩く",
+      "run": "走る",
+      "jump": "ジャンプ",
+      "look": "見回す",
+      "zoom": "ズーム"
+    },
+    "keys": {
+      "walk": "W A S D",
+      "run": "Shift",
+      "jump": "Space",
+      "look": "ドラッグ · Z X",
+      "zoom": "ホイール · + −"
+    },
+    "touches": {
+      "walk": "スティック",
+      "run": "奥まで倒す",
+      "look": "画面をドラッグ",
+      "zoom": "2本指"
+    },
+    "keyHint": "WASDで歩き、近づいたらEを押します",
+    "touchHint": "スティックで歩き、画面をドラッグして見回します",
+    "showReading": "文章で見る (Lo-fi)",
+    "showRoom": "3Dで見る",
+    "village": "村"
   },
   "Lab": {
     "close": "閉じる",
@@ -389,22 +416,18 @@
     "notesRetry": "再試行",
     "desk": "パソコン",
     "name": "研究室",
-    "back": "戻る",
-    "village": "村",
-    "list": "一覧",
     "choose": "ディスクを選んでください",
     "reading": "読み込み中…",
     "prev": "前のディスク",
     "next": "次のディスク",
     "eject": "取り出す",
-    "visit": "3D研究室"
+    "scopeView": "望遠鏡を見る",
+    "deskView": "パソコンを見る",
+    "notesView": "ノートを見る"
   },
   "Village": {
     "name": "村",
-    "keyHint": "矢印キーかWASDで歩き、Shiftで走ります。スペースでジャンプします。ドラッグかZ、Xで見回し、+と-でズームします",
-    "touchHint": "スティックをいっぱいに倒すと走ります。画面をドラッグすると見回せます",
     "jump": "ジャンプ",
-    "sound": "サウンド",
     "unavailable": "この端末では3Dの村を開けません。下から直接入れます",
     "places": {
       "gallery": "ギャラリー",
@@ -414,11 +437,13 @@
       "lab": "ラボ"
     },
     "links": {
-      "gallery": "入る",
+      "gallery": "ギャラリーに入る",
       "resume": "履歴書を見る",
       "articles": "記事を読む",
       "project": "作品を見る",
-      "guest": "ゲストブックを見る"
-    }
+      "guest": "ゲストブックを見る",
+      "lab": "研究室に入る"
+    },
+    "locked": "今は鍵がかかっています"
   }
 }

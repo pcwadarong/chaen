@@ -311,7 +311,7 @@ describe('LitGalleryRoom', () => {
     fireEvent.click(screen.getByRole('link', { name: '전체 보기' }));
 
     expect(canvas().activeIndex).toBe(-1);
-    expect(screen.getByRole('link', { name: '로비로' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '로비' })).toBeInTheDocument();
   });
 
   it('초점이 링크에 없을 때 Enter를 누르면, 첫 작품 앞으로 간 뒤 감상 화면을 열어야 한다', () => {
@@ -364,7 +364,7 @@ describe('LitGalleryRoom', () => {
     renderRoom();
 
     expect(screen.getAllByRole('article')).toHaveLength(3);
-    expect(screen.getByRole('link', { name: '로비로' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '로비' })).toBeInTheDocument();
   });
 
   it('피규어가 없는 방에서 F를 누르면, 아무 데도 가지 않아야 한다', () => {

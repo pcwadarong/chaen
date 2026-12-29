@@ -12,13 +12,18 @@ import {
   type GalleryHallId,
 } from '@/entities/gallery/model/halls';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
+import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
+import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
+import { SceneAction, SceneFoot, SceneNotice } from '@/entities/scene/ui/scene-foot';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
+import { SceneSettings } from '@/entities/scene/ui/scene-settings';
+import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
+import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { TicketForm } from '@/features/gallery-ticket/ui/ticket-form';
 import { Link, useRouter } from '@/i18n/navigation';
-import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
-import { useIsTouchDevice } from '@/shared/lib/dom/use-is-touch-device';
+import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import { Modal } from '@/shared/ui/modal/modal';
@@ -30,8 +35,6 @@ import {
 } from '@/widgets/gallery-room/model/lobby';
 import type { LobbyNearby } from '@/widgets/gallery-room/model/lobby-walk';
 import { LOBBY_SPEC } from '@/widgets/gallery-room/model/rooms/lobby-spec';
-import { NearbyPrompt } from '@/widgets/gallery-room/ui/nearby-prompt';
-import { WalkNotice, WalkOverlay } from '@/widgets/gallery-room/ui/walk-overlay';
 
 const LobbyCanvas = dynamic(
   () => import('@/widgets/gallery-room/ui/lobby/lobby-canvas').then(module => module.LobbyCanvas),
@@ -64,19 +67,19 @@ const markTicketDoor = (path: string) => {
  */
 export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) => {
   const t = useTranslations('Gallery');
+  const scene = useTranslations('Scene');
   const router = useRouter();
   const isWebglAvailable = useSceneWebglAvailability();
-  const isTouchDevice = useIsTouchDevice();
   const reducedMotion = usePrefersReducedMotion();
   const bleed = useSceneBleed();
   const [input] = useState(createWalkInput);
   /** 캐릭터가 앞에 서 있는 것입니다. */
   const [nearby, setNearby] = useState<LobbyNearby>(null);
-  /** 문 앞까지 한 번 걸어 보면 걷는 법을 더 안내하지 않습니다. */
-  const [hasWalked, setHasWalked] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const [isTicketOpen, setIsTicketOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isReady, setIsReady] = useState(false);
+  const [isHintShown, dismissHint] = useWalkHint(isReady);
   const [isBroken, setIsBroken] = useState(false);
   const [enteringHallId, setEnteringHallId] = useState<GalleryHallId | null>(null);
   const hallById = useMemo(() => new Map(halls.map(hall => [hall.hallId, hall])), [halls]);
@@ -120,12 +123,24 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
   /** 3D 장면이 처음 그려지면 불러오는 화면을 걷습니다. */
   const handleReady = useCallback(() => setIsReady(true), []);
   /** 앞에 있는 것이 바뀌면 안내를 바꿉니다. */
-  const handleNearby = useCallback((next: LobbyNearby) => {
-    setNearby(next);
-    if (next) setHasWalked(true);
-  }, []);
+  const handleNearby = useCallback(
+    (next: LobbyNearby) => {
+      setNearby(next);
+      // 문 앞까지 한 번 걸어 보면 걷는 법을 더 안내하지 않습니다.
+      if (next) dismissHint();
+    },
+    [dismissHint],
+  );
+  /** 설정을 여닫을 때 누르고 있던 방향을 놓습니다. */
+  const handleSettings = useCallback(
+    (isOpen: boolean) => {
+      input.release();
+      setIsSettingsOpen(isOpen);
+    },
+    [input],
+  );
   const hasScene = isWebglAvailable !== false && !isBroken;
-  const isPaused = isTicketOpen || enteringHallId !== null;
+  const isPaused = isTicketOpen || isSettingsOpen || enteringHallId !== null;
   const nearbyIndex = targets.findIndex(target =>
     target.kind === 'booth' ? nearby === 'booth' : nearby === target.door.hallId,
   );
@@ -143,6 +158,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (!hasScene || isPaused || isTypingTarget(event.target)) return;
+      if (isInModal(event.target)) return;
 
       // 링크와 버튼에 초점이 있을 때의 Enter는 그것의 것입니다.
       const isOnControl = event.target instanceof Element && event.target.closest('a, button');
@@ -163,28 +179,35 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
   /** Tab으로 고른 문의 안내입니다. 걸어서 선 문보다 먼저입니다. */
   const enterNotice =
     focused?.kind === 'door' ? t('lobbyEnter', { name: nameOf(focused.door.hallId) }) : '';
-  const isHintShown = !enterNotice && !nearby && !hasWalked;
 
   /** 앞에 있는 것으로 할 수 있는 일입니다. */
   const renderNearby = () => {
     if (!nearby) return null;
     if (nearby === 'exit')
-      return <NearbyPrompt action={t('leaveToVillage')} onView={handleUseNearby} />;
+      return (
+        <SceneAction key="exit" onAct={handleUseNearby}>
+          {t('leaveToVillage')}
+        </SceneAction>
+      );
     if (nearby === 'booth')
       return (
-        <NearbyPrompt action={t('enterCode')} onView={handleUseNearby} title={t('boothSign')} />
+        <SceneAction key="booth" onAct={handleUseNearby} opensDialog>
+          {t('enterCode')}
+        </SceneAction>
       );
 
     const access = accessOf(nearby);
-    const name = nameOf(nearby);
-    if (access === 'closed') return <WalkNotice>{t('hallClosed', { name })}</WalkNotice>;
+    if (access === 'closed') return <SceneNotice>{t('hallClosed')}</SceneNotice>;
 
     return (
-      <NearbyPrompt
-        action={t(access === 'open' ? 'enterHall' : 'enterCode')}
-        onView={handleUseNearby}
-        title={name}
-      />
+      <SceneAction
+        about={nameOf(nearby)}
+        key={nearby}
+        onAct={handleUseNearby}
+        opensDialog={access !== 'open'}
+      >
+        {t(access === 'open' ? 'enterHall' : 'enterCode')}
+      </SceneAction>
     );
   };
 
@@ -193,9 +216,10 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
       ariaLabel={t('ticketLabel')}
       closeAriaLabel={t('closeTicket')}
       isOpen={isTicketOpen}
+      isOverScene
       onClose={() => setIsTicketOpen(false)}
     >
-      <TicketForm onEnter={markTicketDoor} />
+      <TicketForm isGlass onEnter={markTicketDoor} />
     </Modal>
   );
 
@@ -267,37 +291,32 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
             </nav>
           ) : null}
           <p aria-live="polite" className={srOnlyClass}>
-            {enterNotice || (isHintShown && t(isTouchDevice ? 'lobbyHintTouch' : 'lobbyHint'))}
+            {enterNotice}
           </p>
           {/* 입장 코드 창이 열려도 버튼은 둡니다. 없애면 창을 닫을 때 초점이 돌아올 곳이 없습니다. */}
           {isReady && !enteringHallId ? (
-            <WalkOverlay
-              hint={isHintShown ? { keys: t('lobbyHint'), touch: t('lobbyHintTouch') } : null}
-              onStick={isPaused ? undefined : input.setStick}
-            >
-              {enterNotice ? <WalkNotice isHidden>{enterNotice}</WalkNotice> : renderNearby()}
-            </WalkOverlay>
+            <>
+              <SceneFoot isCovered={isTicketOpen}>
+                {enterNotice ? (
+                  <SceneNotice isHidden>{enterNotice}</SceneNotice>
+                ) : (
+                  (renderNearby() ?? (isHintShown ? <WalkHint /> : null))
+                )}
+              </SceneFoot>
+              {isPaused ? null : <WalkStick onMove={input.setStick} />}
+            </>
           ) : null}
         </SceneErrorBoundary>
       )}
       {enteringHallId ? (
         <SceneLoadingShell className={loadingClass} srLabel={t('lobbyEntering')} />
       ) : null}
-      <header className={headerClass}>
-        <h1 className={titleClass}>{t('lobbyTitle')}</h1>
-        <div className={headerActionsClass}>
-          <button className={pillClass} onClick={() => setIsTicketOpen(true)} type="button">
-            {t('ticketLabel')}
-          </button>
-          <Link
-            className={pillClass}
-            href={{ pathname: '/gallery', query: { reading: '1' } }}
-            prefetch={false}
-          >
-            {t('showReading')}
-          </Link>
-        </div>
-      </header>
+      <h1 className={srOnlyClass}>{t('lobbyTitle')}</h1>
+      <SceneBar
+        back={{ href: '/', label: scene('village') }}
+        readingHref={{ pathname: '/gallery', query: { reading: '1' } }}
+        settings={hasScene ? <SceneSettings onOpenChange={handleSettings} /> : null}
+      />
       {ticket}
     </section>
   );
@@ -313,31 +332,6 @@ const lobbyClass = css({
 });
 
 const loadingClass = css({ position: 'absolute', inset: '0', pointerEvents: 'none' });
-
-const headerClass = css({
-  position: 'absolute',
-  top: '[calc(var(--scene-bleed, 0px) + var(--global-nav-height, 5.5rem) + var(--spacing-2))]',
-  // 로비는 화면 끝까지 채우고, 위에 얹은 글자와 버튼만 노치를 비킵니다.
-  left: '[max(var(--spacing-4), env(safe-area-inset-left))]',
-  right: '[max(var(--spacing-4), env(safe-area-inset-right))]',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: '3',
-  pointerEvents: 'none',
-});
-
-const headerActionsClass = css({ display: 'flex', gap: '2' });
-
-const titleClass = css({
-  px: '4',
-  py: '2',
-  borderRadius: 'full',
-  background: 'surface',
-  fontSize: 'md',
-  fontWeight: 'semibold',
-  lineHeight: 'tight',
-});
 
 const pillClass = css({
   display: 'inline-flex',

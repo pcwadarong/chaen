@@ -37,7 +37,6 @@ test.describe('미들웨어 주소 이동', () => {
     '/fonts/sans-latin.v1.woff2',
     '/fonts/sans-jp.v1.css',
     '/models/bass.v4.glb',
-    '/music/music.mp3',
     '/naverc1b41244e7f23f899003879fca54869b.html',
     '/robots.txt',
     '/sitemap.xml',
