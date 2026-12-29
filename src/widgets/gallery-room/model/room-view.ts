@@ -66,6 +66,7 @@ export const isSettled = (now: RoomView, velocity: RoomView, goal: RoomView) =>
  * @param goal 목표 시점입니다.
  * @param rate 클수록 빨리 도착합니다.
  * @param delta 지난 시간(초)입니다. 무한하면 바로 도착합니다.
+ * @param distanceRate 확대와 축소에 적용할 속도입니다. 생략하면 시선 이동과 같은 속도를 씁니다.
  */
 export const moveView = (
   now: RoomView,
@@ -73,6 +74,7 @@ export const moveView = (
   goal: RoomView,
   rate: number,
   delta: number,
+  distanceRate = rate,
 ) => {
   if (!Number.isFinite(delta)) {
     VIEW_KEYS.forEach(key => {
@@ -88,7 +90,7 @@ export const moveView = (
 
   VIEW_KEYS.forEach(key => {
     const spring = { value: now[key], velocity: velocity[key] };
-    stepSpring(spring, goal[key], rate, delta);
+    stepSpring(spring, goal[key], key === 'distance' ? distanceRate : rate, delta);
     now[key] = spring.value;
     velocity[key] = spring.velocity;
   });

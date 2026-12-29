@@ -142,8 +142,8 @@ export const createRoomControls = ({
     hasChosenZoom: false,
     isMoving: false,
     isPlaced: false,
-    /** 작품을 오가는 중입니다. 도중에 손으로 움직이면 손을 따릅니다. */
-    isTraveling: false,
+    /** 작품을 오갈 때는 시점 전체를, 첫걸음에는 거리만 천천히 바꿉니다. */
+    transition: null as 'subject' | 'walkZoom' | null,
     /** 마지막으로 맞춘 대상입니다. 대상이나 화면 비율이 바뀌면 목표를 다시 잡습니다. */
     subject: '',
     /** 방에서 고른 각도와 배율은 작품을 보고 돌아와도 유지합니다. */
@@ -215,7 +215,7 @@ export const createRoomControls = ({
 
     state.subject = subject;
     state.frameZoom = 1;
-    state.isTraveling = true;
+    state.transition = 'subject';
     if (slot) {
       const frame = resolveFrame(slot, works[activeIndex]?.item.aspect);
       const [x, y, z] = frame.position;
@@ -297,13 +297,13 @@ export const createRoomControls = ({
       state.zoom = clampZoom(spec, aspect, state.zoom * factor);
       goal.distance = resolveOverviewDistance(spec, aspect, state.zoom);
     }
-    state.isTraveling = false;
+    state.transition = null;
     invalidate();
   };
 
   /** 마을과 같은 감도로 상하좌우를 둘러봅니다. */
   const look = (deltaX: number, deltaY: number) => {
-    state.isTraveling = false;
+    state.transition = null;
     const height = resolveVisibleHeight();
     state.pitch = Math.max(
       PITCH.min,
@@ -321,7 +321,7 @@ export const createRoomControls = ({
     const { figure } = getProps().spec;
     if (!figure) return;
 
-    state.isTraveling = false;
+    state.transition = null;
     state.figureYaw -= deltaX * FIGURE_YAW_PER_PIXEL;
     goal.yaw = figure.rotationY + resistYaw(state.figureYaw, figure.maxYaw);
     invalidate();
@@ -332,7 +332,7 @@ export const createRoomControls = ({
     const { figure } = getProps().spec;
     if (!figure) return;
 
-    state.isTraveling = false;
+    state.transition = null;
     state.figureYaw = clampYaw(state.figureYaw + step * FIGURE_YAW_STEP, figure.maxYaw);
     goal.yaw = figure.rotationY + state.figureYaw;
     invalidate();
@@ -503,7 +503,7 @@ export const createRoomControls = ({
     lookWithKeys: ({ turn, zoom }: { turn: number; zoom: number }, delta: number) => {
       if (isFocused()) return;
       if (turn !== 0) {
-        state.isTraveling = false;
+        state.transition = null;
         state.yaw = clampYaw(
           state.yaw - turn * KEY_TURN_SPEED * delta,
           getProps().spec.camera.maxYaw,
@@ -559,7 +559,7 @@ export const createRoomControls = ({
         const aspect = resolveAspect();
         state.zoom = Math.min(WALK_ZOOM_LIMIT, Math.max(1, goal.distance / WALK_DISTANCE));
         goal.distance = resolveOverviewDistance(spec, aspect, state.zoom);
-        state.isTraveling = true;
+        state.transition = 'walkZoom';
       }
       if (!isFocused())
         Object.assign(
@@ -575,8 +575,9 @@ export const createRoomControls = ({
         now,
         velocity,
         goal,
-        state.isTraveling ? TRAVEL_RATE : FOLLOW_RATE,
+        state.transition === 'subject' ? TRAVEL_RATE : FOLLOW_RATE,
         isInstant ? Number.POSITIVE_INFINITY : delta,
+        state.transition ? TRAVEL_RATE : FOLLOW_RATE,
       );
       state.isPlaced = true;
       const rest = stepEffects(
@@ -586,7 +587,7 @@ export const createRoomControls = ({
       );
 
       state.isMoving = !isSettled(now, velocity, goal) || rest >= 0.004;
-      if (!state.isMoving) state.isTraveling = false;
+      if (!state.isMoving) state.transition = null;
 
       return { fov: lens().fov, isMoving: state.isMoving, pose: resolvePose(now) };
     },

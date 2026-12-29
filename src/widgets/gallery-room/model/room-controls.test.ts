@@ -1,13 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { FIGURE } from '@/entities/walker/model/figure-dimensions';
+import { createWalker, stepWalker } from '@/entities/walker/model/walk';
 import {
   createRoomControls,
   type RoomControlsProps,
 } from '@/widgets/gallery-room/model/room-controls';
 import { buildArtData } from '@/widgets/gallery-room/model/room-frame-data';
 import { hangWorks, resolveFrame } from '@/widgets/gallery-room/model/room-layout';
+import { projectPoint } from '@/widgets/gallery-room/model/room-view';
+import {
+  createRoomGround,
+  ROOM_FIGURE_SCALE,
+  ROOM_PACE,
+} from '@/widgets/gallery-room/model/room-walk';
 import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
 import { PHOTO_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/photo-room-spec';
+import { ROOM_SPECS } from '@/widgets/gallery-room/model/rooms/room-specs';
 
 const WIDTH = 1200;
 const HEIGHT = 700;
@@ -28,7 +37,12 @@ const { slots, works } = hangWorks(COMMERCIAL_ROOM_SPEC.slots, [
 let destroy = () => {};
 
 /** 캔버스와 조작을 만들고, 카메라가 자리 잡도록 첫 프레임을 진행합니다. */
-const setup = (overrides: Partial<RoomControlsProps> = {}, height = HEIGHT, width = WIDTH) => {
+const setup = (
+  overrides: Partial<RoomControlsProps> = {},
+  height = HEIGHT,
+  width = WIDTH,
+  walker = { x: 0, z: 0 },
+) => {
   const element = document.createElement('canvas');
   Object.defineProperties(element, {
     clientHeight: { value: height },
@@ -59,7 +73,6 @@ const setup = (overrides: Partial<RoomControlsProps> = {}, height = HEIGHT, widt
     lampLevel: 1,
     pickTargets: [],
   };
-  const walker = { x: 0, z: 0 };
   const controls = createRoomControls({
     element,
     getProps: () => props,
@@ -108,6 +121,25 @@ describe('createRoomControls', () => {
     expect(first).toBeGreaterThan(close);
     expect(controls.step(1 / 60, false, true).pose.position[2]).toBeCloseTo(close);
   });
+
+  it.each(Object.values(ROOM_SPECS))(
+    '세로 화면에서 $hall 입장 직후 오른쪽으로 달리면 첫 확대 중에도 몸통이 화면 안에 남아야 한다',
+    spec => {
+      const walker = createWalker({ ...spec.walk.spawn, heading: Math.PI }, 0);
+      const { controls } = setup({ spec }, 844, 390, walker);
+      const ground = createRoomGround(spec);
+      const input = { isRunning: true, jump: false, move: { x: 1, z: 0 } };
+      const torso = ((FIGURE.hip + FIGURE.shoulder) / 2) * ROOM_FIGURE_SCALE;
+      let rightmost = 0;
+      for (let frame = 0; frame < 120; frame++) {
+        stepWalker(walker, input, 1 / 60, ground, ROOM_PACE);
+        const { pose, fov } = controls.step(1 / 60, false, true);
+        const { x } = projectPoint(pose, { aspect: 390 / 844, fov }, [walker.x, torso, walker.z]);
+        rightmost = Math.max(rightmost, x);
+      }
+      expect(rightmost).toBeLessThan(1);
+    },
+  );
 
   it('걷기 전에 직접 고른 배율은 첫걸음과 작품 감상 뒤에도 유지돼야 한다', () => {
     const { controls, props } = setup({ reducedMotion: true });
