@@ -49,6 +49,8 @@ export const articles = {
   /** 공개 글과 테스트 노트의 페이지 캐시를 언어별로 구분합니다. */
   notebook: (locale: string, sample: boolean) =>
     [...articles.all, 'notebook', locale, sample ? 'sample' : 'public'] as const,
+  /** 3D 위의 창에서 읽는 글 한 편의 본문입니다. 언어마다 번역이 달라 언어를 넣습니다. */
+  reader: (locale: AppLocale, slug: string) => [...articles.all, 'reader', locale, slug] as const,
   /**
    * locale/검색어/태그 조합에 대한 글 피드(무한 스크롤) 쿼리 키를 만듭니다.
    *
@@ -127,6 +129,8 @@ export const projects = {
    * 이 네임스페이스의 모든 쿼리 키가 공유하는 최상위 접두사입니다.
    */
   all: ['projects'] as const,
+  /** 3D 위의 창에서 읽는 프로젝트 하나의 본문입니다. 언어마다 번역이 달라 언어를 넣습니다. */
+  reader: (locale: AppLocale, slug: string) => [...projects.all, 'reader', locale, slug] as const,
   /**
    * locale별 프로젝트 피드(무한 스크롤) 쿼리 키를 만듭니다.
    *

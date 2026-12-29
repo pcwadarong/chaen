@@ -389,7 +389,18 @@
     "touchHint": "Walk with the joystick, drag to look around",
     "showReading": "Read as text (Lo-fi)",
     "showRoom": "View in 3D",
-    "leaveToLobby": "Back to the lobby"
+    "leaveToLobby": "Back to the lobby",
+    "readerBack": "Go back",
+    "readerClose": "Close",
+    "readerLoading": "Loading…",
+    "readerError": "Couldn’t load this page",
+    "readerMissing": "This page doesn’t exist or isn’t public",
+    "readerRetry": "Try again",
+    "readerNames": {
+      "resume": "Resume",
+      "project": "Project",
+      "articles": "Article"
+    }
   },
   "RoomProps": {
     "shelfBook": "Pull a book from the shelf",
@@ -425,7 +436,6 @@
     "notesLoading": "Loading entries…",
     "notesError": "Could not load entries.",
     "notesEmpty": "No public entries yet.",
-    "notesAll": "All posts",
     "notesOpen": "Keep reading",
     "notesPrev": "Previous entry",
     "notesNext": "Next entry",

@@ -16,6 +16,7 @@ import type { ArticleListPage } from '@/entities/article/model/types';
 import type { ProjectListItem } from '@/entities/project/model/types';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { useSceneExit } from '@/entities/scene/lib/use-scene-exit';
+import { useSceneReader } from '@/entities/scene/lib/use-scene-reader';
 import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
@@ -31,8 +32,11 @@ import { RoomButtons } from '@/entities/walker/ui/room-buttons';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { useBrowseProjects } from '@/features/browse-projects/model/use-browse-projects';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
-import { Link, useRouter } from '@/i18n/navigation';
+import { SceneReading } from '@/features/read-in-scene/ui/scene-reading';
+import { useCountArticleView } from '@/features/track-article-view/model/use-count-article-view';
+import { Link } from '@/i18n/navigation';
 import { resolvePublicContentPathSegment } from '@/shared/lib/content/public-content';
+import { isPlainClick } from '@/shared/lib/dom/is-plain-click';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
@@ -79,7 +83,9 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
     t = useTranslations('Lab'),
     scene = useTranslations('Scene'),
     project = useTranslations('Project');
-  const router = useRouter();
+  const reader = useSceneReader();
+  const { open: read } = reader;
+  const countView = useCountArticleView();
   const [isLeaving, leave] = useSceneExit('/');
   const { items, loadMore, hasMore, isLoadingMore, errorMessage } = useBrowseProjects({
     initialItems: initial.initialItems,
@@ -117,8 +123,8 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
   const reduced = usePrefersReducedMotion();
   const bleed = useSceneBleed();
   const current = disks[selected]?.id === loadedId ? disks[selected] : null;
-  const path = current ? '/project/' + resolvePublicContentPathSegment(current) : null;
-  const paused = overlay !== null;
+  const slug = current ? resolvePublicContentPathSegment(current) : null;
+  const paused = overlay !== null || reader.target !== null;
   const next = offset + PER_TRAY < items.length;
   // 목록의 페이지가 8의 배수로 끝나지 않으면 빈 칸을 채운 뒤 묶음을 넘깁니다.
   const moreRequested = useRef(false);
@@ -169,14 +175,14 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
         if (disks[target]) select(prev => (prev === target ? -1 : target));
       } else if (target === 'eject') select(-1);
       else if (target === 'open') {
-        if (path) router.push(path);
+        if (slug) read({ kind: 'project', slug });
       } else {
         input.release();
         if (target === 'desk') setDesk(true);
         else setOverlay(target);
       }
     },
-    [disks, input, path, paused, router],
+    [disks, input, paused, read, slug],
   );
   // 그린 뒤에 들으면, 느린 기기에서는 버튼이 보여도 잠깐 키를 놓칩니다.
   useLayoutEffect(() => {
@@ -198,12 +204,12 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
           if (selected >= 0) select(-1);
           else back();
         } else if (/^[1-8]$/.test(e.key)) pick(Number(e.key) - 1);
-        else if (e.key === 'Enter' && path) pick('open');
+        else if (e.key === 'Enter' && slug) pick('open');
       } else if (near && (e.code === 'KeyE' || e.key === 'Enter')) pick(near);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [atDesk, back, isSettingsOpen, near, path, paused, pick, ready, selected]);
+  }, [atDesk, back, isSettingsOpen, near, paused, pick, ready, selected, slug]);
   return (
     <>
       <LabCanvas
@@ -245,9 +251,19 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
             >
               <RoomButtons actions={controls} deskOnly />
               <div aria-live="polite" className={row}>
-                {path && current ? (
-                  <Link className={openClass} href={path} prefetch={false}>
-                    {current.title} ↗
+                {slug && current ? (
+                  <Link
+                    aria-haspopup="dialog"
+                    className={openClass}
+                    href={`/project/${slug}`}
+                    onClick={event => {
+                      if (!isPlainClick(event)) return;
+                      event.preventDefault();
+                      pick('open');
+                    }}
+                    prefetch={false}
+                  >
+                    {current.title}
                   </Link>
                 ) : selected >= 0 ? (
                   <span className={cx(sceneGlassThemeClass, sceneGlassPillClass, notice)}>
@@ -367,8 +383,14 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
       )}
       {overlay === 'scope' && <LabTelescope initialAim={aim} onAim={onAim} onClose={close} />}
       {overlay === 'notes' && (
-        <LabNotebook sample={initial.sample} onPage={onPage} onClose={close} />
+        <LabNotebook
+          sample={initial.sample}
+          onPage={onPage}
+          onClose={close}
+          onRead={article => read({ kind: 'articles', slug: article })}
+        />
       )}
+      <SceneReading onArticleShown={countView} reader={reader} />
     </>
   );
 };

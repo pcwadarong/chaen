@@ -1,7 +1,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import React, { type ReactNode, type RefObject, useRef } from 'react';
+import React, { type RefObject, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { css, cx } from 'styled-system/css';
 
@@ -12,12 +12,14 @@ import { XButton } from '@/shared/ui/x-button/x-button';
 import type { OfficeStation, PrinterState } from '@/widgets/office/model/office';
 import { OfficePrinter } from '@/widgets/office/ui/office-printer';
 
+/** 이력서는 글과 프로젝트처럼 `SceneReading`이 엽니다. */
+type PanelStation = Exclude<OfficeStation, 'resume'>;
+
 type OfficePanelsProps = {
-  station: OfficeStation | null;
+  station: PanelStation | null;
   onClose: () => void;
   onPrintState: (state: PrinterState) => void;
   paperRef: RefObject<HTMLAnchorElement | null>;
-  resume: ReactNode;
   reelsUrl?: string;
 };
 
@@ -25,141 +27,52 @@ type OfficePanelsProps = {
 export const OfficePanels = ({ station, ...props }: OfficePanelsProps) =>
   station ? <StationPanel key={station} station={station} {...props} /> : null;
 
-/** 이력서는 독립된 읽기 영역에, 프린터와 게임기는 장면 하단에 표시합니다. */
+/** 프린터와 게임기는 장면을 가리지 않게 하단에 표시합니다. */
 const StationPanel = ({
   station,
   onClose,
   onPrintState,
   paperRef,
-  resume,
   reelsUrl,
-}: OfficePanelsProps & { station: OfficeStation }) => {
+}: OfficePanelsProps & { station: PanelStation }) => {
   const t = useTranslations('Office');
   const locale = useLocale();
   const frame = useRef<HTMLElement>(null);
-  const documentRef = useRef<HTMLDivElement>(null);
-  const reading = station === 'resume';
   useBodyScrollLock(true);
   useDialogFocusManagement({
     containerRef: frame,
-    initialFocusRef: documentRef,
     isEnabled: true,
     onEscape: onClose,
   });
-  const close = (
-    <XButton
-      ariaLabel={t('close')}
-      onClick={onClose}
-      className={reading ? closeClass : dockCloseClass}
-    />
-  );
   return createPortal(
-    <div
-      lang={locale}
-      className={reading ? backdropClass : dockClass}
-      onClick={event => {
-        if (reading && event.target === event.currentTarget) onClose();
-      }}
-    >
+    <div lang={locale} className={dockClass}>
       <section
         ref={frame}
         role="dialog"
         aria-modal="true"
         aria-label={t(station)}
         tabIndex={-1}
-        className={
-          reading ? readerClass : cx(sceneGlassThemeClass, sceneGlassPanelClass, consoleClass)
-        }
+        className={cx(sceneGlassThemeClass, sceneGlassPanelClass, consoleClass)}
       >
-        {reading ? (
-          <>
-            <header className={headerClass}>
-              {t('resume')}
-              {close}
-            </header>
-            <div
-              ref={documentRef}
-              role="region"
-              aria-label={t('reading')}
-              tabIndex={0}
-              className={scrollClass}
-            >
-              {resume}
-            </div>
-          </>
+        {station === 'printer' ? (
+          <OfficePrinter paperRef={paperRef} onPrintState={onPrintState} />
         ) : (
           <>
-            {station === 'printer' ? (
-              <OfficePrinter paperRef={paperRef} onPrintState={onPrintState} />
-            ) : (
-              <>
-                <p role="status">{t(reelsUrl ? 'gameIntro' : 'gamePending')}</p>
-                {reelsUrl && (
-                  <a href={reelsUrl} target="_blank" rel="noopener noreferrer">
-                    {t('openReels')}
-                    <span aria-hidden="true"> ↗</span>
-                  </a>
-                )}
-              </>
+            <p role="status">{t(reelsUrl ? 'gameIntro' : 'gamePending')}</p>
+            {reelsUrl && (
+              <a href={reelsUrl} target="_blank" rel="noopener noreferrer">
+                {t('openReels')}
+                <span aria-hidden="true"> ↗</span>
+              </a>
             )}
-            {close}
           </>
         )}
+        <XButton ariaLabel={t('close')} onClick={onClose} className={closeClass} />
       </section>
     </div>,
     document.body,
   );
 };
-
-const backdropClass = css({
-  position: 'fixed',
-  inset: '0',
-  zIndex: '1100',
-  display: 'grid',
-  placeItems: 'center',
-  bg: '[rgb(24 24 27 / .38)]',
-  p: { base: '0', md: '[min(3dvh, 2rem)]' },
-});
-
-const readerClass = css({
-  display: 'flex',
-  flexDirection: 'column',
-  width: 'full',
-  maxWidth: '[72rem]',
-  height: 'full',
-  minHeight: '0',
-  maxHeight: { base: '[100dvh]', md: '[94dvh]' },
-  backgroundColor: 'surface',
-  color: 'text',
-  overflow: 'hidden',
-  borderRadius: { md: '2xl' },
-  boxShadow: '[0 1rem 4rem rgb(0 0 0 / .24)]',
-});
-
-const headerClass = css({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  fontSize: 'sm',
-  fontWeight: 'semibold',
-  pl: '[max(1rem, env(safe-area-inset-left))]',
-  pr: '[max(.5rem, env(safe-area-inset-right))]',
-  pt: '[max(.25rem, env(safe-area-inset-top))]',
-  pb: '1',
-  borderBottomWidth: '1px',
-  borderColor: 'border',
-});
-
-const scrollClass = css({
-  flex: '1',
-  minHeight: '0',
-  overflowY: 'auto',
-  overscrollBehavior: 'contain',
-  touchAction: 'pan-y pinch-zoom',
-  userSelect: 'text',
-  overflowWrap: 'anywhere',
-  _focusVisible: { outline: '[2px solid var(--colors-focus-ring)]', outlineOffset: '[-2px]' },
-});
 
 // 3D 인쇄물을 누를 수 있게 조작부 바깥의 터치는 캔버스로 통과시킵니다.
 const dockClass = css({
@@ -233,8 +146,13 @@ const consoleClass = css({
   '& > a, & > div, & > form': { gridColumn: '[1 / -1]', gridRow: '2' },
 });
 
-const closeSize = { width: '[2.75rem]', height: '[2.75rem]', p: '0' } as const;
-const closeClass = css({ '&&': closeSize });
-const dockCloseClass = css({
-  '&&': { ...closeSize, gridColumn: '3', gridRow: '1', color: 'text' },
+const closeClass = css({
+  '&&': {
+    width: '[2.75rem]',
+    height: '[2.75rem]',
+    p: '0',
+    gridColumn: '3',
+    gridRow: '1',
+    color: 'text',
+  },
 });

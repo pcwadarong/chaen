@@ -12,6 +12,7 @@ import type { AppLocale } from '@/i18n/routing';
 import { dedupeById } from '@/shared/lib/array/dedupe-by-id';
 import { resolvePublicContentPathSegment } from '@/shared/lib/content/public-content';
 import { formatYearMonthDay } from '@/shared/lib/date/format-year-month-day';
+import { isPlainClick } from '@/shared/lib/dom/is-plain-click';
 import { articles } from '@/shared/lib/query/query-keys';
 import { normalizeImageUrl } from '@/shared/lib/url/normalize-image-url';
 import { createImageViewerUrl } from '@/shared/ui/image-viewer/model/create-image-viewer-url';
@@ -60,7 +61,7 @@ const entry = (item: ArticleListItem, label: string): NotebookEntry => {
 };
 
 /** 그림에 인쇄한 링크를 키보드, 스크린 리더와 터치로 열 수 있도록 겹칩니다. */
-const Paper = ({ content }: { content: NotebookEntry }) => (
+const Paper = ({ content, onRead }: { content: NotebookEntry; onRead: (slug: string) => void }) => (
   <article className={paper}>
     <div className={css({ srOnly: true })}>
       <h2>{content.title}</h2>
@@ -71,9 +72,16 @@ const Paper = ({ content }: { content: NotebookEntry }) => (
       <Link
         href={content.href}
         draggable={false}
+        prefetch={false}
         className={read}
         style={linkTop}
+        aria-haspopup="dialog"
         aria-label={`${content.title} · ${content.linkLabel}`}
+        onClick={event => {
+          if (!content.href || !isPlainClick(event)) return;
+          event.preventDefault();
+          onRead(content.href.slice('/articles/'.length));
+        }}
       />
     )}
   </article>
@@ -86,11 +94,14 @@ const flatten = (pages: ArticleListPage[]) => dedupeById(pages.flatMap(page => p
 export const LabNotebook = ({
   onClose,
   onPage,
+  onRead,
   sample,
 }: {
   sample?: ArticleListPage;
   onClose: () => void;
   onPage?: (page: NotebookPage | null) => void;
+  /** 글을 노트 위의 창에서 엽니다. 노트는 펼친 채로 남아, 닫으면 보던 쪽이 그대로 있습니다. */
+  onRead: (slug: string) => void;
 }) => {
   const t = useTranslations('Lab');
   const locale = useLocale() as AppLocale;
@@ -239,13 +250,10 @@ export const LabNotebook = ({
           className={surface}
           style={single ? singleSize : spreadSize}
         >
-          {spread && <Paper content={spread.left} />}
-          {spread?.right && <Paper content={spread.right} />}
+          {spread && <Paper content={spread.left} onRead={onRead} />}
+          {spread?.right && <Paper content={spread.right} onRead={onRead} />}
         </div>
       </div>
-      <Link className={all} href="/articles">
-        {t('notesAll')} <span aria-hidden>↗</span>
-      </Link>
       <footer className={controls} ref={panel} tabIndex={-1}>
         {isFetching && (
           <p role="status" className={notice}>
@@ -330,13 +338,6 @@ const pill = {
   borderRadius: 'full',
   boxShadow: '[0 4px 10px #2d140c40]',
 } as const;
-const all = css(pill, {
-  position: 'absolute',
-  top: '[max(.8rem,env(safe-area-inset-top))]',
-  left: '[max(.8rem,env(safe-area-inset-left))]',
-  py: '3',
-  px: '4',
-});
 const row = css(pill, {
   display: 'flex',
   gap: '[clamp(.4rem,2vw,1rem)]',

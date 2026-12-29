@@ -4,13 +4,13 @@ import ProjectDetailError from '@/app/[locale]/project/[id]/error';
 import ProjectDetailNotFound from '@/app/[locale]/project/[id]/not-found';
 import { generateMetadata } from '@/app/[locale]/project/[id]/page';
 import type { AppLocale } from '@/i18n/routing';
+import { BodyHtmlContext } from '@/shared/ui/markdown/body-html';
 import {
   getProjectDetailArchivePageData,
   getProjectDetailShellData,
 } from '@/views/project/model/get-project-detail-page-data';
 import { ProjectDetailPage } from '@/views/project/ui/project-detail-page';
 
-import { BodyHtmlContext } from '../body-html';
 import { createDetailErrorBoundary } from '../detail-error-boundary';
 import { pageStateContext, publicHtmlHeaders } from '../html-cache';
 import { messagesByLocale } from '../messages';

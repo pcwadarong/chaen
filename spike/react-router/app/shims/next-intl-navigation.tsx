@@ -55,6 +55,7 @@ export const createNavigation = (routing: { locales: readonly string[] }) => {
       });
 
     return {
+      back: () => void navigate(-1),
       push: (href: string, options?: NavigateOptions) => go(href, false, options),
       refresh: () => void navigate(0),
       replace: (href: string, options?: NavigateOptions) => go(href, true, options),

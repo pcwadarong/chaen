@@ -36,6 +36,7 @@ export default [
   route('api/og', 'routes/api-og.ts'),
   route('api/attachments/download', 'routes/api-attachment-download.ts'),
   route('api/projects', 'routes/api-projects.ts'),
+  route('api/reader', 'routes/api-reader.ts'),
   route('api/office/document', 'routes/api-office-document.ts'),
   route('api/pdf/options/:kind', 'routes/api-pdf-options.ts'),
   route('api/pdf/file/:assetKey', 'routes/api-pdf-file.ts'),

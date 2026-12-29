@@ -10,17 +10,19 @@ vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
 }));
 vi.mock('@/i18n/navigation', () => ({
-  Link: (props: React.ComponentProps<'a'>) => <a {...props} />,
+  Link: ({ prefetch: _prefetch, ...props }: React.ComponentProps<'a'> & { prefetch?: boolean }) => (
+    <a {...props} />
+  ),
 }));
 
 /** 응답마다 독립된 캐시를 사용하는 연구 노트를 엽니다. */
-const openNotes = (onPage = vi.fn()) => {
+const openNotes = (onPage = vi.fn(), onRead = vi.fn()) => {
   const onClose = vi.fn();
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <LabNotebook onClose={onClose} onPage={onPage} />
+      <LabNotebook onClose={onClose} onPage={onPage} onRead={onRead} />
     </QueryClientProvider>,
   );
   return onClose;
@@ -97,7 +99,7 @@ it('한 펼침면의 두 글은 각각의 썸네일과 상세 링크를 가져�
   expect(close).toHaveBeenCalledOnce();
 });
 it.each([true, false])(
-  '글 목록을 표시할 수 없을 때 요청 성공 여부(%s)에 맞게 안내하고 목록 링크는 남겨야 한다',
+  '글 목록을 표시할 수 없을 때 요청 성공 여부(%s)에 맞게 안내하고 글 화면으로 가는 링크는 없어야 한다',
   async ok => {
     vi.stubGlobal(
       'fetch',
@@ -109,7 +111,7 @@ it.each([true, false])(
     );
     openNotes();
     expect(await screen.findByText(ok ? 'notesEmpty' : 'notesError')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'notesAll' }).getAttribute('href')).toBe('/articles');
+    expect(screen.queryByRole('link')).toBeNull();
   },
 );
 
@@ -155,7 +157,7 @@ it('테스트용 노트를 닫고 실제 노트를 열면 예시 데이터가 �
   const read = vi.fn().mockResolvedValue(Response.json({ items: [], nextCursor: null }));
   vi.stubGlobal('fetch', read);
   const client = new QueryClient();
-  const props = { onClose: vi.fn() };
+  const props = { onClose: vi.fn(), onRead: vi.fn() };
   const view = render(
     <QueryClientProvider client={client}>
       <LabNotebook
@@ -203,6 +205,20 @@ it('오른쪽 글만 불러오지 못한 경우 재시도하면 같은 장을 �
       right: expect.objectContaining({ thumbnail: 'https://example.com/cover.jpg' }),
     }),
   );
+});
+
+it('글을 누르면 페이지를 옮기지 않고 읽을 글을 알려야 하고, 새 탭으로 여는 누름은 막지 않아야 한다', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(Response.json({ items: [first], nextCursor: null })),
+  );
+  const onRead = vi.fn();
+  openNotes(undefined, onRead);
+  const link = await screen.findByRole('link', { name: /첫 글/ });
+  expect(fireEvent.click(link, { metaKey: true })).toBe(true);
+  expect(onRead).not.toHaveBeenCalled();
+  expect(fireEvent.click(link)).toBe(false);
+  expect(onRead).toHaveBeenCalledExactlyOnceWith('first');
 });
 
 it('글 링크에서 스와이프해도 링크를 열지 않고 다음 장을 보여 주어야 한다', async () => {

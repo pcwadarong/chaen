@@ -16,7 +16,7 @@ const tabTo = async (page: Page, trigger: Locator) => {
   await expect(trigger).toBeInViewport();
 };
 
-const actions = { '공개 이력서': '이력서 읽기', 프린터: '프린터 사용하기', 게임기: '게임기 보기' };
+const actions = { 이력서: '이력서 읽기', 프린터: '프린터 사용하기', 게임기: '게임기 보기' };
 
 /** 걷지 않고도 Tab으로 물건을 골라 창을 열 수 있습니다. */
 const openStation = async (page: Page, name: keyof typeof actions) => {
@@ -84,7 +84,7 @@ test('책상 앞에서 설정을 열면 E가 차단되고, 닫은 뒤 E로 연 �
   await page.keyboard.press('Escape');
   await expect(settings).toBeFocused();
   await page.keyboard.press('e');
-  await expect(page.getByRole('dialog', { name: '공개 이력서' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '이력서' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(action).toBeFocused();
 });
@@ -92,9 +92,11 @@ test('책상 앞에서 설정을 열면 E가 차단되고, 닫은 뒤 E로 연 �
 test('이력서 끝까지 키보드로 읽고 Escape로 닫으면 이력서 버튼에 포커스가 돌아와야 한다', async ({
   page,
 }) => {
-  const { trigger, panel } = await openStation(page, '공개 이력서');
+  const { trigger, panel } = await openStation(page, '이력서');
   const title = panel.getByRole('heading', { name: '이력서', level: 1 });
   const project = panel.getByRole('link', { name: '프로젝트 보기' });
+  // 이력서를 다 읽고 누르면 3D를 떠나지 않고 연구실 앞에 섭니다.
+  await expect(project).toHaveAttribute('href', '/ko?at=lab');
   await expect(title).toBeInViewport();
   await expect(project).not.toBeInViewport();
   await expect(panel.locator(':focus')).toHaveCount(1);
@@ -108,6 +110,45 @@ test('이력서 끝까지 키보드로 읽고 Escape로 닫으면 이력서 버�
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await expect(trigger).toBeFocused();
+});
+
+test('이력서를 읽다가 뒤로 가면 사무실에 남아야 하고, 새로 고치면 읽던 이력서가 다시 열려야 한다', async ({
+  page,
+}) => {
+  const { trigger, panel } = await openStation(page, '이력서');
+  await expect(page).toHaveURL(/read=resume/);
+  await page.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL(/\/ko\/test\/office\?time=morning$/);
+  await expect(trigger).toBeFocused();
+  await page.goForward();
+  await expect(panel).toBeVisible();
+  await page.reload();
+  await expect(panel).toBeVisible({ timeout: 30_000 });
+  await panel.getByRole('button', { name: '닫기' }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL(/\/ko\/test\/office\?time=morning$/);
+});
+
+test('PDF를 출력한 뒤 앞으로 가기로 이력서를 다시 열었다 닫으면, 프린터가 처음 상태로 돌아가야 한다', async ({
+  page,
+}) => {
+  await page.route('**/api/pdf/options/**', route =>
+    route.fulfill({ json: [{ assetKey: 'resume-ko', locale: 'ko', href: '/resume-ko.pdf' }] }),
+  );
+  const { panel } = await openStation(page, '이력서');
+  await page.goBack();
+  await expect(panel).toHaveCount(0);
+  await page.getByRole('button', { name: '프린터 사용하기' }).press('Enter');
+  const printer = page.getByRole('dialog', { name: '프린터' });
+  await printer.getByRole('button', { name: '공개 이력서' }).click();
+  await printer.getByRole('button', { name: '한국어' }).click();
+  await expect(printer.getByRole('link', { name: 'PDF 다운로드' })).toBeVisible();
+  await page.goForward();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(printer).toHaveCount(0);
 });
 
 test('프린터에서 공개 문서를 고르면 해당 문서의 언어만 조회하고 출력된 PDF 링크에 포커스가 가야 한다', async ({
@@ -210,7 +251,7 @@ test.describe('세로로 든 사무실', () => {
     await visitOffice(page);
     // 첫 구도에서 바인더 중앙, 왼쪽 게임기와 오른쪽 프린터를 차례로 누릅니다.
     for (const [x, y, name] of [
-      [191, 422, '공개 이력서'],
+      [191, 422, '이력서'],
       [27, 436, '게임기'],
       [335, 382, '프린터'],
     ] as const) {
@@ -218,7 +259,9 @@ test.describe('세로로 든 사무실', () => {
       const dialog = page.getByRole('dialog', { name });
       await expect(dialog).toBeVisible();
       if (name !== '프린터') {
-        await dialog.getByRole('button', { name: '닫기' }).tap();
+        // 휴대폰에서 이력서는 창이 아니라 한 페이지로 보여, X 대신 돌아가는 화살표가 있습니다.
+        const leave = name === '이력서' ? '돌아가기' : '닫기';
+        await dialog.getByRole('button', { name: leave }).tap();
         await expect(dialog).toHaveCount(0);
         // 닫힌 뒤 다음 프레임에서 PlayCanvas가 원래 카메라와 클릭 광선을 복원합니다.
         await page.evaluate(

@@ -4,10 +4,13 @@ import { ProjectListPage } from '@/views/project/ui/project-list-page';
 
 import { publicHtmlHeaders } from '../html-cache';
 import { toMeta } from '../seo';
+import { keepWhileReading } from '../should-revalidate';
 
 import type { Route } from './+types/projects';
 
 export const headers = publicHtmlHeaders;
+
+export const shouldRevalidate = keepWhileReading;
 
 export const loader = async ({ params }: Route.LoaderArgs) => {
   const [pageData, metadata] = await Promise.all([

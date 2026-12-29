@@ -13,7 +13,7 @@ vi.mock('next-intl', () => ({
 }));
 
 /** 매번 독립된 캐시와 3D 장면이 참조하는 종이 링크로 패널을 엽니다. */
-const openPanel = (station: OfficeStation, reelsUrl?: string) => {
+const openPanel = (station: Exclude<OfficeStation, 'resume'>, reelsUrl?: string) => {
   const paperRef = React.createRef<HTMLAnchorElement>();
   const onPrintState = vi.fn();
   const onClose = vi.fn();
@@ -24,7 +24,6 @@ const openPanel = (station: OfficeStation, reelsUrl?: string) => {
       onPrintState={onPrintState}
       paperRef={paperRef}
       reelsUrl={reelsUrl}
-      resume={<h1>전체 경력</h1>}
     />,
     { wrapper: createQueryClientWrapper() },
   );
@@ -37,18 +36,6 @@ const click = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-});
-
-it('공개 이력서는 별도 문서 요청 없이 본문 전체를 보여 주고 Escape로 닫을 수 있어야 한다', () => {
-  const read = vi.fn();
-  vi.stubGlobal('fetch', read);
-  const { onClose } = openPanel('resume');
-  expect(
-    screen.getByRole('dialog', { name: 'resume' }).contains(screen.getByText('전체 경력')),
-  ).toBe(true);
-  expect(read).not.toHaveBeenCalled();
-  fireEvent.keyDown(window, { key: 'Escape' });
-  expect(onClose).toHaveBeenCalledOnce();
 });
 
 it('게임 기록 계정이 없으면 준비 중 안내만 보여 주고 연결된 경우에만 새 탭 링크를 제공해야 한다', () => {
@@ -176,7 +163,7 @@ it('회사 코드 확인 중에 처음으로 돌아가면 진행 중인 요청�
   expect(screen.getByText('choose')).toBeTruthy();
 });
 
-it.each(['game', 'printer', 'resume'] as const)(
+it.each(['game', 'printer'] as const)(
   '%s 창은 모달임을 알리고 장면을 덮는 동안 Escape를 단독으로 처리해야 한다',
   station => {
     const { onClose } = openPanel(station);

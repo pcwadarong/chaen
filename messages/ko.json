@@ -389,7 +389,18 @@
     "touchHint": "조이스틱으로 걷고, 화면을 끌어 둘러봐요",
     "showReading": "글로 보기 (Lo-fi)",
     "showRoom": "3D로 보기",
-    "leaveToLobby": "로비로 나가기"
+    "leaveToLobby": "로비로 나가기",
+    "readerBack": "돌아가기",
+    "readerClose": "닫기",
+    "readerLoading": "글을 불러오는 중이에요",
+    "readerError": "글을 불러오지 못했어요",
+    "readerMissing": "공개되지 않았거나 없는 글이에요",
+    "readerRetry": "다시 시도",
+    "readerNames": {
+      "resume": "이력서",
+      "project": "프로젝트",
+      "articles": "기록"
+    }
   },
   "RoomProps": {
     "shelfBook": "책장에서 책 한 권 꺼내 보기",
@@ -425,7 +436,6 @@
     "notesLoading": "글을 불러오는 중이에요",
     "notesError": "글을 불러오지 못했어요",
     "notesEmpty": "아직 공개된 글이 없어요",
-    "notesAll": "모든 글 보기",
     "notesOpen": "자세히 보러가기",
     "notesPrev": "이전 장",
     "notesNext": "다음 장",
