@@ -1,8 +1,8 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import React, { useEffect, useState } from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { viewportMediaQuery } from '@/shared/config/responsive';
 import { Button } from '@/shared/ui/button/button';

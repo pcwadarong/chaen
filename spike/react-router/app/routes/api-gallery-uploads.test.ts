@@ -8,7 +8,7 @@ import { routeArgs } from '../test/route-args';
 import { action } from './api-gallery-uploads';
 
 vi.mock('server-only', () => ({}));
-vi.mock('next/server', () => ({ after: vi.fn(), NextResponse: Response }));
+vi.mock('@/shared/lib/http/run-after-response', () => ({ runAfterResponse: vi.fn() }));
 vi.mock('@/shared/lib/auth/require-admin', () => ({
   AdminAuthorizationError: class AdminAuthorizationError extends Error {},
   requireAdmin: vi.fn(),

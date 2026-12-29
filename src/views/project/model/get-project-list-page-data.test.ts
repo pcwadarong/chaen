@@ -1,12 +1,12 @@
 // @vitest-environment node
 
-import { getTranslations } from 'next-intl/server';
 import { vi } from 'vitest';
 
 import { getProjects } from '@/entities/project/api/list/get-projects';
+import { getTranslations } from '@/i18n/get-translations';
 import { getProjectListPageData } from '@/views/project/model/get-project-list-page-data';
 
-vi.mock('next-intl/server', () => ({
+vi.mock('@/i18n/get-translations', () => ({
   getTranslations: vi.fn(),
 }));
 

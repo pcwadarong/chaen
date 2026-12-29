@@ -5,7 +5,7 @@ import { ProjectCard } from '@/entities/project/ui/project-card';
 
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useLocale: () => 'ko',
   useTranslations: () => (key: string) => (key === 'ongoing' ? '진행 중' : key),
 }));

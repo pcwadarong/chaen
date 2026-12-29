@@ -1,18 +1,17 @@
 /* @vitest-environment node */
 
-import { after } from 'next/server';
-
 import { createEmptyGalleryState } from '@/entities/gallery/lib/create-empty-gallery-state';
+import { runAfterResponse } from '@/shared/lib/http/run-after-response';
 
 vi.mock('server-only', () => ({}));
-vi.mock('next/server', () => ({ after: vi.fn() }));
+vi.mock('@/shared/lib/http/run-after-response', () => ({ runAfterResponse: vi.fn() }));
 
 const STATE_JSON = JSON.stringify(createEmptyGalleryState());
 
 describe('updateGalleryState', () => {
   beforeEach(() => {
     vi.resetModules();
-    vi.mocked(after).mockReset();
+    vi.mocked(runAfterResponse).mockReset();
   });
 
   /**
@@ -80,7 +79,7 @@ describe('updateGalleryState', () => {
     await updateGalleryState(state => state);
     expect(await listStateKeys(filesPrivate)).toHaveLength(7);
 
-    await (vi.mocked(after).mock.calls[0][0] as () => Promise<unknown>)();
+    await (vi.mocked(runAfterResponse).mock.calls[0][0] as () => Promise<unknown>)();
     const keys = await listStateKeys(filesPrivate);
 
     expect(keys).toHaveLength(5);

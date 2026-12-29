@@ -6,12 +6,7 @@ import { ArticleListItem } from '@/entities/article/ui/article-list-item';
 
 import '@testing-library/jest-dom/vitest';
 
-type MockNextImageProps = React.ImgHTMLAttributes<HTMLImageElement> & {
-  fill?: boolean;
-  unoptimized?: boolean;
-};
-
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useLocale: () => 'ko',
   useTranslations: () => (key: string, values?: Record<string, string>) =>
     key === 'viewArticle' ? `${values?.title} article detail` : key,
@@ -20,12 +15,6 @@ vi.mock('next-intl', () => ({
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ children, href, ...props }: { children: ReactNode; href: string }) =>
     createElement('a', { href, ...props }, children),
-}));
-
-vi.mock('next/image', () => ({
-  __esModule: true,
-  default: ({ alt, fill: _fill, src, unoptimized: _unoptimized, ...props }: MockNextImageProps) =>
-    createElement('img', { alt, src, ...props }),
 }));
 
 describe('ArticleListItem', () => {

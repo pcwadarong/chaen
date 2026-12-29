@@ -1,5 +1,5 @@
-import { useTranslations } from 'next-intl';
 import { css, cx } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import {
   CONTACT_EMAIL_ADDRESS,

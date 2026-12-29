@@ -5,8 +5,10 @@ import { VillageHomePage } from '@/views/home/ui/village-home-page';
 
 const query = vi.hoisted(() => ({ value: '' }));
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(query.value) }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('react-router', () => ({
+  useSearchParams: () => [new URLSearchParams(query.value)],
+}));
+vi.mock('use-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ prefetch: _prefetch, ...props }: React.ComponentProps<'a'> & { prefetch?: boolean }) => (
     <a {...props} />

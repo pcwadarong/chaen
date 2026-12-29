@@ -137,7 +137,7 @@ let cachedMonitorFontFamily: string | null = null;
 
 /**
  * 노트북 화면 텍스트에 사용할 실제 폰트 패밀리를 1회 계산해 메모이즈합니다.
- * Pretendard는 next/font 해시 패밀리명이라 하드코딩할 수 없으므로 body 계산 스타일에서 읽어옵니다.
+ * 글꼴 이름을 두 곳에 적지 않도록 body 계산 스타일에서 읽어옵니다.
  * SSR 등 document가 없으면 폴백 패밀리를 반환하며, 이 경우 캐시하지 않아 클라이언트에서 다시 해석합니다.
  *
  * @returns canvas font shorthand에 사용할 폰트 패밀리 문자열입니다.

@@ -1,5 +1,5 @@
-import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 
 import {
   formatReaderTarget,
@@ -25,7 +25,7 @@ const wasOpenedInScene = () =>
  * @returns 읽고 있는 것과 여는 함수, 한 단계 돌아가는 함수, 창을 닫는 함수입니다.
  */
 export const useSceneReader = ({ hasResume = false }: { hasResume?: boolean } = {}) => {
-  const query = useSearchParams();
+  const [query] = useSearchParams();
   const search = query?.toString() ?? '';
   const pathname = usePathname();
   const router = useRouter();

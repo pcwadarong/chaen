@@ -1,9 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import React, { type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { css, cva, cx } from 'styled-system/css';
 
+import { AppLink } from '@/shared/ui/app-link/app-link';
 import { LinkPendingIcon } from '@/shared/ui/link-pending/link-pending';
 import { Tooltip } from '@/shared/ui/tooltip/tooltip';
 
@@ -64,14 +64,14 @@ export const IconLink = ({ children, href, label, size = 'md' }: IconLinkProps) 
     preferredPlacement="auto"
   >
     {/* 줄마다 있는 링크라, 보이는 만큼 모두 미리 요청하지 않습니다. */}
-    <Link
+    <AppLink
       aria-label={label}
       className={iconButtonClass({ size, tone: 'ghost' })}
       href={href}
       prefetch={false}
     >
-      <LinkPendingIcon>{children}</LinkPendingIcon>
-    </Link>
+      <LinkPendingIcon href={href}>{children}</LinkPendingIcon>
+    </AppLink>
   </Tooltip>
 );
 

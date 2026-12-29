@@ -1,6 +1,6 @@
-import { useTranslations } from 'next-intl';
 import React, { type ComponentProps } from 'react';
 import { css, cx } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { sceneGlassPillClass } from '@/entities/scene/ui/scene-glass';
 import { Link } from '@/i18n/navigation';

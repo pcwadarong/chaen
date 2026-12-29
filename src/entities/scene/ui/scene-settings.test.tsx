@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
 import React from 'react';
+import { IntlProvider } from 'use-intl';
 
 import { pickSceneQuality, setSceneQualityAuto } from '@/entities/scene/model/scene-quality';
 import { SceneSettings } from '@/entities/scene/ui/scene-settings';
@@ -15,10 +15,10 @@ vi.mock('@/i18n/navigation', () => ({
 
 const open = (props: React.ComponentProps<typeof SceneSettings> = {}) => {
   render(
-    <NextIntlClientProvider locale="ko" messages={koMessages}>
+    <IntlProvider locale="ko" messages={koMessages}>
       <SceneSettings {...props} />
       <button type="button">바깥</button>
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
   const trigger = screen.getByRole('button', { name: /설정/ });
   trigger.focus();
@@ -36,11 +36,11 @@ describe('SceneSettings', () => {
   it('창이 닫혀 있을 때 화질이 바뀌면 설정은 다시 그리지 않고 다음에 열 때 새 단계를 보여야 한다', () => {
     const renderSettings = vi.fn();
     render(
-      <NextIntlClientProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages}>
         <React.Profiler id="settings" onRender={renderSettings}>
           <SceneSettings />
         </React.Profiler>
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     renderSettings.mockClear();
 

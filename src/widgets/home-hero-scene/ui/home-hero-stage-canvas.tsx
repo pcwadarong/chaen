@@ -2,9 +2,9 @@
 
 import { OrbitControls, Preload } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
-import { useLocale, useTranslations } from 'next-intl';
 import React, { Suspense, useMemo, useState } from 'react';
 import { css } from 'styled-system/css';
+import { useLocale, useTranslations } from 'use-intl';
 
 import type { SceneBreakpoint, SceneViewportMode } from '@/entities/scene/model/breakpointConfig';
 import { BASS_MODEL_PATH, TABLE_MODEL_PATH } from '@/entities/scene/model/preloadGLB';

@@ -205,7 +205,7 @@ export const submitGuestbookEntry = async (
       password: authState.isAdmin ? '' : password,
     });
 
-    revalidateGuestbookCache({ parentId: entry.parent_id });
+    revalidateGuestbookCache();
 
     return createActionSuccess({ entry });
   } catch (error) {
@@ -277,10 +277,7 @@ export const updateGuestbookEntryAction = async (input: {
       password: validation.data.password,
     });
 
-    revalidateGuestbookCache({
-      entryId: entry.parent_id ? null : validation.data.entryId,
-      parentId: entry.parent_id,
-    });
+    revalidateGuestbookCache();
 
     return createActionSuccess(entry);
   } catch (error) {
@@ -319,10 +316,7 @@ export const deleteGuestbookEntryAction = async (input: {
       password: validation.data.password,
     });
 
-    revalidateGuestbookCache({
-      entryId: deleted.parentId ? null : deleted.id,
-      parentId: deleted.parentId,
-    });
+    revalidateGuestbookCache();
 
     return createActionSuccess({ deletedId: deleted.id });
   } catch (error) {

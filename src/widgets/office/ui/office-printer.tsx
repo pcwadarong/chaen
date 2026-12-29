@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
 import React, { type RefObject, useEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import type { PdfFileDownloadOption, PdfFileKind } from '@/entities/pdf-file/model/types';
 import { pdf } from '@/shared/lib/query/query-keys';

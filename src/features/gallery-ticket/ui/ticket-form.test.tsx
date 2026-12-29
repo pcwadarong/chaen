@@ -1,8 +1,8 @@
 /* @vitest-environment jsdom */
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
 import React from 'react';
+import { IntlProvider } from 'use-intl';
 
 import { enterGallery } from '@/features/gallery-ticket/api/enter-gallery';
 import { TicketForm } from '@/features/gallery-ticket/ui/ticket-form';
@@ -20,9 +20,9 @@ vi.mock('@/shared/lib/dom/load-document', () => ({ loadDocument: vi.fn() }));
  */
 const submit = (onEnter?: (path: string) => void) => {
   render(
-    <NextIntlClientProvider locale="ko" messages={koMessages}>
+    <IntlProvider locale="ko" messages={koMessages}>
       <TicketForm onEnter={onEnter} />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
   fireEvent.change(screen.getByLabelText('입장 코드'), { target: { value: 'ABCDE-FGHJK' } });
   fireEvent.click(screen.getByRole('button', { name: '입장' }));

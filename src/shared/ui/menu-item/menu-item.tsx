@@ -1,8 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import React, { type ReactNode } from 'react';
 import { css, cva } from 'styled-system/css';
+
+import { AppLink } from '@/shared/ui/app-link/app-link';
 
 type MenuItemProps = {
   children: ReactNode;
@@ -25,10 +26,10 @@ export const MenuItem = ({
   onClick,
 }: MenuItemProps) =>
   href ? (
-    <Link className={itemClass({ isDanger })} href={href} onClick={onClick}>
+    <AppLink className={itemClass({ isDanger })} href={href} onClick={onClick}>
       {icon}
       {children}
-    </Link>
+    </AppLink>
   ) : (
     <button
       className={itemClass({ isDanger })}

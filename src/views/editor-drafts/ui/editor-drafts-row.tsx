@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import React from 'react';
 import { css } from 'styled-system/css';
 
@@ -8,6 +7,7 @@ import type { EditorDraftSummary } from '@/entities/editor/api/editor.types';
 import { buildDraftContinueHref } from '@/entities/editor/model/build-draft-continue-href';
 import { formatKoreanDateTime } from '@/shared/lib/date/format-korean-date-time';
 import { AdminRow, adminRowLinkClass } from '@/shared/ui/admin-list/admin-list';
+import { AppLink } from '@/shared/ui/app-link/app-link';
 import { IconButton } from '@/shared/ui/icon-button/icon-button';
 import {
   type AppIconComponent,
@@ -49,10 +49,10 @@ const DraftRowBase = ({ isPending, item, onDeleteDraft }: DraftRowProps) => {
       title={
         <span className={titleRowClass}>
           <span className={titleLinkWrapClass}>
-            <Link className={adminRowLinkClass} href={continueHref} prefetch={false}>
+            <AppLink className={adminRowLinkClass} href={continueHref} prefetch={false}>
               {item.title}
-              <LinkPendingMark />
-            </Link>
+              <LinkPendingMark href={continueHref} />
+            </AppLink>
           </span>
           {/* contentId가 있으면 이미 발행된 글을 고치는 중입니다. 새 글과 헷갈리지 않게 표시합니다. */}
           {item.contentId ? <span className={editingBadgeClass}>수정 중</span> : null}

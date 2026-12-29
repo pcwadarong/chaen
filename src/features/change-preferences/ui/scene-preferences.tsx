@@ -1,12 +1,12 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import React from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { useLocaleChange } from '@/features/change-preferences/model/use-locale-change';
 import { useThemeChoice } from '@/features/change-preferences/model/use-theme-choice';
-import { routing } from '@/i18n/routing';
+import { locales } from '@/i18n/routing';
 import { Segmented } from '@/shared/ui/segmented/segmented';
 import { ThemeIcon, themeOptions } from '@/shared/ui/theme-icon/theme-icon';
 
@@ -27,7 +27,7 @@ export const ScenePreferences = ({ hasLocale = true }: { hasLocale?: boolean }) 
           isFull
           label={t('locale.label')}
           onChange={changeLocale}
-          options={routing.locales.map(value => ({
+          options={locales.map(value => ({
             ariaLabel: t(`locale.${value}`),
             label: value.toUpperCase(),
             value,

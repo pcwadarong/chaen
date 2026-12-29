@@ -4,7 +4,7 @@ import React from 'react';
 import type { GuestbookThreadItem } from '@/entities/guestbook/model/types';
 import { GuestbookThreadCard } from '@/widgets/guestbook/ui/thread/guestbook-thread-card';
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useLocale: () => 'ko',
 }));
 

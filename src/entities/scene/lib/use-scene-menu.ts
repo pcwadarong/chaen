@@ -1,4 +1,4 @@
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 
 import { buildReadingHref, buildVillageHref, SITE_MENU } from '@/entities/scene/model/site-menu';
 

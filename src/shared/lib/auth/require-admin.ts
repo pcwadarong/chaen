@@ -1,7 +1,6 @@
-import { redirect } from 'next/navigation';
-
 import { buildAdminPath } from '@/features/admin-session/model/admin-path';
 import { type AuthState, getServerAuthState } from '@/shared/lib/auth/get-server-auth-state';
+import { redirect } from '@/shared/lib/navigation/route-response';
 
 import 'server-only';
 

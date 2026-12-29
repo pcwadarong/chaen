@@ -7,8 +7,8 @@ import { ArticleSearchForm } from '@/features/article-search/ui/article-search-f
 const replaceMock = vi.fn();
 const useSearchParamsMock = vi.fn();
 
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => useSearchParamsMock(),
+vi.mock('react-router', () => ({
+  useSearchParams: () => [useSearchParamsMock()],
 }));
 
 vi.mock('@/i18n/navigation', () => ({

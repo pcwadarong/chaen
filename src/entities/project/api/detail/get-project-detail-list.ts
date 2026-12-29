@@ -1,7 +1,5 @@
 import { and, asc, desc, eq, inArray, isNotNull, lte } from 'drizzle-orm';
-import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
 
-import { PROJECTS_CACHE_TAG } from '@/entities/project/model/cache-tags';
 import type { ProjectArchivePage } from '@/entities/project/model/types';
 import { getDb } from '@/shared/lib/db/client';
 import { asContentLocales } from '@/shared/lib/db/content-locale';
@@ -187,25 +185,14 @@ const fetchProjectDetailListByLocaleFallback = async (
 };
 
 /**
- * 프로젝트 상세 아카이브 목록을 `use cache`로 캐시합니다.
+ * 프로젝트 상세 아카이브 목록을 조회합니다.
  */
-const readCachedProjectDetailList = async (input: {
+const readProjectDetailList = async (input: {
   cursor: string | null | undefined;
   normalizedLocale: string;
   pageSize: number;
-}): Promise<ProjectArchivePage> => {
-  'use cache';
-
-  cacheTag(PROJECTS_CACHE_TAG);
-  // 예약 발행(publish_at) 글이 태그 무효화 없이도 TTL로 노출되도록 함.
-  cacheLife({ expire: 86400, revalidate: 3600, stale: 300 });
-
-  return fetchProjectDetailListByLocaleFallback(
-    input.normalizedLocale,
-    input.cursor,
-    input.pageSize,
-  );
-};
+}): Promise<ProjectArchivePage> =>
+  fetchProjectDetailListByLocaleFallback(input.normalizedLocale, input.cursor, input.pageSize);
 
 /**
  * 프로젝트 상세 좌측 아카이브 목록을 가져옵니다.
@@ -218,7 +205,7 @@ export const getProjectDetailList = async ({
   const normalizedLocale = locale.toLowerCase();
   const pageSize = parseOffsetLimit(limit);
 
-  return readCachedProjectDetailList({
+  return readProjectDetailList({
     cursor,
     normalizedLocale,
     pageSize,

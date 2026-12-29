@@ -1,7 +1,5 @@
 'use server';
 
-import { cookies, headers } from 'next/headers';
-
 import { readGalleryState } from '@/entities/gallery/api/gallery-store';
 import { GALLERY_PASS_COOKIE_NAME } from '@/entities/gallery/api/get-gallery-visitor';
 import { findTicketByCode } from '@/entities/gallery/lib/gallery-secret';
@@ -13,6 +11,7 @@ import {
   createActionFailure,
   createActionSuccess,
 } from '@/shared/lib/action/action-result';
+import { cookies, headers } from '@/shared/lib/http/request-context';
 import {
   getActionTranslations,
   resolveActionLocale,

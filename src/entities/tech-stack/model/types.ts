@@ -30,7 +30,7 @@ export const TECH_STACK_CATEGORY_ORDER: TechStackCategory[] = [
 ];
 
 /**
- * 카테고리 키를 next-intl 번역 키로 연결하는 매핑입니다.
+ * 카테고리 키를 번역 키로 연결하는 매핑입니다.
  */
 export const TECH_STACK_CATEGORY_LABEL: Record<
   TechStackCategory,

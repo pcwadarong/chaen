@@ -1,7 +1,6 @@
 // @vitest-environment node
 
 import { eq } from 'drizzle-orm';
-import { revalidatePath, revalidateTag } from 'next/cache';
 import { vi } from 'vitest';
 
 import {
@@ -11,6 +10,7 @@ import {
 import type { ResumeEditorState } from '@/entities/resume/model/resume-editor.types';
 import { RESUME_EDITOR_ERROR_MESSAGE } from '@/entities/resume/model/resume-editor-error';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import { resumeContents, resumeDrafts } from '@/shared/lib/db/schema';
 import { createTestDatabase } from '@/shared/lib/test/test-database';
 
@@ -20,9 +20,8 @@ vi.mock('@/shared/lib/db/client', () => ({
   getDb: () => testDatabase.database,
 }));
 
-vi.mock('next/cache', () => ({
+vi.mock('@/shared/lib/cache/request-cache', () => ({
   revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
 }));
 
 vi.mock('@/shared/lib/auth/require-admin', () => ({
@@ -93,7 +92,6 @@ describe('resume-editor-actions', () => {
       expect(rows.map(row => row.locale)).toEqual(['en', 'fr', 'ja', 'ko']);
       expect(rows.find(row => row.locale === 'ko')).toMatchObject({ body: '본문', title: '제목' });
       expect(await readDrafts()).toEqual([]);
-      expect(revalidateTag).toHaveBeenCalledWith('pdf-file-content:resume');
       expect(revalidatePath).toHaveBeenCalledWith('/ko/resume');
       expect(revalidatePath).toHaveBeenCalledWith('/fr/project');
     });

@@ -1,7 +1,5 @@
 'use client';
 
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import React, {
   type CSSProperties,
   type ReactNode,
@@ -10,6 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useLocation } from 'react-router';
 import { css, cva } from 'styled-system/css';
 
 import { AdminSignOutButton } from '@/features/admin-session';
@@ -18,6 +17,7 @@ import {
   GLOBAL_NAV_DOCKED_TOP_CSS_VAR,
   GLOBAL_NAV_HEIGHT_CSS_VAR,
 } from '@/shared/lib/dom/global-nav-layout-vars';
+import { AppLink } from '@/shared/ui/app-link/app-link';
 import {
   type AppIconComponent,
   ContentIcon,
@@ -51,7 +51,7 @@ const SECTION_ICONS: Record<AdminConsoleSection, AppIconComponent> = {
  * 관리자 화면의 틀입니다. 사이드바와 좁은 화면의 탭을 그리고, 작업 영역은 받은 화면으로 채웁니다.
  */
 export const AdminConsoleFrame = ({ children, signOutRedirectPath }: AdminConsoleFrameProps) => {
-  const activeSection = resolveAdminSection(usePathname() ?? '');
+  const activeSection = resolveAdminSection(useLocation().pathname);
   const [mobileNavTop, setMobileNavTop] = useState<string>(() => buildGlobalNavHeightVar());
   const [mobileNavHeight, setMobileNavHeight] = useState('0px');
   const mobileNavRef = useRef<HTMLDivElement>(null);
@@ -161,7 +161,7 @@ const AdminNavLinks = ({ activeSection, className }: AdminNavLinksProps) =>
     const Icon = SECTION_ICONS[section];
 
     return (
-      <Link
+      <AppLink
         aria-current={section === activeSection ? 'page' : undefined}
         className={className()}
         href={href}
@@ -169,8 +169,8 @@ const AdminNavLinks = ({ activeSection, className }: AdminNavLinksProps) =>
       >
         <Icon aria-hidden color="current" size="lg" />
         {label}
-        <LinkPendingMark />
-      </Link>
+        <LinkPendingMark href={href} />
+      </AppLink>
     );
   });
 

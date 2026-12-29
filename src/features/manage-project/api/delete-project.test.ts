@@ -1,10 +1,9 @@
 // @vitest-environment node
 
-import { revalidatePath, revalidateTag } from 'next/cache';
-import { redirect } from 'next/navigation';
 import { vi } from 'vitest';
 
 import { deleteProjectAction } from '@/features/manage-project/api/delete-project';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import {
   drafts,
   projects,
@@ -12,6 +11,7 @@ import {
   projectTranslations,
   techStacks,
 } from '@/shared/lib/db/schema';
+import { redirect } from '@/shared/lib/navigation/route-response';
 import { createTestDatabase } from '@/shared/lib/test/test-database';
 
 let testDatabase = createTestDatabase();
@@ -20,12 +20,11 @@ vi.mock('@/shared/lib/db/client', () => ({
   getDb: () => testDatabase.database,
 }));
 
-vi.mock('next/cache', () => ({
+vi.mock('@/shared/lib/cache/request-cache', () => ({
   revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/shared/lib/navigation/route-response', () => ({
   redirect: vi.fn(),
 }));
 
@@ -82,8 +81,6 @@ describe('deleteProjectAction', () => {
 
     await deleteProjectAction({ projectId: 'project-1', projectSlug: 'project-1-slug' });
 
-    expect(revalidateTag).toHaveBeenCalledWith('projects');
-    expect(revalidateTag).toHaveBeenCalledWith('project:project-1');
     expect(revalidatePath).toHaveBeenCalledWith('/ko/project/project-1-slug');
     expect(revalidatePath).toHaveBeenCalledWith('/en');
     expect(redirect).toHaveBeenCalledWith('/ko/project');

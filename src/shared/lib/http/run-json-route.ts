@@ -1,5 +1,3 @@
-import { NextResponse } from 'next/server';
-
 import { AdminAuthorizationError, requireAdmin } from '@/shared/lib/auth/require-admin';
 import { createApiErrorResponse } from '@/shared/lib/http/api-response';
 
@@ -27,7 +25,7 @@ export const runJsonRoute = async <T>({
 
     const result = await action();
 
-    return result instanceof Response ? result : NextResponse.json(result);
+    return result instanceof Response ? result : Response.json(result);
   } catch (error) {
     if (error instanceof AdminAuthorizationError) {
       return createApiErrorResponse(unauthorizedMessage, 403);

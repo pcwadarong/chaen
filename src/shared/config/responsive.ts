@@ -30,7 +30,7 @@ export const viewportMediaQuery = {
 } as const;
 
 /**
- * `next/image`의 `sizes` 속성에서 재사용할 responsive sizes 문자열입니다.
+ * 이미지의 `sizes` 속성에서 재사용할 responsive sizes 문자열입니다.
  */
 export const viewportImageSizes = {
   imageSourceField: `${viewportMediaQuery.mobileSmallDown} 100vw, ${VIEWPORT_BREAKPOINTS.mobileSmallMax}px`,

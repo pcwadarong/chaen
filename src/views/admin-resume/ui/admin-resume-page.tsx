@@ -1,7 +1,7 @@
-import Link from 'next/link';
 import React from 'react';
 
 import { actionButtonClass } from '@/shared/ui/action-button/action-button';
+import { AppLink } from '@/shared/ui/app-link/app-link';
 import { EditIcon } from '@/shared/ui/icons/app-icons';
 import { LinkPendingIcon } from '@/shared/ui/link-pending/link-pending';
 import { AdminConsolePage } from '@/widgets/admin-console';
@@ -19,12 +19,12 @@ type AdminResumePageProps = {
 export const AdminResumePage = ({ pdfUploadItems }: AdminResumePageProps) => (
   <AdminConsolePage
     action={
-      <Link className={actionButtonClass({ tone: 'primary' })} href="/admin/resume/edit">
-        <LinkPendingIcon>
+      <AppLink className={actionButtonClass({ tone: 'primary' })} href="/admin/resume/edit">
+        <LinkPendingIcon href="/admin/resume/edit">
           <EditIcon aria-hidden color="current" />
         </LinkPendingIcon>
         이력서 편집
-      </Link>
+      </AppLink>
     }
     title="Resume"
   >

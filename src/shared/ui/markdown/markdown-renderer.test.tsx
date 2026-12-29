@@ -6,7 +6,7 @@ import { collectMarkdownImages } from '@/shared/lib/markdown/collect-markdown-im
 import { createQueryClientWrapper } from '@/shared/lib/test/render-with-query-client';
 import { MarkdownRenderer } from '@/shared/ui/markdown/markdown-renderer';
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useTranslations: () => (key: string) =>
     (
       ({

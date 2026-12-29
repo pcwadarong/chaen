@@ -1,6 +1,6 @@
-import { useTranslations } from 'next-intl';
 import React, { Suspense } from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import type {
   Article,

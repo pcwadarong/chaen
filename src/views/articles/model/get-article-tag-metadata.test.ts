@@ -11,11 +11,11 @@ const { notFoundMock } = vi.hoisted(() => ({
   }),
 }));
 
-vi.mock('next/navigation', () => ({
+vi.mock('@/shared/lib/navigation/route-response', () => ({
   notFound: notFoundMock,
 }));
 
-vi.mock('next-intl/server', () => ({
+vi.mock('@/i18n/get-translations', () => ({
   getTranslations: vi.fn(async () => (key: string, values?: Record<string, string | number>) => {
     if (key === 'paginationTitle') {
       return `${values?.title} | ${values?.page}`;

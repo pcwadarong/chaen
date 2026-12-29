@@ -1,8 +1,8 @@
 /* @vitest-environment jsdom */
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
 import React, { type ComponentProps } from 'react';
+import { IntlProvider } from 'use-intl';
 
 import { GuestbookNoteForm } from '@/features/guestbook-entry/ui/guestbook-note-form';
 import { koMessages } from '@/i18n/testing/ko-messages';
@@ -10,9 +10,9 @@ import { koMessages } from '@/i18n/testing/ko-messages';
 const PROFILE_KEY = 'guestbook_profile_v1';
 
 const wrap = (props: Partial<ComponentProps<typeof GuestbookNoteForm>> = {}) => (
-  <NextIntlClientProvider locale="ko" messages={koMessages}>
+  <IntlProvider locale="ko" messages={koMessages}>
     <GuestbookNoteForm formAction={vi.fn()} {...props} />
-  </NextIntlClientProvider>
+  </IntlProvider>
 );
 const getForm = () => document.querySelector('form')!;
 const getContent = () => screen.getByLabelText<HTMLTextAreaElement>('방명록 내용');

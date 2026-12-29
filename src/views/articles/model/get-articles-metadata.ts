@@ -1,9 +1,8 @@
-import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
-
 import type { ArticlesListQueryKey } from '@/entities/article/model/list-route';
+import { getTranslations } from '@/i18n/get-translations';
 import { type AppLocale, locales } from '@/i18n/routing';
+import { notFound } from '@/shared/lib/navigation/route-response';
+import type { PageMetadata } from '@/shared/lib/seo/metadata';
 import { buildLocaleAlternates } from '@/shared/lib/seo/metadata';
 import { buildAbsoluteSiteUrl } from '@/shared/lib/seo/site-url';
 import {
@@ -32,7 +31,7 @@ type GetArticlesMetadataInput = {
 export const getArticlesMetadata = async ({
   locale,
   search,
-}: GetArticlesMetadataInput): Promise<Metadata> => {
+}: GetArticlesMetadataInput): Promise<PageMetadata> => {
   const { cursor, cursorHistory, page, q, tag } = search;
   const normalizedPage = normalizePageParams(page);
   const normalizedCursor = normalizeCursorParams(cursor);

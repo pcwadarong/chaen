@@ -1,12 +1,11 @@
 import { and, eq, inArray, isNotNull, lte } from 'drizzle-orm';
-import { unstable_cache } from 'next/cache';
 
 import { mapProject } from '@/entities/project/api/shared/map-project-translation';
-import { PROJECTS_CACHE_TAG } from '@/entities/project/model/cache-tags';
 import type { Project } from '@/entities/project/model/types';
 import { getProjectTechStackMap } from '@/entities/tech-stack/api/query-tech-stacks';
 import type { AppLocale } from '@/i18n/routing';
 import { isValidLocale, locales } from '@/i18n/routing';
+import { memoizePerRequest } from '@/shared/lib/cache/request-cache';
 import { getDb } from '@/shared/lib/db/client';
 import { asContentLocales } from '@/shared/lib/db/content-locale';
 import { projects, projectTranslations } from '@/shared/lib/db/schema';
@@ -125,11 +124,9 @@ const fetchProjectFromTranslationRows = async (
 };
 
 /**
- * 단일 프로젝트 조회 결과를 `unstable_cache`로 캐시합니다.
- *
- * `revalidateTag('projects')`로 전체 프로젝트 캐시를 무효화할 수 있습니다.
+ * 메타데이터와 화면이 같은 프로젝트를 읽어도 한 요청에서 한 번만 조회합니다.
  */
-const fetchCachedProject = unstable_cache(
+const fetchProjectOnce = memoizePerRequest(
   async (projectSlug: string, normalizedLocale: string): Promise<ResolvedProject> => {
     const projectId = await resolveProjectId(projectSlug);
     if (!projectId) return EMPTY_RESULT;
@@ -138,11 +135,6 @@ const fetchCachedProject = unstable_cache(
       projectId,
       buildContentLocaleFallbackChain(normalizedLocale),
     );
-  },
-  ['project'],
-  {
-    revalidate: 3600,
-    tags: [PROJECTS_CACHE_TAG],
   },
 );
 
@@ -155,7 +147,7 @@ export const getResolvedProject = async (
 ): Promise<ResolvedProject> => {
   const normalizedLocale = targetLocale.toLowerCase();
 
-  return fetchCachedProject(projectSlug, normalizedLocale);
+  return fetchProjectOnce(projectSlug, normalizedLocale);
 };
 
 const fetchAvailableProjectLocales = async (projectId: string): Promise<AppLocale[]> => {
@@ -173,8 +165,7 @@ const fetchAvailableProjectLocales = async (projectId: string): Promise<AppLocal
 };
 
 /**
- * 프로젝트 상세 데이터를 On-demand ISR 태그 기반으로 캐시해서 가져옵니다.
- * `revalidateTag('projects')` 또는 `revalidateTag('project:{id}')`로 즉시 갱신할 수 있습니다.
+ * 프로젝트 상세 데이터를 가져옵니다.
  */
 export const getProject = async (
   projectSlug: string,

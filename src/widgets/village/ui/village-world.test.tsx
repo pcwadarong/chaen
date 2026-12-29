@@ -6,10 +6,10 @@ import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-avai
 import { startVillage } from '@/widgets/village/model/playcanvas/start-village';
 import { VillageWorld } from '@/widgets/village/ui/village-world';
 
-vi.mock('next/dynamic', async () => {
+vi.mock('@/shared/lib/react/client-only', async () => {
   const { VillageCanvas } = await import('@/widgets/village/ui/village-canvas');
 
-  return { default: () => VillageCanvas };
+  return { clientOnly: () => VillageCanvas };
 });
 vi.mock('@/shared/lib/three/use-render-when-visible', () => ({
   useCanvasVisibilityFrameloop: () => 'always',
@@ -22,10 +22,10 @@ vi.mock('@/features/change-preferences/ui/scene-preferences', () => ({
   ScenePreferences: () => null,
 }));
 const navigation = vi.hoisted(() => ({ query: '', replace: vi.fn() }));
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(navigation.query),
+vi.mock('react-router', () => ({
+  useSearchParams: () => [new URLSearchParams(navigation.query)],
 }));
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useLocale: () => 'ko',
   useTranslations: () => (key: string) => key,
 }));

@@ -1,15 +1,9 @@
 // @vitest-environment node
-import { unstable_cacheTag } from 'next/cache';
 import { vi } from 'vitest';
 
 import { getGuestbookThreads } from '@/entities/guestbook/api/get-guestbook-threads';
 import { guestbookEntries } from '@/shared/lib/db/schema';
 import { createTestDatabase } from '@/shared/lib/test/test-database';
-
-vi.mock('next/cache', () => ({
-  unstable_cacheLife: vi.fn(),
-  unstable_cacheTag: vi.fn(),
-}));
 
 let testDatabase = createTestDatabase();
 
@@ -88,14 +82,6 @@ describe('getGuestbookThreads', () => {
     expect(result.items[1]?.replies.map(reply => reply.id)).toEqual(['reply-early', 'reply-late']);
     expect(result.items[1]?.replies[1]?.is_admin_author).toBe(true);
     expect(result.nextCursor).toBeNull();
-    expect(vi.mocked(unstable_cacheTag).mock.calls.flat()).toEqual(
-      expect.arrayContaining([
-        'guestbook',
-        'guestbook:parent-old',
-        'guestbook:replies:parent-old',
-        'guestbook:reply-early',
-      ]),
-    );
   });
 
   it('돌려주는 원댓글과 답글에 password_hash가 없다', async () => {
@@ -156,7 +142,6 @@ describe('getGuestbookThreads', () => {
       content: '비밀 답글',
       is_content_masked: false,
     });
-    expect(unstable_cacheTag).not.toHaveBeenCalled();
   });
 
   it('삭제된 원댓글은 남은 답글이 없으면 빼고, 있으면 유지한다', async () => {

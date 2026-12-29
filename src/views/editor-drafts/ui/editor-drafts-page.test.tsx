@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React, { type AnchorHTMLAttributes, type ReactNode } from 'react';
 
+import { RouterTestWrapper } from '@/shared/lib/test/render-with-router';
 import { EditorDraftsPage } from '@/views/editor-drafts/ui/editor-drafts-page';
 
 import '@testing-library/jest-dom/vitest';
@@ -55,6 +56,7 @@ describe('EditorDraftsPage', () => {
           },
         ]}
       />,
+      { wrapper: RouterTestWrapper },
     );
 
     expect(screen.getByRole('link', { name: '이력서 초안' })).toHaveAttribute(
@@ -83,6 +85,7 @@ describe('EditorDraftsPage', () => {
           },
         ]}
       />,
+      { wrapper: RouterTestWrapper },
     );
 
     const [editingRow, newRow] = screen.getAllByRole('listitem');
@@ -92,7 +95,7 @@ describe('EditorDraftsPage', () => {
   });
 
   it('관리자 drafts 화면에서 새로 쓰기를 열면, 아티클과 프로젝트 작성 화면으로 연결되어야 한다', () => {
-    render(<EditorDraftsPage items={[]} />);
+    render(<EditorDraftsPage items={[]} />, { wrapper: RouterTestWrapper });
 
     fireEvent.click(screen.getByRole('button', { name: '새로 쓰기' }));
 
@@ -124,6 +127,7 @@ describe('EditorDraftsPage', () => {
         ]}
         onDeleteDraft={onDeleteDraft}
       />,
+      { wrapper: RouterTestWrapper },
     );
 
     clickDelete('이력서 초안');
@@ -163,6 +167,7 @@ describe('EditorDraftsPage', () => {
         ]}
         onDeleteDraft={onDeleteDraft}
       />,
+      { wrapper: RouterTestWrapper },
     );
 
     clickDelete('글 초안');
@@ -203,6 +208,7 @@ describe('EditorDraftsPage', () => {
         ]}
         onDeleteDraft={onDeleteDraft}
       />,
+      { wrapper: RouterTestWrapper },
     );
 
     clickDelete('글 초안 1');

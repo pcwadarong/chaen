@@ -1,18 +1,17 @@
 'use server';
 
 import { and, eq } from 'drizzle-orm';
-import { revalidatePath, revalidateTag } from 'next/cache';
-import { redirect } from 'next/navigation';
 import { z } from 'zod';
 
 import { revalidateArticleListPath } from '@/entities/article/api/shared/revalidate-article-list-path';
-import { ARTICLES_CACHE_TAG, createArticleCacheTag } from '@/entities/article/model/cache-tags';
 import { ADMIN_LOCALE } from '@/features/admin-session/model/admin-path';
 import { locales } from '@/i18n/routing';
 import { validateActionInput } from '@/shared/lib/action/validate-action-input';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import { getDb } from '@/shared/lib/db/client';
 import { articles, drafts } from '@/shared/lib/db/schema';
+import { redirect } from '@/shared/lib/navigation/route-response';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 
 const deleteArticleSchema = z.object({
@@ -66,8 +65,6 @@ export const deleteArticleAction = async (input: { articleId: string; articleSlu
     });
 
   revalidateArticlePublicPaths(articleSlug);
-  revalidateTag(ARTICLES_CACHE_TAG);
-  revalidateTag(createArticleCacheTag(articleId));
 
   redirect(
     buildLocalizedPathname({

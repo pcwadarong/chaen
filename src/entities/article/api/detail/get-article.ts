@@ -1,12 +1,11 @@
 import { and, asc, eq, inArray, isNotNull, lte } from 'drizzle-orm';
-import { unstable_cache } from 'next/cache';
 
 import { mapArticle } from '@/entities/article/api/shared/map-article-translation';
-import { ARTICLES_CACHE_TAG } from '@/entities/article/model/cache-tags';
 import type { Article } from '@/entities/article/model/types';
 import { getRelatedTagSlugs } from '@/entities/tag/api/query-tags';
 import type { AppLocale } from '@/i18n/routing';
 import { isValidLocale, locales } from '@/i18n/routing';
+import { memoizePerRequest } from '@/shared/lib/cache/request-cache';
 import { getDb } from '@/shared/lib/db/client';
 import { asContentLocales } from '@/shared/lib/db/content-locale';
 import { localePriority } from '@/shared/lib/db/locale-priority';
@@ -132,21 +131,14 @@ const fetchArticleByLocaleFallbackChain = async (
 };
 
 /**
- * 단일 아티클 조회 결과를 `unstable_cache`로 캐시합니다.
- *
- * `revalidateTag('articles')`로 전체 아티클 캐시를 무효화할 수 있습니다.
+ * 메타데이터와 화면이 같은 글을 읽어도 한 요청에서 한 번만 조회합니다.
  */
-const fetchCachedArticle = unstable_cache(
+const fetchArticleOnce = memoizePerRequest(
   async (articleSlug: string, normalizedLocale: string): Promise<ResolvedArticle> =>
     fetchArticleByLocaleFallbackChain(
       articleSlug,
       buildContentLocaleFallbackChain(normalizedLocale),
     ),
-  ['article'],
-  {
-    revalidate: 3600,
-    tags: [ARTICLES_CACHE_TAG],
-  },
 );
 
 /**
@@ -158,7 +150,7 @@ export const getResolvedArticle = async (
 ): Promise<ResolvedArticle> => {
   const normalizedLocale = targetLocale.toLowerCase();
 
-  return fetchCachedArticle(articleSlug, normalizedLocale);
+  return fetchArticleOnce(articleSlug, normalizedLocale);
 };
 
 const fetchAvailableArticleLocales = async (articleId: string): Promise<AppLocale[]> => {
@@ -176,8 +168,7 @@ const fetchAvailableArticleLocales = async (articleId: string): Promise<AppLocal
 };
 
 /**
- * 아티클 상세 데이터를 On-demand ISR 태그 기반으로 캐시해서 가져옵니다.
- * `revalidateTag('articles')` 또는 `revalidateTag('article:{id}')`로 즉시 갱신할 수 있습니다.
+ * 아티클 상세 데이터를 가져옵니다.
  */
 export const getArticle = async (
   articleSlug: string,

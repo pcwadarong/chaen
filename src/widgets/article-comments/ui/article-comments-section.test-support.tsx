@@ -29,7 +29,7 @@ export const mockedDeleteArticleCommentAction = mockedCommentActions.deleteArtic
 export const mockedUpdateArticleCommentAction = mockedCommentActions.updateArticleCommentAction;
 export const sortButtonRenderCount = hoistedRenderState.sortButtonRenderCount;
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useTranslations: () => (key: string, values?: Record<string, string>) => {
     if (key === 'composeReplyPlaceholder') {
       return `reply:${values?.authorName ?? ''}`;

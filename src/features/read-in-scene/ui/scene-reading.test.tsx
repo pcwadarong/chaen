@@ -7,7 +7,7 @@ import { SceneReading } from '@/features/read-in-scene/ui/scene-reading';
 import { createQueryClientWrapper } from '@/shared/lib/test/render-with-query-client';
 import { BodyHtmlContext } from '@/shared/ui/markdown/body-html';
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useLocale: () => 'ko',
   useTranslations: () => (key: string) => key,
 }));

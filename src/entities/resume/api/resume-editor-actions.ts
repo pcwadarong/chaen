@@ -1,7 +1,6 @@
 'use server';
 
 import { desc, eq, sql } from 'drizzle-orm';
-import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 
 import {
@@ -9,12 +8,6 @@ import {
   EDITOR_LOCALES,
   type PublishActionResult,
 } from '@/entities/editor/model/editor-types';
-import {
-  createPdfFileAvailabilityCacheTag,
-  createPdfFileContentCacheTag,
-  PDF_FILE_CONTENT_CACHE_TAG,
-  PDF_FILES_CACHE_TAG,
-} from '@/entities/pdf-file/model/cache-tags';
 import type {
   ResumeEditorContentMap,
   ResumeEditorState,
@@ -29,6 +22,7 @@ import {
 } from '@/entities/resume/model/resume-editor-error';
 import { buildAdminSubPath } from '@/features/admin-session/model/admin-path';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 import { getDb } from '@/shared/lib/db/client';
 import { resumeContents, resumeDrafts } from '@/shared/lib/db/schema';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
@@ -207,7 +201,6 @@ export const publishResumeContentAction = async ({
   }
 
   revalidateResumeEditorPaths();
-  revalidatePdfReadCaches();
   revalidateResumePublicPaths();
 
   return {
@@ -273,16 +266,4 @@ const revalidateResumePublicPaths = () => {
       }),
     );
   });
-};
-
-/**
- * PDF 소개문/가용성 cached read를 다시 검증하게 만듭니다.
- */
-const revalidatePdfReadCaches = () => {
-  revalidateTag(PDF_FILES_CACHE_TAG);
-  revalidateTag(PDF_FILE_CONTENT_CACHE_TAG);
-  revalidateTag(createPdfFileAvailabilityCacheTag('resume'));
-  revalidateTag(createPdfFileAvailabilityCacheTag('portfolio'));
-  revalidateTag(createPdfFileContentCacheTag('resume'));
-  revalidateTag(createPdfFileContentCacheTag('portfolio'));
 };

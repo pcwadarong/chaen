@@ -1,8 +1,8 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import React, { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { css, cx } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { useSceneMenu } from '@/entities/scene/lib/use-scene-menu';
 import {

@@ -1,14 +1,15 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-import { useTranslations } from 'next-intl';
 import React, { useEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { getContactSceneRenderQuality } from '@/entities/scene/model/scene-render-quality';
 import { SceneBrowserFallback } from '@/entities/scene/ui/scene-browser-fallback';
+import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
+import { clientOnly } from '@/shared/lib/react/client-only';
 import {
   CONTACT_SCENE_LAYOUT_MODE,
   getContactSceneLayoutMode,
@@ -17,12 +18,12 @@ import { ContactStrip } from '@/widgets/contact-strip/ui/contact-strip';
 import { getHomeHeroViewportMetrics } from '@/widgets/home-hero-scene/model/home-hero-viewport-metrics';
 import { useBreakpoint } from '@/widgets/home-hero-scene/model/use-breakpoint';
 
-const ContactSceneCanvas = dynamic(
+const ContactSceneCanvas = clientOnly(
   () =>
     import('@/widgets/contact-scene/ui/contact-scene-canvas').then(
       module => module.ContactSceneCanvas,
     ),
-  { ssr: false, loading: () => <SceneLoadingShell className={contactCanvasLoadingClass} /> },
+  () => <SceneLoadingShell className={contactCanvasLoadingClass} />,
 );
 
 const APP_SCROLL_VIEWPORT_SELECTOR = '[data-app-scroll-viewport="true"]';
@@ -168,7 +169,9 @@ const ContactCanvasFrame = ({ viewportWidth }: { viewportWidth: number }) => {
       ) : isWebglAvailable === null ? (
         <SceneLoadingShell className={contactCanvasLoadingClass} />
       ) : (
-        <ContactSceneCanvas renderQuality={renderQuality} />
+        <SceneErrorBoundary fallback={<SceneLoadingShell className={contactCanvasLoadingClass} />}>
+          <ContactSceneCanvas renderQuality={renderQuality} />
+        </SceneErrorBoundary>
       )}
     </div>
   );

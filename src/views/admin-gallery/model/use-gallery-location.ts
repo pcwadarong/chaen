@@ -1,7 +1,7 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
 import { useCallback } from 'react';
+import { useSearchParams } from 'react-router';
 
 import { WORK_HALL_IDS, type WorkHallId } from '@/features/manage-gallery/model/works';
 
@@ -25,7 +25,7 @@ const readIsFromList = (): boolean =>
  * 데이터는 이미 화면에 있으므로, 서버에 다시 요청하지 않고 주소만 바꿉니다.
  */
 export const useGalleryLocation = () => {
-  const searchParams = useSearchParams();
+  const [searchParams] = useSearchParams();
   const hallParam = searchParams.get('hall');
   const location: GalleryLocation = {
     hallId: WORK_HALL_IDS.find(id => id === hallParam) ?? null,

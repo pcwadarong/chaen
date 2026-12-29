@@ -1,9 +1,8 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-import { useTranslations } from 'next-intl';
 import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import {
   buildGalleryHallPath,
@@ -28,6 +27,7 @@ import { Link, useRouter } from '@/i18n/navigation';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
+import { clientOnly } from '@/shared/lib/react/client-only';
 import { Modal } from '@/shared/ui/modal/modal';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import {
@@ -38,9 +38,8 @@ import {
 import type { LobbyNearby } from '@/widgets/gallery-room/model/lobby-walk';
 import { LOBBY_SPEC } from '@/widgets/gallery-room/model/rooms/lobby-spec';
 
-const LobbyCanvas = dynamic(
-  () => import('@/widgets/gallery-room/ui/lobby/lobby-canvas').then(module => module.LobbyCanvas),
-  { ssr: false },
+const LobbyCanvas = clientOnly(() =>
+  import('@/widgets/gallery-room/ui/lobby/lobby-canvas').then(module => module.LobbyCanvas),
 );
 
 /** 로비에 문이 있는 관과, 방문자에게 그 문이 어떤지입니다. */

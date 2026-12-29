@@ -1,16 +1,10 @@
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
-import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
 
 import type {
   ArticleComment,
   ArticleCommentPage,
   ArticleCommentsSort,
   ArticleCommentThreadItem,
-} from '@/entities/article/comment/model';
-import {
-  ARTICLE_COMMENTS_CACHE_TAG,
-  createArticleCommentCacheTag,
-  createArticleCommentsCacheTag,
 } from '@/entities/article/comment/model';
 import { getDb } from '@/shared/lib/db/client';
 import { articleComments } from '@/shared/lib/db/schema';
@@ -21,7 +15,6 @@ const DEFAULT_PAGE_SIZE = 10;
 
 type GetArticleCommentsOptions = {
   articleId: string;
-  bypassCache?: boolean;
   page?: number;
   pageSize?: number;
   sort?: ArticleCommentsSort;
@@ -182,33 +175,10 @@ const readArticleCommentThreads = async (
 };
 
 /**
- * 댓글 스레드 전체 목록을 `use cache`로 캐시합니다.
- */
-const readCachedArticleCommentThreads = async (
-  articleId: string,
-  sort: ArticleCommentsSort,
-): Promise<ArticleCommentThreadItem[]> => {
-  'use cache';
-
-  const threads = await readArticleCommentThreads(articleId, sort);
-  const commentTags = threads.flatMap(thread => [
-    createArticleCommentCacheTag(thread.id),
-    ...thread.replies.map(reply => createArticleCommentCacheTag(reply.id)),
-  ]);
-
-  cacheTag(ARTICLE_COMMENTS_CACHE_TAG, createArticleCommentsCacheTag(articleId), ...commentTags);
-  // UGC라 태그 무효화가 늦어도 짧은 TTL로 신선도를 유지함.
-  cacheLife({ expire: 3600, revalidate: 300, stale: 60 });
-
-  return threads;
-};
-
-/**
  * 아티클 댓글 페이지 데이터를 반환합니다.
  */
 export const getArticleComments = async ({
   articleId,
-  bypassCache = false,
   page,
   pageSize = DEFAULT_PAGE_SIZE,
   sort = 'latest',
@@ -228,9 +198,7 @@ export const getArticleComments = async ({
     };
   }
 
-  const threads = bypassCache
-    ? await readArticleCommentThreads(normalizedArticleId, normalizedSort)
-    : await readCachedArticleCommentThreads(normalizedArticleId, normalizedSort);
+  const threads = await readArticleCommentThreads(normalizedArticleId, normalizedSort);
   const { currentPage, items, totalCount, totalPages } = paginateThreadsByVisibleEntries(
     threads,
     pageSize,

@@ -1,10 +1,9 @@
-import { unstable_cache } from 'next/cache';
-
 import type {
   AdminGoogleArticleTraffic,
   AdminGoogleArticleTrafficItem,
   AdminGoogleTrafficDay,
 } from '@/entities/article/model/types';
+import { memoizePerRequest } from '@/shared/lib/cache/request-cache';
 import { formatYearMonthDay } from '@/shared/lib/date/format-year-month-day';
 import { getGoogleSearchConsoleConfigOptional } from '@/shared/lib/google-search-console/config';
 import { querySearchAnalytics } from '@/shared/lib/google-search-console/query-search-analytics';
@@ -14,12 +13,10 @@ import 'server-only';
 const PERIOD_DAYS = 28;
 
 /**
- * Search Console 아티클 유입 상위 행을 15분 TTL 캐시로 조회합니다.
- *
- * 날짜(`startDate`/`endDate`)를 인자로 받아 캐시 키가 일 단위로만 바뀌게 합니다.
- * 에러 상태 판별은 호출자에서 처리하므로, 실패 시 예외를 던져 캐시되지 않게 합니다.
+ * Search Console 아티클 유입 상위 행을 조회합니다. 같은 조건은 한 요청에서 한 번만 묻습니다.
+ * 에러 상태 판별은 호출자에서 처리하므로, 실패하면 예외를 던집니다.
  */
-const fetchGoogleArticleTrafficRows = unstable_cache(
+const fetchGoogleArticleTrafficRows = memoizePerRequest(
   async (
     startDate: string,
     endDate: string,
@@ -50,8 +47,6 @@ const fetchGoogleArticleTrafficRows = unstable_cache(
       startDate,
     });
   },
-  ['admin-google-article-traffic'],
-  { revalidate: 900 },
 );
 
 /**

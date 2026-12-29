@@ -27,7 +27,7 @@ describe('responsive config', () => {
     expect(viewportMediaQuery.desktopDown).toBe('(max-width: 1280px)');
   });
 
-  it('next/image sizes 문자열도 같은 breakpoint 값을 재사용한다', () => {
+  it('이미지 sizes 문자열도 같은 breakpoint 값을 재사용한다', () => {
     expect(viewportImageSizes.imageSourceField).toBe('(max-width: 480px) 100vw, 480px');
   });
 });

@@ -1,8 +1,8 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import React from 'react';
 import { css, cx } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import {
   buildGalleryHallPath,

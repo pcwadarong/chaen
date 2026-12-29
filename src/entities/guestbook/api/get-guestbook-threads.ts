@@ -1,11 +1,5 @@
 import { and, asc, desc, inArray, isNull } from 'drizzle-orm';
-import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
 
-import {
-  createGuestbookEntryCacheTag,
-  createGuestbookRepliesCacheTag,
-  GUESTBOOK_CACHE_TAG,
-} from '@/entities/guestbook/model/cache-tags';
 import type {
   GuestbookEntry,
   GuestbookEntryRow,
@@ -113,50 +107,6 @@ const toPublicGuestbookEntry = (
 };
 
 /**
- * 공개용 방명록 스레드 페이지를 `use cache`로 캐시합니다.
- */
-const readCachedGuestbookThreads = async (
-  offset: number,
-  normalizedLimit: number,
-): Promise<GuestbookThreadPage> => {
-  'use cache';
-
-  const parents = await fetchGuestbookParents(offset, normalizedLimit);
-  const parentIds = parents.map(parent => parent.id);
-  const repliesByParentId = await fetchRepliesByParentIds(parentIds);
-
-  const items: GuestbookThreadItem[] = parents.flatMap(parent => {
-    const replies = (repliesByParentId[parent.id] ?? []).map(reply =>
-      toPublicGuestbookEntry(reply, false),
-    );
-    const shouldHideDeletedParent = Boolean(parent.deleted_at) && replies.length === 0;
-    if (shouldHideDeletedParent) return [];
-
-    return [
-      {
-        ...toPublicGuestbookEntry(parent, false),
-        replies,
-      },
-    ];
-  });
-  const page = {
-    items,
-    nextCursor: parents.length === normalizedLimit ? String(offset + parents.length) : null,
-  };
-  const guestbookTags = items.flatMap(thread => [
-    createGuestbookEntryCacheTag(thread.id),
-    createGuestbookRepliesCacheTag(thread.id),
-    ...thread.replies.map(reply => createGuestbookEntryCacheTag(reply.id)),
-  ]);
-
-  cacheTag(GUESTBOOK_CACHE_TAG, ...guestbookTags);
-  // UGC라 태그 무효화가 늦어도 짧은 TTL로 신선도를 유지함.
-  cacheLife({ expire: 3600, revalidate: 300, stale: 60 });
-
-  return page;
-};
-
-/**
  * 방명록 원댓글+대댓글 페이지 데이터를 cursor(offset) 기반으로 조회합니다.
  * `nextCursor`를 다음 요청의 `cursor`로 전달하면 무한스크롤을 이어갈 수 있습니다.
  */
@@ -167,35 +117,27 @@ export const getGuestbookThreads = async ({
 }: GetGuestbookThreadsOptions): Promise<GuestbookThreadPage> => {
   const normalizedLimit = parseOffsetLimit(limit);
   const offset = parseOffsetCursor(cursor);
-  const readThreads = async (shouldIncludeSecret: boolean) => {
-    const parents = await fetchGuestbookParents(offset, normalizedLimit);
-    const parentIds = parents.map(parent => parent.id);
-    const repliesByParentId = await fetchRepliesByParentIds(parentIds);
+  const parents = await fetchGuestbookParents(offset, normalizedLimit);
+  const parentIds = parents.map(parent => parent.id);
+  const repliesByParentId = await fetchRepliesByParentIds(parentIds);
 
-    const items: GuestbookThreadItem[] = parents.flatMap(parent => {
-      const replies = (repliesByParentId[parent.id] ?? []).map(reply =>
-        toPublicGuestbookEntry(reply, shouldIncludeSecret),
-      );
-      const shouldHideDeletedParent = Boolean(parent.deleted_at) && replies.length === 0;
-      if (shouldHideDeletedParent) return [];
+  const items: GuestbookThreadItem[] = parents.flatMap(parent => {
+    const replies = (repliesByParentId[parent.id] ?? []).map(reply =>
+      toPublicGuestbookEntry(reply, includeSecret),
+    );
+    const shouldHideDeletedParent = Boolean(parent.deleted_at) && replies.length === 0;
+    if (shouldHideDeletedParent) return [];
 
-      return [
-        {
-          ...toPublicGuestbookEntry(parent, shouldIncludeSecret),
-          replies,
-        },
-      ];
-    });
+    return [
+      {
+        ...toPublicGuestbookEntry(parent, includeSecret),
+        replies,
+      },
+    ];
+  });
 
-    return {
-      items,
-      nextCursor: parents.length === normalizedLimit ? String(offset + parents.length) : null,
-    };
+  return {
+    items,
+    nextCursor: parents.length === normalizedLimit ? String(offset + parents.length) : null,
   };
-
-  if (includeSecret) {
-    return readThreads(true);
-  }
-
-  return readCachedGuestbookThreads(offset, normalizedLimit);
 };

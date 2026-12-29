@@ -3,6 +3,7 @@
 import { render, screen } from '@testing-library/react';
 import React, { type ReactNode } from 'react';
 
+import { RouterTestWrapper } from '@/shared/lib/test/render-with-router';
 import { AdminResumePage } from '@/views/admin-resume/ui/admin-resume-page';
 
 import '@testing-library/jest-dom/vitest';
@@ -37,7 +38,7 @@ vi.mock('@/widgets/admin-pdf-upload', () => ({
 
 describe('AdminResumePage', () => {
   it('항상, AdminResumePage는 이력서 편집 CTA 하나와 PDF 관리 패널만 보여줘야 한다', () => {
-    render(<AdminResumePage pdfUploadItems={[]} />);
+    render(<AdminResumePage pdfUploadItems={[]} />, { wrapper: RouterTestWrapper });
 
     expect(screen.getByRole('link', { name: '이력서 편집' })).toHaveAttribute(
       'href',

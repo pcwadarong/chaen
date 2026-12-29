@@ -6,7 +6,7 @@ import { vi } from 'vitest';
 
 import { HomePage } from '@/views/home/ui/home-page';
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useTranslations: () => (key: string) => key,
 }));
 

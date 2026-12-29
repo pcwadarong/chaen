@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 
-import { after } from 'next/server';
 import { cache } from 'react';
 
 import { createEmptyGalleryState } from '@/entities/gallery/lib/create-empty-gallery-state';
@@ -11,6 +10,7 @@ import {
   galleryStateSchema,
   type GalleryUploadTarget,
 } from '@/entities/gallery/model/schema';
+import { runAfterResponse } from '@/shared/lib/http/run-after-response';
 import { resolveFileLocation } from '@/shared/lib/storage/r2-files';
 
 import 'server-only';
@@ -136,7 +136,7 @@ export const updateGalleryState = async (
   // 정리는 저장 결과와 무관하므로 응답을 보낸 뒤에 합니다. 방금 만든 파일까지 더해 개수를 셉니다.
   const staleKeys = keys.slice(STATE_HISTORY_LIMIT - 1);
   if (staleKeys.length > 0) {
-    after(() =>
+    runAfterResponse(() =>
       bucket
         .delete(staleKeys)
         .catch(error => console.warn('[gallery] 이전 상태 파일을 정리하지 못했습니다.', error)),

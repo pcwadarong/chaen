@@ -1,11 +1,10 @@
 // @vitest-environment node
 
-import { headers } from 'next/headers';
-
 import { getAuth } from '@/shared/lib/auth/auth';
 import { getServerAuthState } from '@/shared/lib/auth/get-server-auth-state';
+import { headers } from '@/shared/lib/http/request-context';
 
-vi.mock('next/headers', () => ({ headers: vi.fn() }));
+vi.mock('@/shared/lib/http/request-context', () => ({ headers: vi.fn() }));
 vi.mock('@/shared/lib/auth/auth', () => ({ getAuth: vi.fn() }));
 
 const getSession = vi.fn();

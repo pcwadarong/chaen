@@ -1,8 +1,8 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
 import React, { type MouseEvent, type ReactNode, useEffect } from 'react';
 import { css } from 'styled-system/css';
+import { useLocale, useTranslations } from 'use-intl';
 
 import type { useSceneReader } from '@/entities/scene/lib/use-scene-reader';
 import {

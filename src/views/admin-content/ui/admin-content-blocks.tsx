@@ -1,7 +1,5 @@
 'use client';
 
-import Image from 'next/image';
-import Link from 'next/link';
 import React from 'react';
 import { css } from 'styled-system/css';
 
@@ -14,6 +12,7 @@ import {
   AdminRow,
   adminRowLinkClass,
 } from '@/shared/ui/admin-list/admin-list';
+import { AppLink } from '@/shared/ui/app-link/app-link';
 import { IconButton, IconLink } from '@/shared/ui/icon-button/icon-button';
 import {
   type AppIconComponent,
@@ -123,20 +122,19 @@ export const AdminContentHeaderAction = ({
     );
   }
 
+  const newContentHref = activeTab === 'projects' ? '/admin/projects/new' : '/admin/articles/new';
+
   return (
     <>
       {activeTab === 'projects' && canReorder ? (
         <ActionButton onClick={onStartOrdering}>순서 바꾸기</ActionButton>
       ) : null}
-      <Link
-        className={actionButtonClass({ tone: 'primary' })}
-        href={activeTab === 'projects' ? '/admin/projects/new' : '/admin/articles/new'}
-      >
-        <LinkPendingIcon>
+      <AppLink className={actionButtonClass({ tone: 'primary' })} href={newContentHref}>
+        <LinkPendingIcon href={newContentHref}>
           <PlusIcon {...iconProps} />
         </LinkPendingIcon>
         {activeTab === 'projects' ? '새 프로젝트' : '새 아티클'}
-      </Link>
+      </AppLink>
     </>
   );
 };
@@ -176,10 +174,12 @@ const ContentRow = ({
       media={
         <span className={thumbnailClass}>
           {item.thumbnail_url ? (
-            <Image
+            <img
               alt=""
               className={thumbnailImageClass}
+              decoding="async"
               height={80}
+              loading="lazy"
               src={item.thumbnail_url}
               width={80}
             />
@@ -192,9 +192,9 @@ const ContentRow = ({
       title={
         publicPath ? (
           // 줄마다 있는 링크라, 보이는 만큼 모두 미리 받지 않습니다.
-          <Link className={adminRowLinkClass} href={publicPath} prefetch={false}>
+          <AppLink className={adminRowLinkClass} href={publicPath} prefetch={false}>
             {item.title}
-          </Link>
+          </AppLink>
         ) : (
           item.title
         )

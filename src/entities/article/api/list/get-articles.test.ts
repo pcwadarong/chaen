@@ -11,11 +11,6 @@ import {
 import { articles, articleTags, articleTranslations, tags } from '@/shared/lib/db/schema';
 import { createTestDatabase } from '@/shared/lib/test/test-database';
 
-vi.mock('next/cache', () => ({
-  unstable_cacheLife: vi.fn(),
-  unstable_cacheTag: vi.fn(),
-}));
-
 let testDatabase = createTestDatabase();
 
 const dialect = new SQLiteSyncDialect();

@@ -85,6 +85,8 @@ const eslintConfig = [
       '@typescript-eslint/no-import-type-side-effects': 'error',
       '@typescript-eslint/quotes': 'off',
       quotes: 'off',
+      // 이미지는 `next/image` 없이 원본 주소를 그대로 씁니다.
+      '@next/next/no-img-element': 'off',
       'arrow-body-style': ['error', 'as-needed'],
       'prefer-arrow-callback': 'error',
       'prefer-const': 'error',

@@ -50,8 +50,7 @@ import { deleteProjectAction } from '@/features/manage-project/api/delete-projec
 import { updateProjectDisplayOrderAction } from '@/features/manage-project/api/update-project-display-order';
 import { updateProjectVisibilityAction } from '@/features/manage-project/api/update-project-visibility';
 import { incrementArticleViewCountAction } from '@/features/track-article-view/api/increment-article-view-count-action';
-
-import { flushPublicCacheVersion } from '../shims/next-cache';
+import { flushPublicCacheVersion } from '@/shared/lib/cache/request-cache';
 
 import type { Route } from './+types/action';
 

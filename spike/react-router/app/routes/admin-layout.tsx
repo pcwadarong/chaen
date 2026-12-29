@@ -2,13 +2,12 @@ import { Outlet } from 'react-router';
 import { IntlProvider } from 'use-intl';
 
 import { ADMIN_LOCALE } from '@/features/admin-session/model/admin-path';
+import { messagesByLocale } from '@/i18n/messages';
 import { JAPANESE_FONT_STYLESHEET_HREF } from '@/shared/config/font-assets';
 import { AuthProvider } from '@/shared/providers/auth-provider';
 import { ThemeProvider } from '@/shared/providers/theme-provider';
 import { RouteAwareAppFrame } from '@/widgets/app-frame/ui/route-aware-app-frame';
 import { GlobalNav } from '@/widgets/global-nav/ui/global-nav';
-
-import { messagesByLocale } from '../messages';
 
 /** 관리자 화면은 검색에 나오지 않게 하고, 저장해 둔 HTML도 쓰지 않습니다. */
 export const meta = () => [{ content: 'noindex, nofollow', name: 'robots' }];

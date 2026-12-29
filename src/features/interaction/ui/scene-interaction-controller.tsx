@@ -1,9 +1,9 @@
 'use client';
 
 import { useThree } from '@react-three/fiber';
-import { useTranslations } from 'next-intl';
 import React, { useCallback, useEffect, useRef } from 'react';
 import type { Object3D } from 'three';
+import { useTranslations } from 'use-intl';
 
 import { useInteractionActions } from '@/features/interaction/model/useInteractionActions';
 import { useRaycaster } from '@/features/interaction/model/useRaycaster';

@@ -1,10 +1,10 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import React, { useCallback, useRef, useState } from 'react';
 
 import type { PublishedSnapshot } from '@/entities/editor/model/build-publish-diff';
 import type { PublishActionResult } from '@/entities/editor/model/editor-types';
+import { useAppRouter } from '@/shared/lib/navigation/use-app-router';
 import {
   type DraftSaveResult,
   type EditorContentType,
@@ -76,7 +76,7 @@ export const EditorClient = ({
   onPublishSubmit,
   publishedSnapshot,
 }: EditorClientProps) => {
-  const router = useRouter();
+  const router = useAppRouter();
   const [isPublishPanelOpen, setIsPublishPanelOpen] = useState(false);
   // 저장이 겹치면 두 번째 저장이 첫 저장의 결과(draftId·savedAt)를 봐야 해서 state 가 아니라 ref 로 든다
   const draftIdRef = useRef<string | null>(initialDraftId);

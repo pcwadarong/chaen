@@ -1,7 +1,7 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
 import React from 'react';
+import { useSearchParams } from 'react-router';
 import { css, cx } from 'styled-system/css';
 
 import { usePathname, useRouter } from '@/i18n/navigation';
@@ -300,7 +300,7 @@ const pendingInputClass = css({
  * 주소의 검색 조건을 읽어 검색 폼 본체에 넘깁니다.
  */
 const ArticleSearchFormWithSearchParams = (props: ArticleSearchFormProps) => {
-  const searchParams = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   return (
     <ArticleSearchFormContent {...props} searchParamsSnapshot={searchParams?.toString() ?? ''} />

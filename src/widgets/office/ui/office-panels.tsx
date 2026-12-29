@@ -1,9 +1,9 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
 import React, { type RefObject, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { css, cx } from 'styled-system/css';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { sceneGlassPanelClass, sceneGlassThemeClass } from '@/entities/scene/ui/scene-glass';
 import { useBodyScrollLock } from '@/shared/lib/react/use-body-scroll-lock';

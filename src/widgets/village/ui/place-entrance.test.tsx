@@ -5,7 +5,7 @@ import { PlaceEntrance } from '@/widgets/village/ui/place-entrance';
 
 const push = vi.hoisted(() => vi.fn());
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('use-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ prefetch: _prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) => (
     <a {...props} />

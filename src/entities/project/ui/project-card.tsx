@@ -1,5 +1,5 @@
-import { useLocale, useTranslations } from 'next-intl';
 import React from 'react';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { getProjectDisplayMeta } from '@/entities/project/model/get-project-display-meta';
 import type { ProjectListItem } from '@/entities/project/model/types';

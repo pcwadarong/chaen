@@ -1,8 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, lte } from 'drizzle-orm';
-import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
 
 import type { TagOption } from '@/entities/tag/api/tag.types';
-import { TAGS_CACHE_TAG } from '@/entities/tag/model/cache-tags';
 import { getDb } from '@/shared/lib/db/client';
 import { asContentLocales } from '@/shared/lib/db/content-locale';
 import { articles, articleTags, tags, tagTranslations } from '@/shared/lib/db/schema';
@@ -106,21 +104,15 @@ export const getTagSlugMap = async (
 };
 
 /**
- * slug 목록을 locale별 표시 라벨 맵으로 변환하는 cached read입니다.
+ * slug 목록을 locale별 표시 라벨 맵으로 변환합니다.
  */
-const readCachedTagLabelMapBySlugs = async ({
+const readTagLabelMapBySlugs = async ({
   locale,
   normalizedSlugs,
 }: {
   locale: string;
   normalizedSlugs: string[];
 }): Promise<TagSchemaResult<Map<string, string>>> => {
-  'use cache';
-
-  cacheTag(TAGS_CACHE_TAG);
-  // 예약 발행(publish_at) 글이 태그 무효화 없이도 TTL로 노출되도록 함.
-  cacheLife({ expire: 86400, revalidate: 3600, stale: 300 });
-
   const rows = await getDb()
     .select({ label: tagTranslations.label, slug: tags.slug })
     .from(tags)
@@ -157,7 +149,7 @@ export const getTagLabelMapBySlugs = async ({
     return { data: new Map(), schemaMissing: false };
   }
 
-  return readCachedTagLabelMapBySlugs({
+  return readTagLabelMapBySlugs({
     locale,
     normalizedSlugs,
   });

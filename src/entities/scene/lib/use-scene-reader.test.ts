@@ -28,9 +28,10 @@ const visits = vi.hoisted(() => {
   };
 });
 const { back, push, replace } = visits;
-vi.mock('next/navigation', () => ({
-  useSearchParams: () =>
+vi.mock('react-router', () => ({
+  useSearchParams: () => [
     new URLSearchParams(useSyncExternalStore(visits.subscribe, visits.current).split('?')[1]),
+  ],
 }));
 vi.mock('@/i18n/navigation', () => ({
   usePathname: () => '/project',

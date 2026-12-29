@@ -1,11 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import React, { useCallback, useMemo, useState } from 'react';
 import { css, cva } from 'styled-system/css';
 
 import { useMarkdownEditorAdapters } from '@/features/edit-markdown-adapter/model/use-markdown-editor-adapters';
 import { LOCALE_CODE_LABELS } from '@/shared/lib/i18n/locale-code-labels';
+import { AppLink } from '@/shared/ui/app-link/app-link';
 import { Button } from '@/shared/ui/button/button';
 import { ChevronRightIcon } from '@/shared/ui/icons/app-icons';
 import { Popover } from '@/shared/ui/popover/popover';
@@ -199,14 +199,14 @@ export const EditorCore = ({
     >
       <header className={headerClass}>
         {backHref ? (
-          <Link
+          <AppLink
             aria-label="목록으로"
             className={backLinkClass}
             href={backHref}
             onClick={handleBackClick}
           >
             <ChevronRightIcon aria-hidden className={backIconClass} color="current" size="md" />
-          </Link>
+          </AppLink>
         ) : null}
         <div className={submitGroupClass}>
           <p aria-live="polite" className={saveStatusClass} role="status">

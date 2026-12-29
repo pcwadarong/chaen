@@ -9,7 +9,7 @@ import { SceneInteractionController } from '@/features/interaction/ui/scene-inte
 
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useTranslations: () => (key: string, values?: Record<string, string>) =>
     key === 'keyboardTargetStatus'
       ? `현재 선택: ${values?.target ?? ''}`

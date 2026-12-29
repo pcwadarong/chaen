@@ -1,6 +1,6 @@
 'use client';
-import { useSearchParams } from 'next/navigation';
 import React, { type ReactNode, Suspense } from 'react';
+import { useSearchParams } from 'react-router';
 
 import type { ProjectListItem } from '@/entities/project/model/types';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
@@ -16,7 +16,7 @@ export const ProjectMode = ({
   initialCursor: string | null;
   initialItems: ProjectListItem[];
 }) => {
-  const query = useSearchParams();
+  const [query] = useSearchParams();
   return query.get('lab') === '1' ? (
     // 연구실이 준비되는 동안 바깥 목록을 먼저 보내면 카드의 큰 GIF까지 내려받습니다.
     <Suspense fallback={<SceneLoadingShell />}>

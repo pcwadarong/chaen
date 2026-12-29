@@ -1,5 +1,4 @@
-import { getTranslations } from 'next-intl/server';
-
+import { getTranslations } from '@/i18n/get-translations';
 import { type AppLocale, defaultLocale, isValidLocale } from '@/i18n/routing';
 
 type GetActionTranslationsParams<TNamespace extends string> = {

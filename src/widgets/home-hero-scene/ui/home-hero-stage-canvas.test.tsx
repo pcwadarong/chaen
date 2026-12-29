@@ -26,7 +26,7 @@ const homeHeroStageCanvasMockState = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useLocale: () => 'ko',
   useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
 }));

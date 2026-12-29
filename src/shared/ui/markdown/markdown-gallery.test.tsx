@@ -8,10 +8,7 @@ import React from 'react';
 import { MarkdownGallery } from '@/shared/ui/markdown/markdown-gallery';
 
 vi.mock('@/shared/ui/markdown/markdown-image', () => ({
-  MarkdownImage: ({ alt, src }: { alt: string; src: string }) => (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img alt={alt} src={src} />
-  ),
+  MarkdownImage: ({ alt, src }: { alt: string; src: string }) => <img alt={alt} src={src} />,
 }));
 
 describe('MarkdownGallery', () => {

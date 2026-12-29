@@ -10,11 +10,11 @@ const globalNavMockState = vi.hoisted(() => ({
   searchParams: new URLSearchParams('q=hello'),
 }));
 
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => globalNavMockState.searchParams,
+vi.mock('react-router', () => ({
+  useSearchParams: () => [globalNavMockState.searchParams],
 }));
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
 }));
 

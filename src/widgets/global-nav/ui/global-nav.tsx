@@ -1,9 +1,9 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
 import React, { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { css, cx } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { buildReadingHref, buildVillageHref } from '@/entities/scene/model/site-menu';
 import { Link, usePathname } from '@/i18n/navigation';
@@ -38,7 +38,7 @@ export const GlobalNav = () => {
   const { isAdmin } = useAuth();
   const pathname = usePathname();
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
-  const searchParams = useSearchParams();
+  const [searchParams] = useSearchParams();
   const sceneHref = findSceneHref(pathname, searchParams);
   // 3D에서는 마을 광장이, 글 화면에서는 글로 보는 홈이 홈입니다.
   const homeHref = isScenePage(pathname, searchParams)

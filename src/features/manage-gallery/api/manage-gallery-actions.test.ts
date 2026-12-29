@@ -1,7 +1,5 @@
 /* @vitest-environment node */
 
-import { revalidatePath } from 'next/cache';
-
 import {
   createArtworkUploadTargets,
   downloadGalleryArtworkFile,
@@ -41,8 +39,9 @@ import {
   updateTicket,
 } from '@/features/manage-gallery/api/manage-gallery-actions';
 import { AdminAuthorizationError, requireAdmin } from '@/shared/lib/auth/require-admin';
+import { revalidatePath } from '@/shared/lib/cache/request-cache';
 
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@/shared/lib/cache/request-cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/entities/gallery/api/gallery-store', () => ({
   createArtworkUploadTargets: vi.fn(),
   hasUploadedArtworkFiles: vi.fn(),

@@ -1,9 +1,8 @@
-import { cookies } from 'next/headers';
-
 import { readGalleryState } from '@/entities/gallery/api/gallery-store';
 import type { GalleryVisitor } from '@/entities/gallery/lib/gallery-access';
 import { readHeldTickets } from '@/entities/gallery/lib/gallery-secret';
 import { getServerAuthState } from '@/shared/lib/auth/get-server-auth-state';
+import { cookies } from '@/shared/lib/http/request-context';
 
 import 'server-only';
 

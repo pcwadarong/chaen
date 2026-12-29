@@ -1,7 +1,6 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
 import React, {
   useActionState,
   useCallback,
@@ -12,6 +11,7 @@ import React, {
   useState,
 } from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import { ARTICLE_COMMENT_ERROR_CODE } from '@/entities/article/comment/error';
 import type {
@@ -186,7 +186,7 @@ export const ArticleCommentsSection = ({
   /**
    * 뮤테이션(작성/수정/삭제) 성공 후 대상 페이지를 결정적으로 재조회합니다.
    *
-   * 낙관적 업데이트 대신 `fresh: true`로 서버 최신본을 받아 캐시에 심고
+   * 낙관적 업데이트 대신 서버 최신본을 받아 캐시에 심고
    * (`setQueryData`), 표시 상태(`queryState`)를 서버가 clamp한 페이지/정렬로
    * 맞춘 뒤, 형제 페이지들은 `refetchType: 'none'`으로 stale만 표시해 다음
    * 접근 시 새로 조회되도록 합니다.
@@ -201,7 +201,6 @@ export const ArticleCommentsSection = ({
       try {
         const result = await getArticleCommentsPageAction({
           articleId,
-          fresh: true,
           locale,
           page: nextPage,
           sort: nextSort,

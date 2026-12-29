@@ -1,7 +1,6 @@
-import { getTranslations } from 'next-intl/server';
-
 import { getPdfFileContent } from '@/entities/pdf-file/api/get-pdf-file-content';
 import { createDefaultPdfFileContent } from '@/entities/pdf-file/model/config';
+import { getTranslations } from '@/i18n/get-translations';
 import type { ResumePageProps } from '@/views/resume/ui/resume-page';
 
 type GetResumePageDataInput = {
@@ -17,7 +16,6 @@ export const getResumePageData = async ({
 }: GetResumePageDataInput): Promise<ResumePageProps> => {
   const safeContent = getPdfFileContent({
     locale,
-    kind: 'resume',
   }).catch(() => null);
   const [content, t] = await Promise.all([
     safeContent,

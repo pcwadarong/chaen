@@ -5,6 +5,7 @@ import React, { type AnchorHTMLAttributes, type ReactNode } from 'react';
 
 import type { AdminArticleListItem } from '@/entities/article/model/types';
 import type { PdfFileDownloadLog } from '@/entities/pdf-file/model/types';
+import { RouterTestWrapper } from '@/shared/lib/test/render-with-router';
 import { AdminAnalyticsPage } from '@/views/admin-analytics/ui/admin-analytics-page';
 
 import '@testing-library/jest-dom/vitest';
@@ -98,7 +99,7 @@ describe('AdminAnalyticsPage', () => {
   };
 
   it('Google 유입이 연결된 상태일 때, 대시보드는 합계와 요약 지표, 글 목록을 함께 렌더링해야 한다', () => {
-    render(<AdminAnalyticsPage {...baseProps} />);
+    render(<AdminAnalyticsPage {...baseProps} />, { wrapper: RouterTestWrapper });
 
     expect(screen.getAllByText('18')).toHaveLength(2);
     expect(screen.getByText('1,234')).toBeInTheDocument();
@@ -112,7 +113,7 @@ describe('AdminAnalyticsPage', () => {
   });
 
   it('그래프의 값을 노출로 바꾸면, 대시보드는 노출 합계와 날짜별 노출을 보여줘야 한다', () => {
-    render(<AdminAnalyticsPage {...baseProps} />);
+    render(<AdminAnalyticsPage {...baseProps} />, { wrapper: RouterTestWrapper });
 
     fireEvent.click(screen.getByRole('button', { name: '노출' }));
 
@@ -122,7 +123,7 @@ describe('AdminAnalyticsPage', () => {
   });
 
   it('그래프에서 왼쪽 방향키를 누르면, 그래프는 하루 전의 값을 알려야 한다', () => {
-    render(<AdminAnalyticsPage {...baseProps} />);
+    render(<AdminAnalyticsPage {...baseProps} />, { wrapper: RouterTestWrapper });
 
     const chart = screen.getByRole('slider', { name: /날짜별 클릭/ });
     expect(chart).toHaveAttribute('aria-valuetext', '3월 29일 13');
@@ -138,6 +139,7 @@ describe('AdminAnalyticsPage', () => {
         {...baseProps}
         googleArticleTraffic={{ daily: [], items: [], status: 'not_configured' }}
       />,
+      { wrapper: RouterTestWrapper },
     );
 
     expect(screen.queryByRole('slider')).toBeNull();
@@ -161,6 +163,7 @@ describe('AdminAnalyticsPage', () => {
           { expiresOn: '2026-04-01', expiresTime: null, id: 'ticket-1', label: '편집자' },
         ]}
       />,
+      { wrapper: RouterTestWrapper },
     );
 
     expect(screen.getByRole('link', { name: '쓰던 글' })).toHaveAttribute(
@@ -175,7 +178,7 @@ describe('AdminAnalyticsPage', () => {
 
   it('다운로드 기록이 다섯 건보다 많을 때, 더 보기를 누르기 전에는 다섯 건만 보여줘야 한다', () => {
     const logs = Array.from({ length: 7 }, (_, index) => ({ ...pdfLogs[0], id: `log-${index}` }));
-    render(<AdminAnalyticsPage {...baseProps} pdfLogs={logs} />);
+    render(<AdminAnalyticsPage {...baseProps} pdfLogs={logs} />, { wrapper: RouterTestWrapper });
 
     expect(screen.getAllByText('이력서 국문')).toHaveLength(5);
 
@@ -190,6 +193,7 @@ describe('AdminAnalyticsPage', () => {
         {...baseProps}
         googleArticleTraffic={{ ...googleArticleTraffic, daily: null }}
       />,
+      { wrapper: RouterTestWrapper },
     );
 
     expect(screen.getByText('-')).toBeInTheDocument();
@@ -203,6 +207,7 @@ describe('AdminAnalyticsPage', () => {
         {...baseProps}
         googleArticleTraffic={{ ...googleArticleTraffic, daily: [], items: [] }}
       />,
+      { wrapper: RouterTestWrapper },
     );
 
     expect(screen.getByText('0')).toBeInTheDocument();
@@ -210,14 +215,19 @@ describe('AdminAnalyticsPage', () => {
   });
 
   it('합계를 불러오지 못했을 때, 대시보드는 0 대신 값을 모른다고 보여줘야 한다', () => {
-    render(<AdminAnalyticsPage {...baseProps} articleSummary={null} pdfDownloadCount={null} />);
+    render(<AdminAnalyticsPage {...baseProps} articleSummary={null} pdfDownloadCount={null} />, {
+      wrapper: RouterTestWrapper,
+    });
 
     expect(screen.queryByText('0')).toBeNull();
     expect(screen.getAllByText('-')).toHaveLength(3);
   });
 
   it('slug가 없는 인기 아티클이 있을 때, 대시보드는 링크 대신 텍스트를 렌더링해야 한다', () => {
-    render(<AdminAnalyticsPage {...baseProps} topArticles={[{ ...topArticles[0], slug: null }]} />);
+    render(
+      <AdminAnalyticsPage {...baseProps} topArticles={[{ ...topArticles[0], slug: null }]} />,
+      { wrapper: RouterTestWrapper },
+    );
 
     expect(screen.getByText('글 1')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '글 1' })).not.toBeInTheDocument();

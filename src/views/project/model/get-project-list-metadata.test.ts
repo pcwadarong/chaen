@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 
 import { getProjectListMetadata } from '@/views/project/model/get-project-list-metadata';
 
-vi.mock('next-intl/server', () => ({
+vi.mock('@/i18n/get-translations', () => ({
   getTranslations: vi.fn(async () => (key: string) => {
     if (key === 'showcaseTitle') return '프로젝트 아카이브';
     if (key === 'showcaseDescription') {

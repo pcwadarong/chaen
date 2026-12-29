@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import { getArticleDetailMetadata } from '@/views/articles/model/get-article-detail-metadata';
 import { getArticleDetailShellData } from '@/views/articles/model/get-article-detail-page-data';
 
-vi.mock('next-intl/server', () => ({
+vi.mock('@/i18n/get-translations', () => ({
   getTranslations: vi.fn(async () => (key: string) => key),
 }));
 

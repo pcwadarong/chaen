@@ -1,8 +1,8 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
-import { useLocale } from 'next-intl';
 import { useTransition } from 'react';
+import { useSearchParams } from 'react-router';
+import { useLocale } from 'use-intl';
 
 import { usePathname, useRouter } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
@@ -16,7 +16,7 @@ export const useLocaleChange = () => {
   const locale = useLocale() as AppLocale;
   const pathname = usePathname();
   const router = useRouter();
-  const query = useSearchParams()?.toString() ?? '';
+  const query = useSearchParams()[0].toString();
   const [isPending, startTransition] = useTransition();
 
   /** 같은 언어를 다시 고르면 아무 일도 하지 않습니다. */

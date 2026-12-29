@@ -36,26 +36,17 @@ const serverActions = (): Plugin => ({
   },
 });
 
-/**
- * 브라우저에서도 그려지는 컴포넌트는 `async`일 수 없어서, 기다리는 방식을 React의 `use`로 바꿉니다.
- * `use`는 서버 컴포넌트에서도 되므로, 실제로 옮길 때는 운영 파일을 이렇게 고치면 됩니다.
- */
-const asyncComponents = (): Plugin => ({
-  name: 'spike-async-components',
+/** `import 'server-only'`가 든 파일이 브라우저 코드에 섞이면 빌드를 멈춥니다. */
+const serverOnly = (): Plugin => ({
+  name: 'site-server-only',
   enforce: 'pre',
-  transform(code, id) {
-    if (!id.endsWith('/src/views/project/ui/project-detail-page.tsx')) return null;
-
-    const changed = code
-      .replaceAll('= async ({', '= ({')
-      .replaceAll('await initialArchivePagePromise', 'use(initialArchivePagePromise)');
-    if (changed.split('use(initialArchivePagePromise)').length !== 3 || /\bawait /.test(changed)) {
-      this.error(
-        'project-detail-page.tsx가 바뀌었습니다. async 컴포넌트를 바꾸는 규칙을 확인하세요.',
-      );
+  resolveId(source, importer) {
+    if (source !== 'server-only') return null;
+    if (this.environment.name === 'client') {
+      this.error(`서버 전용 파일을 브라우저 코드에서 불러왔습니다: ${importer}`);
     }
 
-    return { code: `import { use } from 'react';\n${changed}`, map: null };
+    return shim('empty.ts');
   },
 });
 
@@ -149,6 +140,7 @@ const bodyVersion = () => {
       'spike/react-router/app/shims/*',
       'spike/react-router/pnpm-lock.yaml',
       'spike/react-router/vite.config.ts',
+      'src/i18n/*.{ts,tsx}',
       'src/entities/editor-core/**/*.{ts,tsx}',
       'src/features/edit-markdown-adapter/**/*.{ts,tsx}',
       'src/shared/{lib,ui}/**/*.{ts,tsx}',
@@ -178,7 +170,7 @@ export default defineConfig({
   },
   plugins: [
     serverActions(),
-    asyncComponents(),
+    serverOnly(),
     serverOnlyMarkdown(),
     svgr({ include: '**/*.svg', svgrOptions: { exportType: 'default' } }),
     cloudflare({ viteEnvironment: { name: 'ssr' } }),
@@ -189,17 +181,6 @@ export default defineConfig({
   resolve: {
     dedupe: ['react', 'react-dom', 'react-router', '@tanstack/react-query', 'use-intl'],
     alias: [
-      { find: /^next-intl$/, replacement: shim('next-intl.tsx') },
-      { find: /^next-intl\/server$/, replacement: shim('next-intl-server.ts') },
-      { find: /^next-intl\/routing$/, replacement: shim('next-intl-routing.ts') },
-      { find: /^next-intl\/navigation$/, replacement: shim('next-intl-navigation.tsx') },
-      { find: /^next\/link$/, replacement: shim('next-link.tsx') },
-      { find: /^next\/image$/, replacement: shim('next-image.tsx') },
-      { find: /^next\/navigation$/, replacement: shim('next-navigation.ts') },
-      { find: /^next\/cache$/, replacement: shim('next-cache.ts') },
-      { find: /^next\/headers$/, replacement: shim('next-headers.ts') },
-      { find: /^next\/server$/, replacement: shim('next-server.ts') },
-      { find: /^server-only$/, replacement: shim('empty.ts') },
       { find: /^shiki$/, replacement: shim('shiki.ts') },
       { find: /^@\//, replacement: `${path.join(root, 'src')}/` },
       { find: /^styled-system\//, replacement: `${path.join(root, 'styled-system')}/` },

@@ -1,6 +1,6 @@
-import { useTranslations } from 'next-intl';
-import React, { Suspense } from 'react';
+import React, { Suspense, use } from 'react';
 import { css, cx } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import {
   getProjectDisplayMeta,
@@ -135,11 +135,11 @@ const ProjectArchiveSidebar = ({
  * @param props - 나머지 `ProjectArchiveSidebarProps` (currentItem, locale 등)가 전달됩니다.
  * @returns Suspense 경계 안에서 렌더링되는 `ProjectArchiveSidebar` React 노드를 반환합니다.
  */
-const DeferredProjectArchiveSidebar = async ({
+const DeferredProjectArchiveSidebar = ({
   initialArchivePagePromise,
   ...props
 }: DeferredProjectArchiveSidebarProps) => {
-  const initialPage = await initialArchivePagePromise;
+  const initialPage = use(initialArchivePagePromise);
 
   return <ProjectArchiveSidebar {...props} initialPage={initialPage} />;
 };
@@ -203,13 +203,13 @@ const ProjectExternalLinkList = ({ githubUrl, websiteUrl }: ProjectExternalLinkL
 /**
  * 프로젝트 상세 하단의 이전/다음 프로젝트 이동 네비게이션을 렌더링합니다.
  */
-const ProjectDetailNavigation = async ({
+const ProjectDetailNavigation = ({
   currentItem,
   initialArchivePagePromise,
   nextLabel,
   previousLabel,
 }: ProjectDetailNavigationProps) => {
-  const archivePage = await initialArchivePagePromise;
+  const archivePage = use(initialArchivePagePromise);
   const currentPathSegment = resolvePublicContentPathSegment(currentItem);
   const currentIndex = archivePage.items.findIndex(
     archiveItem => (archiveItem.slug ?? archiveItem.id) === currentPathSegment,

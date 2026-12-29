@@ -1,4 +1,4 @@
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 
 import type { GuestbookThreadItem } from '@/entities/guestbook/model/types';
 import { GuestbookBoard } from '@/widgets/guestbook';

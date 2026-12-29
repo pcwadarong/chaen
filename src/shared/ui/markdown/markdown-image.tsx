@@ -1,8 +1,8 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import React, { type ImgHTMLAttributes, useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
 import type { MarkdownImageViewerLabels } from '@/entities/editor-core';
 import type { MarkdownImageViewerItem } from '@/shared/lib/markdown/collect-markdown-images';
@@ -177,7 +177,6 @@ export const MarkdownImage = ({
 
   return (
     <>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         alt={resolvedAlt}
         aria-haspopup="dialog"

@@ -1,4 +1,4 @@
-/** Next의 `cookies().set()`, `response.cookies.set()`이 받는 값 중 이 앱이 쓰는 것입니다. */
+/** `Set-Cookie` 하나에 담는 값입니다. */
 export type CookieOptions = {
   httpOnly?: boolean;
   maxAge?: number;
