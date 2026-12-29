@@ -28,17 +28,16 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 
-const dir = process.argv[2];
-const ranges = JSON.parse(readFileSync(join(dir, 'ranges.json')));
 await Promise.all([simplifier.ready, encoder.ready, decoder.ready]);
 const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ 'meshopt.encoder': encoder, 'meshopt.decoder': decoder });
 
 /** 원본 액션을 마커 단위로 나누고 정적 변환은 노드에 한 번만 기록한다. */
-const clips = doc => {
+export const clips = (doc, ranges) => {
   const root = doc.getRoot(),
     [src] = root.listAnimations();
+  const frames = Object.values(ranges).at(-1)[1];
   const anims = Object.entries(ranges).map(([key, [a, b]]) => [doc.createAnimation(key), a, b]);
   for (const ch of src.listChannels()) {
     const n = ch.getTargetNode(),
@@ -46,14 +45,17 @@ const clips = doc => {
       s = ch.getSampler(),
       out = s.getOutput(),
       data = out.getArray(),
-      k = out.getElementSize();
+      // weights는 한 프레임의 모프 타깃 수만큼 SCALAR 원소를 연속으로 기록한다.
+      k = path === 'weights' ? out.getCount() / s.getInput().getCount() : out.getElementSize();
+    assert.ok(Number.isInteger(k) && k > 0);
     const first = Array.from(data.slice(0, k));
     if (path === 'translation') n.setTranslation(first);
     if (path === 'rotation') n.setRotation(first);
     if (path === 'scale') n.setScale(first);
     if (path === 'weights') n.getMesh().setWeights(first);
     if (!data.some((x, i) => Math.abs(x - first[i % k]) > 1e-6)) continue;
-    assert.equal(out.getCount(), Object.values(ranges).at(-1)[1]);
+    assert.equal(s.getInput().getCount(), frames);
+    assert.equal(out.getCount(), path === 'weights' ? frames * k : frames);
     assert.ok(Math.abs(s.getInput().getArray()[0] - 1 / 24) < 1e-6);
     for (const [anim, a, b] of anims) {
       const slice = data.slice((a - 1) * k, b * k);
@@ -79,8 +81,12 @@ const clips = doc => {
   src.dispose();
 };
 
+/** glTF는 16비트 최댓값 65535를 예약하므로 이 번호부터 32비트 인덱스를 사용한다. */
+const indexArray = indices =>
+  indices.some(index => index >= 65535) ? Uint32Array.from(indices) : Uint16Array.from(indices);
+
 /** 의상 경계와 표정의 위치를 고정하고 큰 표면 위주로 삼각형을 줄인다. */
-const reduce = n => {
+export const reduce = n => {
   const name = n.getName(),
     p = n.getMesh().listPrimitives()[0],
     idx = p.getIndices();
@@ -122,11 +128,11 @@ const reduce = n => {
     0.019,
     ['RegularizeLight'],
   );
-  idx.setArray(Uint16Array.from(indices));
+  idx.setArray(indexArray(indices));
 };
 
 /** 재질이 같은 파츠만 합친다. 머리 올림 보정은 앞머리에 0을 채워 유지한다. */
-const batch = (doc, group) => {
+export const batch = (doc, group) => {
   const nodes = doc
     .getRoot()
     .listNodes()
@@ -144,16 +150,17 @@ const batch = (doc, group) => {
     for (const i of p.getIndices().getArray()) indices.push(count + i);
     count += p.getAttribute('POSITION').getCount();
   }
-  dst.getIndices().setArray(Uint16Array.from(indices));
+  dst.getIndices().setArray(indexArray(indices));
   const sizes = parts.map(p => p.getAttribute('POSITION').getCount());
-  for (const stream of [dst, ...dst.listTargets()]) {
+  const streams = parts.map(part => [part, ...part.listTargets()]);
+  for (const [i, stream] of streams[0].entries()) {
     for (const key of stream.listSemantics()) {
       const attr = stream.getAttribute(key),
         size = attr.getElementSize(),
         buf = new (attr.getArray().constructor)(size * count);
       let offset = 0;
-      for (const [j, p] of parts.entries()) {
-        const a = (stream === dst ? p : p.listTargets()[0])?.getAttribute(key);
+      for (const [j, part] of streams.entries()) {
+        const a = part[i]?.getAttribute(key);
         if (a) buf.set(a.getArray(), offset);
         else assert.ok(stream !== dst);
         offset += sizes[j] * size;
@@ -178,7 +185,7 @@ const batch = (doc, group) => {
 };
 
 /** 머티리얼의 원본 색을 유지하며 화면에서 작게 보이는 천 텍스처의 해상도만 줄인다. */
-const pack = async label => {
+const pack = async (dir, label, ranges) => {
   const doc = await io.read(join(dir, label + '.glb')),
     root = doc.getRoot();
   const scene = root.listScenes()[0],
@@ -190,7 +197,7 @@ const pack = async label => {
     }
     reduce(n);
   }
-  clips(doc);
+  clips(doc, ranges);
   batch(doc, /^(FigureBase|Brows_|Nose|Mouth_)/);
   batch(doc, /^Hair_/);
   batch(doc, /^(shoes_|socks_)/);
@@ -229,4 +236,8 @@ const pack = async label => {
   assert.equal(check.listSkins()[0].listJoints().length, 58);
   assert.equal(check.listMeshes().length, 7);
 };
-for (const key of process.argv[3] || 'ABC') await pack(key);
+if (import.meta.main) {
+  const dir = process.argv[2];
+  const ranges = JSON.parse(readFileSync(join(dir, 'ranges.json')));
+  for (const key of process.argv[3] || 'ABC') await pack(dir, key, ranges);
+}
