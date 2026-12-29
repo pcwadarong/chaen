@@ -437,7 +437,7 @@
     "notesLoading": "글을 불러오는 중이에요",
     "notesError": "글을 불러오지 못했어요",
     "notesEmpty": "아직 공개된 글이 없어요",
-    "notesOpen": "자세히 보러가기",
+    "notesHeading": "연구 기록",
     "notesPrev": "이전 장",
     "notesNext": "다음 장",
     "notesRetry": "다시 시도",

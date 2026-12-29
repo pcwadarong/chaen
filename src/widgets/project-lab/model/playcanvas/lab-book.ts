@@ -103,6 +103,12 @@ export const createLabBook = (
 
   /** 넘기던 중 새 글을 골라도 두 장만 사용해 직전 펼침면부터 이어갑니다. */
   const change = (next: NotebookPage | null, reduced: boolean) => {
+    // 같은 장에서 글이 채워지거나 형광펜만 옮겨 가면, 넘기던 책장은 그대로 두고 다시 인쇄합니다.
+    if (page && next && page.index === next.index) {
+      page = next;
+      shown.print(next);
+      return;
+    }
     const animate =
       !reduced && lift > 0.5 && page !== null && next !== null && page.index !== next.index;
     if (animate) {
