@@ -53,9 +53,6 @@ export default defineConfig({
           contentCompact: {
             value: `${LAYOUT_WIDTHS.contentCompact}px`,
           },
-          contentDefault: {
-            value: `${LAYOUT_WIDTHS.contentDefault}px`,
-          },
           contentWide: {
             value: `${LAYOUT_WIDTHS.contentWide}px`,
           },

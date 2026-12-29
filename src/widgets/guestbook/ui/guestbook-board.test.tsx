@@ -91,16 +91,6 @@ describe('GuestbookBoard', () => {
     useBrowseGuestbookSpy.mockReturnValue(hookState);
   });
 
-  it.each([
-    ['마을의 창이라면, 말풍선 없는 목록을', 'village', true],
-    ['방명록 페이지라면, 말풍선 목록을', 'page', false],
-  ] as const)('%s 같은 쪽지 폼과 함께 보여줘야 한다', (_, variant, isPlain) => {
-    render(<GuestbookBoard variant={variant} />);
-
-    expect(guestbookFeedProps).toHaveBeenCalledWith(expect.objectContaining({ isPlain }));
-    expect(screen.getByTestId('guestbook-note-form')).toBeTruthy();
-  });
-
   it('작성 폼에 Server Action과 submission 상태를 연결한다', async () => {
     render(<GuestbookBoard />);
 

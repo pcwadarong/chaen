@@ -14,7 +14,7 @@ export const GuestPage = ({ initialCursor, initialItems }: GuestPageProps) => {
   const t = useTranslations('Guest');
 
   return (
-    <PageShell width="compact">
+    <PageShell>
       <PageHeader description={t('description')} title={t('title')} />
       <PageSection>
         <GuestbookBoard initialCursor={initialCursor} initialItems={initialItems} />

@@ -5,6 +5,5 @@
  */
 export const LAYOUT_WIDTHS = {
   contentCompact: 820,
-  contentDefault: 980,
   contentWide: 1120,
 } as const;

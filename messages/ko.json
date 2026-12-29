@@ -108,7 +108,13 @@
     "composePasswordHint": "나중에 이 글을 고치거나 지울 때 써요. 4자 이상",
     "composePasswordSecretHint": "비밀글을 다시 볼 때, 고치거나 지울 때 써요. 4자 이상",
     "description": "입력한 비밀번호는 비밀글 열람·수정·삭제와 관리자 비밀 답글에 사용됩니다.",
-    "villageTitle": "방명록"
+    "villageTitle": "방명록",
+    "backToBoard": "게시판으로 돌아가기",
+    "writeNote": "쪽지 쓰기",
+    "openedNote": "{name}님의 쪽지",
+    "secretNote": "비밀 쪽지예요",
+    "previousNotes": "이전 쪽지",
+    "nextNotes": "다음 쪽지"
   },
   "Articles": {
     "description": "공유하고 싶거나 다시 보고 싶은 기술들을 정리합니다.",

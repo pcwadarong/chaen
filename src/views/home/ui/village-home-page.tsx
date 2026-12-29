@@ -11,7 +11,7 @@ import { VillageWorld } from '@/widgets/village/ui/village-world';
 
 // 게시판을 실제로 열었을 때만 방명록과 작성 폼을 받습니다.
 const Guestbook = lazy(async () => ({
-  default: (await import('@/widgets/guestbook')).GuestbookBoard,
+  default: (await import('@/widgets/guestbook')).GuestbookCorkBoard,
 }));
 
 /**
@@ -38,7 +38,7 @@ export const VillageHomePage = ({ isPreview = false }: { isPreview?: boolean }) 
           <VillageWorld
             canPickTime={isPreview || isAdmin}
             coverFrom={coverFrom}
-            guestbook={<Guestbook variant="village" />}
+            guestbook={<Guestbook />}
           />
         </>
       )}

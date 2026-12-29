@@ -20,7 +20,7 @@ type GuestbookThreadCardProps = {
   dateText: (isoDate: string) => string;
   deletedPlaceholder: string;
   entry: GuestbookThreadItem;
-  /** 3D 패널에서는 말풍선 없이 글만 놓습니다. */
+  /** 3D 쪽지에서는 말풍선 없이 글만 놓습니다. */
   isPlain?: boolean;
   onDeleteReply: (entry: GuestbookEntry, parentEntry: GuestbookThreadItem) => void;
   onDelete: (entry: GuestbookThreadItem) => void;
@@ -167,19 +167,13 @@ const threadClass = css({
   gap: '2',
 });
 
-/* 글과 글 사이는 선 하나로 나누고, 답글은 왼쪽 선으로 들여 씁니다. */
-const plainThreadClass = css({
-  display: 'grid',
-  gap: '3',
-  py: '5',
-  '& + &': { borderTop: '[1px solid var(--colors-border)]' },
-});
+const plainThreadClass = css({ display: 'grid', gap: '4' });
 
 const plainReplyStackClass = css({
   display: 'grid',
   gap: '3',
-  pl: '4',
-  borderLeft: '[2px solid var(--colors-border)]',
+  pt: '3',
+  borderTop: '[1px dashed var(--colors-border-strong)]',
 });
 
 const replyStackClass = css({

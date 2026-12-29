@@ -27,7 +27,7 @@ export const sceneGlassPillClass = css({
   boxShadow: '[0 0.2rem 0.9rem rgb(39 39 42 / 0.12)]',
 });
 
-/** 설정, 방명록처럼 글을 담는 유리입니다. 글이 읽히도록 뒤를 흐리고, 느린 기기에서는 흐림 대신 덜 비치게 합니다. */
+/** 설정과 입장 코드처럼 글을 담는 유리입니다. 글이 읽히도록 뒤를 흐리고, 느린 기기에서는 흐림 대신 덜 비치게 합니다. */
 export const sceneGlassPanelClass = css({
   borderRadius: '[1.75rem]',
   border: '[1.5px solid rgb(255 255 255 / 0.6)]',

@@ -28,7 +28,7 @@ export const ResumePage = ({ content, downloadLabel, unavailableLabel }: ResumeP
     />
   );
   const page = (
-    <PageShell width="compact">
+    <PageShell>
       <PageHeader action={download} description={content.description} title={content.title} />
       {body}
     </PageShell>

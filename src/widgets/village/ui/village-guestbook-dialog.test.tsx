@@ -6,7 +6,6 @@ import { VillageGuestbookDialog } from '@/widgets/village/ui/village-guestbook-d
 
 vi.mock('@/i18n/navigation', () => ({ Link: 'a' }));
 vi.mock('use-intl', () => ({
-  useLocale: () => 'ja',
   useTranslations: () => (key: string) => key,
 }));
 
@@ -31,11 +30,22 @@ describe('마을 방명록', () => {
     }
   });
 
-  it('포털로 열린 제목과 닫기 버튼은 페이지의 언어를 따라야 한다', () => {
-    render(<VillageGuestbookDialog onClose={vi.fn()}>본문</VillageGuestbookDialog>);
-    for (const role of ['heading', 'button']) {
-      expect(screen.getByRole(role).closest('[lang]')?.getAttribute('lang')).toBe('ja');
-    }
+  it('게시판 바깥을 누르면 물러나고, 게시판이나 위에 뜬 창을 누르면 그대로 있어야 한다', () => {
+    const close = vi.fn();
+    render(
+      <VillageGuestbookDialog onClose={close}>
+        <p>쪽지</p>
+        <Modal isOpen ariaLabel="편집" closeAriaLabel="편집 닫기" onClose={vi.fn()}>
+          편집 내용
+        </Modal>
+      </VillageGuestbookDialog>,
+    );
+    fireEvent.click(screen.getByText('쪽지'));
+    fireEvent.click(screen.getByRole('dialog', { name: '편집' }).parentElement!);
+    expect(close).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('dialog', { hidden: true, name: 'villageTitle' }));
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('열린 동안 닫기 버튼에 초점을 두고 Escape로 닫으면 게시판으로 돌아가야 한다', async () => {

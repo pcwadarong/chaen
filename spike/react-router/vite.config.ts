@@ -93,7 +93,7 @@ const staticHeaders = (): Plugin => ({
   name: 'spike-static-headers',
   generateBundle() {
     if (this.environment.name !== 'client') return;
-    const source = ['assets', 'decoders', 'fonts', 'models', 'sounds', 'textures']
+    const source = ['assets', 'decoders', 'fonts', 'models', 'sounds', 'textures', 'typography']
       .map(folder => `/${folder}/*\n  Cache-Control: public, max-age=31536000, immutable\n`)
       .join('');
     this.emitFile({ fileName: '_headers', source, type: 'asset' });

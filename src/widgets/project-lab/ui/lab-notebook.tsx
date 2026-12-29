@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { isNotebookThumbnail } from '@/entities/article/lib/notebook-thumbnail';
 import type { ArticleListItem, ArticleListPage } from '@/entities/article/model/types';
 import { sceneGlassPillClass, sceneGlassThemeClass } from '@/entities/scene/ui/scene-glass';
+import { ScenePager } from '@/entities/scene/ui/scene-pager';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { dedupeById } from '@/shared/lib/array/dedupe-by-id';
@@ -339,30 +340,15 @@ export const LabNotebook = ({
           <p className={cx(glass, notice)}>{t('notesEmpty')}</p>
         )}
         {spread && (
-          <div className={cx(glass, row)}>
-            <button
-              type="button"
-              aria-label={t('notesPrev')}
-              aria-disabled={isFetching || current === 0}
-              className={arrow}
-              onClick={() => void turn(-1)}
-            >
-              ←
-            </button>
-            <span aria-live="polite">
-              {current + 1}
-              {count != null && ` / ${Math.ceil(count / perPage)}`}
-            </span>
-            <button
-              type="button"
-              aria-label={t('notesNext')}
-              aria-disabled={isFetching || !canAdvance}
-              className={arrow}
-              onClick={() => void turn(1)}
-            >
-              →
-            </button>
-          </div>
+          <ScenePager
+            canGoNext={!isFetching && canAdvance}
+            canGoPrevious={!isFetching && current > 0}
+            nextLabel={t('notesNext')}
+            onTurn={direction => void turn(direction)}
+            page={current + 1}
+            pageCount={count == null ? null : Math.ceil(count / perPage)}
+            previousLabel={t('notesPrev')}
+          />
         )}
       </footer>
     </LabViewer>
@@ -391,28 +377,8 @@ const controls = css({
   gap: '2',
   maxWidth: '[95vw]',
 });
-const row = css({
-  display: 'flex',
-  gap: '2',
-  alignItems: 'center',
-  padding: '1',
-  fontSize: 'sm',
-  fontWeight: 'semibold',
-  fontVariantNumeric: 'tabular-nums',
-});
 const notice = css({ px: '5', py: '2.5', fontSize: 'sm', fontWeight: 'medium' });
 const retry = css({ cursor: 'pointer', textDecoration: 'underline' });
-const arrow = css({
-  cursor: 'pointer',
-  width: '11',
-  height: '11',
-  fontSize: 'xl',
-  borderRadius: 'full',
-  '&[aria-disabled="true"]': { opacity: '0.4', cursor: 'default' },
-  '@media (hover: hover)': {
-    '&[aria-disabled="false"]:hover': { backgroundColor: 'surfaceMuted' },
-  },
-});
 const surface = css({
   position: 'absolute',
   left: '[50%]',
