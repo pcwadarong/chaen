@@ -6,6 +6,13 @@ import { pickSceneQuality, setSceneQualityAuto } from '@/entities/scene/model/sc
 import { SceneSettings } from '@/entities/scene/ui/scene-settings';
 import { koMessages } from '@/i18n/testing/ko-messages';
 
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({
+    prefetch: _prefetch,
+    ...props
+  }: React.ComponentProps<'a'> & { href: string; prefetch?: boolean }) => <a {...props} />,
+}));
+
 const open = (props: React.ComponentProps<typeof SceneSettings> = {}) => {
   render(
     <NextIntlClientProvider locale="ko" messages={koMessages}>
@@ -13,7 +20,7 @@ const open = (props: React.ComponentProps<typeof SceneSettings> = {}) => {
       <button type="button">바깥</button>
     </NextIntlClientProvider>,
   );
-  const trigger = screen.getByRole('button', { name: '설정' });
+  const trigger = screen.getByRole('button', { name: /설정/ });
   trigger.focus();
   fireEvent.click(trigger);
 
@@ -67,6 +74,27 @@ describe('SceneSettings', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(trigger);
     expect(change.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('메뉴를 누르면, 창을 닫아 이어서 걸을 수 있어야 한다', () => {
+    const change = vi.fn();
+    open({ onOpenChange: change });
+    const link = screen.getByRole('link', { name: '갤러리' });
+    expect(link.getAttribute('href')).toBe('/?at=gallery');
+    fireEvent.click(link);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(change).toHaveBeenLastCalledWith(false);
+  });
+
+  it('3D를 그리지 못한 화면이라면, 화질과 조작법 없이 메뉴만 있어야 한다', () => {
+    open({ isSceneless: true });
+
+    expect(screen.getByRole('link', { name: '갤러리' }).getAttribute('href')).toBe(
+      '/gallery?reading=1',
+    );
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByText('조작법')).toBeNull();
   });
 
   it('바깥을 눌러 닫으면, 이어 누른 스페이스가 설정을 다시 열지 않게 초점을 돌려주지 않아야 한다', async () => {

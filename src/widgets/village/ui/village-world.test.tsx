@@ -21,6 +21,10 @@ vi.mock('@/entities/scene/lib/use-scene-bleed', () => ({ useSceneBleed: vi.fn(()
 vi.mock('@/features/change-preferences/ui/scene-preferences', () => ({
   ScenePreferences: () => null,
 }));
+const navigation = vi.hoisted(() => ({ query: '', replace: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(navigation.query),
+}));
 vi.mock('next-intl', () => ({
   useLocale: () => 'ko',
   useTranslations: () => (key: string) => key,
@@ -39,7 +43,8 @@ vi.mock('@/i18n/navigation', () => ({
       {children}
     </a>
   ),
-  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => '/',
+  useRouter: () => ({ push: vi.fn(), replace: navigation.replace }),
 }));
 vi.mock('@/shared/lib/dom/use-scene-webgl-availability', () => ({
   useSceneWebglAvailability: vi.fn(),
@@ -56,7 +61,11 @@ const openVillage = (guestbook?: React.ReactNode) => {
 };
 
 describe('VillageWorld', () => {
-  beforeEach(() => window.localStorage.clear());
+  beforeEach(() => {
+    window.localStorage.clear();
+    navigation.query = '';
+    navigation.replace.mockClear();
+  });
 
   it('3D를 쓸 수 없는 기기라면, 안내와 함께 모든 페이지로 가는 링크를 보여줘야 한다', () => {
     vi.mocked(useSceneWebglAvailability).mockReturnValue(false);
@@ -132,7 +141,7 @@ describe('VillageWorld', () => {
     expect(input.takeJump()).toBe(true);
   });
 
-  it('3D 마을이라면, 글 화면의 홈과 모든 페이지로 가는 링크가 있어야 한다', () => {
+  it('3D 마을이라면, 건물 앞으로 가는 메뉴와 글 화면으로 가는 링크가 있어야 한다', () => {
     openVillage();
 
     expect(
@@ -140,7 +149,27 @@ describe('VillageWorld', () => {
         .getAllByRole('link')
         .map(link => link.getAttribute('href'))
         .sort(),
-    ).toEqual(['/?reading=1', '/articles', '/gallery?reading=1', '/guest', '/project', '/resume']);
+    ).toEqual([
+      '/?at=board',
+      '/?at=gallery',
+      '/?at=lab',
+      '/?at=lab',
+      '/?at=office',
+      '/?reading=1',
+      '/articles',
+      '/gallery?reading=1',
+      '/guest',
+      '/project',
+      '/resume',
+    ]);
+  });
+
+  it('메뉴로 왔다면, 고른 자리를 마을에 알리고 다시 고를 수 있게 주소에서 지워야 한다', () => {
+    navigation.query = 'at=office&time=night';
+    const { getProps } = openVillage();
+
+    expect(getProps().arrival).toEqual({ stop: 'office' });
+    expect(navigation.replace).toHaveBeenCalledWith('/?time=night', { scroll: false });
   });
 
   it('처음 걸으면, 조작 안내를 걷어야 한다', () => {
@@ -166,7 +195,7 @@ describe('VillageWorld', () => {
   it('걷는 중에 설정을 열면, 걸음을 멈추고 닫으면 다시 걸어야 한다', () => {
     const { getProps, input } = openVillage();
     input.setStick({ x: 1, y: 0 });
-    fireEvent.click(screen.getByRole('button', { name: 'settings' }));
+    fireEvent.click(screen.getByRole('button', { name: /settings/ }));
     expect(getProps().isPaused).toBe(true);
     expect(input.readMove().x).toBe(0);
 

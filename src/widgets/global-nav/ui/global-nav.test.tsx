@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { GlobalNav } from '@/widgets/global-nav/ui/global-nav';
@@ -9,13 +9,6 @@ const globalNavMockState = vi.hoisted(() => ({
   pathname: '/articles',
   searchParams: new URLSearchParams('q=hello'),
 }));
-
-const buildNavigationItemsMock = vi.hoisted(() =>
-  vi.fn().mockReturnValue([
-    { href: '/', label: 'Home' },
-    { href: '/articles', label: 'Articles' },
-  ]),
-);
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => globalNavMockState.searchParams,
@@ -45,53 +38,8 @@ vi.mock('@/shared/providers', () => ({
   }),
 }));
 
-vi.mock('@/widgets/global-nav/ui/build-navigation-items', () => ({
-  buildGlobalNavigationItems: buildNavigationItemsMock,
-}));
-
-vi.mock('@/widgets/global-nav/ui/global-nav-desktop-content', () => {
-  const MockGlobalNavDesktopContent = () => <div>desktop-content</div>;
-
-  return {
-    GlobalNavDesktopContent: React.memo(MockGlobalNavDesktopContent),
-  };
-});
-
-vi.mock('@/widgets/global-nav/ui/global-nav-mobile-menu', () => {
-  const MobileMenuBase = ({
-    leadingAction,
-    onClose,
-    onToggle,
-  }: {
-    leadingAction?: React.ReactNode;
-    onClose: () => void;
-    onToggle: () => void;
-  }) => (
-    <div>
-      {leadingAction}
-      <button onClick={onToggle} type="button">
-        menu-toggle
-      </button>
-      <button onClick={onClose} type="button">
-        menu-close
-      </button>
-    </div>
-  );
-
-  return {
-    GlobalNavMobileMenu: React.memo(MobileMenuBase),
-  };
-});
-
-vi.mock('@/features/article-search/ui/article-search-form', () => ({
-  ArticleSearchForm: ({ onSubmitComplete }: { onSubmitComplete?: () => void }) => (
-    <div>
-      <p>search-form</p>
-      <button onClick={onSubmitComplete} type="button">
-        search-submit-complete
-      </button>
-    </div>
-  ),
+vi.mock('@/features/change-preferences/ui/scene-preferences', () => ({
+  ScenePreferences: () => null,
 }));
 
 describe('GlobalNav', () => {
@@ -116,43 +64,27 @@ describe('GlobalNav', () => {
     });
   });
 
-  it('모바일 검색 overlay를 열고 닫아도 데스크톱 콘텐츠는 계속 렌더링한다', async () => {
-    render(<GlobalNav />);
-
-    expect(screen.getByText('desktop-content')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Articles.searchSubmit' }));
-
-    expect(screen.getByText('search-form')).toBeTruthy();
-    expect(screen.getByText('desktop-content')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'search-submit-complete' }));
-
-    await waitFor(() => {
-      expect(screen.queryByText('search-form')).toBeNull();
-    });
-
-    expect(screen.getByText('desktop-content')).toBeTruthy();
-  });
-
   it.each([
-    ['홈이라면, 누를 수 없는 로고여야', '/', 0],
-    ['다른 페이지라면, 홈으로 가는 링크여야', '/articles', 1],
-  ])('%s 한다', (_, pathname, linkCount) => {
+    ['글로 보던 페이지라면, 글로 보는 홈', '/resume', '', '/?reading=1'],
+    ['연구실이라면, 마을 광장', '/project', 'lab=1', '/?at=plaza'],
+    ['마을이라면, 마을 광장', '/', '', '/?at=plaza'],
+  ])('%s으로 로고가 이어져야 한다', (_, pathname, query, href) => {
     globalNavMockState.pathname = pathname;
+    globalNavMockState.searchParams = new URLSearchParams(query);
     render(<GlobalNav />);
 
-    expect(screen.getByText('Navigation.brand')).toBeTruthy();
-    expect(screen.queryAllByRole('link', { name: 'Navigation.brand' })).toHaveLength(linkCount);
+    expect(screen.getByRole('link', { name: 'Navigation.brand' })).toHaveAttribute('href', href);
   });
 
-  it('글로 보던 페이지에서 로고를 누르면, 글로 보는 홈으로 가야 한다', () => {
-    globalNavMockState.pathname = '/resume';
+  it('좁은 화면의 창에서 메뉴를 누르면, 창이 닫혀야 한다', () => {
     render(<GlobalNav />);
+    fireEvent.click(screen.getByRole('button', { name: /Navigation\.menu/ }));
+    const link = within(screen.getByRole('dialog')).getByRole('link', {
+      name: 'Navigation.gallery',
+    });
+    expect(link).toHaveAttribute('href', '/gallery?reading=1');
+    fireEvent.click(link);
 
-    expect(screen.getByRole('link', { name: 'Navigation.brand' })).toHaveAttribute(
-      'href',
-      '/?reading=1',
-    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

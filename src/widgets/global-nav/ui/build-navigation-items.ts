@@ -1,3 +1,4 @@
+import { SITE_MENU } from '@/entities/scene/model/site-menu';
 import type { GlobalNavItem } from '@/widgets/global-nav/ui/navigation-item';
 
 type NavigationLabels = {
@@ -5,7 +6,6 @@ type NavigationLabels = {
   articles: string;
   gallery: string;
   guest: string;
-  home: string;
   project: string;
   resume: string;
 };
@@ -22,11 +22,6 @@ export const buildGlobalNavigationItems = ({
   isAdmin,
   labels,
 }: BuildGlobalNavigationItemsInput): readonly GlobalNavItem[] => [
-  { href: '/', label: labels.home },
-  { href: '/resume', label: labels.resume },
-  { href: '/project', label: labels.project },
-  { href: '/articles', label: labels.articles },
-  { href: '/gallery', label: labels.gallery },
-  { href: '/guest', label: labels.guest },
+  ...SITE_MENU.map(({ id, page }) => ({ href: page, label: labels[id] })),
   ...(isAdmin ? [{ href: '/admin' as const, label: labels.admin ?? '관리자' }] : []),
 ];

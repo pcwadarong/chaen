@@ -70,9 +70,10 @@ test('책상 앞에서 설정을 열면 E가 차단되고, 닫은 뒤 E로 연 �
   } finally {
     await page.keyboard.up('w');
   }
-  const settings = page.getByRole('button', { name: '설정', exact: true });
+  // 좁은 화면에서는 설정 창에 메뉴도 들어 있어 이름이 메뉴입니다.
+  const settings = page.getByRole('button', { name: '메뉴', exact: true });
   await settings.click();
-  const panel = page.getByRole('dialog', { name: '설정' });
+  const panel = page.getByRole('dialog', { name: '메뉴' });
   const sound = panel.getByRole('switch', { name: '소리' });
   await expect(sound).toBeChecked();
   await sound.click();

@@ -1,8 +1,9 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import React, { type ComponentProps, useCallback, useState } from 'react';
+import React, { type ComponentProps, useCallback, useEffect, useState } from 'react';
 import { css } from 'styled-system/css';
 
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
@@ -17,9 +18,10 @@ import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
-import { Link } from '@/i18n/navigation';
+import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
+import { isVillageStop, type VillageArrival } from '@/widgets/village/model/village-arrival';
 import { PLACE_PAGES } from '@/widgets/village/model/village-entrance';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { villageSound } from '@/widgets/village/model/village-sound';
@@ -64,7 +66,22 @@ export const VillageWorld = ({ canPickTime, coverFrom, guestbook }: VillageWorld
   const [entrance, setEntrance] = useState<VillagePlaceId | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isHintShown, dismissHint] = useWalkHint(isReady);
+  const [arrival, setArrival] = useState<VillageArrival | null>(null);
   const isPaused = isGuestbookOpen || isSettingsOpen;
+  const pathname = usePathname();
+  const router = useRouter();
+  const query = useSearchParams().toString();
+
+  // 자리를 옮기면 주소에서 지웁니다. 남겨 두면 같은 메뉴를 다시 눌러도 주소가 그대로라 옮기지 못합니다.
+  useEffect(() => {
+    const params = new URLSearchParams(query);
+    const stop = params.get('at');
+    if (stop === null) return;
+    if (isVillageStop(stop)) setArrival({ stop });
+    params.delete('at');
+    router.replace(params.size > 0 ? `${pathname}?${params}` : pathname, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `router`는 그릴 때마다 새로 만들어집니다.
+  }, [pathname, query]);
 
   /** 창을 열기 전 누르고 있던 방향과 아직 처리하지 않은 점프를 비웁니다. */
   const stopWalking = useCallback(() => {
@@ -94,6 +111,7 @@ export const VillageWorld = ({ canPickTime, coverFrom, guestbook }: VillageWorld
       <section aria-label={t('name')} className={worldClass} data-app-immersive="">
         {isWebglAvailable ? (
           <BleedingCanvas
+            arrival={arrival}
             canPickTime={canPickTime}
             input={input}
             isPaused={isPaused}

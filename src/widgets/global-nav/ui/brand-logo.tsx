@@ -4,7 +4,7 @@ import { css } from 'styled-system/css';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 
 /**
- * 누를 수 없는 홈의 로고입니다. 포인터가 지나가거나 손가락이 닿은 글자가 톡 튀어 오릅니다.
+ * 홈으로 가는 링크에 넣는 로고입니다. 포인터가 지나가거나 손가락이 닿은 글자가 톡 튀어 오릅니다.
  *
  * @param label 로고 글자입니다. 보조 기술에는 한 단어로 읽힙니다.
  */
@@ -21,11 +21,8 @@ export const BrandLogo = ({ label }: { label: string }) => (
   </>
 );
 
-/* 장면 위의 헤더는 링크와 버튼만 포인터를 받으므로 글자도 받게 합니다. */
 const lettersClass = css({
   display: 'inline-flex',
-  cursor: 'default',
-  pointerEvents: 'auto',
   userSelect: 'none',
 });
 

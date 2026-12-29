@@ -238,7 +238,7 @@ describe('GalleryLobby', () => {
   it('설정을 열면 걷기를 멈추고, 닫으면 다시 걸어야 한다', () => {
     renderLobby();
     React.act(() => canvas().onReady());
-    fireEvent.click(screen.getByRole('button', { name: '설정' }));
+    fireEvent.click(screen.getByRole('button', { name: /설정/ }));
     expect(canvas().isPaused).toBe(true);
 
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });

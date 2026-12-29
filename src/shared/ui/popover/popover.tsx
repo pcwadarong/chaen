@@ -31,7 +31,7 @@ type PopoverProps = {
   onOpenChange?: (nextOpen: boolean) => void;
   onTriggerMouseDown?: React.MouseEventHandler<HTMLButtonElement>;
   panelClassName?: string;
-  panelLabel: string;
+  panelLabel: ReactNode;
   portalPlacement?: 'end' | 'start';
   renderInPortal?: boolean;
   triggerAriaLabel?: string;

@@ -312,14 +312,12 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
       <h1 className={srOnlyClass}>{t('lobbyTitle')}</h1>
       <SceneBar
         exit={{ href: '/', label: scene('leaveToVillage') }}
-        keepsMenu={!hasScene}
+        isSceneless={!hasScene}
         readingHref={{ pathname: '/gallery', query: { reading: '1' } }}
         settings={
-          hasScene ? (
-            <SceneSettings onOpenChange={handleSettings}>
-              <ScenePreferences />
-            </SceneSettings>
-          ) : null
+          <SceneSettings isSceneless={!hasScene} onOpenChange={handleSettings}>
+            <ScenePreferences />
+          </SceneSettings>
         }
       />
       {ticket}

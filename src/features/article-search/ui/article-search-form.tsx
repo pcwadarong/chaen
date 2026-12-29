@@ -12,15 +12,11 @@ import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import { XButton } from '@/shared/ui/x-button/x-button';
 
 type ArticleSearchFormProps = {
-  autoFocus?: boolean;
   clearText: string;
-  fullWidth?: boolean;
   onPendingChange?: (isPending: boolean) => void;
-  onSubmitComplete?: () => void;
   pendingText: string;
   placeholder: string;
   searchQuery: string;
-  searchMode?: 'debounced' | 'submit-only';
   submitText: string;
 };
 
@@ -113,22 +109,17 @@ const createSearchHref = (pathname: string, searchParamsSnapshot: string, query:
  * 검색 폼 본체입니다. 주소의 검색 조건은 문자열로 받아, 조건을 읽기 전에도 같은 폼을 그릴 수 있습니다.
  */
 const ArticleSearchFormContent = ({
-  autoFocus = false,
   clearText,
-  fullWidth = false,
   onPendingChange,
-  onSubmitComplete,
   pendingText,
   placeholder,
   searchQuery,
-  searchMode = 'debounced',
   searchParamsSnapshot,
   submitText,
 }: ArticleSearchFormProps & { searchParamsSnapshot: string }) => {
   const pathname = usePathname();
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
-  const [isAwaitingSubmitCompletion, setIsAwaitingSubmitCompletion] = React.useState(false);
   const [inputValue, setInputValue] = React.useState(searchQuery);
   const debounceTimerRef = React.useRef<number | null>(null);
   const skipDebounceRef = React.useRef(false);
@@ -156,13 +147,6 @@ const ArticleSearchFormContent = ({
   }, [currentQuery]);
 
   React.useEffect(() => {
-    if (!isAwaitingSubmitCompletion || isPending) return;
-
-    setIsAwaitingSubmitCompletion(false);
-    onSubmitComplete?.();
-  }, [isAwaitingSubmitCompletion, isPending, onSubmitComplete]);
-
-  React.useEffect(() => {
     if (!isPending) {
       onPendingChange?.(false);
     }
@@ -173,8 +157,6 @@ const ArticleSearchFormContent = ({
    * 사용자가 직접 입력한 변경만 debounce 검색으로 반영합니다.
    */
   React.useEffect(() => {
-    if (searchMode !== 'debounced') return;
-
     if (skipDebounceRef.current) {
       skipDebounceRef.current = false;
       return;
@@ -195,7 +177,7 @@ const ArticleSearchFormContent = ({
         window.clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [currentQuery, inputValue, replaceQuery, searchMode]);
+  }, [currentQuery, inputValue, replaceQuery]);
 
   /**
    * 입력값 변경을 로컬 상태에 반영합니다.
@@ -214,12 +196,11 @@ const ArticleSearchFormContent = ({
 
     setInputValue('');
 
-    if (searchMode === 'submit-only') return;
     if (!currentQuery) return;
 
     skipDebounceRef.current = true;
     replaceQuery('');
-  }, [currentQuery, replaceQuery, searchMode]);
+  }, [currentQuery, replaceQuery]);
 
   /**
    * Enter 제출 시 debounce를 기다리지 않고 즉시 검색을 반영합니다.
@@ -232,30 +213,20 @@ const ArticleSearchFormContent = ({
         window.clearTimeout(debounceTimerRef.current);
       }
 
-      if (inputValue.trim() === currentQuery) {
-        onSubmitComplete?.();
-        return;
-      }
+      if (inputValue.trim() === currentQuery) return;
 
       skipDebounceRef.current = true;
-      setIsAwaitingSubmitCompletion(true);
       replaceQuery(inputValue);
     },
-    [currentQuery, inputValue, onSubmitComplete, replaceQuery],
+    [currentQuery, inputValue, replaceQuery],
   );
 
   return (
-    <form
-      aria-busy={isPending}
-      className={cx(formClass, fullWidth ? fullWidthClass : undefined)}
-      onSubmit={handleSubmit}
-      role="search"
-    >
+    <form aria-busy={isPending} className={formClass} onSubmit={handleSubmit} role="search">
       <div className={inputWrapClass}>
         <Input
           aria-label={placeholder}
           autoComplete="off"
-          autoFocus={autoFocus}
           className={cx(inputPaddingClass, isPending ? pendingInputClass : undefined)}
           enterKeyHint="search"
           name="q"
@@ -279,11 +250,8 @@ const ArticleSearchFormContent = ({
 };
 
 const formClass = css({
-  width: '[min(100%, 18rem)]',
-});
-
-const fullWidthClass = css({
   width: 'full',
+  _desktopUp: { width: '[min(100%, 18rem)]' },
 });
 
 const inputWrapClass = css({

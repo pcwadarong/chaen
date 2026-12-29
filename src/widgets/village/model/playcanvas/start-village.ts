@@ -25,6 +25,7 @@ import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { createVillage } from '@/widgets/village/model/playcanvas/create-village';
 import { loadVillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
 import { createObservatory } from '@/widgets/village/model/playcanvas/observatory';
+import { findArrivalSpot, type VillageArrival } from '@/widgets/village/model/village-arrival';
 import {
   createFollowCamera,
   dragCamera,
@@ -55,7 +56,12 @@ const RIPPLE = { landing: 1.5, step: 0.85 } as const;
  */
 let left: { entrance: VillagePlaceId | null; walker: Walker } | undefined;
 
+/** 이미 옮긴 이동입니다. 마을을 다시 만들어도 걷던 자리에서 되돌아가지 않습니다. */
+let handled: VillageArrival | null = null;
+
 export type VillageProps = {
+  /** 메뉴로 고른 자리입니다. 새 값이 오면 그 자리로 옮깁니다. */
+  arrival: VillageArrival | null;
   /** 막대 뒤로 위와 아래에 각각 더 그린 높이입니다. */
   bleed: number;
   /** 방명록이 열리면 현재 위치와 카메라를 유지합니다. */
@@ -182,11 +188,22 @@ export const startVillage = async ({
   /** 발을 디딘 횟수입니다. 다리가 가장 벌어져 앞발이 땅에 닿는 때마다 하나씩 늡니다. */
   const countSteps = () => Math.floor(walker.gait / Math.PI + 0.5);
   let steps = countSteps();
+  /** 메뉴에서 새 자리를 골랐으면 그 자리로 옮겨, 카메라도 등 뒤에 다시 둡니다. */
+  const arrive = () => {
+    const { arrival } = getProps();
+    if (!arrival || arrival === handled) return;
+    handled = arrival;
+    Object.assign(walker, createVillageWalker(findArrivalSpot(arrival.stop)));
+    Object.assign(follow, createFollowCamera(walker));
+    steps = countSteps();
+    sound.setCreekDistance(findRiver(walker).distance);
+  };
   sound.setCreekDistance(findRiver(walker).distance);
 
   app.on('update', (delta: number) => {
     if (!isVisible()) return;
     updateClock();
+    arrive();
 
     const { bleed, isPaused, isReducedMotion } = getProps();
     // 방명록이 열린 동안에도 기기를 돌리거나 브라우저 막대 높이가 바뀌면 한 번만 다시 그립니다.

@@ -1,4 +1,4 @@
-import { buildReadingHref } from '@/widgets/global-nav/model/build-reading-href';
+import { buildReadingHref } from '@/entities/scene/model/site-menu';
 
 describe('buildReadingHref', () => {
   it.each([

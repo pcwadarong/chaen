@@ -3,10 +3,9 @@
     "ariaLabel": "주요 탐색",
     "articles": "기록",
     "brand": "chaen",
-    "closeMenu": "메뉴 닫기",
     "guest": "방명록",
     "home": "홈",
-    "openMenu": "메뉴 열기",
+    "menu": "메뉴",
     "resume": "이력",
     "project": "프로젝트",
     "gallery": "갤러리"
@@ -129,7 +128,6 @@
     "paginationPrevious": "이전 페이지",
     "paginationTitle": "{title} | {page}페이지",
     "searchClear": "초기화",
-    "searchClose": "검색 닫기",
     "searchPlaceholder": "아티클 검색",
     "searchSubmit": "검색",
     "retry": "다시 시도",
@@ -391,7 +389,6 @@
     "touchHint": "조이스틱으로 걷고, 화면을 끌어 둘러봐요",
     "showReading": "글로 보기 (Lo-fi)",
     "showRoom": "3D로 보기",
-    "leaveToVillage": "마을로 나가기",
     "leaveToLobby": "로비로 나가기"
   },
   "Lab": {

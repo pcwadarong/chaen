@@ -4,20 +4,22 @@ import { useTranslations } from 'next-intl';
 import React, { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { css, cx } from 'styled-system/css';
 
+import { useSceneMenu } from '@/entities/scene/lib/use-scene-menu';
 import {
   pickSceneQuality,
   SCENE_QUALITIES,
   setSceneQualityAuto,
   useSceneQuality,
 } from '@/entities/scene/model/scene-quality';
+import { MenuGrid, MenuPanelIcon, MenuPanelName } from '@/entities/scene/ui/menu-grid';
 import {
   sceneGlassPanelClass,
   sceneGlassThemeClass,
   sceneIconButtonClass,
 } from '@/entities/scene/ui/scene-glass';
 import { useDialogFocusManagement } from '@/shared/lib/react/use-dialog-focus-management';
-import { SlidersIcon } from '@/shared/ui/icons/app-icons';
 import { Segmented } from '@/shared/ui/segmented/segmented';
+import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 
 const KEY_CONTROLS = ['walk', 'run', 'jump', 'look', 'zoom'] as const;
 const TOUCH_CONTROLS = ['walk', 'run', 'look', 'zoom'] as const;
@@ -27,6 +29,8 @@ type SceneSettingsProps = {
   children?: ReactNode;
   /** 스페이스로 뛸 수 있는 장면인지입니다. */
   canJump?: boolean;
+  /** 3D를 그리지 못한 화면이면 참입니다. 메뉴와 언어, 테마만 남깁니다. */
+  isSceneless?: boolean;
   /** 열려 있는 동안에는 걷지 않게, 열고 닫을 때 알립니다. */
   onOpenChange?: (isOpen: boolean) => void;
   /** 소리가 나는 장면에서만 넘깁니다. */
@@ -34,15 +38,18 @@ type SceneSettingsProps = {
 };
 
 /**
- * 3D 화면의 설정입니다. 소리와 화질, 언어와 테마, 조작법을 한곳에 모읍니다.
+ * 3D 화면의 설정입니다. 소리와 화질, 언어와 테마, 조작법을 한곳에 모읍니다. 좁은 화면에서는 메뉴가 맨 위에 옵니다.
  */
 export const SceneSettings = ({
   children,
   canJump = true,
+  isSceneless = false,
   onOpenChange,
   sound,
 }: SceneSettingsProps) => {
   const t = useTranslations('Scene');
+  const menu = useSceneMenu(isSceneless);
+  const nameId = useId();
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -86,7 +93,7 @@ export const SceneSettings = ({
         aria-controls={isOpen ? panelId : undefined}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
-        aria-label={t('settings')}
+        aria-labelledby={nameId}
         className={sceneIconButtonClass}
         onClick={event => {
           // 키보드로 누르면 `detail`이 0입니다.
@@ -98,17 +105,21 @@ export const SceneSettings = ({
         }}
         type="button"
       >
-        <SlidersIcon aria-hidden="true" color="current" size={24} />
+        <MenuPanelIcon />
       </button>
+      <span className={srOnlyClass} id={nameId}>
+        <MenuPanelName />
+      </span>
       {isOpen ? (
         <div
-          aria-label={t('settings')}
+          aria-labelledby={nameId}
           className={cx(sceneGlassThemeClass, sceneGlassPanelClass, panelClass)}
           id={panelId}
           ref={panelRef}
           role="dialog"
           tabIndex={-1}
         >
+          <MenuGrid items={menu} onSelect={() => change(false)} />
           {sound ? (
             <SettingSwitch
               isOn={isSoundOn}
@@ -119,37 +130,49 @@ export const SceneSettings = ({
               }}
             />
           ) : null}
-          <SettingSwitch isOn={isAuto} label={t('autoQuality')} onChange={setSceneQualityAuto} />
-          {isAuto ? null : (
-            <div className={qualityClass}>
-              <Segmented
-                isFull
-                label={t('quality')}
-                onChange={pickSceneQuality}
-                options={[...SCENE_QUALITIES]
-                  .reverse()
-                  .map(value => ({ label: t(`qualities.${value}`), value }))}
-                value={quality}
+          {isSceneless ? null : (
+            <>
+              <SettingSwitch
+                isOn={isAuto}
+                label={t('autoQuality')}
+                onChange={setSceneQualityAuto}
               />
-            </div>
+              {isAuto ? null : (
+                <div className={qualityClass}>
+                  <Segmented
+                    isFull
+                    label={t('quality')}
+                    onChange={pickSceneQuality}
+                    options={[...SCENE_QUALITIES]
+                      .reverse()
+                      .map(value => ({ label: t(`qualities.${value}`), value }))}
+                    value={quality}
+                  />
+                </div>
+              )}
+            </>
           )}
-          {children ? <div className={extraClass}>{children}</div> : null}
-          <dl aria-label={t('controls')} className={cx(controlsClass, keyControlsClass)}>
-            {KEY_CONTROLS.filter(id => canJump || id !== 'jump').map(id => (
-              <div className={controlClass} key={id}>
-                <dt>{t(`actions.${id}`)}</dt>
-                <dd className={keyClass}>{t(`keys.${id}`)}</dd>
-              </div>
-            ))}
-          </dl>
-          <dl aria-label={t('controls')} className={cx(controlsClass, touchControlsClass)}>
-            {TOUCH_CONTROLS.map(id => (
-              <div className={controlClass} key={id}>
-                <dt>{t(`actions.${id}`)}</dt>
-                <dd className={keyClass}>{t(`touches.${id}`)}</dd>
-              </div>
-            ))}
-          </dl>
+          {children ? <div className={isSceneless ? undefined : extraClass}>{children}</div> : null}
+          {isSceneless ? null : (
+            <>
+              <dl aria-label={t('controls')} className={cx(controlsClass, keyControlsClass)}>
+                {KEY_CONTROLS.filter(id => canJump || id !== 'jump').map(id => (
+                  <div className={controlClass} key={id}>
+                    <dt>{t(`actions.${id}`)}</dt>
+                    <dd className={keyClass}>{t(`keys.${id}`)}</dd>
+                  </div>
+                ))}
+              </dl>
+              <dl aria-label={t('controls')} className={cx(controlsClass, touchControlsClass)}>
+                {TOUCH_CONTROLS.map(id => (
+                  <div className={controlClass} key={id}>
+                    <dt>{t(`actions.${id}`)}</dt>
+                    <dd className={keyClass}>{t(`touches.${id}`)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
         </div>
       ) : null}
     </div>

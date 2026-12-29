@@ -30,7 +30,7 @@ The project follows FSD principles integrated with Next.js App Router best pract
 
 ### 3D 화면의 UI
 
-장면 위에 버튼, 안내, 창을 얹을 때는 [3D 화면의 UI 규칙](.claude/skills/3d-scene/references/scene-ui.md)을 먼저 읽는다. 평소에는 위쪽 줄만 보이고, 할 일은 그 물건 앞에 섰을 때 아래 가운데에 버튼 하나로 보인다. 햄버거는 두지 않고, 방 앞쪽의 네모난 문간으로 걸어 나간다. 모든 장소가 `src/entities/scene/ui`의 같은 부품을 쓴다. 3D의 모양을 고치면서 Lo-fi의 모양을 바꾸지 않는다.
+장면 위에 버튼, 안내, 창을 얹을 때는 [3D 화면의 UI 규칙](.claude/skills/3d-scene/references/scene-ui.md)을 먼저 읽는다. 평소에는 위쪽 줄만 보이고, 할 일은 그 물건 앞에 섰을 때 아래 가운데에 버튼 하나로 보인다. 메뉴는 넓은 화면에서 위쪽 줄에 펼치고 좁으면 설정 창에 넣으며, 누르면 마을의 그 건물 앞에 선다. 방에서는 앞쪽의 네모난 문간으로도 걸어 나간다. 모든 장소가 `src/entities/scene/ui`의 같은 부품을 쓴다. 3D의 모양을 고치면서 Lo-fi의 모양을 바꾸지 않는다.
 
 ### 3D 가구 치수
 

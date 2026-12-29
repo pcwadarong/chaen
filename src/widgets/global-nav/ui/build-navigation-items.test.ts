@@ -5,7 +5,6 @@ const labels = {
   articles: 'Articles',
   gallery: 'Gallery',
   guest: 'Guest',
-  home: 'Home',
   project: 'Project',
   resume: 'Resume',
 };
@@ -13,7 +12,6 @@ const labels = {
 describe('buildGlobalNavigationItems', () => {
   it('일반 사용자에게는 공개 네비게이션만 반환한다', () => {
     expect(buildGlobalNavigationItems({ isAdmin: false, labels })).toEqual([
-      { href: '/', label: 'Home' },
       { href: '/resume', label: 'Resume' },
       { href: '/project', label: 'Project' },
       { href: '/articles', label: 'Articles' },
@@ -24,7 +22,6 @@ describe('buildGlobalNavigationItems', () => {
 
   it('관리자 세션이면 관리자 탭을 마지막에 추가한다', () => {
     expect(buildGlobalNavigationItems({ isAdmin: true, labels })).toEqual([
-      { href: '/', label: 'Home' },
       { href: '/resume', label: 'Resume' },
       { href: '/project', label: 'Project' },
       { href: '/articles', label: 'Articles' },
