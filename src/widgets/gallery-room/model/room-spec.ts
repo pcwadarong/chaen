@@ -7,11 +7,8 @@ type Vector3Tuple = readonly [x: number, y: number, z: number];
 export type FrameStyle = {
   /** 큰 그림은 위쪽 선을 맞춰 걸고, 판대의 작은 그림은 가운데를 맞춥니다. */
   align: 'center' | 'top';
-  /**
-   * 뒤에서 빛을 받는 필름처럼, 방의 조명 대신 이 색으로 제 빛을 냅니다. 그림자를 드리우지 않고,
-   * `lamp`가 있으면 그 조명을 끌 때 함께 어두워집니다.
-   */
-  backlit?: { color: string; lamp?: RoomLamp };
+  /** 필름은 방 조명과 별개로 지정한 색으로 빛나고 그림자를 드리우지 않습니다. */
+  backlit?: { color: string };
   depth: number;
   hasLight: boolean;
   mat: number;
@@ -139,9 +136,17 @@ export type LinearColor = readonly [r: number, g: number, b: number];
 /**
  * 조명이 무엇인지에 따라 때마다 달라지는 정도가 다릅니다.
  * `key`는 앞쪽 위의 큰 빛, `sky`는 고르게 채우는 빛, `ceiling`은 천장에서 내려오며 등의 빛이 튄 것까지 더한 빛, `wall`은 벽과 그림을 비추는 등,
- * `window`는 창으로 드는 하늘빛, `sun`은 볕, `stand`와 `shelf`는 켜고 끄는 등입니다.
+ * `window`는 창으로 드는 하늘빛, `sun`은 볕, `film`은 항상 켜진 필름 뒤판, `stand`와 `shelf`는 켜고 끄는 등입니다.
  */
-export type RoomLightKind = 'ceiling' | 'key' | 'sky' | 'sun' | 'wall' | 'window' | RoomLamp;
+export type RoomLightKind =
+  | 'ceiling'
+  | 'film'
+  | 'key'
+  | 'sky'
+  | 'sun'
+  | 'wall'
+  | 'window'
+  | RoomLamp;
 
 /** 방에 놓는 조명 하나입니다. */
 export type RoomLight = {

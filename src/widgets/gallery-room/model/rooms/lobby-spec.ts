@@ -94,7 +94,7 @@ export const LOBBY_SPEC = {
       tile: { color: false, path: '/textures/gallery_tile.v1.webp', repeat: 1 },
       weave: { color: false, gain: 1.09, path: '/textures/gallery_weave.v1.webp', repeat: 1 },
     },
-    model: '/models/lobby.v2.glb',
+    model: '/models/lobby.v3.glb',
   },
   backdrop: {
     maps: WINDOW_VIEWS,
@@ -135,7 +135,7 @@ export const LOBBY_SPEC = {
   glows: {
     door: { closed: '#3a3029', locked: '#e0aa62' },
     globe: '#ffeccb',
-    hall: '#ffd89a',
+    hall: '#100e0d',
     shade: '#ffe3ad',
   },
   ground: [0.3, 0.22, 0.15],

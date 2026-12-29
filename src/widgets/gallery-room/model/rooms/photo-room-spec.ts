@@ -1,5 +1,6 @@
 import { createWallLight } from '@/widgets/gallery-room/model/room-lights';
 import type { FrameStyle, RoomSlot, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
+import { ROOM_POUF_SCALE } from '@/widgets/gallery-room/model/room-walk';
 import {
   GALLERY_FINISHES,
   GALLERY_MAPS,
@@ -23,10 +24,10 @@ const PRINT: FrameStyle = {
   mat: 0.013,
   width: 0.002,
 };
-/** 빛 상자에 끼운 필름입니다. 뒤에서 오는 따뜻한 빛으로 비치고, 상자의 조명을 끄면 어두워집니다. */
+/** 빛 상자에 끼운 필름입니다. 다른 등을 꺼도 따뜻한 빛을 유지합니다. */
 const FILM: FrameStyle = {
   align: 'center',
-  backlit: { color: '#ffe2bd', lamp: 'shelf' },
+  backlit: { color: '#ffe2bd' },
   depth: 0,
   hasLight: false,
   mat: 0,
@@ -40,7 +41,7 @@ const RIGHT_CLEARANCE = 0.22;
 const PRINT_CLEARANCE = 0.6;
 /** 위쪽 필름을 볼 때는 벽등이 점무늬로 잘리지 않도록 남깁니다. */
 const FILM_CLEARANCE = 0.3;
-/** 맨 아래 칸은 틀(2.7cm)을 남기고, 점무늬 전환 구간 밖으로 트롤리 위 소품을 걷어냅니다. */
+/** 맨 아래 칸은 틀(2.6cm)을 남기고, 점무늬 전환 구간 밖으로 트롤리 위 소품을 걷어냅니다. */
 const BOTTOM_FILM_CLEARANCE = 0.06;
 
 const BACK_WALL = -2.45;
@@ -120,10 +121,10 @@ export const PHOTO_ROOM_SPEC = {
   assets: {
     decor: {
       maps: {},
-      model: '/models/photo_decor.v6.glb',
+      model: '/models/photo_decor.v7.glb',
     },
     maps: { tile: GALLERY_MAPS.tile, weave: GALLERY_MAPS.weave, wood: GALLERY_MAPS.wood },
-    model: '/models/photo_room.v7.glb',
+    model: '/models/photo_room.v8.glb',
   },
   background: '#14151a',
   bounds: { back: BACK_WALL, height: 4.2, left: -3.8, right: 3.8 },
@@ -140,13 +141,12 @@ export const PHOTO_ROOM_SPEC = {
   finishes: GALLERY_FINISHES,
   floor: { kind: 'reflective', map: 'tile', tileMeters: 1.72 },
   frameColor: '#c08a55',
-  /** 벽등의 전구입니다. 늘 켜져 있습니다. */
-  glows: { sconce_bulb: '#ffe9c4' },
+  /** 벽등의 전구와 필름 뒤판은 늘 켜져 있습니다. */
+  glows: { fb_back: '#c68b4e', sconce_bulb: '#ffe9c4' },
   hall: 'photo',
   halfExtents: { height: 2.95, width: 4.15 },
-  /** 수납장 위 스탠드와 빛 상자입니다. 빛 상자는 필름보다 뒤에만 누를 자리를 둡니다. */
+  /** 수납장 위 스탠드만 켜고 끌 수 있습니다. */
   lamps: {
-    fb_back: { area: [0.66, 1.18, 0.04], lamp: 'shelf', off: '#6f6253', on: '#ffd6a0' },
     lamp: { area: [0.3, 0.3, 0.3], lamp: 'stand', off: '#cdc5b9', on: '#ffe6bf' },
   },
   lighting: {
@@ -159,7 +159,7 @@ export const PHOTO_ROOM_SPEC = {
       { angle: 80, color: [0.8, 0.87, 1], intensity: 5.8, kind: 'sky', position: [4.4, 3.2, 5.6], range: 18, target: [-0.4, 0.8, -0.4] },
       { angle: 28, castsShadow: true, hardness: 0.9, intensity: 220, kind: 'sun', panes: [0.5, 0.4], position: [-3.2, 5.2, 8.5], range: 30, target: [0.6, 0.2, -0.9] },
       { color: [1, 0.78, 0.52], intensity: 0.27, kind: 'stand', position: [-3.5, 1, -0.28], range: 3 },
-      { angle: 150, color: [1, 0.66, 0.34], intensity: 0.5, kind: 'shelf', position: [2.72, 1.62, -2.33], range: 3, target: [2.72, 1.4, 0] },
+      { angle: 150, color: [1, 0.66, 0.34], intensity: 0.5, kind: 'film', position: [2.72, 1.62, -2.33], range: 3, target: [2.72, 1.4, 0] },
       ...WALL_LAMPS.map(lamp => createWallLight(...lamp)),
     ],
   },
@@ -178,7 +178,7 @@ export const PHOTO_ROOM_SPEC = {
   props: [
     { kind: 'lamp', position: [-3.5, 0.6, -0.28], scale: 0.85 },
     { kind: 'plant', position: [3.35, 0, -0.45], rotationY: 1.2, scale: 0.846 },
-    { kind: 'pouf', position: [2.55, 0, 1] },
+    { kind: 'pouf', position: [2.55, 0, 1], scale: ROOM_POUF_SCALE },
     ...WALL_LAMPS.map(
       ([position, rotationY]) => ({ kind: 'sconce', position, rotationY }) as const,
     ),

@@ -316,25 +316,13 @@ export const createPlaycanvasRoom = ({
 
   /** 뒤에서 빛을 받는 자리의 재질입니다. 작품이 없으면 빈 빛 상자처럼 그 색으로 빛납니다. */
   const createBacklitMaterial = (
-    { color, lamp }: NonNullable<RoomSlot['style']['backlit']>,
+    { color }: NonNullable<RoomSlot['style']['backlit']>,
     map: Texture | null,
   ) =>
-    createFlatMaterial(
-      [
-        'FADE',
-        'WALLSIDE',
-        'CUTAWAY',
-        ...(map ? ['MAP' as const] : []),
-        ...(lamp ? ['BACKLIT' as const] : []),
-      ],
-      {
-        color: toLinear(color),
-        uniforms: {
-          ...(map ? { uMap: map } : {}),
-          ...(lamp ? { uBacklitLamp: lamp === 'stand' ? [1, 0] : [0, 1] } : {}),
-        },
-      },
-    );
+    createFlatMaterial(['FADE', 'WALLSIDE', 'CUTAWAY', ...(map ? ['MAP' as const] : [])], {
+      color: toLinear(color),
+      uniforms: map ? { uMap: map } : {},
+    });
 
   /**
    * 메시를 장면에 놓습니다.
@@ -652,7 +640,6 @@ export const createPlaycanvasRoom = ({
     // 작품을 가까이 보는 중에 찍어도, 걷어낸 것까지 모두 비쳐야 합니다.
     setShared('roomCut', isCapturing ? 0 : effects.cut);
     setShared('roomFadeAmount', isCapturing ? 0 : 1);
-    setShared('roomLamps', [effects.lamps.stand, effects.lamps.shelf]);
     setShared('roomLinear', isCapturing ? 1 : 0);
     setShared('roomWalker', [feet.x, feet.z, isCapturing ? 0 : effects.walker]);
   };
@@ -704,7 +691,7 @@ export const createPlaycanvasRoom = ({
      * @param decorMaps 장식의 그림입니다.
      * @param screen 태블릿에 띄울 화면입니다.
      */
-    addDecor: (decor: Entity, decorMaps: Readonly<Record<string, Texture>>, screen: Texture) => {
+    addDecor: (decor: Entity, decorMaps: Readonly<Record<string, Texture>>, screen?: Texture) => {
       const { figure } = spec;
       const decorSpec = spec.assets.decor;
 
@@ -722,7 +709,7 @@ export const createPlaycanvasRoom = ({
           const placeholder = createLitMaterial(parts, { usesVertexColor: true });
           surfaces.set(surfaceSlot.id, { mesh: meshInstance, placeholder });
           paintSurface(surfaceSlot.id);
-        } else if (decorSpec?.screen && name.startsWith(decorSpec.screen)) {
+        } else if (screen && decorSpec?.screen && name.startsWith(decorSpec.screen)) {
           // 화면은 태블릿에 붙어 있어 태블릿의 그림자로 충분합니다.
           render.castShadows = false;
           meshInstance.material = createFlatMaterial(['FADE', 'MAP', ...parts], {
@@ -730,7 +717,7 @@ export const createPlaycanvasRoom = ({
           });
         } else if (figure && name === figure.mesh) {
           const [x, y, z] = figure.position;
-          meshInstance.material = createLitMaterial(parts, {
+          meshInstance.material = createLitMaterial([...parts, 'FIGURE_FILL'], {
             map: { texture: decorMaps[figure.map] },
           });
           // 실제 모양은 가늘어 손가락으로 누르기 어려워, 둘레의 상자를 누르게 합니다.

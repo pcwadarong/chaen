@@ -20,7 +20,7 @@ import {
 } from '@/widgets/gallery-room/model/room-controls';
 import { resolveRoomMood } from '@/widgets/gallery-room/model/room-lights';
 import type { RoomTime } from '@/widgets/gallery-room/model/room-spec';
-import { drawTabletScreen } from '@/widgets/gallery-room/model/room-textures';
+import { drawTabletScreen, TABLET_SIZE } from '@/widgets/gallery-room/model/room-textures';
 import type { CameraPose } from '@/widgets/gallery-room/model/room-view';
 import {
   createNearbyFinder,
@@ -203,7 +203,9 @@ export const startPlaycanvasRoom = async ({
     room.addDecor(
       decor,
       { ...maps, ...decorMaps },
-      createDrawnTexture(device, drawTabletScreen, 320, 208),
+      decorSpec.screen
+        ? createDrawnTexture(device, drawTabletScreen, TABLET_SIZE.width, TABLET_SIZE.height)
+        : undefined,
     );
     hasDecor = true;
     room.captureReflection();

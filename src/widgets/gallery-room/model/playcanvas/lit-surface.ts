@@ -26,6 +26,7 @@ export type LitPart =
   | 'DETAIL'
   | 'FADE'
   | 'FEET'
+  | 'FIGURE_FILL'
   | 'FLOOR_SHINE'
   | 'FLOOR_TILE'
   | 'FLOOR_TINT'
@@ -123,6 +124,11 @@ const ALBEDO = /* glsl */ `
 const AMBIENT = /* glsl */ `
 void addAmbient(vec3 worldNormal) {
   dDiffuseLight += mix(roomGround, roomSky, worldNormal.y * .5 + .5);
+  #ifdef FIGURE_FILL
+    /* 스탠드가 등 뒤에 있어, 진열대 앞쪽에서 반사된 빛으로 얼굴과 옷의 그늘을 엽니다. */
+    float fill = max(0., dot(worldNormal, normalize(vec3(.45, .28, 1.))) * .75 + .25);
+    dDiffuseLight += vec3(.45, .44, .42) * fill;
+  #endif
 }
 `;
 

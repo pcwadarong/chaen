@@ -193,7 +193,10 @@ export const LitGalleryRoom = ({
         else handleSelectFigure();
       }
       if (event.code === 'KeyL' && !event.repeat && !isArtworkOpen)
-        setLamps(({ shelf, stand }) => ({ shelf: !(shelf || stand), stand: !(shelf || stand) }));
+        setLamps(current => {
+          const turnOn = !Object.values(spec.lamps).some(({ lamp }) => current[lamp]);
+          return { shelf: turnOn, stand: turnOn };
+        });
     };
 
     // 감상 화면이 Escape로 먼저 닫히면 작품 앞까지 떠나게 되어, 그보다 앞서 듣습니다.
@@ -213,6 +216,7 @@ export const LitGalleryRoom = ({
     items.length,
     nearby,
     openUnhung,
+    spec.lamps,
     works.length,
   ]);
 

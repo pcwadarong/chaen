@@ -15,6 +15,15 @@ import { PHOTO_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/photo-room-s
 
 const slots: readonly RoomSlot[] = PHOTO_ROOM_SPEC.slots;
 const slotById = new Map(slots.map(slot => [slot.id, slot]));
+
+/** 배포용 GLB의 첫 JSON 덩어리에서 메시 이름과 번호를 읽습니다. */
+const readModel = (model: string) => {
+  const glb = readFileSync(path.join(process.cwd(), 'public', model));
+  return JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8')) as {
+    nodes: { mesh?: number; name?: string }[];
+  };
+};
+
 /** 전개도의 벽이 시작하는 곳에서 잰, 방 좌표의 벽 방향입니다. */
 const ALONG: Record<string, (slot: RoomSlot) => number> = {
   back: ({ position: [x] }) => x - PHOTO_ROOM_SPEC.bounds.left,
@@ -51,18 +60,25 @@ describe('PHOTO_ROOM_SPEC', () => {
     );
   });
 
-  it('필름은 빛 상자에서 제 빛을 내고, 상자의 조명을 따라야 한다', () => {
-    slots
-      .filter(({ id }) => id.startsWith('film'))
-      .forEach(({ style }) => expect(style.backlit?.lamp).toBe('shelf'));
+  it('사진관 조명을 꺼도 필름 세 장과 뒤판은 켜져 있고 테두리에는 스위치가 없어야 한다', () => {
+    const { nodes } = readModel(PHOTO_ROOM_SPEC.assets.model);
+    expect(nodes.some(node => node.name === 'fb_back' && node.mesh !== undefined)).toBe(true);
+    expect(PHOTO_ROOM_SPEC.glows.fb_back).toBeTruthy();
+    expect(PHOTO_ROOM_SPEC.lamps).not.toHaveProperty('fb_back');
+    expect(PHOTO_ROOM_SPEC.lighting.lights).not.toContainEqual(
+      expect.objectContaining({ kind: 'shelf' }),
+    );
+    for (const id of ['film1', 'film2', 'film3']) {
+      expect(slotById.get(id)?.style.backlit?.color).toBeTruthy();
+    }
   });
 
   it.each([390 / 844, 1232 / 776])(
     '화면 비율이 %s일 때 아래 필름은 틀만 남기고 트롤리 위 소품을 걷어내며 위 필름은 벽등을 보존해야 한다',
     aspect => {
-      // photo_room.v7, photo_decor.v6, gallery_props.v2에서 잰 방 좌표입니다.
-      const frameFront = -2.373;
-      const propBack = -2.089;
+      // photo_room.v8, photo_decor.v7, gallery_props.v3에서 잰 방 좌표입니다.
+      const frameFront = -2.374;
+      const propBack = -2.052;
       const lampFront = PHOTO_ROOM_SPEC.bounds.back + 0.188;
       for (const id of ['film1', 'film2', 'film3']) {
         const slot = slotById.get(id);
@@ -104,16 +120,8 @@ describe('PHOTO_ROOM_SPEC', () => {
   });
 
   it('소품에 입히는 자리마다, 장식 모델에 같은 이름의 메시가 있어야 한다', () => {
-    // GLB의 첫 덩어리는 압축하지 않은 JSON이라, 메시 이름은 바로 읽을 수 있습니다.
-    const glb = readFileSync(
-      path.join(process.cwd(), 'public', PHOTO_ROOM_SPEC.assets.decor.model),
-    );
-    const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8')) as {
-      nodes: { mesh?: number; name?: string }[];
-    };
-    const meshNames = new Set(
-      json.nodes.filter(node => node.mesh !== undefined).map(node => node.name),
-    );
+    const { nodes } = readModel(PHOTO_ROOM_SPEC.assets.decor.model);
+    const meshNames = new Set(nodes.filter(node => node.mesh !== undefined).map(node => node.name));
 
     slots
       .flatMap(({ surface }) => (surface ? [surface] : []))
