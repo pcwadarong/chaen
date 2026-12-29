@@ -174,6 +174,13 @@ const appFrameScrollTopButtonClass = css({
   minHeight: '[3rem]',
   aspectRatio: 'square',
   boxShadow: 'floating',
+  // 좁은 화면에서 방명록 쪽지의 전송 버튼을 가리지 않습니다.
+  'body:has([data-note-reveal]) &': {
+    mdDown: { bottom: '[calc(5.5rem + env(safe-area-inset-bottom))]' },
+  },
+  'body:has([data-note-empty]:focus-within) &, body:has([data-note-empty="false"]) &': {
+    mdDown: { display: 'none' },
+  },
   transition:
     '[transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease]',
   _hover: {

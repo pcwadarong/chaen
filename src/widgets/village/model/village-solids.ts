@@ -38,32 +38,8 @@ export type Solid = Spot &
       }
   );
 
-type Point = Spot & { y: number };
-
 /** 이웃한 두 물체에서 번갈아 밀려나도 한 걸음의 보정 횟수에 한도를 둡니다. */
 const MAX_PUSHES = 8;
-
-/**
- * 카메라에서 이름표로 향하는 선이 앞 건물 안을 지나는지 추정합니다.
- * 건물마다 중심에 가장 가까운 한 점만 검사해 매 프레임 지형이나 메시를 훑지 않습니다.
- */
-export const isLabelBehindBuilding = (eye: Point, point: Point) => {
-  const dx = point.x - eye.x;
-  const dz = point.z - eye.z;
-  const lengthSquared = dx * dx + dz * dz;
-  if (!lengthSquared) return false;
-
-  return VILLAGE_PLACES.some(({ floor, height, size, x, z }) => {
-    const t = ((x - eye.x) * dx + (z - eye.z) * dz) / lengthSquared;
-    if (t <= 0 || t >= 1) return false;
-
-    return (
-      Math.abs(eye.x + t * dx - x) < size.halfX &&
-      Math.abs(eye.z + t * dz - z) < size.halfZ &&
-      eye.y + t * (point.y - eye.y) < floor + height
-    );
-  });
-};
 
 /** 이정표의 판 세 장이 차지하는 덩어리입니다. 기둥은 가늘어 캐릭터를 가리지 않습니다. */
 const SIGN_BOARDS = {

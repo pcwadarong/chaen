@@ -43,6 +43,8 @@ const openVillage = (guestbook?: React.ReactNode) => {
 };
 
 describe('VillageWorld', () => {
+  beforeEach(() => window.localStorage.clear());
+
   it('3D를 쓸 수 없는 기기라면, 안내와 함께 모든 페이지로 가는 링크를 보여줘야 한다', () => {
     vi.mocked(useSceneWebglAvailability).mockReturnValue(false);
     render(<VillageWorld canPickTime={false} guestbook={<p>방명록 내용</p>} />);
@@ -53,7 +55,7 @@ describe('VillageWorld', () => {
         .getAllByRole('link')
         .map(link => link.getAttribute('href'))
         .sort(),
-    ).toEqual(['/articles', '/gallery', '/guest', '/project', '/resume']);
+    ).toEqual(['/articles', '/gallery?reading=1', '/guest', '/project', '/resume']);
   });
 
   it('3D를 쓸 수 없는 기기라면, 목록을 끝까지 내릴 수 있게 스크롤을 붙들지 않아야 한다', () => {
@@ -98,7 +100,7 @@ describe('VillageWorld', () => {
     const trigger = screen.getByRole('button', { name: 'links.guest' });
     fireEvent.click(trigger);
     expect((await screen.findByRole('alert')).textContent).toContain('loadError');
-    expect(screen.getByRole('link').getAttribute('href')).toBe('/guest');
+    expect(screen.getByRole('link', { name: 'title' }).getAttribute('href')).toBe('/guest');
     fireEvent.click(screen.getByRole('button', { name: 'close' }));
     expect(getProps().isPaused).toBe(false);
     expect(document.activeElement).toBe(trigger);
@@ -119,19 +121,32 @@ describe('VillageWorld', () => {
 
   it('처음 걸으면, 조작 안내를 걷어야 한다', () => {
     const { onFirstStep } = openVillage();
-    const hint = screen.getByText('keyHint').parentElement;
-    expect(hint?.dataset.visible).toBe('true');
+    expect(screen.getByText('keyHint')).toBeTruthy();
 
     act(() => onFirstStep());
-    expect(hint?.dataset.visible).toBe('false');
+    expect(screen.queryByText('keyHint')).toBeNull();
   });
 
   it('문 앞에 서면 들어가는 링크가 보이고, 떠나면 사라져야 한다', () => {
     const { onEntrance } = openVillage();
 
     act(() => onEntrance('office'));
-    expect(screen.getByRole('link').getAttribute('href')).toBe('/resume?office=1');
+    expect(screen.getByRole('link', { name: 'links.resume' }).getAttribute('href')).toBe(
+      '/resume?office=1',
+    );
     act(() => onEntrance(null));
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'links.resume' })).toBeNull();
+  });
+
+  it('걷는 중에 설정을 열면, 걸음을 멈추고 닫으면 다시 걸어야 한다', () => {
+    const { getProps, input } = openVillage();
+    input.setStick({ x: 1, y: 0 });
+    fireEvent.click(screen.getByRole('button', { name: 'settings' }));
+    expect(getProps().isPaused).toBe(true);
+    expect(input.readMove().x).toBe(0);
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(getProps().isPaused).toBe(false);
   });
 });

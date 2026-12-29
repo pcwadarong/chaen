@@ -1,11 +1,11 @@
 import { data, type LoaderFunctionArgs, useLoaderData } from 'react-router';
 
 import ActionPopoverTestPage from '@/app/[locale]/test/action-popover/page';
-import CommentComposeTestPage from '@/app/[locale]/test/comment-compose/page';
 import DetailArchiveTestPage from '@/app/[locale]/test/detail-archive/page';
 import GalleryLobbyTestPage from '@/app/[locale]/test/gallery-lobby/page';
 import GalleryRoomTestPage from '@/app/[locale]/test/gallery-room/page';
 import GlobalNavScrollTestPage from '@/app/[locale]/test/global-nav-scroll/page';
+import GuestbookTestPage from '@/app/[locale]/test/guestbook/page';
 import HomeHeroInteractionHintTestPage from '@/app/[locale]/test/home-hero-interaction-hint/page';
 import HomeHeroSceneTestPage from '@/app/[locale]/test/home-hero-scene/page';
 import ImageViewerModalTestPage from '@/app/[locale]/test/image-viewer-modal/page';
@@ -27,7 +27,7 @@ import VillageTestPage from '@/app/[locale]/test/village/page';
  */
 const FIXTURES = {
   'action-popover': ActionPopoverTestPage,
-  'comment-compose': CommentComposeTestPage,
+  guestbook: GuestbookTestPage,
   'detail-archive': DetailArchiveTestPage,
   office: OfficeTestPage,
   'project-lab': ProjectLabTestPage,

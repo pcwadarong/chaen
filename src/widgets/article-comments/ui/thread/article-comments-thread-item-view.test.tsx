@@ -72,7 +72,6 @@ describe('CommentThreadItemView', () => {
           parentId: 'thread-1',
           replyToCommentId: 'thread-1',
         },
-        layout: 'embedded',
       }),
     );
   });

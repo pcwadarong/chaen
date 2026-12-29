@@ -20,6 +20,8 @@ type GuestbookThreadCardProps = {
   dateText: (isoDate: string) => string;
   deletedPlaceholder: string;
   entry: GuestbookThreadItem;
+  /** 3D 패널에서는 말풍선 없이 글만 놓습니다. */
+  isPlain?: boolean;
   onDeleteReply: (entry: GuestbookEntry, parentEntry: GuestbookThreadItem) => void;
   onDelete: (entry: GuestbookThreadItem) => void;
   onEditReply: (entry: GuestbookEntry, parentEntry: GuestbookThreadItem) => void;
@@ -48,6 +50,7 @@ const GuestbookThreadCardBase = ({
   dateText,
   deletedPlaceholder,
   entry,
+  isPlain = false,
   onDeleteReply,
   onDelete,
   onEditReply,
@@ -98,7 +101,7 @@ const GuestbookThreadCardBase = ({
   );
 
   return (
-    <article className={threadClass}>
+    <article className={isPlain ? plainThreadClass : threadClass}>
       <GuestbookThreadBubble
         actionDeleteLabel={actionDeleteLabel}
         actionEditLabel={actionEditLabel}
@@ -109,6 +112,7 @@ const GuestbookThreadCardBase = ({
         dateText={dateText}
         deletedPlaceholder={deletedPlaceholder}
         entry={entry}
+        isPlain={isPlain}
         isSecretPanelOpen={isSecretPanelOpen}
         isSecretRevealed={isSecretRevealed}
         isSecretSubmitting={isSecretSubmitting}
@@ -130,7 +134,7 @@ const GuestbookThreadCardBase = ({
       />
 
       {entry.replies.length > 0 ? (
-        <div className={replyStackClass}>
+        <div className={isPlain ? plainReplyStackClass : replyStackClass}>
           {entry.replies.map(reply => (
             <GuestbookReplyBubble
               actionDeleteLabel={actionDeleteLabel}
@@ -140,6 +144,7 @@ const GuestbookThreadCardBase = ({
               actionEditLabel={actionEditLabel}
               dateText={dateText(reply.created_at)}
               entry={reply}
+              isPlain={isPlain}
               key={reply.id}
               onDelete={handleDeleteReply}
               onEdit={handleEditReply}
@@ -160,6 +165,21 @@ const threadClass = css({
   width: 'full',
   display: 'grid',
   gap: '2',
+});
+
+/* 글과 글 사이는 선 하나로 나누고, 답글은 왼쪽 선으로 들여 씁니다. */
+const plainThreadClass = css({
+  display: 'grid',
+  gap: '3',
+  py: '5',
+  '& + &': { borderTop: '[1px solid var(--colors-border)]' },
+});
+
+const plainReplyStackClass = css({
+  display: 'grid',
+  gap: '3',
+  pl: '4',
+  borderLeft: '[2px solid var(--colors-border)]',
 });
 
 const replyStackClass = css({

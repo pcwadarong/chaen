@@ -5,6 +5,7 @@ import { css } from 'styled-system/css';
 
 import type { GuestbookThreadItem } from '@/entities/guestbook/model/types';
 import { GuestbookEntryBubble } from '@/entities/guestbook/ui/guestbook-entry-bubble';
+import { GuestbookEntryText } from '@/entities/guestbook/ui/guestbook-entry-text';
 import { useManageGuestbookEntryActionMenu } from '@/features/guestbook-entry/model/use-manage-guestbook-entry-action-menu';
 import { GuestbookEntryActionMenu } from '@/features/guestbook-entry/ui/guestbook-entry-action-menu';
 import { Button } from '@/shared/ui/button/button';
@@ -20,6 +21,8 @@ type GuestbookThreadBubbleProps = {
   dateText: (isoDate: string) => string;
   deletedPlaceholder: string;
   entry: GuestbookThreadItem;
+  /** 3D 패널에서는 말풍선 없이 글만 놓습니다. */
+  isPlain?: boolean;
   isSecretPanelOpen: boolean;
   isSecretRevealed: boolean;
   isSecretSubmitting: boolean;
@@ -53,6 +56,7 @@ export const GuestbookThreadBubble = ({
   dateText,
   deletedPlaceholder,
   entry,
+  isPlain = false,
   isSecretPanelOpen,
   isSecretRevealed,
   isSecretSubmitting,
@@ -80,94 +84,111 @@ export const GuestbookThreadBubble = ({
     entry.is_secret && !isDeleted && isSecretPanelOpen && !isSecretRevealed;
   const canManageEntry = !entry.is_admin_author || canReply;
 
+  const action = !isDeleted ? (
+    <GuestbookEntryActionMenu
+      actionDeleteLabel={actionDeleteLabel}
+      actionEditLabel={actionEditLabel}
+      actionMenuLabel={actionMenuLabel}
+      actionMenuPanelLabel={actionMenuPanelLabel}
+      actionReplyLabel={canReply ? actionReplyLabel : undefined}
+      isOpen={isOpen}
+      onDelete={canManageEntry ? () => onDelete(entry) : undefined}
+      onEdit={canManageEntry ? () => onEdit(entry) : undefined}
+      onOpenChange={setIsOpen}
+      onReply={canReply ? () => onReply(entry) : undefined}
+      reportLabel={reportLabel}
+    />
+  ) : null;
+  const body = (
+    <>
+      {isDeleted ? (
+        <p className={deletedContentClass}>{deletedPlaceholder}</p>
+      ) : isSecretRevealed ? (
+        <p className={contentClass}>{entry.content}</p>
+      ) : (
+        <div className={secretContentClass}>
+          {!isRevealInlineFormVisible ? (
+            <>
+              <p className={secretTextClass}>{secretPlaceholder}</p>
+              <Button
+                className={revealButtonClass}
+                onClick={onToggleSecretPanel}
+                size="xs"
+                tone="white"
+                type="button"
+                variant="solid"
+              >
+                {revealLabel}
+              </Button>
+            </>
+          ) : (
+            <form
+              action={onRevealSecret}
+              aria-label={revealSecretTitle}
+              className={inlineRevealFormClass}
+            >
+              <input name="entryId" type="hidden" value={entry.id} />
+              <input name="locale" type="hidden" value={locale} />
+              <Input
+                aria-label={revealSecretPasswordLabel}
+                name="password"
+                className={inlineRevealInputClass}
+                onChange={event => setPasswordInput(event.target.value)}
+                placeholder={revealSecretPasswordLabel}
+                required
+                type="password"
+                value={passwordInput}
+              />
+              <Button
+                className={revealButtonClass}
+                disabled={isSecretSubmitting}
+                size="xs"
+                tone="black"
+                type="submit"
+              >
+                {revealSecretSubmitLabel}
+              </Button>
+            </form>
+          )}
+        </div>
+      )}
+      {secretError && isRevealInlineFormVisible ? (
+        <p className={revealErrorClass} role="alert">
+          {secretError}
+        </p>
+      ) : null}
+    </>
+  );
+
   return (
     <article className={threadShellClass} {...longPressHandlers}>
-      <GuestbookEntryBubble
-        action={
-          !isDeleted ? (
-            <GuestbookEntryActionMenu
-              actionDeleteLabel={actionDeleteLabel}
-              actionEditLabel={actionEditLabel}
-              actionMenuLabel={actionMenuLabel}
-              actionMenuPanelLabel={actionMenuPanelLabel}
-              actionReplyLabel={canReply ? actionReplyLabel : undefined}
-              isOpen={isOpen}
-              onDelete={canManageEntry ? () => onDelete(entry) : undefined}
-              onEdit={canManageEntry ? () => onEdit(entry) : undefined}
-              onOpenChange={setIsOpen}
-              onReply={canReply ? () => onReply(entry) : undefined}
-              reportLabel={reportLabel}
-            />
-          ) : null
-        }
-        actionSide="end"
-        actionVerticalAlign="end"
-        meta={{
-          authorName: entry.author_name,
-          authorUrl: entry.author_blog_url,
-          dateText: dateText(entry.created_at),
-          dateTime: entry.created_at,
-          position: 'top',
-        }}
-        variant="thread"
-      >
-        {isDeleted ? (
-          <p className={deletedContentClass}>{deletedPlaceholder}</p>
-        ) : isSecretRevealed ? (
-          <p className={contentClass}>{entry.content}</p>
-        ) : (
-          <div className={secretContentClass}>
-            {!isRevealInlineFormVisible ? (
-              <>
-                <p className={secretTextClass}>{secretPlaceholder}</p>
-                <Button
-                  className={revealButtonClass}
-                  onClick={onToggleSecretPanel}
-                  size="xs"
-                  tone="white"
-                  type="button"
-                  variant="solid"
-                >
-                  {revealLabel}
-                </Button>
-              </>
-            ) : (
-              <form
-                action={onRevealSecret}
-                aria-label={revealSecretTitle}
-                className={inlineRevealFormClass}
-              >
-                <input name="entryId" type="hidden" value={entry.id} />
-                <input name="locale" type="hidden" value={locale} />
-                <Input
-                  aria-label={revealSecretPasswordLabel}
-                  name="password"
-                  className={inlineRevealInputClass}
-                  onChange={event => setPasswordInput(event.target.value)}
-                  placeholder={revealSecretPasswordLabel}
-                  required
-                  type="password"
-                  value={passwordInput}
-                />
-                <Button
-                  className={revealButtonClass}
-                  disabled={isSecretSubmitting}
-                  size="xs"
-                  tone="black"
-                  type="submit"
-                >
-                  {revealSecretSubmitLabel}
-                </Button>
-              </form>
-            )}
-          </div>
-        )}
-        {secretError && isRevealInlineFormVisible ? (
-          <p className={revealErrorClass} role="alert">
-            {secretError}
-          </p>
-        ) : null}
-      </GuestbookEntryBubble>
+      {isPlain ? (
+        <GuestbookEntryText
+          action={action}
+          authorName={entry.author_name}
+          authorUrl={entry.author_blog_url}
+          dateText={dateText(entry.created_at)}
+          dateTime={entry.created_at}
+        >
+          {body}
+        </GuestbookEntryText>
+      ) : (
+        <GuestbookEntryBubble
+          action={action}
+          actionSide="end"
+          actionVerticalAlign="end"
+          meta={{
+            authorName: entry.author_name,
+            authorUrl: entry.author_blog_url,
+            dateText: dateText(entry.created_at),
+            dateTime: entry.created_at,
+            position: 'top',
+          }}
+          variant="thread"
+        >
+          {body}
+        </GuestbookEntryBubble>
+      )}
     </article>
   );
 };

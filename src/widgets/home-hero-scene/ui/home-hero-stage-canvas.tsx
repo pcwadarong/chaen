@@ -1,22 +1,19 @@
 'use client';
 
-import { Html, OrbitControls, Preload } from '@react-three/drei';
+import { OrbitControls, Preload } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
 import { useLocale, useTranslations } from 'next-intl';
 import React, { Suspense, useMemo, useState } from 'react';
-import { css, cx } from 'styled-system/css';
+import { css } from 'styled-system/css';
 
 import type { SceneBreakpoint, SceneViewportMode } from '@/entities/scene/model/breakpointConfig';
 import { BASS_MODEL_PATH, TABLE_MODEL_PATH } from '@/entities/scene/model/preloadGLB';
 import { SceneProp } from '@/entities/scene/ui/scene-prop';
 import { SceneTimingProbe } from '@/entities/scene/ui/scene-timing-probe';
-import { useBassAudio } from '@/features/audio/model/use-bass-audio';
 import { scrollHomeHeroToProjects } from '@/features/interaction/model/scroll-home-hero-to-projects';
 import { SceneInteractionController } from '@/features/interaction/ui/scene-interaction-controller';
 import { useMonitorOverlayTexture } from '@/features/monitor-overlay/model/use-monitor-overlay-texture';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
-import { PauseIcon } from '@/shared/ui/icons/app-icons';
-import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import {
   getHomeHeroSceneLayout,
   HOME_HERO_CAMERA_FAR,
@@ -42,16 +39,9 @@ import { HomeHeroStageReadyBridge } from '@/widgets/home-hero-scene/ui/home-hero
 type HomeHeroCanvasInteractionHandlers = Readonly<{
   onBrowseProjects: () => void;
   onOpenImageViewer?: () => void;
-  onPlayBassString: (stringName: 'line1' | 'line2' | 'line3' | 'line4') => void | Promise<void>;
-  onPrepareAudioPlayback: () => void;
-  onToggleBackgroundMusicPlayback: () => void | Promise<void>;
 }>;
 
 const DEFAULT_INTERACTION_DISABLED_PROGRESS_THRESHOLD = 0.5;
-const BASS_STOP_BUTTON_SIZE = '7';
-const BASS_STOP_BUTTON_FOCUS_OUTLINE = '[2px solid var(--colors-focus-ring)]';
-const BASS_STOP_BUTTON_FOCUS_OUTLINE_OFFSET = '[2px]';
-const AUDIO_PREPARE_KEYBOARD_KEYS = new Set(['Enter', ' ']);
 
 /**
  * 홈 히어로 영역의 breakpoint 대응 3D 스테이지를 구성합니다.
@@ -73,15 +63,7 @@ export const HomeHeroStageCanvas = ({
   const [isCloseupCostumeHidden, setIsCloseupCostumeHidden] = useState(false);
   const [monitorScreenOpacity, setMonitorScreenOpacity] = useState(0);
   const locale = useLocale();
-  const t = useTranslations('Navigation');
   const projectDetailTranslations = useTranslations('ProjectDetail');
-  const {
-    isBackgroundMusicPlaying,
-    pauseBackgroundMusicPlayback,
-    playBassString,
-    prepareBassAudioPlayback,
-    toggleBackgroundMusicPlayback,
-  } = useBassAudio();
   const { currentBP, sceneViewportMode } = useBreakpoint();
   const { renderQuality } = useMemo(
     () =>
@@ -111,9 +93,6 @@ export const HomeHeroStageCanvas = ({
       createHomeHeroStageCanvasInteractionHandlers({
         onBrowseProjects: interaction?.onBrowseProjects,
         onOpenImageViewer: interaction?.onOpenImageViewer,
-        onPlayBassString: playBassString,
-        onPrepareAudioPlayback: prepareBassAudioPlayback,
-        onToggleBackgroundMusicPlayback: toggleBackgroundMusicPlayback,
         sceneViewportMode,
         scrollToProjects: scrollHomeHeroToProjects,
         triggerElementRef: sceneRefs.triggerRef,
@@ -121,11 +100,8 @@ export const HomeHeroStageCanvas = ({
     [
       interaction?.onBrowseProjects,
       interaction?.onOpenImageViewer,
-      playBassString,
-      prepareBassAudioPlayback,
       sceneRefs.triggerRef,
       sceneViewportMode,
-      toggleBackgroundMusicPlayback,
     ],
   );
 
@@ -172,13 +148,9 @@ export const HomeHeroStageCanvas = ({
             onReadyChange={onSceneReadyChange ?? noopBooleanHandler}
           />
           <HomeHeroSceneObjects
-            isBackgroundMusicPlaying={isBackgroundMusicPlaying}
             isCloseupCostumeHidden={isCloseupCostumeHidden}
             monitorScreenOpacity={monitorScreenOpacity}
             monitorScreenTexture={monitorScreenTexture}
-            pauseMusicLabel={t('pauseMusic')}
-            onPrepareAudioPlayback={prepareBassAudioPlayback}
-            onStopBassTrackPlayback={pauseBackgroundMusicPlayback}
             selectedFrameImageSrc={selectedFrameImageSrc}
             sceneLayout={sceneLayout}
           />
@@ -264,10 +236,7 @@ const HomeHeroCameraRig = ({
         <SceneInteractionController
           onBrowseProjects={interactionHandlers.onBrowseProjects}
           onOpenImageViewer={interactionHandlers.onOpenImageViewer}
-          onPlayBassString={interactionHandlers.onPlayBassString}
-          onPrepareAudioPlayback={interactionHandlers.onPrepareAudioPlayback}
           showOutlineEffect={showOutlineEffect}
-          onToggleBackgroundMusicPlayback={interactionHandlers.onToggleBackgroundMusicPlayback}
         />
       ) : null}
     </>
@@ -278,23 +247,15 @@ const HomeHeroCameraRig = ({
  * 캐릭터와 핵심 소품을 포함한 홈 전용 스테이지 구성을 breakpoint 기준으로 렌더링합니다.
  */
 const HomeHeroSceneObjects = ({
-  isBackgroundMusicPlaying,
   isCloseupCostumeHidden,
   monitorScreenOpacity,
   monitorScreenTexture,
-  pauseMusicLabel,
-  onPrepareAudioPlayback,
-  onStopBassTrackPlayback,
   selectedFrameImageSrc,
   sceneLayout,
 }: {
-  readonly isBackgroundMusicPlaying: boolean;
   readonly isCloseupCostumeHidden: boolean;
   readonly monitorScreenOpacity: number;
   readonly monitorScreenTexture: ReturnType<typeof useMonitorOverlayTexture>;
-  readonly pauseMusicLabel: string;
-  readonly onPrepareAudioPlayback: () => void;
-  readonly onStopBassTrackPlayback: () => void;
   readonly selectedFrameImageSrc?: string | null;
   readonly sceneLayout: HomeHeroSceneLayout;
 }) => (
@@ -307,25 +268,6 @@ const HomeHeroSceneObjects = ({
     />
     <group position={[...sceneLayout.bassPosition]} rotation={[...sceneLayout.bassRotation]}>
       <SceneProp path={BASS_MODEL_PATH} position={[0, 0, 0]} />
-      {isBackgroundMusicPlaying ? (
-        <Html center distanceFactor={8} position={[0, 2.2, 0]} transform>
-          <button
-            aria-label={pauseMusicLabel}
-            className={bassStopButtonClass}
-            onClick={onStopBassTrackPlayback}
-            onKeyDown={event => {
-              if (!AUDIO_PREPARE_KEYBOARD_KEYS.has(event.key)) return;
-
-              onPrepareAudioPlayback();
-            }}
-            onPointerDownCapture={onPrepareAudioPlayback}
-            type="button"
-          >
-            <PauseIcon aria-hidden color="white" size={12} />
-            <span className={cx(srOnlyClass, bassStopButtonLabelClass)}>{pauseMusicLabel}</span>
-          </button>
-        </Html>
-      ) : null}
     </group>
     <SceneProp
       frameScreenImageSrc={selectedFrameImageSrc}
@@ -340,38 +282,6 @@ const HomeHeroSceneObjects = ({
     </mesh>
   </group>
 );
-
-const bassStopButtonClass = css({
-  width: BASS_STOP_BUTTON_SIZE,
-  height: BASS_STOP_BUTTON_SIZE,
-  minWidth: BASS_STOP_BUTTON_SIZE,
-  minHeight: BASS_STOP_BUTTON_SIZE,
-  padding: '0',
-  lineHeight: '[0]',
-  borderRadius: 'full',
-  borderWidth: '0',
-  borderStyle: 'none',
-  backgroundColor: '[color-mix(in srgb, var(--colors-gray-950) 42%, transparent)]',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  boxShadow: 'floating',
-  backdropBlur: 'md',
-  cursor: 'pointer',
-  transition: 'common',
-  _hover: {
-    backgroundColor: '[color-mix(in srgb, var(--colors-gray-950) 58%, transparent)]',
-    transform: 'scale(1.04)',
-  },
-  _focusVisible: {
-    outline: BASS_STOP_BUTTON_FOCUS_OUTLINE,
-    outlineOffset: BASS_STOP_BUTTON_FOCUS_OUTLINE_OFFSET,
-  },
-});
-
-const bassStopButtonLabelClass = css({
-  color: 'transparent',
-});
 
 const canvasStageClass = css({
   position: 'relative',

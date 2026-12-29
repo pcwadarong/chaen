@@ -16,17 +16,14 @@ vi.mock('@/i18n/navigation', () => ({
 describe('PlaceEntrance', () => {
   beforeEach(() => push.mockClear());
 
-  it('연구실 문 앞이라면, 기록과 프로젝트 중 고를 수 있어야 한다', () => {
+  it('연구실 문 앞이라면, 3D 연구실로 들어가는 버튼 하나만 있어야 한다', () => {
     render(<PlaceEntrance placeId="lab" />);
 
     expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual([
       '/project?lab=1',
-      '/articles',
     ]);
     fireEvent.keyDown(window, { code: 'KeyE' });
     expect(push).toHaveBeenCalledExactlyOnceWith('/project?lab=1');
-    fireEvent.keyDown(window, { code: 'KeyR' });
-    expect(push).toHaveBeenLastCalledWith('/articles');
   });
 
   it('방명록이 없는 마을의 게시판은 링크와 E 모두 기존 방명록 페이지로 연결해야 한다', () => {
@@ -45,7 +42,7 @@ describe('PlaceEntrance', () => {
     fireEvent.keyDown(window, { code: 'KeyE', key: 'ㄷ' });
     expect(open).toHaveReturnedWith(trigger);
 
-    rerender(<PlaceEntrance isGuestbookOpen onOpenGuestbook={open} placeId="board" />);
+    rerender(<PlaceEntrance isPaused onOpenGuestbook={open} placeId="board" />);
     fireEvent.keyDown(window, { code: 'KeyE' });
     expect(open).toHaveBeenCalledTimes(1);
     expect(push).not.toHaveBeenCalled();
@@ -65,10 +62,25 @@ describe('PlaceEntrance', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it.each([null, 'studio'] as const)('들어갈 곳이 없다면(%s), 링크도 키도 없어야 한다', placeId => {
-    render(<PlaceEntrance placeId={placeId} />);
+  it('메뉴 서랍 안에서 누른 E라면, 뒤의 마을에서 문을 열지 않아야 한다', () => {
+    render(
+      <>
+        <PlaceEntrance placeId="gallery" />
+        <div aria-modal="true" role="dialog">
+          <button type="button">메뉴</button>
+        </div>
+      </>,
+    );
+
+    fireEvent.keyDown(screen.getByRole('button', { name: '메뉴' }), { code: 'KeyE' });
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('잠긴 아틀리에라면, 잠겨 있다고 알리고 링크도 키도 없어야 한다', () => {
+    render(<PlaceEntrance placeId="studio" />);
 
     fireEvent.keyDown(window, { code: 'KeyE' });
+    expect(screen.getByText('locked')).toBeTruthy();
     expect(screen.queryByRole('link')).toBeNull();
     expect(push).not.toHaveBeenCalled();
   });

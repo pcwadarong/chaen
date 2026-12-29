@@ -4,19 +4,26 @@ import type { Spot } from '@/widgets/village/model/village-river';
 /** 문에서 이만큼 가까우면 들어갈 수 있고, `leave`보다 멀어져야 안내를 걷습니다(m). 경계에서 깜빡이지 않습니다. */
 const REACH = { enter: 2.2, leave: 2.8 } as const;
 
-export type VillageLinkId = 'articles' | 'gallery' | 'guest' | 'project' | 'resume';
+/** 건물마다 문 앞에서 들어가는 곳입니다. 아틀리에는 잠겨 있습니다. */
+export const PLACE_ENTRIES = {
+  board: { href: '/guest', id: 'guest' },
+  gallery: { href: '/gallery', id: 'gallery' },
+  lab: { href: '/project?lab=1', id: 'lab' },
+  office: { href: '/resume?office=1', id: 'resume' },
+  studio: null,
+} as const satisfies Record<VillagePlaceId, { href: string; id: string } | null>;
 
-/** 건물마다 열리는 페이지입니다. 아틀리에는 아직 열지 않았습니다. */
-export const PLACE_LINKS: Record<VillagePlaceId, readonly { href: string; id: VillageLinkId }[]> = {
+/** 글로 된 마을에서 건물마다 열리는 페이지입니다. 연구실에서 3D로 보던 것은 두 목록으로 나뉩니다. */
+export const PLACE_PAGES = {
   board: [{ href: '/guest', id: 'guest' }],
-  gallery: [{ href: '/gallery', id: 'gallery' }],
-  office: [{ href: '/resume?office=1', id: 'resume' }],
+  gallery: [{ href: '/gallery?reading=1', id: 'gallery' }],
   lab: [
-    { href: '/project?lab=1', id: 'project' },
+    { href: '/project', id: 'project' },
     { href: '/articles', id: 'articles' },
   ],
+  office: [{ href: '/resume', id: 'resume' }],
   studio: [],
-};
+} as const satisfies Record<VillagePlaceId, readonly { href: string; id: string }[]>;
 
 /**
  * 지금 문 앞에 서 있는 건물을 찾습니다.

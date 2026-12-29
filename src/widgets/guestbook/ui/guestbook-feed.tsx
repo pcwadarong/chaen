@@ -16,6 +16,8 @@ type GuestbookFeedProps = {
   hasMore: boolean;
   isInitialLoading: boolean;
   isLoadingMore: boolean;
+  /** 3D 패널에서는 말풍선 없이 글만 놓습니다. */
+  isPlain?: boolean;
   items: GuestbookThreadItem[];
   onDeleteReply: (entry: GuestbookEntry, parentEntry: GuestbookThreadItem) => void;
   onDelete: (entry: GuestbookThreadItem) => void;
@@ -36,6 +38,7 @@ const GuestbookFeedBase = ({
   hasMore,
   isInitialLoading,
   isLoadingMore,
+  isPlain = false,
   items,
   onDeleteReply,
   onDelete,
@@ -96,7 +99,7 @@ const GuestbookFeedBase = ({
   return (
     <section className={sectionClass}>
       {items.length > 0 ? (
-        <div className={stackClass}>
+        <div className={isPlain ? undefined : stackClass}>
           {items.map(entry => (
             <GuestbookThreadCard
               actionDeleteLabel={t('delete')}
@@ -108,6 +111,7 @@ const GuestbookFeedBase = ({
               dateText={formatDateText}
               deletedPlaceholder={t('deletedPlaceholder')}
               entry={entry}
+              isPlain={isPlain}
               key={entry.id}
               onDeleteReply={onDeleteReply}
               onDelete={onDelete}

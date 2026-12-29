@@ -10,17 +10,6 @@ import { useIsTouchDevice } from '@/shared/lib/dom/use-is-touch-device';
 export const INTERACTIVE_MESH_NAMES = [
   'laptop',
   'laptop_cover',
-  'bass_body',
-  'bass_stand',
-  'bass_neck',
-  'bass_bridge',
-  'bass_head',
-  'bass_peg',
-  'bass_nut',
-  'line1',
-  'line2',
-  'line3',
-  'line4',
   'camera',
   'camera_button',
   'camera_lens',
@@ -44,15 +33,6 @@ type PointerPosition = Readonly<{
 const INTERACTIVE_MESH_NAME_SET = new Set<string>(INTERACTIVE_MESH_NAMES);
 const CLICK_DELTA_THRESHOLD = 5;
 
-const BASS_GROUP_NAMES = new Set([
-  'bass_body',
-  'bass_stand',
-  'bass_neck',
-  'bass_bridge',
-  'bass_head',
-  'bass_peg',
-  'bass_nut',
-]);
 const CAMERA_GROUP_NAMES = new Set([
   'camera',
   'camera_button',
@@ -188,15 +168,12 @@ export const useRaycaster = ({
 
 /**
  * 호버된 mesh가 속한 outline 그룹의 모든 mesh를 반환합니다.
- * bass/camera는 씬 전체에서 그룹 이름으로 수집하고, laptop은 laptop 노드 하위에서 수집합니다.
+ * camera는 씬 전체에서 그룹 이름으로 수집하고, laptop은 laptop 노드 하위에서 수집합니다.
  * line 계열과 그 외 단일 mesh는 자기 자신만 반환합니다.
  */
 const resolveOutlineMeshes = (mesh: Object3D, scene: Object3D): Object3D[] => {
   const { name } = mesh;
 
-  if (BASS_GROUP_NAMES.has(name)) {
-    return collectByNames(scene, BASS_GROUP_NAMES);
-  }
   if (CAMERA_GROUP_NAMES.has(name)) {
     return collectByNames(scene, CAMERA_GROUP_NAMES);
   }

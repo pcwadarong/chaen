@@ -10,7 +10,7 @@ import { resolveDayTime } from '@/entities/scene/model/day-time';
 import { INTERIOR_MAPS, WINDOW_VIEWS } from '@/entities/scene/model/interior-maps';
 import { loadTextures } from '@/entities/scene/model/playcanvas/load-room-files';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
-import { resolveScenePixelRatio } from '@/entities/scene/model/scene-render-quality';
+import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { dragRadians, KEY_TURN_SPEED, KEY_ZOOM_SPEED } from '@/entities/walker/model/camera-input';
 import { listenLook } from '@/entities/walker/model/listen-look';
 import { createDetail } from '@/entities/walker/model/playcanvas/create-detail';
@@ -38,6 +38,8 @@ import { createLabRoom } from '@/widgets/project-lab/model/playcanvas/lab-room';
 export type LabProps = LabScene & {
   input: WalkInputSource;
   paused: boolean;
+  /** 설정을 연 동안에는 걷지 않되, 고른 화질이 바로 보이게 계속 그립니다. */
+  isSettingsOpen: boolean;
   onReady: () => void;
   onNearby: (station: Station | null) => void;
   onPick: (target: LabTarget) => void;
@@ -123,7 +125,10 @@ export const startLab = async (
   const figure = createFigure(app, painted, LAB_PACE.run.speed);
   app.root.addChild(figure.root);
   const { input } = getProps();
-  const isAway = () => getProps().paused || getProps().atDesk || !visible();
+  const isAway = () => {
+    const { atDesk, isSettingsOpen, paused } = getProps();
+    return paused || isSettingsOpen || atDesk || !visible();
+  };
   const stopKeys = input.listen(isAway);
   let nearby: Station | null = null;
   let loadedId: string | undefined;
@@ -187,19 +192,15 @@ export const startLab = async (
     event => {
       if (tap?.pointerId !== event.pointerId || getProps().paused) return;
       tap = null;
+      if (getProps().isSettingsOpen) return;
       const target = pick(event);
       if (target !== undefined) getProps().onPick(target);
     },
     { signal },
   );
-  const resize = new ResizeObserver(() => {
-    device.maxPixelRatio = resolveScenePixelRatio(
-      { height: canvas.clientHeight, width: canvas.clientWidth },
-      window.devicePixelRatio,
-    );
+  followSceneQuality(app, canvas, signal, () => {
     refreshScene = true;
   });
-  resize.observe(canvas);
   device.on('devicerestored', () => {
     refreshScene = true;
   });
@@ -208,7 +209,6 @@ export const startLab = async (
     () => {
       stopLook();
       stopKeys();
-      resize.disconnect();
     },
     { once: true },
   );

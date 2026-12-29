@@ -3,6 +3,7 @@ import React from 'react';
 import { css } from 'styled-system/css';
 
 import { buildGalleryHallPath } from '@/entities/gallery/model/halls';
+import { SceneModeToggle } from '@/entities/scene/ui/scene-mode-toggle';
 import { TicketForm } from '@/features/gallery-ticket/ui/ticket-form';
 import { Link } from '@/i18n/navigation';
 import { GalleryLobby, type GalleryLobbyHall } from '@/widgets/gallery-room';
@@ -35,11 +36,7 @@ export const GalleryLobbyPage = ({ halls, isReading }: GalleryLobbyPageProps) =>
   return (
     <PageShell>
       <PageHeader
-        action={
-          <Link className={modeLinkClass} href="/gallery" prefetch={false}>
-            {t('showRoom')}
-          </Link>
-        }
+        action={<SceneModeToggle href="/gallery" isReading />}
         description={t('lobbyDescription')}
         title={t('lobbyTitle')}
       />
@@ -81,12 +78,6 @@ const lobbyPageClass = css({
     flex: 'none',
     height: '[calc(100dvh + 2 * var(--scene-bleed, 0px))]',
   },
-});
-
-const modeLinkClass = css({
-  textDecoration: 'underline',
-  textUnderlineOffset: '[0.2em]',
-  _focusVisible: { outline: '[2px solid var(--colors-primary)]', outlineOffset: '[2px]' },
 });
 
 const doorListClass = css({

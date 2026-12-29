@@ -18,6 +18,8 @@ type ModalProps = {
   /** 좁은 화면에서 카드 대신 화면 전체를 씁니다. 바탕이 어두워 닫기 버튼도 밝게 바뀝니다. */
   isFullScreenOnMobile?: boolean;
   isOpen: boolean;
+  /** 3D 장면 위에 뜰 때입니다. 뒤의 장면이 보이도록 바탕을 옅게 깝니다. */
+  isOverScene?: boolean;
   onClose: () => void;
 };
 
@@ -34,6 +36,7 @@ export const Modal = ({
   initialFocusRef,
   isFullScreenOnMobile = false,
   isOpen,
+  isOverScene = false,
   onClose,
 }: ModalProps) => {
   const [isMounted, setIsMounted] = useState(false);
@@ -58,7 +61,11 @@ export const Modal = ({
       onClick={event => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className={cx(backdropClass, isFullScreenOnMobile && fullScreenBackdropClass)}
+      className={cx(
+        backdropClass,
+        isFullScreenOnMobile && fullScreenBackdropClass,
+        isOverScene && sceneBackdropClass,
+      )}
     >
       <div
         aria-describedby={ariaDescribedBy}
@@ -121,6 +128,8 @@ const closeButtonClass = css({
 const fullScreenBackdropClass = css({
   '&&': { mdDown: { p: '0', backgroundColor: '[#101115]' } },
 });
+
+const sceneBackdropClass = css({ '&&': { backgroundColor: '[rgb(38 38 43 / 0.24)]' } });
 
 const fullScreenFrameClass = css({
   '&&': { mdDown: { borderRadius: '[0]' } },

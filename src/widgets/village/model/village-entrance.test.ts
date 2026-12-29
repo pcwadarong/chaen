@@ -1,6 +1,6 @@
 /* @vitest-environment node */
 
-import { findEntrance, PLACE_LINKS } from '@/widgets/village/model/village-entrance';
+import { findEntrance, PLACE_ENTRIES, PLACE_PAGES } from '@/widgets/village/model/village-entrance';
 import { VILLAGE_PLACES, VILLAGE_SPAWN } from '@/widgets/village/model/village-map';
 import { pushOut } from '@/widgets/village/model/village-solids';
 import { BODY_RADIUS } from '@/widgets/village/model/village-walk';
@@ -18,15 +18,17 @@ describe('findEntrance', () => {
       direction: '동쪽',
       spot: { x: 21.1, z: 4.4 },
       id: 'lab',
-      paths: ['/project?lab=1', '/articles'],
+      entry: '/project?lab=1',
+      paths: ['/project', '/articles'],
     },
-    { direction: '북동쪽', spot: { x: 13.5, z: -10.5 }, id: 'studio', paths: [] },
+    { direction: '북동쪽', spot: { x: 13.5, z: -10.5 }, id: 'studio', entry: undefined, paths: [] },
   ] as const)(
-    '$direction 길의 기존 입구에서는 $id 건물과 이용 가능한 링크를 유지해야 한다',
-    ({ spot, id, paths }) => {
+    '$direction 길의 기존 입구에서는 $id 건물로 들어가고, 글 화면에서는 그 건물의 페이지를 모두 열 수 있어야 한다',
+    ({ spot, id, entry, paths }) => {
       expect(pushOut(spot, BODY_RADIUS)).toEqual(spot);
       expect(findEntrance(spot, null)).toBe(id);
-      expect(PLACE_LINKS[id].map(link => link.href)).toEqual(paths);
+      expect(PLACE_ENTRIES[id]?.href).toBe(entry);
+      expect(PLACE_PAGES[id].map(page => page.href)).toEqual(paths);
     },
   );
 

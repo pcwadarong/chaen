@@ -91,10 +91,10 @@ const baseClass = css({
   width: '24',
   height: '24',
   borderRadius: 'full',
-  borderWidth: '1px',
+  borderWidth: '1.5px',
   borderStyle: 'solid',
-  borderColor: '[rgb(255 255 255 / 0.6)]',
-  backgroundColor: '[rgb(20 21 26 / 0.26)]',
+  borderColor: '[rgb(255 255 255 / 0.7)]',
+  backgroundColor: '[rgb(255 255 255 / 0.3)]',
   touchAction: 'none',
   transition: '[background-color 120ms ease-out, border-color 120ms ease-out]',
   // 원을 조금 벗어난 엄지도 받습니다.
@@ -102,7 +102,7 @@ const baseClass = css({
   // 뛰는 중인 것이 손가락 둘레로 보입니다.
   '&[data-running="true"]': {
     borderColor: 'white',
-    backgroundColor: '[rgb(20 21 26 / 0.5)]',
+    backgroundColor: '[rgb(255 255 255 / 0.48)]',
   },
   _motionReduce: { transition: '[none]' },
   '@media (any-pointer: coarse)': { display: 'grid' },
@@ -113,4 +113,5 @@ const knobClass = css({
   height: '11',
   borderRadius: 'full',
   backgroundColor: '[rgb(255 255 255 / 0.9)]',
+  boxShadow: '[0 1px 4px rgb(39 39 42 / 0.24)]',
 });

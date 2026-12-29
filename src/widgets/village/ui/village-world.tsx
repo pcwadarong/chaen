@@ -2,20 +2,24 @@
 
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import React, { type ComponentProps, useCallback, useRef, useState } from 'react';
+import React, { type ComponentProps, useCallback, useState } from 'react';
 import { css } from 'styled-system/css';
 
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
+import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
+import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
+import { SceneFoot } from '@/entities/scene/ui/scene-foot';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
+import { SceneSettings } from '@/entities/scene/ui/scene-settings';
+import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
-import type { PlaceLabel } from '@/widgets/village/model/playcanvas/start-village';
-import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
+import type { VillagePlaceId } from '@/widgets/village/model/village-map';
+import { villageSound } from '@/widgets/village/model/village-sound';
 import { PlaceEntrance } from '@/widgets/village/ui/place-entrance';
-import { SoundToggle } from '@/widgets/village/ui/sound-toggle';
 import { VillageDirectory } from '@/widgets/village/ui/village-directory';
 import { VillageGuestbookDialog } from '@/widgets/village/ui/village-guestbook-dialog';
 
@@ -51,27 +55,28 @@ export const VillageWorld = ({ canPickTime, guestbook }: VillageWorldProps) => {
   const [isGuestbookOpen, setIsGuestbookOpen] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [entrance, setEntrance] = useState<VillagePlaceId | null>(null);
-  const [hasWalked, setHasWalked] = useState(false);
-  const labelsRef = useRef(new Map<VillagePlaceId, HTMLElement>());
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isHintShown, dismissHint] = useWalkHint(isReady);
+  const isPaused = isGuestbookOpen || isSettingsOpen;
 
-  /** 방명록을 열기 전 누르고 있던 방향과 아직 처리하지 않은 점프를 비웁니다. */
-  const openGuestbook = () => {
+  /** 창을 열기 전 누르고 있던 방향과 아직 처리하지 않은 점프를 비웁니다. */
+  const stopWalking = useCallback(() => {
     input.release();
     input.takeJump();
+  }, [input]);
+  const openGuestbook = () => {
+    stopWalking();
     setIsGuestbookOpen(true);
   };
+  const handleSettings = useCallback(
+    (isOpen: boolean) => {
+      stopWalking();
+      setIsSettingsOpen(isOpen);
+    },
+    [stopWalking],
+  );
   const closeGuestbook = useCallback(() => setIsGuestbookOpen(false), []);
   const handleReady = useCallback(() => setIsReady(true), []);
-  const handleFirstStep = useCallback(() => setHasWalked(true), []);
-  /** 프레임마다 불려서, 상태를 거치지 않고 이름표를 바로 옮깁니다. */
-  const handleLabel = useCallback((id: VillagePlaceId, { opacity, x, y }: PlaceLabel) => {
-    const label = labelsRef.current.get(id);
-    if (!label) return;
-    label.style.opacity = opacity.toFixed(2);
-    // 지붕이 화면 위로 벗어나도 이름은 메뉴 아래에 남습니다.
-    const top = label.parentElement?.offsetTop ?? 0;
-    label.style.transform = `translate(calc(${x.toFixed(1)}px - 50%), max(0px, calc(${(y - top).toFixed(1)}px - 100%)))`;
-  }, []);
 
   const unavailable = <VillageDirectory />;
 
@@ -84,58 +89,46 @@ export const VillageWorld = ({ canPickTime, guestbook }: VillageWorldProps) => {
           <BleedingCanvas
             canPickTime={canPickTime}
             input={input}
-            isPaused={isGuestbookOpen}
+            isPaused={isPaused}
             isReducedMotion={isReducedMotion}
             onEntrance={setEntrance}
-            onFirstStep={handleFirstStep}
-            onLabel={handleLabel}
+            onFirstStep={dismissHint}
             onReady={handleReady}
           />
         ) : null}
-        <div aria-hidden="true" className={shadeClass} />
-        <div className={labelsClass} data-visible={isReady}>
-          {VILLAGE_PLACES.map(({ id }) => (
-            <span
-              className={labelClass}
-              key={id}
-              ref={element => {
-                if (element) labelsRef.current.set(id, element);
-                else labelsRef.current.delete(id);
-              }}
-            >
-              {t(`places.${id}`)}
-            </span>
-          ))}
-        </div>
-        {isReady ? (
-          <>
-            <p className={hintClass} data-visible={!hasWalked}>
-              <span className={keyHintClass}>{t('keyHint')}</span>
-              <span className={touchHintClass}>{t('touchHint')}</span>
-            </p>
-            <SoundToggle />
+        <SceneBar
+          readingHref={{ pathname: '/', query: { reading: '1' } }}
+          settings={<SceneSettings onOpenChange={handleSettings} sound={villageSound} />}
+        />
+        <SceneFoot isCovered={isGuestbookOpen}>
+          {isReady && entrance ? (
             <PlaceEntrance
-              isGuestbookOpen={isGuestbookOpen}
+              isPaused={isPaused}
+              key={entrance}
               onOpenGuestbook={guestbook ? openGuestbook : undefined}
               placeId={entrance}
             />
-            {!isGuestbookOpen ? (
-              <>
-                <WalkStick onMove={input.setStick} />
-                <button
-                  className={jumpClass}
-                  // 손가락이 닿자마자 뜁니다. 키보드와 스크린리더의 누르기는 `detail`이 0입니다.
-                  onClick={event => {
-                    if (event.detail === 0) input.requestJump();
-                  }}
-                  onPointerDown={input.requestJump}
-                  type="button"
-                >
-                  {t('jump')}
-                </button>
-              </>
-            ) : null}
-          </>
+          ) : isHintShown ? (
+            <WalkHint />
+          ) : null}
+        </SceneFoot>
+        {isReady ? (
+          !isPaused && (
+            <>
+              <WalkStick onMove={input.setStick} />
+              <button
+                className={jumpClass}
+                // 손가락이 닿자마자 뜁니다. 키보드와 스크린리더의 누르기는 `detail`이 0입니다.
+                onClick={event => {
+                  if (event.detail === 0) input.requestJump();
+                }}
+                onPointerDown={input.requestJump}
+                type="button"
+              >
+                {t('jump')}
+              </button>
+            </>
+          )
         ) : (
           <SceneLoadingShell className={loadingClass} />
         )}
@@ -160,75 +153,6 @@ const worldClass = css({
 
 const loadingClass = css({ position: 'absolute', inset: '0', pointerEvents: 'none' });
 
-/* 흰 건물 앞에서도 위쪽 메뉴의 흰 글자가 읽히게 합니다. */
-const shadeClass = css({
-  position: 'absolute',
-  insetInline: '0',
-  top: '0',
-  height: '[calc(var(--scene-bleed, 0px) + var(--global-nav-height, 5.5rem) * 1.4)]',
-  background:
-    '[linear-gradient(to bottom, rgb(16 17 21 / 0.5), rgb(16 17 21 / 0.3) 55%, transparent)]',
-  pointerEvents: 'none',
-});
-
-/* 메뉴와 겹치지 않게 그 아래에서 시작합니다. */
-const labelsClass = css({
-  position: 'absolute',
-  insetInline: '0',
-  bottom: '0',
-  top: '[calc(var(--scene-bleed, 0px) + var(--global-nav-height, 5.5rem))]',
-  overflow: 'hidden',
-  pointerEvents: 'none',
-  visibility: 'hidden',
-  '&[data-visible="true"]': { visibility: 'visible' },
-});
-
-const labelClass = css({
-  position: 'absolute',
-  top: '0',
-  left: '0',
-  px: '3',
-  py: '1',
-  borderRadius: 'full',
-  backgroundColor: '[rgb(20 21 26 / 0.62)]',
-  color: 'white',
-  fontSize: 'sm',
-  fontWeight: 'medium',
-  whiteSpace: 'nowrap',
-  opacity: '0',
-  willChange: 'transform',
-});
-
-/* 이름표와 소리 버튼 아래입니다. */
-const hintClass = css({
-  position: 'absolute',
-  top: '[calc(var(--scene-bleed, 0px) + var(--global-nav-height, 5.5rem) + var(--spacing-16))]',
-  insetInline: '0',
-  width: 'fit',
-  maxWidth: '[calc(100% - var(--spacing-8))]',
-  marginInline: 'auto',
-  px: '4',
-  py: '2',
-  borderRadius: 'xl',
-  backgroundColor: '[rgb(20 21 26 / 0.62)]',
-  color: 'white',
-  fontSize: 'sm',
-  textAlign: 'center',
-  wordBreak: 'keep-all',
-  pointerEvents: 'none',
-  opacity: '0',
-  transition: '[opacity 280ms cubic-bezier(0.23, 1, 0.32, 1)]',
-  '&[data-visible="true"]': { opacity: '1' },
-  _motionReduce: { transition: '[none]' },
-});
-
-const keyHintClass = css({ '@media (pointer: coarse)': { display: 'none' } });
-
-const touchHintClass = css({
-  display: 'none',
-  '@media (pointer: coarse)': { display: 'inline' },
-});
-
 /* 터치로 쓰는 기기에서만 보입니다. 키보드에서는 스페이스로 뜁니다. */
 const jumpClass = css({
   position: 'absolute',
@@ -238,10 +162,11 @@ const jumpClass = css({
   width: '20',
   height: '20',
   borderRadius: 'full',
-  borderWidth: '1px',
+  borderWidth: '1.5px',
   borderStyle: 'solid',
-  borderColor: '[rgb(255 255 255 / 0.5)]',
-  backgroundColor: '[rgb(20 21 26 / 0.42)]',
+  borderColor: '[rgb(255 255 255 / 0.7)]',
+  backgroundColor: '[rgb(255 255 255 / 0.3)]',
+  textShadow: '[0 1px 4px rgb(0 0 0 / 0.5)]',
   color: 'white',
   fontSize: 'sm',
   fontWeight: 'semibold',
