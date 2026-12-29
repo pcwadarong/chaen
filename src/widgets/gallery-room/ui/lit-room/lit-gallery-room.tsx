@@ -2,15 +2,22 @@
 
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
+import { buildGalleryHallPath, buildGalleryReturnHref } from '@/entities/gallery/model/halls';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
+import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
+import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
+import { SceneAction, SceneFoot } from '@/entities/scene/ui/scene-foot';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
+import { SceneSettings } from '@/entities/scene/ui/scene-settings';
+import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
-import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
+import { WalkStick } from '@/entities/walker/ui/walk-stick';
+import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
@@ -22,8 +29,6 @@ import { ArtworkProgress } from '@/widgets/gallery-room/ui/artwork-progress';
 import { GalleryArtworkDialog } from '@/widgets/gallery-room/ui/gallery-artwork-dialog';
 import { GalleryReadingList } from '@/widgets/gallery-room/ui/gallery-reading-list';
 import { GalleryRoomBar } from '@/widgets/gallery-room/ui/gallery-room-bar';
-import { NearbyPrompt } from '@/widgets/gallery-room/ui/nearby-prompt';
-import { WalkOverlay } from '@/widgets/gallery-room/ui/walk-overlay';
 
 const LitRoomCanvas = dynamic(
   () =>
@@ -59,14 +64,16 @@ export const LitGalleryRoom = ({
   const [activeIndex, setActiveIndex] = useState(OVERVIEW_INDEX);
   const [isArtworkOpen, setIsArtworkOpen] = useState(false);
   const [isFigureFocused, setIsFigureFocused] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isReady, setIsReady] = useState(false);
+  const [isHintShown, dismissHint] = useWalkHint(isReady);
   const [input] = useState(createWalkInput);
   /** 캐릭터가 앞에 서 있는 그림이나 피규어입니다. */
   const [nearby, setNearby] = useState<NearbySubject>(null);
   const [lamps, setLamps] = useState({ shelf: true, stand: true });
   const [originRect, setOriginRect] = useState<FrameRect | null>(null);
   /** 한 번 해 본 조작은 더 안내하지 않습니다. */
-  const [learned, setLearned] = useState({ focus: false, open: false });
+  const [hasOpened, setHasOpened] = useState(false);
   const measureFrameRef = useRef<MeasureFrame | null>(null);
   // 방에서 고른 번호는 액자 자리이고, 감상 화면의 번호는 작품입니다. 걸린 작품까지만 둘이 같습니다.
   // 빈 자리 번호로 작품을 찾으면 벽에 걸리지 않은 다른 작품의 제목이 빈 액자에 뜹니다.
@@ -76,7 +83,7 @@ export const LitGalleryRoom = ({
    * 화면에 보이는 액자 자리에서부터 감상 화면을 엽니다.
    */
   const openArtwork = useCallback((index: number) => {
-    setLearned({ focus: true, open: true });
+    setHasOpened(true);
     setOriginRect(measureFrameRef.current?.(index) ?? null);
     setIsArtworkOpen(true);
   }, []);
@@ -85,7 +92,7 @@ export const LitGalleryRoom = ({
    * 걸린 작품이 하나도 없을 때 벽 밖의 작품부터 감상 화면으로 봅니다. 돌아갈 액자가 없어 펼침 효과는 없습니다.
    */
   const openUnhung = useCallback(() => {
-    setLearned({ focus: true, open: true });
+    setHasOpened(true);
     setActiveIndex(0);
     setOriginRect(null);
     setIsArtworkOpen(true);
@@ -96,7 +103,6 @@ export const LitGalleryRoom = ({
    */
   const handleSelect = useCallback(
     (index: number) => {
-      setLearned(current => ({ ...current, focus: true }));
       setIsFigureFocused(false);
       if (index !== activeIndex) setActiveIndex(index);
       else if (works[index]) openArtwork(index);
@@ -157,6 +163,24 @@ export const LitGalleryRoom = ({
    */
   const handleReady = useCallback(() => setIsReady(true), []);
 
+  /** 앞에 있는 것이 바뀌면 버튼을 바꿉니다. 한 번 걸어 보면 걷는 법을 더 안내하지 않습니다. */
+  const handleNearby = useCallback(
+    (next: NearbySubject) => {
+      setNearby(next);
+      if (next !== null) dismissHint();
+    },
+    [dismissHint],
+  );
+
+  /** 설정을 여닫을 때 누르고 있던 방향을 놓습니다. */
+  const handleSettings = useCallback(
+    (isOpen: boolean) => {
+      input.release();
+      setIsSettingsOpen(isOpen);
+    },
+    [input],
+  );
+
   /**
    * 캐릭터 앞에 있는 그림이나 피규어로 다가갑니다.
    */
@@ -165,10 +189,13 @@ export const LitGalleryRoom = ({
     else if (nearby !== null) handleSelect(nearby);
   }, [handleSelect, handleSelectFigure, nearby]);
 
-  useEffect(() => {
+  // 그린 뒤에 들으면, 느린 기기에서는 버튼이 보여도 잠깐 키를 놓칩니다.
+  useLayoutEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (isTypingTarget(event.target)) return;
+      if (isSettingsOpen || isTypingTarget(event.target)) return;
+      // 메뉴 서랍 안입니다. 감상 화면의 방향키는 여기서 듣습니다.
+      if (!isArtworkOpen && isInModal(event.target)) return;
 
       // 방 전체를 볼 때의 방향키는 걷는 데 씁니다.
       const isViewing = isArtworkOpen || activeIndex !== OVERVIEW_INDEX;
@@ -213,6 +240,7 @@ export const LitGalleryRoom = ({
     hasFigure,
     isArtworkOpen,
     isFigureFocused,
+    isSettingsOpen,
     items.length,
     nearby,
     openUnhung,
@@ -221,17 +249,12 @@ export const LitGalleryRoom = ({
   ]);
 
   const activeSlot = slots[activeIndex] as (typeof slots)[number] | undefined;
+  const isViewing = activeIndex !== OVERVIEW_INDEX || isFigureFocused;
   const isWalking = !activeSlot && !isFigureFocused && !isArtworkOpen;
-  const nearbyTitle =
-    nearby === 'figure' ? t('figure') : works[nearby ?? OVERVIEW_INDEX]?.item.title;
+  const nearbyTitle = nearby === 'figure' ? undefined : works[nearby ?? OVERVIEW_INDEX]?.item.title;
   const title = activeItem?.title ?? (activeSlot ? t('emptyFrame') : '');
   const hint =
-    items.length === 0 && !activeSlot
-      ? t('empty')
-      : activeItem
-        ? !learned.open && t('openHint')
-        : '';
-  const isWalkHintShown = !hint && isWalking && !nearbyTitle && !learned.focus;
+    items.length === 0 && !activeSlot ? t('empty') : activeItem ? !hasOpened && t('openHint') : '';
 
   const readingList = (
     <div className={fallbackClass}>
@@ -251,12 +274,12 @@ export const LitGalleryRoom = ({
             bleed={bleed}
             input={input}
             isFigureFocused={isFigureFocused}
-            isPaused={isArtworkOpen}
+            isPaused={isArtworkOpen || isSettingsOpen}
             lamps={lamps}
             measureFrameRef={measureFrameRef}
             onLeave={handleLeave}
             onMove={handleMove}
-            onNearby={setNearby}
+            onNearby={handleNearby}
             onReady={handleReady}
             onSelect={handleSelect}
             onSelectFigure={handleSelectFigure}
@@ -268,17 +291,20 @@ export const LitGalleryRoom = ({
           />
         ) : null}
         {isReady ? null : <SceneLoadingShell className={loadingClass} />}
-        <GalleryRoomBar
-          hallId={spec.hall}
-          onBack={activeIndex === OVERVIEW_INDEX && !isFigureFocused ? undefined : handleLeave}
+        <SceneBar
+          back={{
+            href: buildGalleryReturnHref(spec.hall),
+            ...(isViewing ? { label: t('wholeRoom'), onBack: handleLeave } : { label: t('lobby') }),
+          }}
+          readingHref={{
+            pathname: buildGalleryHallPath(spec.hall),
+            query: { reading: '1' },
+          }}
+          settings={<SceneSettings onOpenChange={handleSettings} />}
         />
         <div className={captionClass} data-visible={isReady && Boolean(activeSlot || hint)}>
           <p aria-live="polite" className={srOnlyClass}>
-            {[
-              activeItem ? `${activeIndex + 1} / ${items.length}` : '',
-              title,
-              hint || (isWalkHintShown && t('walkHint')),
-            ]
+            {[activeItem ? `${activeIndex + 1} / ${items.length}` : '', title, hint]
               .filter(Boolean)
               .join(' · ')}
           </p>
@@ -295,18 +321,22 @@ export const LitGalleryRoom = ({
           ) : null}
         </div>
         {isReady && isWalking ? (
-          <WalkOverlay
-            hint={isWalkHintShown ? { keys: t('walkHint'), touch: t('walkHintTouch') } : null}
-            onStick={input.setStick}
-          >
-            {nearbyTitle ? (
-              <NearbyPrompt
-                action={t('viewNearby')}
-                onView={handleViewNearby}
-                title={nearbyTitle}
-              />
-            ) : null}
-          </WalkOverlay>
+          <>
+            <SceneFoot>
+              {nearby === 'figure' ? (
+                <SceneAction key="figure" onAct={handleViewNearby}>
+                  {t('viewFigure')}
+                </SceneAction>
+              ) : nearbyTitle ? (
+                <SceneAction about={nearbyTitle} key={nearby} onAct={handleViewNearby}>
+                  {t('viewArtwork')}
+                </SceneAction>
+              ) : isHintShown && !hint ? (
+                <WalkHint />
+              ) : null}
+            </SceneFoot>
+            {isSettingsOpen ? null : <WalkStick onMove={input.setStick} />}
+          </>
         ) : null}
         <GalleryArtworkDialog
           index={activeIndex}

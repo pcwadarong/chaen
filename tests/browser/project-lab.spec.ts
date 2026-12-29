@@ -1,20 +1,26 @@
 import { expect, test } from '@playwright/test';
 
+// 걷고 디스켓을 옮기는 동안 계속 그립니다. GPU가 없는 환경에서도 제때 끝나게 화면을 줄입니다.
+test.use({ viewport: { height: 360, width: 640 } });
+
 test('연구실에서 디스켓을 바꾸면 선택한 프로젝트만 열리고, 노트를 닫으면 같은 책상으로 돌아와야 한다', async ({
   page,
 }) => {
   await page.goto('/ko/test/project-lab');
-  await page.getByRole('button', { name: '컴퓨터', exact: true }).click({ timeout: 30000 });
+  await page.getByRole('button', { name: '컴퓨터 보기' }).press('Enter', { timeout: 30000 });
   await page.keyboard.press('1');
   const link = page.getByRole('link', { name: /Snowfight/ });
-  await expect(link).toHaveAttribute('href', '/ko/project/snowfight');
+  // 디스켓이 들어가는 동작이 끝나야 링크가 생깁니다. GPU가 없으면 이 동작이 길어집니다.
+  await expect(link).toHaveAttribute('href', '/ko/project/snowfight', { timeout: 20_000 });
   await page.keyboard.press('2');
   await expect(link).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Photo Diary/ })).toHaveAttribute(
     'href',
     '/ko/project/photo',
+    { timeout: 20_000 },
   );
-  await page.getByRole('button', { name: '연구 노트' }).click();
+  // 책상 위의 노트를 직접 누릅니다.
+  await page.mouse.click(541, 258);
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('link', { name: /자세히 보러가기/ })).toHaveCount(2);
   await page.keyboard.press('Escape');
@@ -22,8 +28,8 @@ test('연구실에서 디스켓을 바꾸면 선택한 프로젝트만 열리고
   await expect(page.getByRole('link', { name: /Photo Diary/ })).toBeVisible();
   await page.getByRole('button', { name: '꺼내기' }).click();
   await expect(page.getByRole('link', { name: /Photo Diary/ })).toHaveCount(0);
-  await page.getByRole('button', { name: '뒤로' }).click();
-  await page.getByRole('button', { name: '별자리 관측' }).click();
+  await page.getByRole('link', { name: '연구실', exact: true }).click();
+  await page.getByRole('button', { name: '망원경 보기' }).press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -40,7 +46,7 @@ test.describe('세로로 든 터치 기기', () => {
     page,
   }) => {
     await page.goto('/ko/test/project-lab');
-    await page.getByRole('button', { name: '컴퓨터' }).tap();
+    await page.getByRole('button', { name: '컴퓨터 보기' }).press('Enter', { timeout: 30000 });
     const next = page.getByRole('button', { name: '다음 디스켓 묶음' });
     await expect(next).toBeVisible();
     const menu = page.getByRole('combobox', { name: '디스켓을 골라 주세요' });
@@ -83,14 +89,12 @@ test.describe('세로로 든 터치 기기', () => {
     await expect(menu.getByRole('option', { name: 'Photo Diary' })).toHaveCount(1);
     await expect(page.getByRole('button', { name: '꺼내기' })).toHaveCount(0);
   });
-  test('펼친 연구 노트를 쓸어 넘기면 한 글씩 넘어가고 닫은 뒤 선택했던 프로젝트가 유지되어야 한다', async ({
+  test('펼친 연구 노트를 쓸어 넘기면 한 글씩 넘어가고 닫은 뒤 노트 버튼으로 돌아와야 한다', async ({
     page,
   }) => {
     await page.goto('/ko/test/project-lab');
-    await page.getByRole('button', { name: '컴퓨터' }).tap();
-    await page.keyboard.press('8');
-    await expect(page.getByRole('link', { name: /Letters/ })).toBeVisible();
-    await page.getByRole('button', { name: '연구 노트' }).tap();
+    const open = page.getByRole('button', { name: '노트 보기' });
+    await open.press('Enter', { timeout: 30000 });
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: '아침의 관측소' })).toBeAttached();
     await expect(page.getByRole('combobox')).toHaveCount(0);
@@ -119,7 +123,7 @@ test.describe('세로로 든 터치 기기', () => {
     await page.keyboard.press('ArrowLeft');
     await expect(dialog.getByRole('heading', { name: '아침의 관측소' })).toBeAttached();
     await page.getByRole('button', { name: '닫기' }).tap();
-    await expect(page.getByRole('link', { name: /Letters/ })).toBeVisible();
+    await expect(open).toBeFocused();
   });
 });
 
@@ -138,15 +142,15 @@ test('공개 프로젝트 목록에서 연구실로 들어가면 노트가 공�
     }),
   );
   await page.goto('/ko/project');
-  const visit = page.getByRole('link', { name: '3D 연구실' });
+  const visit = page.getByRole('link', { name: '3D로 보기' });
   await visit.click();
-  await page.getByRole('button', { name: '연구 노트' }).click();
+  await page.getByRole('button', { name: '노트 보기' }).press('Enter', { timeout: 30000 });
   await expect(page.getByRole('link', { name: '연구실에서 · 자세히 보러가기' })).toHaveAttribute(
     'href',
     '/ko/articles/observatory',
   );
   await page.keyboard.press('Escape');
-  await page.getByRole('link', { name: '목록 보기' }).click();
+  await page.getByRole('link', { name: '글로 보기 (Lo-fi)' }).click();
   await expect(visit).toBeVisible();
 });
 
@@ -154,7 +158,7 @@ test('연구실에서 책상 앞까지 걸어가 E를 누르면 디스켓을 고
   page,
 }) => {
   await page.goto('/ko/test/project-lab');
-  const computer = page.getByRole('button', { name: '컴퓨터', exact: true });
+  const computer = page.getByRole('button', { name: '컴퓨터 보기' });
   await expect(computer).toBeVisible({ timeout: 30000 });
   await page.keyboard.down('w');
   await expect(computer).toContainText('E');

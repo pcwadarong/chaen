@@ -6,7 +6,6 @@ import { Link as LocalizedLink } from '@/i18n/navigation';
 import { Button } from '@/shared/ui/button/button';
 import { isActiveNavigationItem } from '@/widgets/global-nav/ui/is-active-navigation-item';
 import { LocaleSwitcher } from '@/widgets/global-nav/ui/locale-switcher';
-import { MusicToggleButton } from '@/widgets/global-nav/ui/music-toggle-button';
 import type { GlobalNavItem } from '@/widgets/global-nav/ui/navigation-item';
 import { ThemeSwitcher } from '@/widgets/global-nav/ui/theme-switcher';
 
@@ -61,7 +60,6 @@ const GlobalNavDesktopContentBase = ({
     </nav>
     <hr aria-hidden className={controlsDividerClass} />
     <div className={controlsClass}>
-      <MusicToggleButton />
       {showLocaleSwitcher ? (
         <Suspense fallback={<span className={switcherFallbackClass} />}>
           <LocaleSwitcher />
@@ -86,6 +84,8 @@ const contentClass = css({
   _tabletDown: {
     display: 'none',
   },
+  // 3D 화면에서는 PC에서도 햄버거 안에 둡니다.
+  '[data-app-scroll-viewport]:has([data-app-immersive]) &': { display: 'none' },
 });
 
 const listClass = css({

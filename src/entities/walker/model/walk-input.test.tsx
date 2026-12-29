@@ -107,6 +107,17 @@ describe('createWalkInput', () => {
     expect(input.readMove()).toMatchObject({ x: 0, y: 0 });
   });
 
+  it('메뉴 서랍 안에서 누른 키라면, 뒤의 장면에서 걷지 않아야 한다', () => {
+    const drawer = document.createElement('div');
+    drawer.setAttribute('aria-modal', 'true');
+    const link = document.createElement('a');
+    drawer.append(link);
+    document.body.append(drawer);
+
+    expect(fireEvent.keyDown(link, { code: 'ArrowUp' })).toBe(true);
+    expect(input.readMove()).toMatchObject({ x: 0, y: 0 });
+  });
+
   it('다른 화면을 보는 동안에는, 키를 가로채지 않고 걷지도 않아야 한다', () => {
     // 먼저 듣던 입력이 키를 가로채면, 이 입력이 가로챘는지 알 수 없습니다.
     stop();

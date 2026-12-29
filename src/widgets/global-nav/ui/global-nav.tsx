@@ -410,6 +410,9 @@ const headerClass = css({
     borderRadius: '[0px]',
     boxShadow: '[none]',
     touchAction: 'none',
+    // 빈 곳을 누르면 아래의 되돌아가기와 보기 전환이 받습니다.
+    pointerEvents: 'none',
+    '& a, & button': { pointerEvents: 'auto' },
     '--colors-surface': 'var(--colors-zinc-900)',
     '--colors-surface-muted': 'var(--colors-zinc-800)',
     '--colors-text': 'var(--colors-zinc-50)',
@@ -465,6 +468,18 @@ const innerClass = css({
   justifyContent: 'space-between',
   gap: '4',
   flexWrap: 'wrap',
+  // 장면 위에서는 `SceneBar`와 같은 여백으로 양 끝에 붙입니다.
+  '[data-app-scroll-viewport]:has([data-app-immersive]) &': {
+    maxWidth: 'full',
+    pl: {
+      base: '[max(var(--spacing-4), env(safe-area-inset-left))]',
+      md: '[max(var(--spacing-6), env(safe-area-inset-left))]',
+    },
+    pr: {
+      base: '[max(var(--spacing-2), env(safe-area-inset-right))]',
+      md: '[max(var(--spacing-4), env(safe-area-inset-right))]',
+    },
+  },
 });
 
 const brandLinkClass = css({
@@ -474,6 +489,17 @@ const brandLinkClass = css({
   textTransform: 'uppercase',
   textDecoration: 'none',
   color: 'text',
+  '[data-app-scroll-viewport]:has([data-app-immersive]) &': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    minHeight: '11',
+    color: 'white',
+    fontSize: 'lg',
+    textShadow: '[0 1px 5px rgb(0 0 0 / 0.5)]',
+    _focusVisible: { outline: '[2px solid white]', outlineOffset: '[2px]' },
+  },
+  // 되돌아갈 곳이 있으면 그 자리에 되돌아가기가 옵니다.
+  '[data-app-scroll-viewport]:has([data-scene-back]) &': { display: 'none' },
 });
 
 const mobileSearchOverlayClass = css({

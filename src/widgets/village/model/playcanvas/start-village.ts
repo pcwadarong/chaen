@@ -12,12 +12,11 @@ import {
   RenderComponentSystem,
   RenderHandler,
   RESOLUTION_AUTO,
-  Vec3,
 } from 'playcanvas';
 
 import type { DayTime } from '@/entities/scene/model/day-time';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
-import { resolveScenePixelRatio } from '@/entities/scene/model/scene-render-quality';
+import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { listenLook } from '@/entities/walker/model/listen-look';
 import { loadDetail } from '@/entities/walker/model/playcanvas/create-detail';
 import { speedOf, toGround, type Walker } from '@/entities/walker/model/walk';
@@ -35,10 +34,9 @@ import {
 } from '@/widgets/village/model/village-camera';
 import { findEntrance } from '@/widgets/village/model/village-entrance';
 import { footingAt } from '@/widgets/village/model/village-footing';
-import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
+import type { VillagePlaceId } from '@/widgets/village/model/village-map';
 import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
 import { findRiver } from '@/widgets/village/model/village-river';
-import { isLabelBehindBuilding } from '@/widgets/village/model/village-solids';
 import type { VillageSound } from '@/widgets/village/model/village-sound';
 import {
   createVillageWalker,
@@ -48,9 +46,6 @@ import {
 
 /** 세로 화면은 좁아, 옆 건물이 보이도록 더 넓게 봅니다. */
 const FOV = { landscape: 46, portrait: 56 } as const;
-/** 이름표가 보이는 거리(m)입니다. 두 값 사이에서 옅어집니다. */
-const LABEL_FADE = { end: 34, start: 26 } as const;
-const LABEL_LIFT = 0.5;
 /** 물에서 한 걸음과 뛰어내린 때의 물결이 퍼지는 거리(m)입니다. */
 const RIPPLE = { landing: 1.5, step: 0.85 } as const;
 
@@ -59,9 +54,6 @@ const RIPPLE = { landing: 1.5, step: 0.85 } as const;
  * 새로고침하면 광장에서 시작합니다.
  */
 let left: { entrance: VillagePlaceId | null; walker: Walker } | undefined;
-
-/** 이름표를 놓을 화면 자리(CSS 픽셀)와 진하기입니다. */
-export type PlaceLabel = { opacity: number; x: number; y: number };
 
 export type VillageProps = {
   /** 막대 뒤로 위와 아래에 각각 더 그린 높이입니다. */
@@ -78,8 +70,6 @@ type StartVillageParams = {
   isVisible: () => boolean;
   /** 문 앞에 서거나 떠날 때 부릅니다. 떠나면 null입니다. */
   onEntrance: (id: VillagePlaceId | null) => void;
-  /** 프레임마다 건물의 이름표 자리를 알립니다. */
-  onLabel: (id: VillagePlaceId, label: PlaceLabel) => void;
   /** 처음 발을 뗐을 때 한 번 부릅니다. */
   onFirstStep: () => void;
   onReady: () => void;
@@ -117,7 +107,6 @@ export const startVillage = async ({
   isVisible,
   onEntrance,
   onFirstStep,
-  onLabel,
   onReady,
   signal,
   sound,
@@ -149,15 +138,10 @@ export const startVillage = async ({
   signal.throwIfAborted();
 
   let framedBleed: number | undefined;
-  /** 캔버스 크기가 바뀌면 화소 배율을 다시 정하고 다음 프레임에 시야각도 맞춥니다. */
-  const fitPixels = () => {
+  // 캔버스 크기가 바뀌면 다음 프레임에 시야각도 맞춥니다.
+  followSceneQuality(app, canvas, signal, () => {
     framedBleed = undefined;
-    device.maxPixelRatio = resolveScenePixelRatio(
-      { height: canvas.clientHeight, width: canvas.clientWidth },
-      window.devicePixelRatio,
-    );
-  };
-  fitPixels();
+  });
   const { camera, figure, river, shadeFeet, sky } = createVillage(
     app,
     VILLAGE_MOODS[time],
@@ -179,8 +163,6 @@ export const startVillage = async ({
     },
   });
   const stopKeys = input.listen(() => getProps().isPaused);
-  const resizeObserver = new ResizeObserver(fitPixels);
-  resizeObserver.observe(canvas);
   signal.addEventListener(
     'abort',
     () => {
@@ -188,16 +170,10 @@ export const startVillage = async ({
       if (left || walker.x !== start.x || walker.z !== start.z) left = { entrance, walker };
       stopLook();
       stopKeys();
-      resizeObserver.disconnect();
     },
     { once: true },
   );
 
-  const anchors = VILLAGE_PLACES.map(({ floor, height, id, x, z }) => ({
-    id,
-    point: new Vec3(x, floor + height + LABEL_LIFT, z),
-  }));
-  const screen = new Vec3();
   let hasStepped = left !== undefined;
   // 이미 걸어 본 사람에게는 조작 안내를 다시 띄우지 않습니다.
   if (hasStepped) onFirstStep();
@@ -208,21 +184,6 @@ export const startVillage = async ({
   let steps = countSteps();
   sound.setCreekDistance(findRiver(walker).distance);
 
-  /** 건물의 이름표를 화면 자리로 옮깁니다. */
-  const placeLabels = () =>
-    anchors.forEach(({ id, point }) => {
-      camera.camera?.worldToScreen(point, screen);
-      const away = Math.hypot(point.x - walker.x, point.z - walker.z);
-      const near = (LABEL_FADE.end - away) / (LABEL_FADE.end - LABEL_FADE.start);
-      // 다리를 건너면 갤러리의 입체 간판이 읽힙니다. 화면 위에 고정되는 이름표로 가리지 않습니다.
-      const label = id === 'gallery' && exterior.placed.has(id) ? (away - 16) / 5 : 1;
-      const visible = screen.z > 0 && !isLabelBehindBuilding(camera.getPosition(), point);
-      const opacity = visible ? Math.max(0, Math.min(1, near, label)) : 0;
-      onLabel(id, { opacity, x: screen.x, y: screen.y });
-    });
-
-  // PlayCanvas가 렌더링할 때 새 종횡비를 반영한 뒤 이름표를 옮깁니다.
-  app.on('postrender', placeLabels);
   app.on('update', (delta: number) => {
     if (!isVisible()) return;
     updateClock();

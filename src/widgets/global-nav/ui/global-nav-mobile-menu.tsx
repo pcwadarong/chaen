@@ -11,7 +11,6 @@ import { SlideOver } from '@/shared/ui/slide-over/slide-over';
 import { XButton } from '@/shared/ui/x-button/x-button';
 import { isActiveNavigationItem } from '@/widgets/global-nav/ui/is-active-navigation-item';
 import { LocaleSwitcher } from '@/widgets/global-nav/ui/locale-switcher';
-import { MusicToggleButton } from '@/widgets/global-nav/ui/music-toggle-button';
 import type { GlobalNavItem } from '@/widgets/global-nav/ui/navigation-item';
 import { ThemeSwitcher } from '@/widgets/global-nav/ui/theme-switcher';
 
@@ -46,13 +45,14 @@ const GlobalNavMobileMenuBase = ({
   <>
     <div className={mobileControlsClass}>
       {leadingAction}
-      <MusicToggleButton />
-      {showLocaleSwitcher ? (
-        <Suspense fallback={<span className={switcherFallbackClass} />}>
-          <LocaleSwitcher />
-        </Suspense>
-      ) : null}
-      <ThemeSwitcher />
+      <div className={headerSwitchersClass}>
+        {showLocaleSwitcher ? (
+          <Suspense fallback={<span className={switcherFallbackClass} />}>
+            <LocaleSwitcher />
+          </Suspense>
+        ) : null}
+        <ThemeSwitcher />
+      </div>
       <Button
         aria-controls={MOBILE_NAV_DRAWER_ID}
         aria-expanded={isOpen}
@@ -65,7 +65,7 @@ const GlobalNavMobileMenuBase = ({
         type="button"
         variant="ghost"
       >
-        <HamburgerIcon aria-hidden size={18} />
+        <HamburgerIcon aria-hidden className={hamburgerIconClass} color="current" size={18} />
       </Button>
     </div>
     <SlideOver
@@ -105,6 +105,15 @@ const GlobalNavMobileMenuBase = ({
             ))}
           </ul>
         </nav>
+        {/* 3D 화면에서는 헤더에 햄버거만 있어, 언어와 테마를 여기에 둡니다. */}
+        <div className={drawerSwitchersClass}>
+          {showLocaleSwitcher ? (
+            <Suspense fallback={<span className={switcherFallbackClass} />}>
+              <LocaleSwitcher />
+            </Suspense>
+          ) : null}
+          <ThemeSwitcher />
+        </div>
       </div>
     </SlideOver>
   </>
@@ -121,6 +130,31 @@ const mobileControlsClass = css({
     alignItems: 'center',
     gap: '2',
     marginLeft: 'auto',
+  },
+  '[data-app-scroll-viewport]:has([data-app-immersive]) &': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    marginLeft: 'auto',
+  },
+});
+
+const headerSwitchersClass = css({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '2',
+  '[data-app-scroll-viewport]:has([data-app-immersive]) &': { display: 'none' },
+});
+
+/* 고르는 창이 오른쪽 끝에 맞춰 열리므로 오른쪽에 둡니다. */
+const drawerSwitchersClass = css({
+  display: 'none',
+  'body:has([data-app-immersive]) &': {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: '2',
+    pt: '5',
+    borderTop: '[1px solid var(--colors-border)]',
   },
 });
 
@@ -142,6 +176,20 @@ const hamburgerButtonClass = css({
   _focusVisible: {
     color: 'primary',
   },
+  // `SceneBar`의 설정 버튼과 같은 모양입니다.
+  '[data-app-scroll-viewport]:has([data-app-immersive]) &': {
+    width: '11',
+    minHeight: '11',
+    color: 'white',
+    filter: '[drop-shadow(0 1px 2px rgb(0 0 0 / 0.45))]',
+    '&[aria-expanded="true"]': { backgroundColor: '[rgb(255 255 255 / 0.24)]' },
+    '@media (hover: hover)': { _hover: { backgroundColor: '[rgb(255 255 255 / 0.16)]' } },
+    _focusVisible: { outline: '[2px solid white]' },
+  },
+});
+
+const hamburgerIconClass = css({
+  '[data-app-scroll-viewport]:has([data-app-immersive]) &': { width: '6', height: '6' },
 });
 
 const mobileDrawerClass = css({

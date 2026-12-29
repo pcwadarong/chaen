@@ -6,11 +6,7 @@ import { css } from 'styled-system/css';
 import { resolveDayTime } from '@/entities/scene/model/day-time';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
-import {
-  type PlaceLabel,
-  startVillage,
-  type VillageProps,
-} from '@/widgets/village/model/playcanvas/start-village';
+import { startVillage, type VillageProps } from '@/widgets/village/model/playcanvas/start-village';
 import type { VillagePlaceId } from '@/widgets/village/model/village-map';
 import { villageSound } from '@/widgets/village/model/village-sound';
 
@@ -20,7 +16,6 @@ type VillageCanvasProps = VillageProps & {
   input: WalkInputSource;
   onEntrance: (id: VillagePlaceId | null) => void;
   onFirstStep: () => void;
-  onLabel: (id: VillagePlaceId, label: PlaceLabel) => void;
   onReady: () => void;
 };
 
@@ -28,7 +23,7 @@ type VillageCanvasProps = VillageProps & {
  * PlayCanvas로 그린 마을입니다. 넘기는 함수와 `input`은 바뀌지 않아야 합니다. 바뀌면 마을을 다시 만듭니다.
  */
 export const VillageCanvas = (props: VillageCanvasProps) => {
-  const { canPickTime, input, onEntrance, onFirstStep, onLabel, onReady } = props;
+  const { canPickTime, input, onEntrance, onFirstStep, onReady } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -69,7 +64,6 @@ export const VillageCanvas = (props: VillageCanvasProps) => {
       isVisible: () => isVisibleRef.current,
       onEntrance,
       onFirstStep,
-      onLabel,
       onReady,
       signal: controller.signal,
       sound: villageSound,
@@ -82,7 +76,7 @@ export const VillageCanvas = (props: VillageCanvasProps) => {
       controller.abort();
       element.remove();
     };
-  }, [canPickTime, input, onEntrance, onFirstStep, onLabel, onReady]);
+  }, [canPickTime, input, onEntrance, onFirstStep, onReady]);
 
   // 그리는 중에 던져야 바깥의 오류 경계가 안내로 바꿉니다.
   if (error) throw error;

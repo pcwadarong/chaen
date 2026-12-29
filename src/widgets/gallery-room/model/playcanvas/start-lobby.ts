@@ -6,6 +6,7 @@ import {
   loadTextures,
 } from '@/entities/scene/model/playcanvas/load-room-files';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
+import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import {
   dragRadians,
   KEY_TURN_SPEED,
@@ -383,12 +384,10 @@ export const startLobby = async ({
     lobby.captureReflection();
     invalidate();
   });
-  const resizeObserver = new ResizeObserver(invalidate);
-  resizeObserver.observe(canvas);
+  followSceneQuality(app, canvas, signal, invalidate);
   signal.addEventListener(
     'abort',
     () => {
-      resizeObserver.disconnect();
       stopKeys();
     },
     { once: true },

@@ -4,6 +4,7 @@ import {
   createDrawnTexture,
   loadTextures,
 } from '@/entities/scene/model/playcanvas/load-room-files';
+import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
@@ -174,12 +175,10 @@ export const startPlaycanvasRoom = async ({
     room.captureReflection();
     invalidate();
   });
-  const resizeObserver = new ResizeObserver(invalidate);
-  resizeObserver.observe(canvas);
+  followSceneQuality(app, canvas, signal, invalidate);
   signal.addEventListener(
     'abort',
     () => {
-      resizeObserver.disconnect();
       controls.destroy();
       stopKeys();
     },

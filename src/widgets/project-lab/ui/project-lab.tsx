@@ -1,20 +1,34 @@
 'use client';
 import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
-import React, { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { css } from 'styled-system/css';
+import React, {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { css, cx } from 'styled-system/css';
 
 import type { ArticleListPage } from '@/entities/article/model/types';
 import type { ProjectListItem } from '@/entities/project/model/types';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
+import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
+import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
+import { SceneAction, SceneFoot } from '@/entities/scene/ui/scene-foot';
+import { sceneGlassPillClass, sceneGlassThemeClass } from '@/entities/scene/ui/scene-glass';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
+import { SceneSettings } from '@/entities/scene/ui/scene-settings';
+import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { useBrowseProjects } from '@/features/browse-projects/model/use-browse-projects';
 import { Link, useRouter } from '@/i18n/navigation';
 import { resolvePublicContentPathSegment } from '@/shared/lib/content/public-content';
-import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
+import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import type { Station } from '@/widgets/project-lab/model/lab-walk';
@@ -34,6 +48,7 @@ type Props = {
   fallback: ReactNode;
 };
 const PER_TRAY = 8;
+const STATIONS = ['scope', 'desk', 'notes'] as const satisfies readonly Station[];
 
 /** 그래픽 장치가 없거나 장면을 준비하지 못하면 포트폴리오와 프로젝트 목록으로 이어집니다. */
 export const ProjectLab = ({ fallback, ...props }: Props) => {
@@ -57,6 +72,7 @@ export const ProjectLab = ({ fallback, ...props }: Props) => {
 const LabWorld = (initial: Omit<Props, 'fallback'>) => {
   const locale = useLocale(),
     t = useTranslations('Lab'),
+    scene = useTranslations('Scene'),
     project = useTranslations('Project');
   const router = useRouter();
   const { items, loadMore, hasMore, isLoadingMore, errorMessage } = useBrowseProjects({
@@ -70,6 +86,8 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
   const [overlay, setOverlay] = useState<'scope' | 'notes' | null>(null);
   const [page, onPage] = useState<NotebookPage | null>(null);
   const [near, setNear] = useState<Station | null>(null);
+  const [isSettingsOpen, setSettingsOpen] = useState(false);
+  const [isHintShown, dismissHint] = useWalkHint(ready);
   const [offset, setOffset] = useState(0);
   const [selected, select] = useState(-1);
   const [loadedId, setLoadedId] = useState<string>();
@@ -79,6 +97,7 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
   const onAim = useCallback((yaw: number, pitch: number) => {
     pendingAim.current = { yaw, pitch };
   }, []);
+  /** 책상에서 돌아올 때 초점이 갈 버튼입니다. 걷지 않고 연 사람에게도 있도록 숨은 목록의 것을 씁니다. */
   const computerButton = useRef<HTMLButtonElement>(null);
   const tray = useRef<HTMLDivElement>(null);
   const wasAtDesk = useRef(false);
@@ -101,6 +120,21 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
       void loadMore();
   }, [atDesk, disks.length, hasMore, isLoadingMore, errorMessage, loadMore]);
   const onReady = useCallback(() => setReady(true), []);
+  /** 물건 앞까지 걸어 보면 걷는 법을 더 안내하지 않습니다. */
+  const handleNearby = useCallback(
+    (station: Station | null) => {
+      setNear(station);
+      if (station) dismissHint();
+    },
+    [dismissHint],
+  );
+  const openSettings = useCallback(
+    (isOpen: boolean) => {
+      input.release();
+      setSettingsOpen(isOpen);
+    },
+    [input],
+  );
   const close = useCallback(() => {
     setAim(pendingAim.current);
     setOverlay(null);
@@ -138,8 +172,9 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
     },
     [disks, input, path, paused, router],
   );
-  useEffect(() => {
-    if (!ready || paused) return;
+  // 그린 뒤에 들으면, 느린 기기에서는 버튼이 보여도 잠깐 키를 놓칩니다.
+  useLayoutEffect(() => {
+    if (!ready || paused || isSettingsOpen) return;
     const key = (e: KeyboardEvent) => {
       if (
         e.target instanceof HTMLSelectElement ||
@@ -147,7 +182,8 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
         e.metaKey ||
         e.altKey ||
         e.ctrlKey ||
-        isTypingTarget(e.target)
+        isTypingTarget(e.target) ||
+        isInModal(e.target)
       )
         return;
       if (e.key === 'Enter' && e.target instanceof Element && e.target.closest('button,a')) return;
@@ -161,57 +197,51 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [atDesk, back, near, path, paused, pick, ready, selected]);
-  const names = { desk: t('desk'), scope: t('scopeTitle'), notes: t('notesTitle') };
+  }, [atDesk, back, isSettingsOpen, near, path, paused, pick, ready, selected]);
   return (
     <>
       <LabCanvas
-        {...{ input, atDesk, paused, bleed, reduced, disks, selected, aim, onReady }}
+        {...{ input, atDesk, bleed, reduced, disks, selected, aim, onReady }}
         page={page}
+        {...{ isSettingsOpen, paused }}
         reading={overlay === 'notes'}
-        onNearby={setNear}
+        onNearby={handleNearby}
         onPick={pick}
         onLoaded={setLoadedId}
       />
-      <div className={shadeClass} aria-hidden />
       {!ready && <SceneLoadingShell className={css({ position: 'absolute', inset: '0' })} />}
       {ready && (
         <div className={overlayClass} inert={paused}>
-          <nav aria-label={t('name')} className={topClass}>
-            {atDesk ? (
-              <button type="button" aria-label={t('back')} className={btn} onClick={back}>
-                ← {t('back')}
-              </button>
-            ) : (
-              <Link className={btn} href="/" prefetch={false}>
-                ← {t('village')}
-              </Link>
-            )}
-            <Link className={btn} href="/project" prefetch={false}>
-              {t('list')}
-            </Link>
-          </nav>
+          <SceneBar
+            back={
+              atDesk
+                ? { href: '/project?lab=1', label: t('name'), onBack: back }
+                : { href: '/', label: scene('village') }
+            }
+            readingHref="/project"
+            settings={<SceneSettings canJump={false} onOpenChange={openSettings} />}
+          />
 
           {atDesk ? (
-            <div
-              role="group"
-              aria-label={names.desk}
-              ref={tray}
-              tabIndex={-1}
-              className={trayClass}
-            >
+            <div role="group" aria-label={t('desk')} ref={tray} tabIndex={-1} className={trayClass}>
               <div aria-live="polite" className={row}>
                 {path && current ? (
                   <Link className={openClass} href={path} prefetch={false}>
                     {current.title} ↗
                   </Link>
                 ) : selected >= 0 ? (
-                  <span className={notice}>{t('reading')}</span>
+                  <span className={cx(sceneGlassThemeClass, sceneGlassPillClass, notice)}>
+                    {t('reading')}
+                  </span>
                 ) : (
-                  !disks.length && <span className={notice}>{project('emptyProjects')}</span>
+                  !disks.length && (
+                    <span className={cx(sceneGlassThemeClass, sceneGlassPillClass, notice)}>
+                      {project('emptyProjects')}
+                    </span>
+                  )
                 )}
               </div>
-              <div className={tools}>
+              <div className={cx(sceneGlassThemeClass, sceneGlassPillClass, tools)}>
                 {offset > 0 && (
                   <button
                     type="button"
@@ -271,32 +301,42 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
                 >
                   ⏏
                 </button>
-                <button type="button" className={toolButton} onClick={() => pick('notes')}>
-                  {names.notes}
-                </button>
               </div>
             </div>
           ) : (
-            <div role="group" className={stationClass} aria-label={t('name')}>
-              {(['scope', 'desk', 'notes'] as const).map(id => (
-                <button
-                  type="button"
-                  ref={id === 'desk' ? computerButton : undefined}
-                  aria-label={names[id]}
-                  key={id}
-                  className={btn}
-                  data-near={near === id}
-                  onClick={() => pick(id)}
-                >
-                  {near === id && <kbd>E </kbd>}
-                  {names[id]}
-                </button>
-              ))}
-            </div>
+            <>
+              {/* 걷지 않아도 쓸 수 있게, Tab으로 고르는 같은 버튼을 둡니다. 초점이 오면 화면에도 보입니다. */}
+              <div aria-label={t('name')} className={stationsClass} role="group">
+                {STATIONS.filter(id => id !== near).map(id => (
+                  <button
+                    className={stationClass}
+                    key={id}
+                    onClick={() => pick(id)}
+                    ref={id === 'desk' ? computerButton : undefined}
+                    type="button"
+                  >
+                    {t(`${id}View`)}
+                  </button>
+                ))}
+              </div>
+              <SceneFoot>
+                {near ? (
+                  <SceneAction
+                    key={near}
+                    onAct={() => pick(near)}
+                    ref={near === 'desk' ? computerButton : undefined}
+                  >
+                    {t(`${near}View`)}
+                  </SceneAction>
+                ) : isHintShown ? (
+                  <WalkHint />
+                ) : null}
+              </SceneFoot>
+            </>
           )}
         </div>
       )}
-      {ready && !paused && !atDesk && <WalkStick onMove={input.setStick} />}
+      {ready && !paused && !isSettingsOpen && !atDesk && <WalkStick onMove={input.setStick} />}
       {overlay === 'scope' && <LabTelescope initialAim={aim} onAim={onAim} onClose={close} />}
       {overlay === 'notes' && (
         <LabNotebook sample={initial.sample} onPage={onPage} onClose={close} />
@@ -315,75 +355,45 @@ const roomClass = css({
 });
 const overlayClass = css({
   position: 'absolute',
-  insetInline: '0',
-  insetBlock: '[var(--scene-bleed, 0px)]',
+  inset: '0',
   pointerEvents: 'none',
   '&[inert]': { visibility: 'hidden' },
 });
-const shadeClass = css({
-  position: 'absolute',
-  inset: '0',
-  background:
-    '[linear-gradient(180deg,rgba(20,12,8,.55),transparent 22%,transparent 76%,rgba(20,12,8,.38))]',
-  pointerEvents: 'none',
-});
-const topClass = css({
-  position: 'absolute',
-  top: '[calc(var(--global-nav-height,5.5rem) + .5rem)]',
-  insetInline: '4',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-});
-const control = {
-  borderRadius: 'full',
-  backgroundColor: '[rgb(33 24 20 / .78)]',
-  color: 'white',
-  fontSize: 'sm',
-  py: '2',
-  px: '3',
-  minHeight: '10',
+/* 다른 장면의 버튼과 같은 모양입니다. */
+const openClass = css({
   display: 'inline-flex',
-  justifyContent: 'center',
   alignItems: 'center',
-  gap: '1',
-  pointerEvents: 'auto',
-  _focusVisible: { outline: '[2px solid white]', outlineOffset: '[2px]' },
-  _hover: { backgroundColor: '[#403023]' },
-} as const;
-const btn = css(control, {
-  minWidth: '10',
-  _disabled: { opacity: '.55' },
-  '&[data-near=true]': { backgroundColor: '[#ffe5b1]', color: '[#402c1e]' },
-});
-const openClass = css(control, {
-  backgroundColor: '[#ffe5b1]',
-  color: '[#402c1e]',
   maxWidth: 'full',
+  minHeight: '12',
+  px: '5',
+  borderRadius: 'full',
+  border: '[1.5px solid rgb(255 255 255 / 0.28)]',
+  backgroundColor: '[rgb(38 38 43 / 0.94)]',
+  color: 'white',
+  fontWeight: 'semibold',
   overflow: 'hidden',
-  _hover: { backgroundColor: '[#ffda8b]' },
+  pointerEvents: 'auto',
+  '@media (hover: hover)': { _hover: { backgroundColor: 'zinc.900' } },
+  _focusVisible: { outline: '[2px solid white]', outlineOffset: '[2px]' },
 });
 const tools = css({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  flexWrap: 'wrap',
   maxWidth: 'full',
-  backgroundColor: '[rgb(32 22 16 / .86)]',
-  borderRadius: '2xl',
   p: '1',
-  color: 'white',
   fontSize: 'sm',
+  fontWeight: 'medium',
   pointerEvents: 'auto',
 });
 const toolStyle = {
   minHeight: '10',
   minWidth: '10',
   px: '2',
-  borderRadius: 'xl',
+  borderRadius: 'full',
   cursor: 'pointer',
-  _focusVisible: { outline: '[2px solid white]' },
-  _hover: { backgroundColor: '[rgb(255 255 255 / .13)]' },
+  _focusVisible: { outline: '[2px solid var(--colors-focus-ring)]' },
+  '@media (hover: hover)': { _hover: { backgroundColor: 'surfaceMuted' } },
 } as const;
 const toolButton = css(toolStyle, {
   _disabled: { opacity: '.55' },
@@ -393,7 +403,7 @@ const choose = css(toolStyle, {
   position: 'relative',
   display: 'inline-flex',
   alignItems: 'center',
-  _focusWithin: { outline: '[2px solid white]' },
+  _focusWithin: { outline: '[2px solid var(--colors-focus-ring)]' },
 });
 const selector = css({
   position: 'absolute',
@@ -404,7 +414,7 @@ const selector = css({
   opacity: 0,
   fontSize: 'md',
 });
-const notice = css(control, { pointerEvents: 'none' });
+const notice = css({ px: '5', py: '2.5', fontWeight: 'medium' });
 const row = css({
   display: 'flex',
   justifyContent: 'center',
@@ -412,25 +422,42 @@ const row = css({
   gap: '1',
   flexWrap: 'wrap',
 });
-const bottom = {
+/* 앞에 선 것의 버튼 바로 위입니다. 자리만 잡고 있다가 초점이 온 버튼만 보입니다. */
+const stationsClass = css({
+  position: 'absolute',
+  insetInline: '4',
+  bottom: '[calc(var(--scene-bleed, 0px) + max(1.75rem, env(safe-area-inset-bottom)) + 4rem)]',
+  display: 'flex',
+  justifyContent: 'center',
+});
+const stationClass = css({
+  srOnly: true,
+  _focusVisible: {
+    srOnly: false,
+    minHeight: '12',
+    px: '5',
+    borderRadius: 'full',
+    backgroundColor: '[rgb(38 38 43 / 0.94)]',
+    color: 'white',
+    fontWeight: 'semibold',
+    pointerEvents: 'auto',
+    outline: '[2px solid white]',
+    outlineOffset: '[2px]',
+  },
+});
+const trayClass = css({
   position: 'absolute',
   insetInline: '2',
-  bottom: '[max(1.25rem,env(safe-area-inset-bottom))]',
+  bottom: '[calc(var(--scene-bleed, 0px) + max(1.25rem, env(safe-area-inset-bottom)))]',
   display: 'flex',
   gap: '2',
   alignItems: 'center',
   justifyContent: 'center',
-} as const;
-const stationClass = css(bottom, {
-  '@media (any-pointer:coarse) and (orientation:portrait)': {
-    bottom: '[max(8.75rem,env(safe-area-inset-bottom))]',
-  },
-});
-const trayClass = css(bottom, {
   width: '[fit-content]',
   maxWidth: '[calc(100% - 1rem)]',
   mx: 'auto',
   borderRadius: 'xl',
-  _focusVisible: { outline: '[2px solid white]', outlineOffset: '[4px]' },
+  // 책상에 앉을 때 초점만 잠시 받는 자리라 테두리를 그리지 않습니다. 안의 버튼에는 있습니다.
+  _focusVisible: { outline: 'none' },
   flexDirection: 'column',
 });

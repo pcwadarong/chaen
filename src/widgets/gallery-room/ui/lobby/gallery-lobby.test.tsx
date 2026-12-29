@@ -74,6 +74,7 @@ describe('GalleryLobby', () => {
     state.push.mockClear();
     state.isBroken = false;
     state.isWebglAvailable = true;
+    window.localStorage.clear();
   });
 
   it('들어갈 수 없는 관의 문에도, 관 이름을 써야 한다', () => {
@@ -130,7 +131,7 @@ describe('GalleryLobby', () => {
     expect(state.push).not.toHaveBeenCalled();
 
     React.act(() => canvas().onNearby('illustration'));
-    expect(screen.getByRole('button', { name: /Illustration.*들어가기/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Illustration 전시 보러 가기' })).toBeInTheDocument();
     press(key, code);
 
     expect(state.push).toHaveBeenCalledWith('/gallery/illustration');
@@ -141,7 +142,7 @@ describe('GalleryLobby', () => {
     renderLobby();
     React.act(() => canvas().onReady());
     React.act(() => canvas().onNearby('commission'));
-    fireEvent.click(screen.getByRole('button', { name: /Commercial.*입장 코드 넣기/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Commercial 입장 코드 넣기' }));
 
     expect(screen.getByRole('dialog', { name: '입장 코드' })).toBeInTheDocument();
     expect(canvas().isPaused).toBe(true);
@@ -155,14 +156,14 @@ describe('GalleryLobby', () => {
     renderLobby();
     React.act(() => canvas().onReady());
     React.act(() => canvas().onNearby('commission'));
-    const button = screen.getByRole('button', { name: /Commercial.*입장 코드 넣기/ });
+    const button = screen.getByRole('button', { name: 'Commercial 입장 코드 넣기' });
     button.focus();
     fireEvent.click(button);
     screen.getByRole('button', { name: '닫기' }).focus();
     fireEvent.keyDown(window, { key: 'Escape' });
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Commercial.*입장 코드 넣기/ })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Commercial 입장 코드 넣기' })).toHaveFocus();
   });
 
   it.each([
@@ -184,7 +185,7 @@ describe('GalleryLobby', () => {
     React.act(() => canvas().onReady());
     React.act(() => canvas().onNearby('photo'));
 
-    expect(screen.getByText('Photography · 지금은 닫혀 있어요')).toBeInTheDocument();
+    expect(screen.getByText('지금은 닫혀 있어요')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Photography/ })).not.toBeInTheDocument();
     press('e', 'KeyE');
     expect(state.push).not.toHaveBeenCalled();
@@ -232,11 +233,14 @@ describe('GalleryLobby', () => {
     expect(state.push).toHaveBeenCalledWith('/gallery/illustration');
   });
 
-  it('머리의 입장 코드 버튼을 누르면, 입장 코드 창을 열어야 한다', () => {
+  it('설정을 열면 걷기를 멈추고, 닫으면 다시 걸어야 한다', () => {
     renderLobby();
-    fireEvent.click(screen.getByRole('button', { name: '입장 코드' }));
+    React.act(() => canvas().onReady());
+    fireEvent.click(screen.getByRole('button', { name: '설정' }));
+    expect(canvas().isPaused).toBe(true);
 
-    expect(screen.getByRole('dialog', { name: '입장 코드' })).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(canvas().isPaused).toBe(false);
   });
 
   it.each([
@@ -252,7 +256,7 @@ describe('GalleryLobby', () => {
       '/gallery/illustration',
     );
     expect(screen.getByRole('form', { name: '입장 코드 폼' })).toBeInTheDocument();
-    expect(screen.queryByText(koMessages.Gallery.lobbyHint)).not.toBeInTheDocument();
+    expect(screen.queryByText(koMessages.Scene.keyHint)).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
 
     // 보이지 않는 문을 Enter로 열지 않습니다.

@@ -51,7 +51,7 @@ test.describe('갤러리 로비 걷기 브라우저 테스트', () => {
   }) => {
     test.slow();
     await page.goto('/ko/test/gallery-lobby?time=morning&from=commercial');
-    const prompt = page.getByRole('button', { name: /Commercial.*입장 코드 넣기/ });
+    const prompt = page.getByRole('button', { name: 'Commercial 입장 코드 넣기' });
     await expect(prompt).toBeVisible({ timeout: 60_000 });
 
     await page.keyboard.down('ArrowDown');
@@ -68,7 +68,7 @@ test.describe('갤러리 로비 걷기 브라우저 테스트', () => {
   test('관에서 돌아오면, 그 관의 문 앞에 서 있어야 한다', async ({ page }) => {
     await page.goto('/ko/test/gallery-lobby?time=morning&from=illustration');
 
-    await expect(page.getByRole('button', { name: /Illustration.*들어가기/ })).toBeVisible({
+    await expect(page.getByRole('button', { name: 'Illustration 전시 보러 가기' })).toBeVisible({
       timeout: 60_000,
     });
   });
