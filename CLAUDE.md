@@ -21,7 +21,7 @@
 - **`⚡ perf:`는 유효한 커밋 타입이다(`.cz-config.js`/`commit-msg` 훅에 등록됨). 단, variation selector가 붙은 `⚡️`(U+26A1 U+FE0F)가 아니라 순수 `⚡`(U+26A1)여야 훅 정규식이 매치한다** — 시각적으로 구분이 안 되므로 이모지를 직접 타이핑하지 말고 `pnpm commit`(cz)으로 생성하거나 이 문서/`.cz-config.js`에서 복사한다.
 - **이 저장소용 `gh` 명령은 기본 계정이 아니라 `env -u GITHUB_TOKEN gh`로 실행해 `pcwadarong` 개인 계정을 쓴다.**
 - **글쓰기 에디터의 서식 도구, 본문, 미리보기는 npm 패키지 `chaeditor`다.** 고치려면 chaeditor 레포를 고쳐 배포한 뒤 버전을 올린다. 이 레포에 남은 것은 언어, 제목, 태그, 저장, 발행(`src/widgets/editor`)과 업로드 연결(`src/features/edit-markdown-adapter`)이다. 발행된 글은 `chaeditor/core`로 나누고 `src/shared/ui/markdown`이 그린다.
-- **`src/app/layout.tsx`의 CSS 순서를 바꾸지 않는다.** `chaeditor/styles-lite.css` → `globals.css` → `styled-system/chaeditor-media.css` 순이다. 두 패키지가 같은 이름의 Panda 클래스를 써서, 순서가 바뀌면 에러 없이 반응형 규칙이 덮인다. 세 번째 파일을 `globals.css` 안에서 `@import`해도 같은 문제가 생긴다.
+- **`spike/react-router/app/root.tsx`의 CSS 순서를 바꾸지 않는다.** `chaeditor/styles-lite.css` → `globals.css` → `styled-system/chaeditor-media.css` 순이다. 두 패키지가 같은 이름의 Panda 클래스를 써서, 순서가 바뀌면 에러 없이 반응형 규칙이 덮인다. 세 번째 파일을 `globals.css` 안에서 `@import`해도 같은 문제가 생긴다.
 - **`main`을 받으면 `pnpm install`부터 한다.** `styled-system/chaeditor-media.css`는 git에 없고 설치할 때 만들어진다. 기본 registry가 공개 npm이 아닌 컴퓨터에서는 새 chaeditor 버전이 조회되지 않을 수 있으니 `npm_config_registry=https://registry.npmjs.org/ pnpm install`로 실행한다.
 - **`main`에 머지하면 chaen.work에 바로 배포된다(DB 마이그레이션 포함). 머지는 곧 배포이므로, 머지 전에 `spike/react-router/DEPLOY.md` 11번을 사용자와 함께 확인한다.** 특히 `PASSWORD_PEPPER`와 `BETTER_AUTH_SECRET`이 Worker 비밀값과 비밀번호 관리자 두 곳에 있는지 묻는다. 빠지면 방문자 비밀번호 기능이 모두 멈추고, 잃으면 모든 비밀번호를 확인할 수 없다.
 - **로컬에서 CI와 동일한 타임존으로 테스트하려면 `TZ=UTC pnpm test:vitest`를 쓴다** — 로컬은 Asia/Seoul, CI는 UTC라 날짜 경계 테스트가 로컬에서만 통과하는 착시가 생긴다.

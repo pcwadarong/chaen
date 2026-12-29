@@ -14,7 +14,7 @@ import { messagesByLocale } from '../messages';
 export const meta = () => [{ content: 'noindex, nofollow', name: 'robots' }];
 export const headers = () => ({ 'Cache-Control': 'private, no-store' });
 
-/** 관리자 화면의 틀입니다. 문구는 한국어로 고정합니다(src/app/admin/layout.tsx와 같습니다). */
+/** 관리자 화면의 틀입니다. 문구는 한국어로 고정합니다. */
 const AdminLayout = () => (
   <IntlProvider
     locale={ADMIN_LOCALE}

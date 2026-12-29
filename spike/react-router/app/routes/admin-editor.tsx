@@ -24,7 +24,6 @@ type PublishArgs = Parameters<NonNullable<EditorProps['onPublishSubmit']>>;
 
 /**
  * 글·프로젝트의 새로 쓰기와 고치기 화면입니다. 네 주소(routes.ts)가 이 파일 하나를 씁니다.
- * src/app/admin/{articles,projects}/{new,[id]/edit}/page.tsx와 같은 일을 합니다.
  */
 export const loader = async ({ params, request }: Route.LoaderArgs) => {
   await requireAdmin();

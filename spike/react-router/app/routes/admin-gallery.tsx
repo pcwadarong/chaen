@@ -6,7 +6,7 @@ import { AdminGalleryPage } from '@/views/admin-gallery';
 import type { Route } from './+types/admin-gallery';
 
 /**
- * 관리자 갤러리입니다(src/app/admin/(console)/gallery/page.tsx와 같습니다).
+ * 관리자 갤러리입니다.
  * 입장권 서명 키는 브라우저로 내려보내지 않습니다.
  */
 export const loader = async () => {

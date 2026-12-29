@@ -15,7 +15,7 @@ type ResumeEditorProps = ComponentProps<typeof ResumeEditorPage>;
 type DraftSaveState = Parameters<NonNullable<ResumeEditorProps['onDraftSave']>>[0];
 type PublishState = Parameters<NonNullable<ResumeEditorProps['onPublishSubmit']>>[0];
 
-/** 이력서 편집 화면입니다(src/app/admin/resume/edit/page.tsx와 같습니다). */
+/** 이력서 편집 화면입니다. */
 export const loader = async ({ request }: Route.LoaderArgs) => {
   await requireAdmin();
 

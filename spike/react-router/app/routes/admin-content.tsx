@@ -8,7 +8,7 @@ import { AdminContentPage } from '@/views/admin-content/ui/admin-content-page';
 
 import type { Route } from './+types/admin-content';
 
-/** 관리자 콘텐츠 관리 화면입니다(src/app/admin/(console)/content/page.tsx와 같습니다). */
+/** 관리자 콘텐츠 관리 화면입니다. */
 export const loader = async () => {
   await requireAdmin();
 
