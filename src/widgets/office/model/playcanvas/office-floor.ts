@@ -1,12 +1,15 @@
 import type { AppBase, Entity, Texture } from 'playcanvas';
 
+import { createExitMatBatch } from '@/entities/walker/model/playcanvas/exit-mat-shape';
 import { addFloorLight } from '@/entities/walker/model/playcanvas/floor-light';
 import { addRoomFloor } from '@/entities/walker/model/playcanvas/room-floor';
 import { createShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
+import { OFFICE_EXIT } from '@/widgets/office/model/office';
 
 /** 둥근 모서리끼리 이어 러그의 솟은 가장자리와 금실 테두리에 같은 곡률을 줍니다. 바닥에 닿는 밑면은 비웁니다. */
 const rugMesh = () => {
-  const rug = createShapeBatch();
+  // 출구의 천과 러그는 같은 직조 맵을 쓰므로 한 번에 그립니다.
+  const rug = createExitMatBatch(OFFICE_EXIT);
   const count = 36;
   const rows = [
     [0, 0.002, 0.54],
@@ -56,11 +59,20 @@ export const officeFloor = (
   night: boolean,
 ) => {
   const floor = createShapeBatch();
+  // 양옆 창을 내려다볼 때 마루가 정원까지 이어지지 않도록 벽을 따라 자릅니다.
+  const edge = [
+    [-3.61, -2.27],
+    [-4.75, 1.35],
+    [-4.75, 9],
+    [4.75, 9],
+    [4.75, 1.35],
+    [3.61, -2.27],
+  ];
   floor.add(
     {
-      positions: [-6, 0, -3, -6, 0, 9, 6, 0, 9, 6, 0, -3],
-      normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
-      indices: [0, 1, 2, 0, 2, 3],
+      positions: edge.flatMap(([x, z]) => [x, 0, z]),
+      normals: edge.flatMap(() => [0, 1, 0]),
+      indices: [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5],
     },
     { color: '#ffb779' },
   );

@@ -234,7 +234,7 @@ const backClass = css({
   fontSize: 'xl',
   cursor: 'pointer',
   borderRadius: 'full',
-  _hover: { bg: '[#e5d4b8]' },
+  '@media (hover: hover)': { _hover: { bg: 'surfaceMuted' } },
 });
 
 const rowClass = css({
@@ -250,9 +250,10 @@ const fieldClass = css({
   minHeight: '[2.75rem]',
   px: '3',
   fontSize: 'md',
-  borderRadius: 'lg',
-  border: '[1px solid #9e825a]',
-  color: '[#3f321f]',
-  backgroundColor: '[#fffdf5]',
-  _placeholder: { color: '[#725c40]' },
+  borderRadius: 'full',
+  border: '[1px solid var(--colors-border-strong)]',
+  color: 'text',
+  backgroundColor: 'surfaceMuted',
+  _placeholder: { color: 'muted' },
+  '&[aria-invalid="true"]': { borderColor: 'error' },
 });

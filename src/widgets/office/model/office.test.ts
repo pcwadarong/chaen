@@ -1,12 +1,44 @@
 /* @vitest-environment node */
 import { expect, it } from 'vitest';
 
+import { isSteppingOut } from '@/entities/walker/model/exit-mat';
+import { createWalker, stepWalker } from '@/entities/walker/model/walk';
 import {
   nearbyStation,
+  OFFICE_ENTRY,
+  OFFICE_EXIT,
   OFFICE_GROUND,
+  OFFICE_PACE,
   officeView,
   printerFrame,
 } from '@/widgets/office/model/office';
+
+it('사무실에 들어오면 천 밖에 서고, 마을 쪽으로 걸어 천 가운데에 닿을 때 나가야 한다', () => {
+  const walker = createWalker(OFFICE_ENTRY, 0);
+  expect(walker.z + OFFICE_GROUND.radius).toBeLessThan(OFFICE_EXIT.z - OFFICE_EXIT.halfZ);
+  expect(isSteppingOut(OFFICE_EXIT, walker, false)).toBe(false);
+  for (let frame = 0; frame < 60; frame++) {
+    stepWalker(
+      walker,
+      { isRunning: false, jump: false, move: { x: 0, z: 1 } },
+      1 / 60,
+      OFFICE_GROUND,
+      OFFICE_PACE,
+    );
+    if (isSteppingOut(OFFICE_EXIT, walker, true)) break;
+  }
+  expect(isSteppingOut(OFFICE_EXIT, walker, true)).toBe(true);
+  expect(walker.z).toBeGreaterThanOrEqual(OFFICE_EXIT.z);
+  expect(walker.z).toBeLessThan(OFFICE_EXIT.z + OFFICE_EXIT.halfZ);
+  expect(isSteppingOut(OFFICE_EXIT, walker, false)).toBe(false);
+});
+
+it.each([390 / 844, 16 / 9])('기본 구도에서 화면 비율이 %f이면 나가는 천이 보여야 한다', aspect => {
+  const view = officeView(OFFICE_ENTRY, aspect, { yaw: 0, pitch: 0.211, zoom: 1 }, 0, 'game');
+  const nearEdge = OFFICE_EXIT.z + OFFICE_EXIT.halfZ;
+  const elevation = Math.atan2(view.y, view.z - nearEdge);
+  expect(elevation - view.pitch).toBeLessThan((view.fov * Math.PI) / 360);
+});
 
 it('책상과 게임기 탁자를 향해 걸으면 앞에서 멈추고 각 물건의 단축키가 나타나야 한다', () => {
   for (const [x, z, id] of [

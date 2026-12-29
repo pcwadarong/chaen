@@ -356,6 +356,7 @@
     "viewFigure": "フィギュアを見る"
   },
   "Scene": {
+    "leaveToVillage": "村へ出る",
     "menu": "画面メニュー",
     "settings": "設定",
     "sound": "サウンド",
@@ -425,13 +426,14 @@
     "notesView": "ノートを見る"
   },
   "Office": {
+    "name": "オフィス",
+    "gameView": "ゲーム機を見る",
+    "printerView": "プリンターを使う",
     "resume": "公開履歴書",
     "printer": "プリンター",
     "game": "ゲーム機",
-    "village": "村に戻る",
     "reading": "履歴書を読む",
     "loading": "オフィスを準備しています",
-    "hint": "気になるものを選んでみましょう",
     "return": "戻る",
     "close": "閉じる",
     "gamePending": "ゲームの記録は近日中にリールで公開します。",

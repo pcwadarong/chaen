@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { createQueryClientWrapper } from '@/shared/lib/test/render-with-query-client';
 import type { OfficeStation } from '@/widgets/office/model/office';
+import { createPrinterSound } from '@/widgets/office/model/printer-sound';
 import { OfficePanels } from '@/widgets/office/ui/office-panels';
 
 vi.mock('next-intl', () => ({
@@ -173,4 +174,39 @@ it('회사 코드 확인 중에 처음으로 돌아가면 진행 중인 요청�
   expect(read.mock.calls[0][1].signal.aborted).toBe(true);
   expect(onPrintState).toHaveBeenLastCalledWith('idle');
   expect(screen.getByText('choose')).toBeTruthy();
+});
+
+it.each(['game', 'printer', 'resume'] as const)(
+  '%s 창은 모달임을 알리고 장면을 덮는 동안 Escape를 단독으로 처리해야 한다',
+  station => {
+    const { onClose } = openPanel(station);
+    expect(screen.getByRole('dialog', { name: station }).getAttribute('aria-modal')).toBe('true');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+  },
+);
+
+it('프린터 소리를 끄면 장치를 열지 않고 다시 켜면 다음 프린터 클릭 때 열어야 한다', () => {
+  const create = vi.fn();
+  const close = vi.fn(async () => {});
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      constructor() {
+        create();
+      }
+      close = close;
+    },
+  );
+  const sound = createPrinterSound();
+  expect(sound.isOn()).toBe(true);
+  sound.setOn(false);
+  sound.enable();
+  expect(create).not.toHaveBeenCalled();
+  sound.setOn(true);
+  expect(create).not.toHaveBeenCalled();
+  sound.enable();
+  expect(create).toHaveBeenCalledOnce();
+  sound.setOn(false);
+  expect(close).toHaveBeenCalledOnce();
 });

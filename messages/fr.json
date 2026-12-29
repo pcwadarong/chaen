@@ -356,6 +356,7 @@
     "viewFigure": "Voir la figurine"
   },
   "Scene": {
+    "leaveToVillage": "Retour au village",
     "menu": "Menu de la scène",
     "settings": "Réglages",
     "sound": "Son",
@@ -425,13 +426,14 @@
     "notesView": "Voir le carnet"
   },
   "Office": {
+    "name": "Bureau",
+    "gameView": "Voir la console",
+    "printerView": "Utiliser l’imprimante",
     "resume": "CV public",
     "printer": "Imprimante",
     "game": "Console",
-    "village": "Retour au village",
     "reading": "Lire le CV",
     "loading": "Préparation du bureau…",
-    "hint": "Choisissez un objet pour le voir de plus près.",
     "return": "Retour",
     "close": "Fermer",
     "gamePending": "Mes parties seront bientôt disponibles en Reels.",

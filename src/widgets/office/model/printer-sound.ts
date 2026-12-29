@@ -1,8 +1,10 @@
 /** 종이를 끌어가는 롤러와 마지막 걸쇠의 소리입니다. 첫 사용자 입력에서만 장치를 열고 닫을 때 재생도 멈춥니다. */
 export const createPrinterSound = () => {
   let context: AudioContext | undefined;
+  let isOn = true;
+  /** 프린터를 처음 누른 순간에만 장치를 엽니다. */
   const enable = () => {
-    if (typeof AudioContext === 'undefined') return;
+    if (!isOn || typeof AudioContext === 'undefined') return;
     try {
       context ??= new AudioContext();
       if (context.state === 'suspended') void context.resume().catch(() => {});
@@ -10,6 +12,7 @@ export const createPrinterSound = () => {
       /* 소리를 낼 수 없는 기기도 문서를 꺼낼 수 있습니다. */
     }
   };
+  /** 출력 시작과 함께 종이 한 장이 나오는 길이만큼 재생합니다. */
   const play = () => {
     if (!context || context.state === 'closed') return;
     const rate = context.sampleRate;
@@ -32,12 +35,21 @@ export const createPrinterSound = () => {
     source.connect(context.destination);
     source.start();
   };
+  /** 창을 닫거나 소리를 끄면 남은 롤러 소리와 장치를 함께 정리합니다. */
+  const dispose = () => {
+    void context?.close().catch(() => {});
+    context = undefined;
+  };
   return {
     enable,
     play,
-    dispose: () => {
-      void context?.close().catch(() => {});
-      context = undefined;
+    dispose,
+    /** 장치를 열지 않고 소리 설정만 읽습니다. */
+    isOn: () => isOn,
+    /** 설정을 켜더라도 프린터를 누르기 전까지 장치를 만들지 않습니다. */
+    setOn: (next: boolean) => {
+      isOn = next;
+      if (!next) dispose();
     },
   };
 };

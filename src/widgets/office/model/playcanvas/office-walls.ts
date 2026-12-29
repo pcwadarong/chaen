@@ -1,4 +1,5 @@
 import {
+  ADDRESS_MIRRORED_REPEAT,
   type AppBase,
   Color,
   type Entity,
@@ -26,9 +27,15 @@ const wood = '#a75b32',
   brass = '#e8a641';
 
 /** 내벽, 창틀, 아래쪽 판벽을 같은 기준선에서 쌓습니다. 방 안쪽이 각 벽의 +Z입니다. */
-const wallAt = (batch: DeskBatch, origin: Point, yaw: number, width: number) => {
+const wallAt = (
+  batch: DeskBatch,
+  origin: Point,
+  yaw: number,
+  width: number,
+  opening?: readonly (readonly [number, number])[],
+) => {
   const { at, turn } = bookPose(origin, yaw);
-  //  벽에 묻힌 판자 뒷면과 그쪽으로 접힌 좁은 사면은 만들지 않습니다.
+  // 벽에 묻힌 판자 뒷면과 그쪽으로 접힌 좁은 사면은 만들지 않습니다.
   const beam = (
     x: number,
     y: number,
@@ -45,13 +52,36 @@ const wallAt = (batch: DeskBatch, origin: Point, yaw: number, width: number) => 
     );
     batch.add(shape, { at: at(x, y, z), turn, color, surface: 'wood' });
   };
-  batch.add(box(width, 6, 0.12), { at: at(0, 0, -0.07), turn, color: cream, surface: 'plaster' });
-  beam(0, 0, 0.026, width, 1.18, 0.056, shade);
+  // 창 뒤는 막지 않습니다. 아치 위 회벽은 곡선과 윗선 사이만 잇습니다.
+  const plaster = (x: number, bottom: number, end: number, top: number, other = bottom) => {
+    batch.add(
+      {
+        positions: [x, bottom, 0, end, other, 0, end, top, 0, x, top, 0],
+        normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
+        indices: [0, 1, 2, 0, 2, 3],
+      },
+      { at: at(0, 0, -0.01), turn, color: cream, surface: 'plaster' },
+    );
+  };
+  const panel = Math.min(1.18, (opening?.[0][1] ?? 6) - 0.09);
+  if (opening) {
+    const [left, bottom] = opening[0],
+      right = opening[1][0];
+    plaster(-width / 2, panel, left, 6);
+    plaster(right, panel, width / 2, 6);
+    plaster(left, panel, right, bottom);
+    for (let i = 2; i < opening.length - 1; i++) {
+      const [x, y] = opening[i],
+        [nextX, nextY] = opening[i + 1];
+      plaster(nextX, nextY, x, 6, y);
+    }
+  } else plaster(-width / 2, panel, width / 2, 6);
+  beam(0, 0, 0.026, width, panel, 0.056, shade);
   const n = Math.round(width / 0.234);
   // 높은 판벽은 양옆에만 모따기를 둔 열린 단면입니다. 위아래는 몰딩 속에 들어갑니다.
   const w = width / n / 2;
   const slat = {
-    positions: [0.09, 1.14].flatMap(y => [
+    positions: [0.09, panel - 0.04].flatMap(y => [
       -w,
       y,
       0.055,
@@ -77,8 +107,8 @@ const wallAt = (batch: DeskBatch, origin: Point, yaw: number, width: number) => 
       surface: 'wood',
     });
   beam(0, 0, 0.085, width, 0.136, 0.096, '#606839');
-  beam(0, 1.123, 0.082, width, 0.093, 0.105, olive);
-  beam(0, 1.203, 0.076, width, 0.046, 0.087, shade);
+  beam(0, panel - 0.057, 0.082, width, 0.093, 0.105, olive);
+  beam(0, panel + 0.023, 0.076, width, 0.046, 0.087, shade);
   if (yaw) beam(0, 3.322, 0.072, width, 0.165, 0.189, wood);
   else for (const s of [-1, 1]) beam(s * 2.267, 3.322, 0.072, 2.747, 0.165, 0.189, wood);
   for (const side of [-1, 1]) {
@@ -90,46 +120,96 @@ const wallAt = (batch: DeskBatch, origin: Point, yaw: number, width: number) => 
   return { beam, at, turn };
 };
 
-/** 좌우 창은 갤러리와 같은 풍경 한 장에서 서로 다른 부분을 봅니다. 보이는 창 모양만 잘라 한 번에 그립니다. */
+/** 창틀은 가운데가 뚫린 단면입니다. 안쪽 면은 창살보다 깊게, 바깥쪽은 회벽 앞까지만 내립니다. */
+const casing = (border: (inset: number) => readonly (readonly [number, number])[]) => {
+  const positions: number[] = [],
+    normals: number[] = [],
+    indices: number[] = [],
+    shades: number[] = [];
+  const profile = [
+    [0.103, -0.016, 0.71],
+    [0.103, 0.073, 0.81],
+    [0.082, 0.098, 1.1],
+    [0.019, 0.113, 1.15],
+    [0, 0.09, 0.96],
+    [0, -0.124, 0.53],
+  ];
+  const loops = profile.map(([r]) => border(r));
+  for (let j = 1; j < profile.length; j++) {
+    const prev = loops[j - 1],
+      next = loops[j];
+    for (let i = 0; i < prev.length; i++) {
+      const k = (i + 1) % prev.length,
+        base = positions.length / 3;
+      const a = prev[i],
+        b = prev[k],
+        c = next[i];
+      const dx = b[0] - a[0],
+        dy = b[1] - a[1],
+        dz = profile[j][1] - profile[j - 1][1];
+      const nx = dy * dz,
+        ny = -dx * dz,
+        nz = dx * (c[1] - a[1]) - dy * (c[0] - a[0]);
+      const len = Math.hypot(nx, ny, nz);
+      for (const idx of [i, k])
+        for (const row of [j - 1, j]) {
+          positions.push(...loops[row][idx], profile[row][1]);
+          normals.push(nx / len, ny / len, nz / len);
+          shades.push(profile[row][2]);
+        }
+      indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+    }
+  }
+  return { positions, normals, indices, shades };
+};
+
+/** 창틀과 독립된 두 면을 방 밖에 세웁니다. 지평선은 같은 높이에 있고 창 가까이 갈수록 더 넓게 보입니다. */
 const windows = (app: AppBase, root: Entity, batch: DeskBatch, map: Texture) => {
   const positions: number[] = [],
     uv: number[] = [],
     indices: number[] = [];
   for (const s of [-1, 1]) {
-    const { at, turn, beam } = wallAt(batch, [s * 4.14, 0, -0.452], -s * 72, 3.79);
     const left = s < 0,
       w = left ? 3.03 : 2.21,
       h = left ? 2.202 : 1.841,
       y = left ? 0.781 : 1.274;
-    const outline = (w: number, h: number) =>
-      left
-        ? ([
-            [-w / 2, 0],
-            [w / 2, 0],
-            [w / 2, h],
-            [-w / 2, h],
-          ] as const)
-        : archOutline(w, h);
-    for (const [delta, z, color] of [
-      [0.17, 0.119, wood],
-      [0.061, 0.151, honey],
-    ] as const)
-      batch.add(extrude(outline(w + delta, h + delta), 0.109, 0.021), {
-        at: at(0, y - delta / 2, z),
-        turn,
-        color,
-        surface: 'wood',
-      });
+    const outline = (margin: number) => {
+      const r = w / 2 + margin;
+      const points = left
+        ? [
+            [-r, 0],
+            [r, 0],
+            [r, h + 2 * margin],
+            [-r, h + 2 * margin],
+          ]
+        : archOutline(2 * r, h + 2 * margin);
+      return points.map(([x, v]) => [x, y + v - margin] as const);
+    };
+    const origin: Point = [s * 4.14, 0, -0.452];
+    const { at, turn, beam } = wallAt(batch, origin, -s * 72, 3.79, outline(0.035));
+    batch.add(casing(outline), { at: origin, turn, color: wood, surface: 'wood' });
     const offset = positions.length / 3;
-    outline(w, h).forEach(([x, v], i) => {
-      positions.push(...at(x, y + v, 0.211));
-      uv.push(0.5 + s * 0.086 + (0.76 * x) / w, 0.916 - (0.841 * v) / h);
-      if (i >= 2) indices.push(offset, offset + i - 1, offset + i);
+    const garden = bookPose([s * 6.65, 0, -2.34], -s * 47);
+    // 땅은 창 아래까지 완만하게 접어 내립니다. 내려다볼 때도 풀밭이 수직으로 늘어나지 않습니다.
+    const rows = [
+      [-0.14, 5, 1],
+      [-0.08, 1.35, 0.932],
+      [0.69, 0, 0.806],
+      [3.86, 0, 0.02],
+      [15, 0, 0],
+    ];
+    rows.forEach(([height, depth, v], i) => {
+      for (const side of [-1, 1]) {
+        positions.push(...garden.at(side * 9, height, depth));
+        uv.push(0.5 + side * 2.02 + s * 0.41, v);
+      }
+      const k = offset + 2 * i;
+      if (i) indices.push(k - 2, k - 1, k, k, k - 1, k + 1);
     });
-    for (const x of left ? [-0.51, 0.51] : [0]) beam(x, y, 0.249, 0.078, h, 0.077, wood);
-    beam(0, y - 0.087, 0.22, w + 0.24, 0.102, 0.22, honey);
+    for (const x of left ? [-0.51, 0.51] : [0]) beam(x, y, 0.012, 0.078, h, 0.077, wood);
+    beam(0, y - 0.087, 0.092, w + 0.24, 0.102, 0.283, honey);
     if (!left) {
-      beam(0, y + 0.814, 0.246, w, 0.086, 0.08, wood);
+      beam(0, y + 0.814, 0.014, w, 0.086, 0.08, wood);
       continue;
     }
     beam(0, 0, 0.413, 3.27, SEAT_HEIGHT - 0.104, 0.706, wood);
@@ -157,6 +237,8 @@ const windows = (app: AppBase, root: Entity, batch: DeskBatch, map: Texture) => 
   paint.useLighting = false;
   paint.diffuse = new Color(0, 0, 0);
   paint.emissive = new Color(1, 1, 1);
+  // 창을 비스듬히 볼 때 풍경 끝의 한 줄이 옆으로 늘어나는 것을 막습니다.
+  map.addressU = ADDRESS_MIRRORED_REPEAT;
   paint.emissiveMap = map;
   paint.update();
   mountPart(app, root, 'office-garden', mesh, paint, false).once('destroy', () => paint.destroy());

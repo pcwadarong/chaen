@@ -3,8 +3,9 @@
 import { useLocale, useTranslations } from 'next-intl';
 import React, { type ReactNode, type RefObject, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 
+import { sceneGlassPanelClass, sceneGlassThemeClass } from '@/entities/scene/ui/scene-glass';
 import { useBodyScrollLock } from '@/shared/lib/react/use-body-scroll-lock';
 import { useDialogFocusManagement } from '@/shared/lib/react/use-dialog-focus-management';
 import { XButton } from '@/shared/ui/x-button/x-button';
@@ -38,7 +39,7 @@ const StationPanel = ({
   const frame = useRef<HTMLElement>(null);
   const documentRef = useRef<HTMLDivElement>(null);
   const reading = station === 'resume';
-  useBodyScrollLock(reading);
+  useBodyScrollLock(true);
   useDialogFocusManagement({
     containerRef: frame,
     initialFocusRef: documentRef,
@@ -63,10 +64,12 @@ const StationPanel = ({
       <section
         ref={frame}
         role="dialog"
-        aria-modal={reading || undefined}
+        aria-modal="true"
         aria-label={t(station)}
         tabIndex={-1}
-        className={reading ? readerClass : consoleClass}
+        className={
+          reading ? readerClass : cx(sceneGlassThemeClass, sceneGlassPanelClass, consoleClass)
+        }
       >
         {reading ? (
           <>
@@ -114,7 +117,7 @@ const backdropClass = css({
   zIndex: '1100',
   display: 'grid',
   placeItems: 'center',
-  bg: '[rgb(26 19 8 / .46)]',
+  bg: '[rgb(24 24 27 / .38)]',
   p: { base: '0', md: '[min(3dvh, 2rem)]' },
 });
 
@@ -184,11 +187,11 @@ const consoleClass = css({
   pb: '4',
   fontSize: 'sm',
   fontWeight: 'semibold',
-  color: '[#3f321f]',
-  bg: '[#f5e6c9]',
-  border: '[1px solid #9b7f53]',
-  borderRadius: '[1.25rem]',
-  boxShadow: '[inset 0 2px 2px #fff9e8, inset 0 -4px 0 #d5b891, 0 6px 20px #29150644]',
+  opacity: '1',
+  translate: '[0 0]',
+  transition: '[opacity 180ms ease-out, translate 230ms cubic-bezier(0.22, 1, 0.36, 1)]',
+  '@starting-style': { opacity: '0', translate: '[0 .5rem]' },
+  _motionReduce: { transition: '[none]' },
   '& > p': {
     gridColumn: '2',
     gridRow: '1',
@@ -201,18 +204,15 @@ const consoleClass = css({
     fontWeight: 'medium',
     lineHeight: 'snug',
     textWrap: 'balance',
-    borderRadius: 'lg',
-    color: '[#25351d]',
-    bg: '[#d1ddb2]',
-    boxShadow: '[inset 0 1px 3px #43503266]',
+    color: 'text',
   },
-  '& > p[role="alert"]': { bg: '[#ffd9c7]', color: '[#7b2319]' },
+  '& > p[role="alert"]': { color: 'error' },
   '& > a, & button:where(:not([aria-label]))': {
     minHeight: '[2.75rem]',
     px: '2',
     py: '2',
-    bg: '[#fff9ec]',
-    borderRadius: '[.75rem]',
+    bg: 'surfaceMuted',
+    borderRadius: 'full',
     lineHeight: 'snug',
     cursor: 'pointer',
     display: 'flex',
@@ -220,23 +220,21 @@ const consoleClass = css({
     alignItems: 'center',
     gap: '2',
     textAlign: 'center',
-    boxShadow: '[0 2px 0 #b8986b, inset 0 0 0 1px #c1ac87]',
-    _hover: { bg: '[#fffdf9]' },
-    _active: { transform: 'translateY(1px)' },
+    '@media (hover: hover)': { _hover: { bg: 'border' } },
+    _active: { bg: 'border' },
     _disabled: { opacity: 0.6, cursor: 'wait' },
   },
   '&& > a, && form button': {
-    color: '[#fffdf5]',
-    bg: '[#405533]',
-    boxShadow: '[0 2px 0 #283416]',
-    _hover: { bg: '[#35472b]' },
+    color: 'white',
+    bg: 'zinc.800',
+    '@media (hover: hover)': { _hover: { bg: 'zinc.900' } },
   },
-  '& :focus-visible': { outline: '[2px solid #1459b3]', outlineOffset: '[2px]' },
+  '& :focus-visible': { outline: '[2px solid var(--colors-focus-ring)]', outlineOffset: '[2px]' },
   '& > a, & > div, & > form': { gridColumn: '[1 / -1]', gridRow: '2' },
 });
 
 const closeSize = { width: '[2.75rem]', height: '[2.75rem]', p: '0' } as const;
 const closeClass = css({ '&&': closeSize });
 const dockCloseClass = css({
-  '&&': { ...closeSize, gridColumn: '3', gridRow: '1', color: '[#493a20]' },
+  '&&': { ...closeSize, gridColumn: '3', gridRow: '1', color: 'text' },
 });

@@ -356,6 +356,7 @@
     "viewFigure": "피규어 보기"
   },
   "Scene": {
+    "leaveToVillage": "마을로 나가기",
     "menu": "화면 메뉴",
     "settings": "설정",
     "sound": "소리",
@@ -425,13 +426,14 @@
     "notesView": "노트 보기"
   },
   "Office": {
+    "name": "사무실",
+    "gameView": "게임기 보기",
+    "printerView": "프린터 사용하기",
     "resume": "공개 이력서",
     "printer": "프린터",
     "game": "게임기",
-    "village": "마을로",
     "reading": "이력서 읽기",
     "loading": "사무실을 준비하고 있어요",
-    "hint": "살펴볼 물건을 눌러 보세요",
     "return": "돌아가기",
     "close": "닫기",
     "gamePending": "게임 기록을 모으고 있어요. 곧 릴스로 만나요!",

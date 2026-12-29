@@ -13,8 +13,9 @@ import { resolveDayTime } from '@/entities/scene/model/day-time';
 import { INTERIOR_MAPS, WINDOW_VIEWS } from '@/entities/scene/model/interior-maps';
 import { loadTextures } from '@/entities/scene/model/playcanvas/load-room-files';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
-import { resolveScenePixelRatio } from '@/entities/scene/model/scene-render-quality';
+import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { dragRadians, KEY_TURN_SPEED, KEY_ZOOM_SPEED } from '@/entities/walker/model/camera-input';
+import { isSteppingOut } from '@/entities/walker/model/exit-mat';
 import { DESK_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { listenLook } from '@/entities/walker/model/listen-look';
 import { createDetail } from '@/entities/walker/model/playcanvas/create-detail';
@@ -27,6 +28,8 @@ import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/m
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import {
   nearbyStation,
+  OFFICE_ENTRY,
+  OFFICE_EXIT,
   OFFICE_GROUND,
   OFFICE_PACE,
   type OfficeStation,
@@ -41,11 +44,16 @@ import { addOfficeWalls } from '@/widgets/office/model/playcanvas/office-walls';
 
 export type OfficeProps = {
   input: WalkInputSource;
+  isLeaving: boolean;
+  isSettingsOpen: boolean;
   station: OfficeStation | null;
   print: PrinterState;
   bleed: number;
   reduced: boolean;
+  /** 빨간 천을 밟고 마을 쪽으로 걸을 때 한 번만 부릅니다. */
+  onExit: () => void;
   onReady: () => void;
+  onFirstStep: () => void;
   onNearby: (id: OfficeStation | null) => void;
   onPick: (id: OfficeStation | 'paper') => void;
 };
@@ -135,12 +143,20 @@ export const startOffice = async (
   });
   app.root.addChild(camera);
   const lens = camera.camera!;
-  const walker = createWalker({ heading: Math.PI, x: 0, z: 2.18 }, 0);
+  const walker = createWalker(OFFICE_ENTRY, 0);
   const figure = createFigure(app, painted, OFFICE_PACE.run.speed);
   app.root.addChild(figure.root);
   const { input } = getProps();
 
-  const isAway = () => getProps().station !== null || !visible();
+  let hasLeft = false;
+  let hasWalked = false;
+  /** 설정이나 화면 전환이 장면을 덮으면 물건을 고를 수 없습니다. */
+  const isCovered = () => {
+    const { isLeaving, isSettingsOpen } = getProps();
+    return hasLeft || isLeaving || isSettingsOpen || !visible();
+  };
+  /** 물건을 들여다볼 때도 걷기와 시점 조작을 멈춥니다. */
+  const isAway = () => getProps().station !== null || isCovered();
   const stopKeys = input.listen(isAway);
   let nearby: OfficeStation | null = null;
   let refreshScene = true;
@@ -187,13 +203,14 @@ export const startOffice = async (
   canvas.addEventListener(
     'pointerdown',
     event => {
-      tap = event.isPrimary && event.button === 0 ? event : null;
+      tap = event.isPrimary && event.button === 0 && !isCovered() ? event : null;
     },
     { signal },
   );
   canvas.addEventListener(
     'pointermove',
     event => {
+      if (isCovered()) return;
       if (tap && Math.hypot(event.clientX - tap.clientX, event.clientY - tap.clientY) > 6)
         tap = null;
       if (!event.buttons && event.pointerType === 'mouse')
@@ -206,6 +223,7 @@ export const startOffice = async (
     event => {
       if (tap?.pointerId !== event.pointerId) return;
       tap = null;
+      if (isCovered()) return;
       const target = pick(event);
       if (target !== undefined) getProps().onPick(target);
     },
@@ -218,14 +236,9 @@ export const startOffice = async (
     },
     { signal },
   );
-  const resize = new ResizeObserver(() => {
-    device.maxPixelRatio = resolveScenePixelRatio(
-      { height: canvas.clientHeight, width: canvas.clientWidth },
-      window.devicePixelRatio,
-    );
+  followSceneQuality(app, canvas, signal, () => {
     refreshScene = true;
   });
-  resize.observe(canvas);
   device.on('devicerestored', () => {
     refreshScene = true;
   });
@@ -234,18 +247,25 @@ export const startOffice = async (
     () => {
       stopLook();
       stopKeys();
-      resize.disconnect();
     },
     { once: true },
   );
   app.once('postrender', () => getProps().onReady());
   app.on('update', (elapsed: number) => {
     const scene = getProps();
-    const { station, print, reduced, bleed } = scene;
-    if (!visible() || station === 'resume') {
+    const { station, print, reduced, bleed, isSettingsOpen, isLeaving } = scene;
+    if (hasLeft || isLeaving || !visible() || station === 'resume') {
       refreshScene = true;
       return;
     }
+    // 설정 창을 닫은 뒤 남은 속도로 천까지 미끄러지지 않게 합니다.
+    if (isSettingsOpen && !last?.isSettingsOpen) {
+      tap = null;
+      input.release();
+      walker.velocity.x = 0;
+      walker.velocity.z = 0;
+    }
+    const canWalk = !station && !isSettingsOpen;
     const dt = Math.min(0.05, elapsed);
     const now = performance.now();
     if (last?.print !== print) start = now;
@@ -253,11 +273,15 @@ export const startOffice = async (
     const printChanged = frame.progress !== previousProgress || frame.led !== previousLed;
     const stick = input.readMove();
     const keys = input.readLook();
-    if (!station && (keys.turn || keys.zoom))
+    const walking = Boolean(stick.x || stick.y);
+    if (canWalk && walking && !hasWalked) {
+      hasWalked = true;
+      scene.onFirstStep();
+    }
+    if (canWalk && (keys.turn || keys.zoom))
       aim(keys.turn * KEY_TURN_SPEED * dt, 0, Math.exp(keys.zoom * KEY_ZOOM_SPEED * dt));
-    if (!station && (stick.x || stick.y || speedOf(walker) > 0.02 || !walker.isGrounded))
-      settleWalk = 0.45;
-    const step = !station && settleWalk > 0;
+    if (canWalk && (walking || speedOf(walker) > 0.02 || !walker.isGrounded)) settleWalk = 0.45;
+    const step = canWalk && settleWalk > 0;
     const cameraMoving =
       look.yaw !== goal.yaw ||
       look.pitch !== goal.pitch ||
@@ -268,6 +292,7 @@ export const startOffice = async (
       refreshScene ||
       step ||
       cameraMoving ||
+      last?.isSettingsOpen !== isSettingsOpen ||
       last?.station !== station ||
       last?.bleed !== bleed ||
       last?.reduced !== reduced;
@@ -285,7 +310,7 @@ export const startOffice = async (
     look.pitch = blend(look.pitch, goal.pitch);
     if (station) target = station;
     focus = blend(focus, station ? 1 : 0);
-    if (!station && (step || refreshScene)) {
+    if (canWalk && (step || refreshScene)) {
       settleWalk = Math.max(0, settleWalk - dt);
       stepWalker(
         walker,
@@ -294,13 +319,18 @@ export const startOffice = async (
         OFFICE_GROUND,
         OFFICE_PACE,
       );
-      figure.pose(walker, dt, reduced);
+      if (isSteppingOut(OFFICE_EXIT, walker, walking)) {
+        hasLeft = true;
+        input.release();
+        scene.onExit();
+      }
       const next = nearbyStation(walker);
       if (next !== nearby) {
         nearby = next;
         scene.onNearby(next);
       }
     }
+    if (!station && (step || refreshScene)) figure.pose(walker, dt, reduced);
     refreshScene = false;
     figure.root.enabled = focus < 0.24;
     const height = Math.max(1, canvas.clientHeight - 2 * bleed);

@@ -1,7 +1,12 @@
+import type { ExitMat } from '@/entities/walker/model/exit-mat';
 import type { Spot, WalkGround } from '@/entities/walker/model/walk';
 
 export type OfficeStation = 'resume' | 'printer' | 'game';
 export type PrinterState = 'idle' | 'error' | 'printing' | 'ready';
+/** 입장할 때는 빨간 천에서 한 걸음 떨어져 책상을 봅니다. */
+export const OFFICE_ENTRY = { heading: Math.PI, x: 0, z: 2.18 };
+/** 기본 구도에서 금실 테두리까지 보이도록 마루 앞쪽에 놓습니다. */
+export const OFFICE_EXIT: ExitMat = { halfX: 0.75, halfZ: 0.36, x: 0, z: 2.86 };
 export const OFFICE_PACE = {
   walk: { speed: 2.35, stride: 1.74 },
   run: { speed: 4.1, stride: 2.3 },
@@ -60,13 +65,13 @@ export const officeView = (
     0,
     1,
   );
-  const approach = clamp((2.18 - walker.z) / 1.28, 0, 1);
+  const approach = clamp((OFFICE_ENTRY.z - walker.z) / 1.28, 0, 1);
   const printer = target === 'printer';
   const mix = (v: number, close: number) => v + (close - v) * focus;
   // 세로에서는 양쪽 물건이 보이도록 높은 곳에서 내려다보고, 확대하면 다시 사람을 따라갑니다.
   const wide = portrait * (1 - follow);
   const distance = mix(
-    (9.71 + wide * 3.91) / look.zoom,
+    (10.31 + wide * 3.31) / look.zoom,
     Math.max(printer ? 2.76 : 2.82, (printer ? 2.05 : 1.44) / aspect),
   );
   const pitch = mix(
@@ -81,11 +86,15 @@ export const officeView = (
   const desired = mix(look.yaw, printer ? -0.146 : 0.186);
   const x = mix(walker.x * (0.31 + 0.69 * follow), printer ? 2.42 : -2.55);
   const y = mix(
-    1.34 - 0.37 * follow - 0.265 * approach + 0.27 * follow * approach,
+    1.34 -
+      0.32 * (1 - portrait) * (1 - follow) -
+      0.37 * follow -
+      0.265 * approach +
+      0.27 * follow * approach,
     (printer ? 1.49 : 1.052) - distance * 0.088,
   );
   const z = mix(
-    0.12 + (walker.z - 2.18) * 0.46 + follow * (1.6 - 0.81 * approach),
+    0.12 + (walker.z - OFFICE_ENTRY.z) * 0.46 + follow * (1.6 - 0.81 * approach),
     printer ? -1.364 : 0.32,
   );
 

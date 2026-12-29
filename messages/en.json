@@ -356,6 +356,7 @@
     "viewFigure": "View figurine"
   },
   "Scene": {
+    "leaveToVillage": "Back to the village",
     "menu": "Scene menu",
     "settings": "Settings",
     "sound": "Sound",
@@ -425,13 +426,14 @@
     "notesView": "Open the notes"
   },
   "Office": {
+    "name": "Office",
+    "gameView": "View console",
+    "printerView": "Use printer",
     "resume": "Public résumé",
     "printer": "Printer",
     "game": "Game console",
-    "village": "Back to the village",
     "reading": "Read résumé",
     "loading": "Getting the office ready…",
-    "hint": "Choose an object to take a closer look.",
     "return": "Back",
     "close": "Close",
     "gamePending": "Game highlights are coming soon to Reels.",
