@@ -5,12 +5,14 @@ import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { createWalker, stepWalker } from '@/entities/walker/model/walk';
 import {
   nearbyStation,
+  noteDistance,
   OFFICE_DOORWAY,
   OFFICE_ENTRY,
   OFFICE_GROUND,
   OFFICE_PACE,
   officeView,
   printerFrame,
+  stepLift,
 } from '@/widgets/office/model/office';
 
 it('사무실에 들어오면 문간 밖에 서고, 앞으로 걸어 문간에 들어서면 나가야 한다', () => {
@@ -36,17 +38,17 @@ it('사무실에 들어오면 문간 밖에 서고, 앞으로 걸어 문간에 �
 it.each([390 / 844, 16 / 9])(
   '기본 구도에서 화면 비율이 %f이면 나가는 문간이 보여야 한다',
   aspect => {
-    const view = officeView(OFFICE_ENTRY, aspect, { yaw: 0, pitch: 0.211, zoom: 1 }, 0, 'game');
+    const view = officeView(OFFICE_ENTRY, aspect, { yaw: 0, pitch: 0.211, zoom: 1 }, 0);
     const nearEdge = OFFICE_DOORWAY.from + 0.4;
     const elevation = Math.atan2(view.y, view.z - nearEdge);
     expect(elevation - view.pitch).toBeLessThan((view.fov * Math.PI) / 360);
   },
 );
 
-it('책상과 게임기 탁자를 향해 걸으면 앞에서 멈추고 각 물건의 단축키가 나타나야 한다', () => {
+it('책상과 게임기 탁자를 향해 걸으면 앞에서 멈추고 할 일이 있는 책상과 프린터에서만 버튼이 나타나야 한다', () => {
   for (const [x, z, id] of [
     [0, 0.62, 'resume'],
-    [-2.55, 0.8, 'game'],
+    [-2.55, 0.8, null],
     [2.42, -1, 'printer'],
   ] as const) {
     const at = OFFICE_GROUND.pushOut({ x, z }, OFFICE_GROUND.radius, 0);
@@ -55,14 +57,7 @@ it('책상과 게임기 탁자를 향해 걸으면 앞에서 멈추고 각 물�
   }
   expect(nearbyStation({ x: 0, z: 2.25 })).toBeNull();
 });
-it('코드 오류는 두 번만 점멸하고 출력 완료 후에는 용지가 그대로 남아야 한다', () => {
-  expect([0, 180, 360, 540, 720].map(t => printerFrame('error', t, false).led)).toEqual([
-    'red',
-    'off',
-    'red',
-    'off',
-    'off',
-  ]);
+it('출력이 끝나면 용지가 그대로 남아야 한다', () => {
   expect(printerFrame('ready', 5000, false)).toMatchObject({
     progress: 1,
     led: 'green',
@@ -79,24 +74,42 @@ it('양쪽 벽에 붙어 회전하거나 멀어져도 카메라가 벽을 넘어
           aspect,
           { yaw: Math.sign(x) * 0.42, pitch: 0.21, zoom },
           0,
-          'game',
         );
         expect(Math.abs(view.x)).toBeLessThan(4.7);
       }
 });
 
 it('책상에 바짝 붙어 확대해도 바인더 뒤쪽 가장자리가 화면 상단 안에 남아야 한다', () => {
-  const view = officeView({ x: 0, z: 0.89 }, 1.55, { yaw: 0, pitch: 0.211, zoom: 2.88 }, 0, 'game');
+  const view = officeView({ x: 0, z: 0.89 }, 1.55, { yaw: 0, pitch: 0.211, zoom: 2.88 }, 0);
   const elevation = Math.atan2(view.y - 1.26, view.z + 0.46);
   expect(view.pitch - elevation).toBeLessThan((view.fov * Math.PI) / 360);
 });
 
-it('프린터는 종이가 나오거나 표시등이 점멸하는 동안만 다음 갱신을 기다려야 한다', () => {
+it('프린터는 종이가 나오는 동안만 다음 갱신을 기다려야 한다', () => {
   expect(printerFrame('idle', 0, false).active).toBe(false);
   expect(printerFrame('printing', 200, false).active).toBe(true);
   expect(printerFrame('printing', 1800, false).active).toBe(false);
-  expect(printerFrame('error', 210, false).active).toBe(true);
-  expect(printerFrame('error', 600, false).active).toBe(false);
-  expect(printerFrame('error', 0, true).active).toBe(false);
   expect(printerFrame('printing', 0, true).active).toBe(false);
+});
+
+it.each([390 / 844, 844 / 390, 16 / 10])(
+  '화면 비율이 %f여도 들어 올린 쪽지는 화면 안에 다 들어와야 한다',
+  aspect => {
+    const visible = 2 * Math.tan((33 * Math.PI) / 360) * noteDistance(aspect, 33);
+    expect(0.45 / visible).toBeLessThan(0.75);
+    expect(0.457 / (visible * aspect)).toBeLessThan(0.9);
+    const close = officeView(OFFICE_ENTRY, aspect, { yaw: 0, pitch: 0.211, zoom: 1 }, 1);
+    // 종이는 카메라와 프린터 사이에 있어야 합니다.
+    expect(noteDistance(aspect, 33)).toBeLessThan(Math.hypot(close.x - 2.42, close.z + 1.12) - 0.2);
+  },
+);
+
+it('쪽지는 다 나온 뒤 끝까지 올라왔다가 물러나면 내려가고, 동작 줄이기에서는 바로 자리를 잡아야 한다', () => {
+  let lift = 0;
+  for (let i = 0; i < 60; i++) lift = stepLift(lift, true, 1 / 60, false);
+  expect(lift).toBe(1);
+  expect(stepLift(lift, false, 1 / 60, false)).toBeLessThan(1);
+  for (let i = 0; i < 60; i++) lift = stepLift(lift, false, 1 / 60, false);
+  expect(lift).toBe(0);
+  expect(stepLift(0, true, 1 / 60, true)).toBe(1);
 });

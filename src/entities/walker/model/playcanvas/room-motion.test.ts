@@ -7,6 +7,7 @@ import {
   createSpin,
   createSway,
   createSwing,
+  createTwinkle,
 } from '@/entities/walker/model/playcanvas/room-motion';
 
 it('회전 중에 다시 건드려도 지구본의 축은 고정되고 감속이 끝나면 갱신을 멈춰야 한다', () => {
@@ -102,4 +103,27 @@ it('샹들리에를 흔들면 고정점은 그대로 두고 양방향으로 감�
   expect(pivot.up.x).toBeCloseTo(0);
   expect(pivot.getLocalPosition().y).toBe(6.61);
   expect(swing.update(0.02, true)).toBe(false);
+});
+
+it('별은 차례로 커졌다 사라지고, 연타해도 처음부터 다시 시작하지 않으며 끝나면 밝기도 돌아와야 한다', () => {
+  const stars = [new GraphNode(), new GraphNode()];
+  const size = (i: number) => stars[i].getLocalScale().x;
+  let light = 0;
+  const twinkle = createTwinkle(stars, amount => {
+    light = amount;
+  });
+  expect(size(0)).toBe(0);
+  expect(twinkle.update(0.1, false)).toBe(false);
+  twinkle.touch();
+  twinkle.update(0.1, false);
+  expect(size(0)).toBeGreaterThan(0.5);
+  expect(size(1)).toBe(0);
+  expect(light).toBeGreaterThan(0);
+  const before = size(0);
+  twinkle.touch();
+  twinkle.update(0.05, false);
+  expect(size(0)).toBeGreaterThan(before);
+  twinkle.update(2, false);
+  expect([size(0), size(1), light]).toEqual([0, 0, 0]);
+  expect(twinkle.update(0.1, false)).toBe(false);
 });

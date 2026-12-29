@@ -1,7 +1,8 @@
 import {
   type AppBase,
+  BoundingBox,
   Color,
-  type Entity,
+  Entity,
   type Material,
   Quat,
   StandardMaterial,
@@ -11,6 +12,7 @@ import {
 import { DESK_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { drawHills, ink, loop, panel } from '@/entities/walker/model/playcanvas/room-binder';
 import type { RoomLamp } from '@/entities/walker/model/playcanvas/room-lamps';
+import { createTwinkle, type RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
 import {
   type DeskBatch,
   deskBatch,
@@ -18,6 +20,7 @@ import {
 } from '@/entities/walker/model/playcanvas/room-parts';
 import { lathe, type Point, RAD } from '@/entities/walker/model/playcanvas/room-shapes';
 import { ball, extrude } from '@/entities/walker/model/playcanvas/shape-batch';
+import { type OfficeNote, printNote } from '@/widgets/office/model/playcanvas/office-note';
 
 /** 첫 칸은 스탠드, 그 다음은 시계 양옆의 벽등입니다. */
 export const OFFICE_LAMPS: readonly RoomLamp[] = [
@@ -30,6 +33,9 @@ const BRASS = { color: '#e9a440', finish: 'brass' } as const;
 const IVORY = '#f3daaf';
 const PAPER = '#ffefc9';
 const PRINT = [2.42, 1.23, -1.43] as const;
+/** 들어 올린 종이의 밝기입니다. */
+const HELD_LIGHT = 0.96;
+const SHEET = [0.457, 0.45] as const;
 type Shape = Parameters<DeskBatch['add']>[0];
 type Paint = Pick<Parameters<DeskBatch['add']>[1], 'color' | 'finish'>;
 
@@ -281,7 +287,7 @@ const lamp = (batch: DeskBatch, light: DeskBatch) => {
 };
 
 /** 기울인 화면과 십자 버튼을 같은 축으로 눕힙니다. 충전 독의 아래쪽과 버튼 뒷면은 열어 둡니다. */
-const consoleDock = (batch: DeskBatch, light: DeskBatch) => {
+const consoleDock = (app: AppBase, parent: Entity, batch: DeskBatch): RoomProp => {
   const x = -2.55,
     y = 0.72,
     z = 0.32;
@@ -297,7 +303,9 @@ const consoleDock = (batch: DeskBatch, light: DeskBatch) => {
   device(panel(0.406, 0.563, 0.046, 0.049), [0, 0, 0], '#a83928');
   device(panel(0.408, 0.562, 0.044, 0.058), [0, 0, 0.049], '#fa5736');
   device(panel(0.343, 0.305, 0.033, 0.012), [0, 0.093, 0.107], '#3d322a');
-  landscape(pose(light, base, turn), 0, 0.093, 0.12, 0.282, 0.238, true);
+  const picture = deskBatch();
+  landscape(pose(picture, base, turn), 0, 0.093, 0.12, 0.282, 0.238, true);
+  const screen = glow(app, parent, picture, 'console-screen', '#ffffff');
   const key = lathe(
     [
       [0.031, 0],
@@ -315,10 +323,52 @@ const consoleDock = (batch: DeskBatch, light: DeskBatch) => {
   device(panel(0.136, 0.046, 0.009, 0.025), [-0.099, -0.139, 0.107], '#322b2a');
   for (const side of [-1, 1])
     device(panel(0.046, 0.055, 0.007, 0.025), [-0.099, -0.139 + side * 0.041, 0.107], '#322b2a');
+
+  const dock = new Entity('console-stars', app);
+  dock.setLocalPosition(...base);
+  dock.setLocalEulerAngles(...turn);
+  parent.addChild(dock);
+  const paint = glowPaint('#fff3b8');
+  dock.once('destroy', () => paint.destroy());
+  const stars = STARS.map(([u, v, radius]) => {
+    const star = deskBatch();
+    star.add(sparkle(radius), { color: '#ffffff' });
+    const node = mountPart(app, dock, 'star', star.build(app.graphicsDevice), paint, false);
+    node.setLocalPosition(u, v, 0.15);
+    return node;
+  });
+  return {
+    name: 'gameConsole',
+    bounds: new BoundingBox(new Vec3(-2.55, 1.05, 0.32), new Vec3(0.299, 0.355, 0.238)),
+    ...createTwinkle(stars, amount => {
+      screen.emissiveIntensity = 1 + 0.6 * amount;
+      screen.update();
+    }),
+  };
 };
 
-/** 조명에 영향받지 않는 전구와 상태등입니다. 재질은 방을 닫을 때 메시와 함께 버립니다. */
-const glow = (app: AppBase, parent: Entity, batch: DeskBatch, name: string, color: string) => {
+/** 게임기 둘레에서 반짝일 별의 자리와 크기입니다. */
+const STARS = [
+  [0.19, 0.27, 0.115],
+  [-0.2, 0.18, 0.09],
+  [0.23, 0.02, 0.075],
+  [-0.09, 0.32, 0.07],
+  [-0.21, -0.12, 0.085],
+] as const;
+
+/** 네 갈래로 뾰족한 별입니다. 가운데에서 부채꼴로 이어 오목한 자리도 메웁니다. */
+const sparkle = (radius: number) =>
+  ink([
+    [0, 0],
+    ...Array.from({ length: 9 }, (_, i): [number, number] => {
+      const r = i % 2 ? radius * 0.2 : radius;
+      const a = (i * Math.PI) / 4;
+      return [r * Math.cos(a), r * Math.sin(a)];
+    }),
+  ]);
+
+/** 조명에 영향받지 않고 제 색으로 빛나는 재질입니다. */
+const glowPaint = (color: string) => {
   const material = new StandardMaterial();
   material.useLighting = false;
   material.diffuse = new Color(0, 0, 0);
@@ -326,6 +376,12 @@ const glow = (app: AppBase, parent: Entity, batch: DeskBatch, name: string, colo
   material.emissiveVertexColor = true;
   material.vertexColorGamma = true;
   material.update();
+  return material;
+};
+
+/** 화면과 상태등처럼 빛나는 부품입니다. 재질은 방을 닫을 때 메시와 함께 버립니다. */
+const glow = (app: AppBase, parent: Entity, batch: DeskBatch, name: string, color: string) => {
+  const material = glowPaint(color);
   mountPart(app, parent, name, batch.build(app.graphicsDevice), material, false).once(
     'destroy',
     () => material.destroy(),
@@ -333,10 +389,16 @@ const glow = (app: AppBase, parent: Entity, batch: DeskBatch, name: string, colo
   return material;
 };
 
-const STATUS = { off: '#484231', red: '#ff4b32', green: '#84ff89' };
+const STATUS = { off: '#484231', green: '#84ff89' };
 
 /** 출력 구멍에서 용지가 같은 경사로 빠져나오도록 앞면을 분리합니다. 위쪽 급지대의 종이는 고정합니다. */
-const printer = (app: AppBase, parent: Entity, batch: DeskBatch, material: Material) => {
+const printer = (
+  app: AppBase,
+  parent: Entity,
+  batch: DeskBatch,
+  material: Material,
+  trayLight: number,
+) => {
   const [x, y, z] = PRINT;
   const place = pose(batch, PRINT, [0, 0, 0]);
   batch.block([x, y + 0.19, z], [0.91, 0.38, 0.623], IVORY, 0.069);
@@ -371,11 +433,16 @@ const printer = (app: AppBase, parent: Entity, batch: DeskBatch, material: Mater
   });
   const bulb = glow(app, parent, indicator, 'printer-light', STATUS.off);
   const output = deskBatch();
-  output.add(panel(0.457, 0.45, 0.009, 0.008), { color: PAPER });
-  output.add(panel(0.457, 0.45, 0.009), { color: PAPER, turn: [0, 180, 0] });
+  output.add(panel(...SHEET, 0.009, 0.008), { color: PAPER });
+  output.add(panel(...SHEET, 0.009), { color: PAPER, turn: [0, 180, 0] });
   const paper = mountPart(app, parent, 'printout', output.build(app.graphicsDevice), material);
   const angle = 15;
-  paper.setLocalEulerAngles(angle - 90, 0, 0);
+  const flat = new Quat().setFromEulerAngles(angle - 90, 0, 0);
+  const tray = new Vec3();
+  const at = new Vec3();
+  const turn = new Quat();
+  paper.setLocalRotation(flat);
+  let brighten: ((value: number) => void) | undefined;
   let last = -1,
     previous: keyof typeof STATUS = 'off';
   /** 종이 위치나 표시등 색이 달라진 경우에만 화면을 다시 그리도록 알립니다. */
@@ -383,12 +450,13 @@ const printer = (app: AppBase, parent: Entity, batch: DeskBatch, material: Mater
     if (progress === last && led === previous) return false;
     if (progress !== last) {
       last = progress;
-      const feed = 0.2 * progress - 0.11;
-      paper.setLocalPosition(
+      const feed = 0.34 * progress - 0.11;
+      tray.set(
         x - 0.035,
         y + 0.122 - feed * Math.sin(angle * RAD),
         z + 0.342 + feed * Math.cos(angle * RAD),
       );
+      paper.setLocalPosition(tray);
     }
     if (led !== previous) {
       previous = led;
@@ -398,7 +466,20 @@ const printer = (app: AppBase, parent: Entity, batch: DeskBatch, material: Mater
     return true;
   };
   update(0, 'off');
-  return { update };
+  /** 뽑은 종이를 배출구에서 들어 올립니다. `lift`가 1이면 카메라 앞에 섭니다. */
+  const hold = (lift: number, to: Vec3, facing: Quat) => {
+    const t = lift * lift * (3 - 2 * lift);
+    paper.setLocalPosition(at.lerp(tray, to, t));
+    paper.setLocalRotation(turn.slerp(flat, facing, t));
+    brighten?.(trayLight + (HELD_LIGHT - trayLight) * t);
+  };
+  /** 처음 출력할 때 글을 한 번 인쇄합니다. */
+  const write = (note: OfficeNote, requestRender: () => void) => {
+    if (brighten) return;
+    brighten = printNote(app, paper, SHEET, { color: PAPER, front: 0.0085 }, note, requestRender);
+    brighten(trayLight);
+  };
+  return { hold, update, write };
 };
 
 /** 책상 패드, 바인더와 문구류, 게임기와 프린터를 가구의 고정 메시에 이어 붙입니다. */
@@ -408,6 +489,8 @@ export const addOfficeProps = (
   batch: DeskBatch,
   material: Material,
   bulbs: Material,
+  /** 배출구에 놓인 종이의 밝기입니다. 방의 밝기에 맞춥니다. */
+  trayLight = HELD_LIGHT,
 ) => {
   batch.add(panel(2.68, 1.122, 0.075, 0.016), {
     at: [0, DESK_HEIGHT, 0],
@@ -420,7 +503,7 @@ export const addOfficeProps = (
   for (const bulb of [1, 2])
     light.add(ball(0.154, 10), { at: OFFICE_LAMPS[bulb].at, color: '#fff2ba', bulb });
   lamp(batch, light);
-  consoleDock(batch, light);
+  const toy = consoleDock(app, parent, batch);
   mountPart(app, parent, 'desk-lights', light.build(app.graphicsDevice), bulbs, false);
-  return printer(app, parent, batch, material);
+  return { ...printer(app, parent, batch, material, trayLight), toy };
 };

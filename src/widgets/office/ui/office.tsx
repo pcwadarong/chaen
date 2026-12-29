@@ -8,7 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { css } from 'styled-system/css';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { useSceneExit } from '@/entities/scene/lib/use-scene-exit';
@@ -34,20 +34,19 @@ import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import { clientOnly } from '@/shared/lib/react/client-only';
-import type { OfficeStation, PrinterState } from '@/widgets/office/model/office';
+import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
+import { type OfficeStation, PRINT_MS, type PrinterState } from '@/widgets/office/model/office';
 import { createPrinterSound } from '@/widgets/office/model/printer-sound';
-import { OfficePanels } from '@/widgets/office/ui/office-panels';
 
 const OfficeCanvas = clientOnly(() =>
   import('@/widgets/office/ui/office-canvas').then(m => m.OfficeCanvas),
 );
 const actions = {
-  game: 'gameView',
   resume: 'reading',
-  printer: 'printerView',
+  printer: 'print',
 } as const satisfies Record<OfficeStation, string>;
 
-type Props = { resume: ReactNode; fallback: ReactNode; reelsUrl?: string };
+type Props = { resume: ReactNode; fallback: ReactNode };
 /** 그래픽 장치나 장면을 준비할 수 없으면 같은 이력서의 공개 페이지가 열립니다. */
 export const Office = ({ fallback, ...props }: Props) => {
   const webgl = useSceneWebglAvailability();
@@ -65,9 +64,10 @@ export const Office = ({ fallback, ...props }: Props) => {
     </SceneErrorBoundary>
   );
 };
-/** 키보드, 터치와 3D 클릭이 같은 창을 엽니다. 용지가 다 나온 뒤에만 화면의 링크를 따라갑니다. */
-const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
+/** 키보드, 터치와 3D 클릭이 같은 것을 엽니다. 프린터는 창 없이 안내 쪽지를 3D 종이로 뽑습니다. */
+const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
   const t = useTranslations('Office');
+  const locale = useLocale();
   const project = useTranslations('Project');
   const scene = useTranslations('Scene');
   const [isLeaving, leave] = useSceneExit('/');
@@ -78,14 +78,20 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const [isHintShown, dismissHint] = useWalkHint(ready);
   const action = useRef<HTMLButtonElement>(null);
-  const [panel, setPanel] = useState<Exclude<OfficeStation, 'resume'> | null>(null);
+  const [print, setPrint] = useState<PrinterState>('idle');
+  const isPrinter = print !== 'idle';
   const reader = useSceneReader({ hasResume: true });
   const { open: read } = reader;
   const countView = useCountArticleView();
-  const station: OfficeStation | null = reader.target ? 'resume' : panel;
+  const station: OfficeStation | null = reader.target ? 'resume' : isPrinter ? 'printer' : null;
   const [near, setNear] = useState<OfficeStation | null>(null);
-  const [print, setPrint] = useState<PrinterState>('idle');
-  const paperRef = useRef<HTMLAnchorElement>(null);
+  const note = {
+    locale,
+    title: t('noteTitle'),
+    lines: [t('noteGreeting'), t('noteResume'), t('noteProjects')],
+  };
+  const spoken = useRef<HTMLParagraphElement>(null);
+  const trigger = useRef<Element | null>(null);
   const bleed = useSceneBleed();
   const reduced = usePrefersReducedMotion();
   const isCovered = station !== null || isSettingsOpen;
@@ -97,42 +103,55 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
     },
     [input],
   );
-  /** 3D 물건과 키보드로 같은 창을 엽니다. 인쇄물을 누르면 준비된 링크만 따라갑니다. */
+  /** 3D 물건과 키보드가 같은 일을 합니다. */
   const pick = useCallback(
-    (id: OfficeStation | 'paper') => {
-      if (isLeaving || isSettingsOpen) return;
-      if (id === 'paper') {
-        paperRef.current?.click();
-        return;
-      }
-      if (station) return;
+    (id: OfficeStation) => {
+      if (isLeaving || isSettingsOpen || station) return;
       input.release();
       dismissHint();
-      if (id === 'printer') sound.enable();
+      if (id === 'printer') {
+        sound.enable();
+        sound.play();
+        trigger.current = document.activeElement;
+        setPrint('printing');
+      }
       if (id === 'resume') read({ kind: 'resume' });
-      else setPanel(id);
     },
     [input, sound, isSettingsOpen, isLeaving, station, dismissHint, read],
   );
-  /** 열려 있던 문서와 출력 상태를 정리한 뒤 걷기를 재개합니다. */
+  /** 종이를 내려놓고 걷기를 재개합니다. */
   const close = useCallback(() => {
     sound.dispose();
     setPrint('idle');
-    setPanel(null);
   }, [sound]);
-  // 앞으로 가기로 이력서가 다시 열리면 닫기를 거치지 않고 프린터가 사라집니다. 눌러도 안 열리는 종이가 남지 않게 합니다.
+  // 앞으로 가기로 이력서가 다시 열리면 닫기를 거치지 않고 프린터가 사라집니다. 출력 상태가 남지 않게 합니다.
   const isReading = reader.target !== null;
   useEffect(() => {
-    if (isReading && panel) close();
-  }, [close, isReading, panel]);
-  /** 인쇄가 시작될 때만 소리를 재생합니다. */
-  const onPrintState = useCallback(
-    (state: PrinterState) => {
-      if (state === 'printing') sound.play();
-      setPrint(state);
-    },
-    [sound],
-  );
+    if (isReading && isPrinter) close();
+  }, [close, isReading, isPrinter]);
+  useEffect(() => {
+    if (print !== 'printing') return;
+    const timer = window.setTimeout(() => setPrint('ready'), PRINT_MS);
+    return () => window.clearTimeout(timer);
+  }, [print]);
+  // 누른 버튼이 숨으므로 초점을 쪽지의 글로 옮기고, 물러나면 그 버튼으로 돌려놓습니다.
+  useEffect(() => {
+    if (!isPrinter) return;
+    spoken.current?.focus({ preventScroll: true });
+    return () => {
+      const button = trigger.current;
+      if (button instanceof HTMLElement) requestAnimationFrame(() => button.focus());
+    };
+  }, [isPrinter]);
+  useLayoutEffect(() => {
+    if (!isPrinter || isSettingsOpen) return;
+    /** 설정 창이 먼저 닫히도록 그 안의 키는 넘깁니다. */
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isInModal(event.target)) close();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [close, isPrinter, isSettingsOpen]);
   useEffect(() => sound.dispose, [sound]);
   useLayoutEffect(() => {
     if (!ready || !near || isCovered || isLeaving) return;
@@ -155,10 +174,11 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
   return (
     <>
       <OfficeCanvas
-        {...{ input, station, print, bleed, reduced, isSettingsOpen, isLeaving }}
+        {...{ input, station, print, note, bleed, reduced, isSettingsOpen, isLeaving }}
         onExit={leave}
         onReady={onReady}
         onPick={pick}
+        onPutBack={close}
         onNearby={setNear}
         onFirstStep={dismissHint}
       />
@@ -179,8 +199,14 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
         />
       )}
       {!isLeaving && (
-        <div className={overlay} inert={!!station}>
+        <div className={overlay} inert={!!station && !isPrinter}>
+          {isPrinter && (
+            <p ref={spoken} role="status" tabIndex={-1} className={srOnlyClass}>
+              {print === 'ready' ? [note.title, ...note.lines].join(' ') : t('printing')}
+            </p>
+          )}
           <SceneBar
+            back={isPrinter ? { label: t('close'), onBack: close } : undefined}
             exit={{ href: '/', label: scene('leaveToVillage') }}
             readingHref="/resume"
             settings={
@@ -190,15 +216,16 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
             }
           />
           {ready && (
-            <div inert={isSettingsOpen}>
+            <div inert={isSettingsOpen || isPrinter}>
               <div role="group" aria-label={t('name')} className={sceneTabRowClass}>
-                {(['game', 'resume', 'printer'] as const)
+                {(['resume', 'printer'] as const)
                   .filter(id => id !== near)
                   .map(id => (
                     <button
                       key={id}
                       type="button"
-                      aria-haspopup="dialog"
+                      aria-haspopup={id === 'printer' ? undefined : 'dialog'}
+                      aria-label={id === 'printer' ? `${t('printer')} ${t('print')}` : undefined}
                       className={sceneTabItemClass}
                       onClick={() => pick(id)}
                     >
@@ -209,7 +236,13 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
               </div>
               <SceneFoot isCovered={isCovered}>
                 {near ? (
-                  <SceneAction key={near} ref={action} opensDialog onAct={() => pick(near)}>
+                  <SceneAction
+                    key={near}
+                    ref={action}
+                    about={near === 'printer' ? t('printer') : undefined}
+                    opensDialog={near !== 'printer'}
+                    onAct={() => pick(near)}
+                  >
                     {t(actions[near])}
                   </SceneAction>
                 ) : isHintShown ? (
@@ -221,11 +254,6 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
         </div>
       )}
       {ready && !isCovered && !isLeaving && <WalkStick onMove={input.setStick} />}
-      <OfficePanels
-        {...{ reelsUrl, paperRef, onPrintState }}
-        station={reader.target ? null : panel}
-        onClose={close}
-      />
       <SceneReading
         onArticleShown={countView}
         reader={reader}

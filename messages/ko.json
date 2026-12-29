@@ -412,7 +412,8 @@
     "hangingPlant": "걸이 화분 잎 흔들기",
     "globe": "지구본 돌리기",
     "floorPlant": "바닥 화초 흔들기",
-    "shelfPlant": "선반 화초 흔들기"
+    "shelfPlant": "선반 화초 흔들기",
+    "gameConsole": "게임기 반짝이기"
   },
   "RoomLights": {
     "desk": "책상 스탠드",
@@ -453,33 +454,16 @@
   },
   "Office": {
     "name": "사무실",
-    "gameView": "게임기 보기",
-    "printerView": "프린터 사용하기",
-    "resume": "공개 이력서",
     "printer": "프린터",
-    "game": "게임기",
     "reading": "이력서 읽기",
     "loading": "사무실을 준비하고 있어요",
-    "return": "돌아가기",
     "close": "닫기",
-    "gamePending": "게임 기록을 모으고 있어요. 곧 릴스로 만나요!",
-    "gameIntro": "짧은 영상으로 남겨 둔 게임 기록이에요.",
-    "openReels": "릴스 보러 가기",
-    "choose": "어떤 문서를 출력할까요?",
-    "portfolio": "포트폴리오",
-    "companyCode": "회사 코드",
-    "codeHint": "전달받은 코드를 입력해 주세요.",
-    "print": "출력",
-    "language": "출력할 언어를 골라 주세요.",
-    "fetching": "문서를 찾고 있어요…",
-    "missing": "아직 출력할 파일이 없어요.",
-    "invalidCode": "코드가 맞지 않아요. 다시 확인해 주세요.",
-    "unavailable": "지금은 문서를 불러올 수 없어요. 잠시 후 다시 시도해 주세요.",
-    "checking": "코드를 확인하고 있어요…",
+    "print": "출력하기",
     "printing": "출력하고 있어요…",
-    "ready": "출력됐어요! 종이를 눌러 보세요.",
-    "downloadPdf": "PDF 다운로드",
-    "openPdf": "PDF 열기"
+    "noteGreeting": "사용자 경험과 섬세하고 인터랙티브한 UI에 집중하는 프론트엔드 개발자 박채원입니다.",
+    "noteResume": "자세한 이력서는 책상 위 노트에 있어요.",
+    "noteProjects": "진행한 프로젝트는 연구실에서 찾아볼 수 있어요.",
+    "noteTitle": "안녕하세요."
   },
   "Village": {
     "intro": "사용자 경험과 섬세하고 인터랙티브한 UI에 집중하는 프론트엔드 개발자",

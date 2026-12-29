@@ -200,6 +200,17 @@ test.describe('실내 소품', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
+  test('사무실 게임기는 키보드와 클릭으로 반짝이고 창을 열지 않아야 한다', async ({ page }) => {
+    await page.goto('/ko/test/office?time=morning');
+    const at: SamplePoint = [272, 378];
+    const toy = page.getByRole('button', { name: '게임기 반짝이기' });
+    await expect(toy).toBeAttached({ timeout: 30000 });
+    await expectMotion(page, [at], () => toy.press('Enter'), [[91, 417]]);
+    await page.waitForTimeout(1200);
+    await expectMotion(page, [at], () => page.mouse.click(at[0], at[1]), [[91, 417]]);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
   test('기댄 책을 누르면 한 권이 움직이고 옆의 책 묶음은 제자리에 있어야 한다', async ({
     page,
   }) => {

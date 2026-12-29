@@ -8,7 +8,7 @@ export type PlantName =
   | 'flowerPot'
   | 'hangingPlant';
 export type RoomProp = {
-  name: PlantName | 'globe' | 'shelfBook' | 'drawer' | 'chandelier';
+  name: PlantName | 'globe' | 'shelfBook' | 'drawer' | 'chandelier' | 'gameConsole';
   bounds: BoundingBox | BoundingSphere;
   touch: () => void;
   update: (dt: number, reduced: boolean) => boolean;
@@ -114,3 +114,22 @@ export const createSwing = (pivot: GraphNode) =>
     const t = elapsed / 1.6;
     pivot.setLocalEulerAngles(0, 0, 6 * Math.sin(4 * Math.PI * t) * (1 - t) ** 2);
   });
+
+const TWINKLE = { delay: 0.11, life: 0.46 };
+
+/** 별이 하나씩 커졌다 사라지고, 그동안 `shine`에 0에서 1까지 올랐다 내려오는 밝기를 넘깁니다. */
+export const createTwinkle = (stars: readonly GraphNode[], shine: (amount: number) => void) => {
+  const duration = TWINKLE.delay * (stars.length - 1) + TWINKLE.life;
+  /** 끝나면 크기가 0이 되어 보이지 않습니다. */
+  const pose = (elapsed: number) => {
+    for (const [i, star] of stars.entries()) {
+      const t = Math.max(0, Math.min(1, (elapsed - i * TWINKLE.delay) / TWINKLE.life));
+      const size = t === 1 ? 0 : Math.sin(Math.PI * t);
+      star.setLocalScale(size, size, size);
+      star.setLocalEulerAngles(0, 0, 40 * t - 20);
+    }
+    shine(elapsed === duration ? 0 : Math.sin((Math.PI * elapsed) / duration));
+  };
+  pose(0);
+  return createExcursion(duration, pose);
+};

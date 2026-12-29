@@ -412,7 +412,8 @@
     "hangingPlant": "Move a leaf on the hanging plant",
     "globe": "Spin the globe",
     "floorPlant": "Sway the floor plant",
-    "shelfPlant": "Sway the shelf plant"
+    "shelfPlant": "Sway the shelf plant",
+    "gameConsole": "Make the game console sparkle"
   },
   "RoomLights": {
     "desk": "Desk lamp",
@@ -453,33 +454,16 @@
   },
   "Office": {
     "name": "Office",
-    "gameView": "View console",
-    "printerView": "Use printer",
-    "resume": "Public résumé",
     "printer": "Printer",
-    "game": "Game console",
     "reading": "Read résumé",
     "loading": "Getting the office ready…",
-    "return": "Back",
     "close": "Close",
-    "gamePending": "Game highlights are coming soon to Reels.",
-    "gameIntro": "A few moments from my games.",
-    "openReels": "Watch Reels",
-    "choose": "What would you like to print?",
-    "portfolio": "Portfolio",
-    "companyCode": "Company code",
-    "codeHint": "Enter the code you received.",
     "print": "Print",
-    "language": "Select a language to print.",
-    "fetching": "Looking for documents…",
-    "missing": "No files to print yet.",
-    "invalidCode": "That code didn’t work. Please check it and try again.",
-    "unavailable": "Can’t load the document right now. Please try again later.",
-    "checking": "Checking your code…",
     "printing": "Printing…",
-    "ready": "All done! Tap the printed page.",
-    "downloadPdf": "Download PDF",
-    "openPdf": "Open PDF"
+    "noteGreeting": "I’m a frontend developer focused on user experience and visually refined, interactive UI.",
+    "noteResume": "My full résumé is in the notebook on the desk.",
+    "noteProjects": "You can find my projects in the lab.",
+    "noteTitle": "Hi, I’m Chaewon Park."
   },
   "Village": {
     "intro": "Frontend developer focused on user experience and visually refined, interactive UI",
