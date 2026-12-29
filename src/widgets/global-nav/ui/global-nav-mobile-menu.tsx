@@ -105,7 +105,7 @@ const GlobalNavMobileMenuBase = ({
             ))}
           </ul>
         </nav>
-        {/* 3D 화면에서는 헤더에 햄버거만 있어, 언어와 테마를 여기에 둡니다. */}
+        {/* 3D를 그리지 못한 화면에서는 헤더에 햄버거만 있어, 언어와 테마를 여기에 둡니다. */}
         <div className={drawerSwitchersClass}>
           {showLocaleSwitcher ? (
             <Suspense fallback={<span className={switcherFallbackClass} />}>
@@ -132,6 +132,10 @@ const mobileControlsClass = css({
     marginLeft: 'auto',
   },
   '[data-app-scroll-viewport]:has([data-app-immersive]) &': {
+    display: 'none',
+  },
+  // 3D를 그리지 못한 화면에서는 걸어 나갈 수 없어, 햄버거를 남깁니다.
+  '[data-app-scroll-viewport]:has([data-scene-menu]) &&': {
     display: 'inline-flex',
     alignItems: 'center',
     marginLeft: 'auto',

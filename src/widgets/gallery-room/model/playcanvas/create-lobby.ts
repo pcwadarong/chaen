@@ -25,13 +25,14 @@ import {
   createLitSurface,
   type LitPart,
 } from '@/widgets/gallery-room/model/playcanvas/lit-surface';
+import { toDoorwayUniform } from '@/widgets/gallery-room/model/playcanvas/room-chunks';
 import { createRoomContact } from '@/widgets/gallery-room/model/playcanvas/room-contact';
 import { createRoomReflection } from '@/widgets/gallery-room/model/playcanvas/room-reflection';
 import type { LinearColor, RoomMood, RoomTime } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
 import { ROOM_FIGURE_SCALE, ROOM_PACE } from '@/widgets/gallery-room/model/room-walk';
 
-/** 로비에는 어둠으로 덮는 끝이 없어, 덮는 구간을 보이지 않는 먼 곳에 둡니다. */
+/** 로비는 위아래를 어둠으로 덮지 않고 문간 옆만 자릅니다. 덮는 구간은 보이지 않는 먼 곳에 둡니다. */
 const NO_FADE = [100, 101, 100, 101];
 /** 나무의 윤기입니다. */
 const WOOD_SHEEN = { blur: 3.5, sheen: 0.07 } as const;
@@ -112,7 +113,7 @@ export const createLobby = ({
   setShared('roomCube', reflection.cube);
   setShared('roomContact', createRoomContact(device, spec.walk.solids));
   setShared('roomFade', NO_FADE);
-  setShared('roomFadeAmount', 0);
+  setShared('roomDoorway', toDoorwayUniform(spec.walk.doorway));
   setShared('roomGround', toAmbient(spec.ground));
   setShared('roomReflectionOrigin', [...spec.reflectionOrigin]);
   setShared('roomShine', spec.shine);
@@ -128,7 +129,7 @@ export const createLobby = ({
   /** 빛을 받지 않고 제 색으로 보이는 재질입니다. */
   const createFlat = (color: LinearColor, map?: Texture, extra: readonly FlatPart[] = []) => {
     const material = new ShaderMaterial(FLAT_SHADER);
-    const parts: FlatPart[] = [...(map ? ['MAP' as const] : []), ...extra];
+    const parts: FlatPart[] = ['FADE', ...(map ? ['MAP' as const] : []), ...extra];
     parts.forEach(part => material.setDefine(part, true));
     material.setParameter('uColor', [...color]);
     if (map) material.setParameter('uMap', map);
@@ -142,7 +143,7 @@ export const createLobby = ({
     parts: readonly LitPart[],
     uniforms: Readonly<Record<string, number | number[] | Texture>> = {},
   ) => {
-    const material = createLitSurface(device, parts);
+    const material = createLitSurface(device, ['FADE', ...parts]);
     material.diffuseVertexColor = true;
     Object.entries(uniforms).forEach(([name, value]) => material.setParameter(name, value));
 
@@ -340,6 +341,7 @@ export const createLobby = ({
   const setEffects = (isCapturing: boolean) => {
     // 바닥에 비칠 로비를 찍을 때는 빛의 양 그대로, 발밑의 그늘 없이 담습니다.
     setShared('roomCut', isCapturing ? 0 : cut);
+    setShared('roomFadeAmount', isCapturing ? 0 : 1);
     setShared('roomLinear', isCapturing ? 1 : 0);
     setShared('roomWalker', [feet.x, feet.z, isCapturing ? 0 : 1]);
     setShared('roomWalkerHeight', feet.y);

@@ -5,6 +5,7 @@ import {
   loadTextures,
 } from '@/entities/scene/model/playcanvas/load-room-files';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
+import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
@@ -35,7 +36,8 @@ const REST_AFTER = 0.7;
 
 type StartRoomParams = {
   canvas: HTMLCanvasElement;
-  getProps: () => RoomControlsProps;
+  /** `onExit`은 문간으로 걸어 나가면 부릅니다. */
+  getProps: () => RoomControlsProps & { onExit: () => void };
   input: WalkInputSource;
   /** 캔버스가 화면에 보이는지 묻습니다. 안 보이는 동안에는 계산도 그리기도 하지 않습니다. */
   isVisible: () => boolean;
@@ -117,6 +119,7 @@ export const startPlaycanvasRoom = async ({
     works.map(({ slot }) => slot),
   );
   let nearby: NearbySubject = null;
+  let hasLeft = false;
   /** 마지막으로 움직인 뒤 지난 시간입니다. */
   let rested = 0;
   const stopKeys = input.listen(() => getProps().isPaused || controls.isFocused());
@@ -147,6 +150,10 @@ export const startPlaycanvasRoom = async ({
     const { reducedMotion } = getProps();
     const move = isWalking ? toGround(controls.getYaw(), stick) : { x: 0, z: 0 };
     stepWalker(walker, { isRunning, jump, move }, delta, ground, ROOM_PACE);
+    if (!hasLeft && isSteppingOut(spec.walk.doorway, walker, isWalking)) {
+      hasLeft = true;
+      getProps().onExit();
+    }
     rested = isWalking || !walker.isGrounded || speedOf(walker) > 0.05 ? 0 : rested + delta;
     artworks.focus(getProps().activeIndex);
     const { fov, isMoving, pose } = controls.step(delta, hasDecor, isWalking);

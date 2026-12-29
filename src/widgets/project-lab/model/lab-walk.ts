@@ -1,3 +1,4 @@
+import { type Doorway, keepOnFloor } from '@/entities/walker/model/doorway';
 import { DESK_HEIGHT, SEAT_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import type { Spot, WalkGround } from '@/entities/walker/model/walk';
 
@@ -6,6 +7,8 @@ export const LAB_PACE = { walk: { speed: 2.6, stride: 1.74 }, run: { speed: 4.7,
 export const DESK = { x: 1.35, y: DESK_HEIGHT, z: -2.75, scale: 0.4 };
 /** x, z와 반지름은 책상 모델 좌표이며 좌판 높이는 방 바닥을 기준으로 합니다. */
 export const STOOL = { x: 0.32, z: 4.05, radius: 0.76, height: SEAT_HEIGHT };
+/** 마을로 나가는 문간입니다. 러그의 앞쪽 끝을 조금 지나 시작합니다. */
+export const LAB_DOORWAY: Doorway = { from: 3.5, halfX: 0.65, to: 4.5, x: 0 };
 const PLATFORM_X = -3.12;
 const PLATFORM_FRONT = 0.3;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -18,7 +21,7 @@ const floorAt = (x: number, z: number) =>
 
 /** 책상 뒤로 넘어가거나 난간을 통과하지 않게, 가장 가까운 모서리 쪽으로 밀어냅니다. */
 const pushOut: WalkGround['pushOut'] = ({ x, z }, r, y) => {
-  z = clamp(z, -1.95, 3.6);
+  ({ x, z } = keepOnFloor(LAB_DOORWAY, { x, z: Math.max(z, -1.95) }, r));
   const wall = Math.sqrt((5.58 - r) ** 2 - z * z);
   x = clamp(x, -wall, wall);
   if (z < 0) x = Math.min(x, 4.8 - r);

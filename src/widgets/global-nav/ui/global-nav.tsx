@@ -380,8 +380,6 @@ export const GlobalNav = () => {
 };
 
 const headerClass = css({
-  // 걸어서 나갈 수 있는 곳은 상단 메뉴를 비웁니다. 높이는 공용 상단 바에서 사용합니다.
-  '[data-app-scroll-viewport]:has([data-scene-exit]) &': { visibility: 'hidden' },
   position: 'sticky',
   top: '0',
   zIndex: '10',
@@ -412,7 +410,7 @@ const headerClass = css({
     borderRadius: '[0px]',
     boxShadow: '[none]',
     touchAction: 'none',
-    // 빈 곳을 누르면 아래의 되돌아가기와 보기 전환이 받습니다.
+    // 빈 곳을 누르면 아래의 화살표와 보기 전환이 받습니다.
     pointerEvents: 'none',
     '& a, & button': { pointerEvents: 'auto' },
     '--colors-surface': 'var(--colors-zinc-900)',
@@ -500,8 +498,9 @@ const brandLinkClass = css({
     textShadow: '[0 1px 5px rgb(0 0 0 / 0.5)]',
     _focusVisible: { outline: '[2px solid white]', outlineOffset: '[2px]' },
   },
-  // 되돌아갈 곳이 있으면 그 자리에 되돌아가기가 옵니다.
-  '[data-app-scroll-viewport]:has([data-scene-back]) &': { display: 'none' },
+  // 걸어서 나갈 수 있는 장소에서는 왼쪽 위를 비웁니다. 들여다볼 때만 물러나는 화살표가 옵니다.
+  // 헤더의 높이로 위쪽 줄의 자리를 정하므로, 없애지 않고 안 보이게만 합니다.
+  '[data-app-scroll-viewport]:has([data-scene-exit]) &': { visibility: 'hidden' },
 });
 
 const mobileSearchOverlayClass = css({

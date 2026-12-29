@@ -120,3 +120,52 @@ export const starFace = (sparkle: boolean) => {
   }
   return { positions, normals, indices };
 };
+
+type FloorShape = Parameters<ShapeBatch['add']>[0];
+
+/**
+ * 도형을 `front`(z)에서 반듯하게 자르고 뒤쪽만 남깁니다. 잘린 자리의 방향과 명암은 양쪽 점에서 나눠 구합니다.
+ *
+ * @param shape 자를 도형입니다. 펼친 자리(`wrap`)는 이어지지 않아 버립니다.
+ * @param front 이보다 앞(+z)은 버립니다.
+ */
+export const cutFront = (
+  { indices, normals, positions, shades }: FloorShape,
+  front: number,
+): FloorShape => {
+  const cut = {
+    indices: [] as number[],
+    normals: [...normals],
+    positions: [...positions],
+    shades: shades ? [...shades] : positions.filter((_, index) => index % 3 === 0).map(() => 1),
+  };
+  const zOf = (point: number) => cut.positions[point * 3 + 2];
+  /** 두 점을 이은 변이 자르는 선과 만나는 점을 더합니다. */
+  const split = (a: number, b: number) => {
+    const ratio = (front - zOf(a)) / (zOf(b) - zOf(a));
+    const between = (values: number[], size: number) =>
+      Array.from({ length: size }, (_, axis) => {
+        const from = values[a * size + axis];
+        return from + (values[b * size + axis] - from) * ratio;
+      });
+    cut.positions.push(...between(cut.positions, 3));
+    cut.normals.push(...between(cut.normals, 3));
+    cut.shades.push(...between(cut.shades, 1));
+
+    return cut.shades.length - 1;
+  };
+  for (let index = 0; index < indices.length; index += 3) {
+    const corners = indices.slice(index, index + 3);
+    const kept = corners.flatMap((corner, side) => {
+      const next = corners[(side + 1) % 3];
+      const isInside = zOf(corner) <= front;
+      const crossing = isInside === zOf(next) <= front ? [] : [split(corner, next)];
+
+      return isInside ? [corner, ...crossing] : crossing;
+    });
+    for (let corner = 2; corner < kept.length; corner += 1)
+      cut.indices.push(kept[0], kept[corner - 1], kept[corner]);
+  }
+
+  return cut;
+};

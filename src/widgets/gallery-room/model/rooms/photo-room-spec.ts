@@ -164,7 +164,7 @@ export const PHOTO_ROOM_SPEC = {
     ],
   },
   walk: {
-    front: 3.6,
+    doorway: { from: 3, halfX: 0.65, to: 4, x: 0 },
     solids: [
       { halfX: 0.36, halfZ: 1.08, x: -3.45, z: -0.05 },
       { halfX: 1.42, halfZ: 0.27, x: -0.38, z: 0.55 },

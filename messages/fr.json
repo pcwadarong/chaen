@@ -349,10 +349,8 @@
     "enterHall": "Voir l’exposition",
     "enterCode": "Saisir le code",
     "hallClosed": "Fermé pour le moment",
-    "leaveToVillage": "Retour au village",
     "lobbyEntering": "Entrée dans la salle",
     "closeTicket": "Fermer",
-    "backToLobby": "Retour au hall",
     "lobby": "Hall",
     "viewFigure": "Voir la figurine"
   },
@@ -393,7 +391,8 @@
     "touchHint": "Marchez avec le joystick, glissez pour regarder",
     "showReading": "Lire en texte (Lo-fi)",
     "showRoom": "Voir en 3D",
-    "village": "Village"
+    "leaveToVillage": "Retour au village",
+    "leaveToLobby": "Retour au hall"
   },
   "Lab": {
     "close": "Fermer",

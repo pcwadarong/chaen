@@ -15,6 +15,7 @@ import { css, cx } from 'styled-system/css';
 import type { ArticleListPage } from '@/entities/article/model/types';
 import type { ProjectListItem } from '@/entities/project/model/types';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
+import { useSceneExit } from '@/entities/scene/lib/use-scene-exit';
 import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
@@ -26,6 +27,7 @@ import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { useBrowseProjects } from '@/features/browse-projects/model/use-browse-projects';
+import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
 import { Link, useRouter } from '@/i18n/navigation';
 import { resolvePublicContentPathSegment } from '@/shared/lib/content/public-content';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
@@ -75,6 +77,7 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
     scene = useTranslations('Scene'),
     project = useTranslations('Project');
   const router = useRouter();
+  const [isLeaving, leave] = useSceneExit('/');
   const { items, loadMore, hasMore, isLoadingMore, errorMessage } = useBrowseProjects({
     initialItems: initial.initialItems,
     initialCursor: initial.initialCursor,
@@ -203,26 +206,32 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
       <LabCanvas
         {...{ input, atDesk, bleed, reduced, disks, selected, aim, onReady }}
         page={page}
-        {...{ isSettingsOpen, paused }}
+        {...{ isSettingsOpen }}
+        paused={paused || isLeaving}
         reading={overlay === 'notes'}
         onNearby={handleNearby}
         onPick={pick}
+        onLeave={back}
+        onExit={leave}
         onLoaded={setLoadedId}
       />
-      {!ready && <SceneLoadingShell className={css({ position: 'absolute', inset: '0' })} />}
-      {ready && (
+      {(!ready || isLeaving) && (
+        <SceneLoadingShell className={css({ position: 'absolute', inset: '0' })} />
+      )}
+      {!isLeaving && (
         <div className={overlayClass} inert={paused}>
           <SceneBar
-            back={
-              atDesk
-                ? { href: '/project?lab=1', label: t('name'), onBack: back }
-                : { href: '/', label: scene('village') }
-            }
+            back={atDesk ? { label: t('name'), onBack: back } : undefined}
+            exit={{ href: '/', label: scene('leaveToVillage') }}
             readingHref="/project"
-            settings={<SceneSettings canJump={false} onOpenChange={openSettings} />}
+            settings={
+              <SceneSettings canJump={false} onOpenChange={openSettings}>
+                <ScenePreferences />
+              </SceneSettings>
+            }
           />
 
-          {atDesk ? (
+          {!ready ? null : atDesk ? (
             <div role="group" aria-label={t('desk')} ref={tray} tabIndex={-1} className={trayClass}>
               <div aria-live="polite" className={row}>
                 {path && current ? (
@@ -336,7 +345,9 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
           )}
         </div>
       )}
-      {ready && !paused && !isSettingsOpen && !atDesk && <WalkStick onMove={input.setStick} />}
+      {ready && !paused && !isLeaving && !isSettingsOpen && !atDesk && (
+        <WalkStick onMove={input.setStick} />
+      )}
       {overlay === 'scope' && <LabTelescope initialAim={aim} onAim={onAim} onClose={close} />}
       {overlay === 'notes' && (
         <LabNotebook sample={initial.sample} onPage={onPage} onClose={close} />

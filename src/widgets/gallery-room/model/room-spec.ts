@@ -1,5 +1,6 @@
 import type { PlacedHallId } from '@/entities/gallery/model/hall-walls';
 import type { DayTime } from '@/entities/scene/model/day-time';
+import type { Doorway } from '@/entities/walker/model/doorway';
 
 type Vector3Tuple = readonly [x: number, y: number, z: number];
 
@@ -64,8 +65,8 @@ export type RoomSolid = { x: number; z: number } & (
 
 /** 방에서 걷는 데 필요한 값입니다. */
 export type RoomWalk = {
-  /** 앞쪽으로 걸어 나올 수 있는 끝입니다. 더 앞은 어둠에 덮입니다. */
-  front: number;
+  /** 로비로 나가는 문간입니다. 이 옆은 배경이라 걸을 수 없습니다. */
+  doorway: Doorway;
   /** 칸막이 너머입니다. `from`보다 오른쪽으로 들어가면 카메라가 `lookAt`(x)까지 가서 칸막이를 비켜 봅니다. */
   nook?: { from: number; lookAt: number };
   solids: readonly RoomSolid[];

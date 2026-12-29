@@ -134,7 +134,7 @@ export const ILLUSTRATION_ROOM_SPEC = {
     ],
   },
   walk: {
-    front: 3.6,
+    doorway: { from: 3, halfX: 0.65, to: 4, x: 0 },
     solids: [
       { halfX: 0.4, halfZ: 1.35, x: -3.5, z: -0.35 },
       { radius: 0.24, x: -3.3, z: -2.2 },

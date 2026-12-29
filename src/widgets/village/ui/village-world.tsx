@@ -15,6 +15,7 @@ import { SceneSettings } from '@/entities/scene/ui/scene-settings';
 import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
+import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import type { VillagePlaceId } from '@/widgets/village/model/village-map';
@@ -98,7 +99,11 @@ export const VillageWorld = ({ canPickTime, guestbook }: VillageWorldProps) => {
         ) : null}
         <SceneBar
           readingHref={{ pathname: '/', query: { reading: '1' } }}
-          settings={<SceneSettings onOpenChange={handleSettings} sound={villageSound} />}
+          settings={
+            <SceneSettings onOpenChange={handleSettings} sound={villageSound}>
+              <ScenePreferences />
+            </SceneSettings>
+          }
         />
         <SceneFoot isCovered={isGuestbookOpen}>
           {isReady && entrance ? (

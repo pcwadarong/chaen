@@ -1,5 +1,6 @@
 /* @vitest-environment node */
 
+import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { createWalker, stepWalker } from '@/entities/walker/model/walk';
 import type { RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 import {
@@ -64,18 +65,14 @@ describe.each(Object.entries(ROOM_SPECS) as [string, RoomSpec][])('%s 방에서 
     expect(keepInRoom(spec, entrance)).toEqual(entrance);
   });
 
-  it('입구 가운데에서 로비를 향할 때만 출구를 안내하고, 방 안으로 돌아서면 안내를 거둬야 한다', () => {
-    const { spawn } = spec.walk;
-    const entrance = { x: spawn.x, z: spawn.z + 0.5 };
-    const findNearby = createNearbyFinder(spec, spec.slots);
+  it('들어온 자리에서는 나가지 않고, 문간까지 걸어가 앞으로 나갈 수 있어야 한다', () => {
+    const { doorway, spawn } = spec.walk;
+    const reachable = findReachable(spec);
+    const inside = { x: doorway.x, z: doorway.from + 0.5 };
 
-    expect(findNearby({ ...spawn, heading: Math.PI }, null, true)).not.toBe('exit');
-    expect(findNearby({ ...entrance, heading: 0 }, null, false)).toBe('exit');
-    expect(findNearby({ ...entrance, heading: Math.PI }, 'exit', true)).not.toBe('exit');
-    expect(findNearby({ ...entrance, heading: Math.PI / 2 }, null, true)).not.toBe('exit');
-    expect(
-      findNearby({ x: spec.bounds.left + 0.5, z: entrance.z, heading: 0 }, null, true),
-    ).not.toBe('exit');
+    expect(spawn.z + BODY_RADIUS).toBeLessThan(doorway.from);
+    expect(reachable.has(toKey(inside.x, inside.z))).toBe(true);
+    expect(isSteppingOut(doorway, { heading: 0, ...inside }, true)).toBe(true);
   });
 
   it('모든 그림 앞까지 걸어갈 수 있고, 거기 서면 볼 것이 있어야 한다', () => {
@@ -111,7 +108,7 @@ describe.each(Object.entries(ROOM_SPECS) as [string, RoomSpec][])('%s 방에서 
       expect(walker.x).toBeGreaterThan(bounds.left);
       expect(walker.x).toBeLessThan(bounds.right);
       expect(walker.z).toBeGreaterThan(bounds.back);
-      expect(walker.z).toBeLessThanOrEqual(walk.front);
+      expect(walker.z).toBeLessThanOrEqual(walk.doorway.to);
     }
   });
 });

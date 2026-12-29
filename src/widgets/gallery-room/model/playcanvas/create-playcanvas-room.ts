@@ -33,6 +33,7 @@ import {
   createLitSurface,
   type LitPart,
 } from '@/widgets/gallery-room/model/playcanvas/lit-surface';
+import { toDoorwayUniform } from '@/widgets/gallery-room/model/playcanvas/room-chunks';
 import { createRoomContact } from '@/widgets/gallery-room/model/playcanvas/room-contact';
 import { createRoomReflection } from '@/widgets/gallery-room/model/playcanvas/room-reflection';
 import { createRoomTrim } from '@/widgets/gallery-room/model/playcanvas/room-trim';
@@ -179,6 +180,7 @@ export const createPlaycanvasRoom = ({
   setShared('roomCube', reflection.cube);
   setShared('roomContact', createRoomContact(device, spec.walk.solids));
   setShared('roomFade', [...fade.y, ...fade.z]);
+  setShared('roomDoorway', toDoorwayUniform(spec.walk.doorway));
   setShared('roomReflectionOrigin', [...spec.reflectionOrigin]);
   setShared('roomShine', sheen);
   const { color: ambientColor, level: ambientLevel } = mood.ambient;
@@ -616,8 +618,8 @@ export const createPlaycanvasRoom = ({
   });
   root.addChild(camera);
 
-  const walkerMaterial = createLitMaterial(['PRESENCE'], { usesVertexColor: true });
   // 캐릭터의 점은 화면에 보이는 색으로 칠해 두었습니다. 방의 모델은 선형 색입니다.
+  const walkerMaterial = createLitMaterial(['PRESENCE'], { usesVertexColor: true });
   walkerMaterial.vertexColorGamma = true;
   walkerMaterial.update();
   const figure = createFigure(app, walkerMaterial, ROOM_PACE.run.speed);

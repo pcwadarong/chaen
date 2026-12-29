@@ -1,12 +1,12 @@
-import type { ExitMat } from '@/entities/walker/model/exit-mat';
+import { type Doorway, keepOnFloor } from '@/entities/walker/model/doorway';
 import type { Spot, WalkGround } from '@/entities/walker/model/walk';
 
 export type OfficeStation = 'resume' | 'printer' | 'game';
 export type PrinterState = 'idle' | 'error' | 'printing' | 'ready';
-/** 입장할 때는 빨간 천에서 한 걸음 떨어져 책상을 봅니다. */
+/** 입장할 때는 문간에서 한 걸음 떨어져 책상을 봅니다. */
 export const OFFICE_ENTRY = { heading: Math.PI, x: 0, z: 2.18 };
-/** 기본 구도에서 금실 테두리까지 보이도록 마루 앞쪽에 놓습니다. */
-export const OFFICE_EXIT: ExitMat = { halfX: 0.75, halfZ: 0.36, x: 0, z: 2.86 };
+/** 마을로 나가는 문간입니다. 기본 구도에서 문턱이 보이는 자리에서 시작합니다. */
+export const OFFICE_DOORWAY: Doorway = { from: 2.7, halfX: 0.65, to: 3.7, x: 0 };
 export const OFFICE_PACE = {
   walk: { speed: 2.35, stride: 1.74 },
   run: { speed: 4.1, stride: 2.3 },
@@ -17,7 +17,7 @@ export const OFFICE_GROUND: WalkGround = {
   floorAt: (x, z) => (Math.abs(x) < 2 && z < 1.48 ? 0.022 : 0),
   pushOut: ({ x, z }, r) => {
     x = Math.max(-3.24, Math.min(3.43, x));
-    z = Math.min(3.2, Math.max(-0.97 + r, z));
+    ({ x, z } = keepOnFloor(OFFICE_DOORWAY, { x, z: Math.max(-0.97 + r, z) }, r));
     if (x < -1.48 - r) {
       const d = x + 2.55;
       z = Math.max(z, 0.38, 0.32 + Math.sqrt(Math.max(0, (0.48 + r) ** 2 - d * d)));

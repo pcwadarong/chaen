@@ -72,4 +72,14 @@ test.describe('갤러리 로비 걷기 브라우저 테스트', () => {
       timeout: 60_000,
     });
   });
+
+  test('카펫 끝에서 앞으로 걸으면, 버튼 없이 마을로 나가야 한다', async ({ page }) => {
+    test.slow();
+    await page.goto('/ko/test/gallery-lobby?time=morning');
+    await expect(page.locator('section canvas')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Loading 3D scene')).toHaveCount(0, { timeout: 30_000 });
+    await page.keyboard.down('s');
+    await expect(page).toHaveURL(/\/ko$/, { timeout: 60_000 });
+    await page.keyboard.up('s');
+  });
 });

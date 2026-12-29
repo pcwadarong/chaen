@@ -8,6 +8,7 @@ import { css } from 'styled-system/css';
 import { buildGalleryHallPath, buildGalleryReturnHref } from '@/entities/gallery/model/halls';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
+import { useSceneExit } from '@/entities/scene/lib/use-scene-exit';
 import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
@@ -17,7 +18,7 @@ import { SceneSettings } from '@/entities/scene/ui/scene-settings';
 import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
-import { useRouter } from '@/i18n/navigation';
+import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
@@ -54,7 +55,9 @@ export const LitGalleryRoom = ({
   spec: RoomSpec;
 }) => {
   const t = useTranslations('Gallery');
-  const router = useRouter();
+  const scene = useTranslations('Scene');
+  const lobbyHref = useMemo(() => buildGalleryReturnHref(spec.hall), [spec.hall]);
+  const [isLeaving, leave] = useSceneExit(lobbyHref);
   const isWebglAvailable = useSceneWebglAvailability();
   const reducedMotion = usePrefersReducedMotion();
   const bleed = useSceneBleed();
@@ -184,13 +187,12 @@ export const LitGalleryRoom = ({
   );
 
   /**
-   * 입구에서는 들어온 관의 문 앞으로 돌아가고, 작품 앞에서는 가까이 다가갑니다.
+   * 캐릭터 앞에 있는 그림이나 피규어로 다가갑니다.
    */
   const handleViewNearby = useCallback(() => {
-    if (nearby === 'exit') router.push(buildGalleryReturnHref(spec.hall));
-    else if (nearby === 'figure') handleSelectFigure();
+    if (nearby === 'figure') handleSelectFigure();
     else if (nearby !== null) handleSelect(nearby);
-  }, [handleSelect, handleSelectFigure, nearby, router, spec.hall]);
+  }, [handleSelect, handleSelectFigure, nearby]);
 
   // 그린 뒤에 들으면, 느린 기기에서는 버튼이 보여도 잠깐 키를 놓칩니다.
   useLayoutEffect(() => {
@@ -257,11 +259,7 @@ export const LitGalleryRoom = ({
   const nearbyTitle = typeof nearby === 'number' ? works[nearby]?.item.title : undefined;
   const title = activeItem?.title ?? (activeSlot ? t('emptyFrame') : '');
   const hint =
-    items.length === 0 && !activeSlot && nearby !== 'exit'
-      ? t('empty')
-      : activeItem
-        ? !hasOpened && t('openHint')
-        : '';
+    items.length === 0 && !activeSlot ? t('empty') : activeItem ? !hasOpened && t('openHint') : '';
 
   const readingList = (
     <div className={fallbackClass}>
@@ -281,9 +279,10 @@ export const LitGalleryRoom = ({
             bleed={bleed}
             input={input}
             isFigureFocused={isFigureFocused}
-            isPaused={isArtworkOpen || isSettingsOpen}
+            isPaused={isArtworkOpen || isSettingsOpen || isLeaving}
             lamps={lamps}
             measureFrameRef={measureFrameRef}
+            onExit={leave}
             onLeave={handleLeave}
             onMove={handleMove}
             onNearby={handleNearby}
@@ -297,17 +296,19 @@ export const LitGalleryRoom = ({
             works={works}
           />
         ) : null}
-        {isReady ? null : <SceneLoadingShell className={loadingClass} />}
+        {isReady && !isLeaving ? null : <SceneLoadingShell className={loadingClass} />}
         <SceneBar
-          back={{
-            href: buildGalleryReturnHref(spec.hall),
-            ...(isViewing ? { label: t('wholeRoom'), onBack: handleLeave } : { label: t('lobby') }),
-          }}
+          back={isViewing ? { label: t('wholeRoom'), onBack: handleLeave } : undefined}
+          exit={{ href: lobbyHref, label: scene('leaveToLobby') }}
           readingHref={{
             pathname: buildGalleryHallPath(spec.hall),
             query: { reading: '1' },
           }}
-          settings={<SceneSettings onOpenChange={handleSettings} />}
+          settings={
+            <SceneSettings onOpenChange={handleSettings}>
+              <ScenePreferences />
+            </SceneSettings>
+          }
         />
         <div className={captionClass} data-visible={isReady && Boolean(activeSlot || hint)}>
           <p aria-live="polite" className={srOnlyClass}>
@@ -327,14 +328,10 @@ export const LitGalleryRoom = ({
             </p>
           ) : null}
         </div>
-        {isReady && isWalking ? (
+        {isReady && isWalking && !isLeaving ? (
           <>
             <SceneFoot>
-              {nearby === 'exit' ? (
-                <SceneAction key="exit" onAct={handleViewNearby}>
-                  {t('backToLobby')}
-                </SceneAction>
-              ) : nearby === 'figure' ? (
+              {nearby === 'figure' ? (
                 <SceneAction key="figure" onAct={handleViewNearby}>
                   {t('viewFigure')}
                 </SceneAction>

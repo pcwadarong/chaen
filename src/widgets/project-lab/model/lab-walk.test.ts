@@ -1,9 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
+import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { createWalker, stepWalker } from '@/entities/walker/model/walk';
+import { LAB_ENTRY } from '@/widgets/project-lab/model/lab-camera';
 import {
   DESK,
+  LAB_DOORWAY,
   LAB_GROUND,
   LAB_PACE,
   nearbyStation,
@@ -11,6 +14,21 @@ import {
 } from '@/widgets/project-lab/model/lab-walk';
 
 describe('연구실 안에서 걷기', () => {
+  it('들어온 자리에서 앞으로 걸으면, 문간을 지나 나가야 한다', () => {
+    const w = createWalker({ x: 0, z: LAB_ENTRY.z, heading: Math.PI }, 0);
+    expect(LAB_ENTRY.z + LAB_GROUND.radius).toBeLessThan(LAB_DOORWAY.from);
+    for (let i = 0; i < 240; i++)
+      stepWalker(
+        w,
+        { isRunning: false, jump: false, move: { x: 0, z: 1 } },
+        1 / 60,
+        LAB_GROUND,
+        LAB_PACE,
+      );
+
+    expect(isSteppingOut(LAB_DOORWAY, w, true)).toBe(true);
+  });
+
   it.each([
     [-3.12, 'scope'],
     [1.35, 'desk'],

@@ -107,7 +107,7 @@ export const COMMERCIAL_ROOM_SPEC = {
     pictures: 6.4,
   },
   walk: {
-    front: 3.6,
+    doorway: { from: 3, halfX: 0.65, to: 4, x: -0.4 },
     nook: { from: 1.7, lookAt: 1.85 },
     solids: [
       { halfX: 0.3, halfZ: 0.85, x: -3.6, z: -0.1 },

@@ -43,6 +43,9 @@ vi.mock('@/features/gallery-ticket/ui/ticket-form', () => ({
     return <form aria-label="입장 코드 폼" />;
   },
 }));
+vi.mock('@/features/change-preferences/ui/scene-preferences', () => ({
+  ScenePreferences: () => null,
+}));
 vi.mock('@/entities/scene/lib/use-scene-bleed', () => ({ useSceneBleed: () => 0 }));
 vi.mock('@/shared/lib/dom/use-scene-webgl-availability', () => ({
   useSceneWebglAvailability: () => state.isWebglAvailable,
@@ -192,11 +195,10 @@ describe('GalleryLobby', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('로비의 앞쪽 끝에서는, 마을로 나갈 수 있어야 한다', () => {
+  it('카펫을 밟고 앞으로 나가면, 버튼 없이 마을로 가야 한다', () => {
     renderLobby();
     React.act(() => canvas().onReady());
-    React.act(() => canvas().onNearby('exit'));
-    fireEvent.click(screen.getByRole('button', { name: /마을로 나가기/ }));
+    React.act(() => canvas().onExit());
 
     expect(state.push).toHaveBeenCalledWith('/');
   });

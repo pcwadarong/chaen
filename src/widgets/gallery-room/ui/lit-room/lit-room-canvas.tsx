@@ -14,6 +14,7 @@ import type { NearbySubject } from '@/widgets/gallery-room/model/room-walk';
 type LitRoomCanvasProps = RoomControlsProps & {
   input: WalkInputSource;
   measureFrameRef: RefObject<MeasureFrame | null>;
+  onExit: () => void;
   onNearby: (subject: NearbySubject) => void;
   onReady: () => void;
 };

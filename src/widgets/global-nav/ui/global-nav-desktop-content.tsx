@@ -84,7 +84,7 @@ const contentClass = css({
   _tabletDown: {
     display: 'none',
   },
-  // 3D 화면에서는 PC에서도 햄버거 안에 둡니다.
+  // 3D 화면에서는 걸어서 다닙니다. 3D를 그리지 못하면 PC에서도 햄버거를 씁니다.
   '[data-app-scroll-viewport]:has([data-app-immersive]) &': { display: 'none' },
 });
 

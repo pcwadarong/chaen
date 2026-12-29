@@ -13,6 +13,7 @@ import {
   KEY_ZOOM_SPEED,
   wheelFactor,
 } from '@/entities/walker/model/camera-input';
+import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
@@ -66,6 +67,8 @@ export type LobbyProps = {
   /** 문 위 이름판에 쓸 관 이름입니다. */
   nameOf: (hallId: GalleryHallId) => string;
   onActivate: (index: number) => void;
+  /** 문간으로 걸어 나가면 부릅니다. */
+  onExit: () => void;
   reducedMotion: boolean;
   spec: LobbySpec;
   targets: readonly LobbyTarget[];
@@ -164,6 +167,7 @@ export const startLobby = async ({
   /** 0이면 홀 전체를 보고, 1이면 캐릭터를 따라갑니다. */
   const closeness = { value: spot.isFollowed ? 1 : 0, velocity: 0 };
   let nearby: LobbyNearby = null;
+  let hasLeft = false;
   /** 마지막으로 움직인 뒤 지난 시간입니다. */
   let rested = 0;
   /** 화면에서 민 방향을 땅의 방향으로 바꿀, 지금 카메라의 각도입니다. */
@@ -226,6 +230,10 @@ export const startLobby = async ({
     const move = isWalking ? toGround(shownYaw, stick) : { x: 0, z: 0 };
     stepWalker(walker, { isRunning, jump, move }, delta, ground, ROOM_PACE);
     Object.assign(spot, { heading: walker.heading, x: walker.x, z: walker.z });
+    if (!hasLeft && isSteppingOut(spec.walk.doorway, walker, isWalking)) {
+      hasLeft = true;
+      getProps().onExit();
+    }
     rested = isWalking || !walker.isGrounded || speedOf(walker) > 0.05 ? 0 : rested + delta;
     lobby.poseWalker(walker, delta, reducedMotion);
     const nextNearby = findLobbyNearby(spec, walker, nearby);
