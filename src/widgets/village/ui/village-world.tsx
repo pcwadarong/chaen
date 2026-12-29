@@ -7,6 +7,7 @@ import { useTranslations } from 'use-intl';
 
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
+import { findReadingHref } from '@/entities/scene/model/site-menu';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneFoot } from '@/entities/scene/ui/scene-foot';
@@ -122,7 +123,7 @@ export const VillageWorld = ({ canPickTime, coverFrom, guestbook }: VillageWorld
         ) : null}
         {coverFrom === undefined ? null : <VillageCover from={coverFrom} isReady={isReady} />}
         <SceneBar
-          readingHref={{ pathname: '/', query: { reading: '1' } }}
+          readingHref={findReadingHref(new URLSearchParams(query).get('from'), '/')}
           settings={
             <SceneSettings onOpenChange={handleSettings} sound={villageSound}>
               <ScenePreferences />

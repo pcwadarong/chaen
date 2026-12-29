@@ -9,7 +9,9 @@ describe('findSceneHref', () => {
     ['이력서라면, 사무실을', '/resume', '', '/resume?office=1'],
     ['이미 마을이라면, null을', '/', '', null],
     ['이미 연구실이라면, null을', '/project', 'lab=1', null],
-    ['짝이 없는 글이라면, null을', '/articles', 'reading=1', null],
+    ['기록이라면, 돌아올 곳을 적은 연구실을', '/articles', '', '/project?lab=1&from=articles'],
+    ['방명록이라면, 돌아올 곳을 적은 게시판 앞을', '/guest', '', '/?at=board&from=guest'],
+    ['짝이 없는 글이라면, null을', '/articles/note', '', null],
   ])('%s 찾아야 한다', (_, pathname, query, expected) => {
     expect(findSceneHref(pathname, new URLSearchParams(query))).toBe(expected);
   });

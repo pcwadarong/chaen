@@ -127,6 +127,7 @@
 - **홈은 3D 마을이 먼저 열린다.** 토글로 가는 Lo-fi 홈(`/?reading=1`, `VillageIntro`)은 이름, 소개, 링크와 마을 그림만 둔다. 그림을 누르면 3D 마을로 돌아간다. 3D를 그릴 수 없는 기기에서는 페이지 목록(`VillageDirectory`)이 대신 보인다
 - 나머지는 페이지마다 글로 보는 주소가 있다. 갤러리는 `?reading=1`, 연구실은 `/project`다. 3D를 그릴 수 없는 기기에서도 이 내용이 보인다
 - **Lo-fi의 메뉴와 로고는 Lo-fi로만 이어진다.** 홈과 갤러리는 주소만으로는 3D가 열리므로 메뉴에 `?reading=1`을 붙인다(`buildReadingHref`). 3D로는 토글과 홈의 마을 그림으로만 간다
+- **토글은 짝이 되는 자리로 갔다가 보던 페이지로 돌아온다.** 기록은 연구실, 방명록은 마을 게시판 앞과 짝이다. 둘은 그 장소를 다른 페이지와 함께 쓰므로 3D 주소에 `from`을 적고, 3D의 토글이 `findReadingHref`로 읽는다. 글 하나를 읽는 상세 페이지에는 토글이 없다
 - **3D의 모양을 고치면서 Lo-fi의 모양을 바꾸지 않는다.** 방명록은 상태(`useGuestbookBoard`)와 입력창(`GuestbookNoteForm`)만 함께 쓴다. Lo-fi는 말풍선 목록(`GuestbookBoard`), 3D는 쪽지(`GuestbookCorkBoard`)다
 
 ## 문구
