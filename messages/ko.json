@@ -391,6 +391,25 @@
     "showRoom": "3D로 보기",
     "leaveToLobby": "로비로 나가기"
   },
+  "RoomProps": {
+    "shelfBook": "책장에서 책 한 권 꺼내 보기",
+    "drawer": "색지 서랍 여닫기",
+    "chandelier": "샹들리에 흔들기",
+    "leftPlant": "왼쪽 화초 잎 흔들기",
+    "rightPlant": "오른쪽 화초 잎 흔들기",
+    "flowerPot": "꽃화분 잎 흔들기",
+    "hangingPlant": "걸이 화분 잎 흔들기",
+    "globe": "지구본 돌리기",
+    "floorPlant": "바닥 화초 흔들기",
+    "shelfPlant": "선반 화초 흔들기"
+  },
+  "RoomLights": {
+    "desk": "책상 스탠드",
+    "wallLeft": "왼쪽 벽등",
+    "wallRight": "오른쪽 벽등",
+    "platformLeft": "관측대 왼쪽 등",
+    "platformRight": "관측대 오른쪽 등"
+  },
   "Lab": {
     "close": "닫기",
     "scopeTitle": "별자리 관측",

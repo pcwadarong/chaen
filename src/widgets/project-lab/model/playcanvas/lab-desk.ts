@@ -1,8 +1,9 @@
-import { type AppBase, Color, Entity, type Material, StandardMaterial } from 'playcanvas';
+import { type AppBase, Entity, type Material } from 'playcanvas';
 
 import {
   type DeskBatch,
   deskBatch,
+  fillet,
   mountPart,
 } from '@/entities/walker/model/playcanvas/room-parts';
 import { lathe, rod } from '@/entities/walker/model/playcanvas/room-shapes';
@@ -10,7 +11,7 @@ import { archOutline, ball, extrude, post } from '@/entities/walker/model/playca
 import { DESK, STOOL } from '@/widgets/project-lab/model/lab-walk';
 import { createLabComputer } from '@/widgets/project-lab/model/playcanvas/lab-computer';
 
-const BRASS = '#e9a440';
+const BRASS = { color: '#e9a440', finish: 'brass' } as const;
 const WALNUT = '#97502e';
 
 /** 두 서랍장과 그 사이의 뒷판입니다. 상판 윗면을 y=0에 맞춥니다. */
@@ -49,7 +50,7 @@ const addCabinets = ({ block, add }: DeskBatch) => {
       block([x, y, 3.016], [2.062, 1.22, 0.165], '#b36636', 0.061, true);
       block([x, y, 3.104], [1.893, 1.038, 0.067], '#a45830', 0.029, true);
       add(trim, { at: [x, y - 0.15, 3.161], scale: [0.84, 0.83, 1], color: '#7e421b' });
-      add(handle, { at: [x, y - 0.13, 3.195], color: BRASS, scale: [0.84, 0.83, 0.58] });
+      add(handle, { at: [x, y - 0.13, 3.195], ...BRASS, scale: [0.84, 0.83, 0.58] });
     }
   }
 };
@@ -179,8 +180,8 @@ const addPencils = ({ add }: DeskBatch) => {
   }
 };
 
-/** 녹색 유리 갓 아래 전구는 조명과 무관하게 켜 두고, 황동 받침과 당김줄은 빛을 받습니다. */
-const addLamp = (app: AppBase, root: Entity, batch: DeskBatch) => {
+/** 스탠드 전구는 첫 번째 스위치를 따르고 황동 받침과 당김줄은 주변 빛을 받습니다. */
+const addLamp = (app: AppBase, root: Entity, batch: DeskBatch, bulbs: Material) => {
   const stem = lathe(
     [
       [0, 0.005],
@@ -199,36 +200,42 @@ const addLamp = (app: AppBase, root: Entity, batch: DeskBatch) => {
     ],
     24,
   );
-  batch.add(stem, { at: [3.76, 0, -1.79], color: BRASS });
-  batch.add(ball(0.15), { at: [3.76, 0.451, -1.79], scale: [1, 1.24, 1], color: '#f1b449' });
-  batch.block([3.76, 2.53, -1.69], [1.77, 0.72, 1], '#478152', 0.32);
+  batch.add(stem, { at: [3.76, 0, -1.79], ...BRASS });
+  batch.add(ball(0.15), {
+    at: [3.76, 0.451, -1.79],
+    scale: [1, 1.24, 1],
+    color: '#f1b449',
+    finish: 'brass',
+  });
+  batch.block([3.76, 2.53, -1.69], [1.77, 0.72, 1], '#478152', 0.32, 'glass');
   for (const side of [-1, 1])
     batch.add(post(0.106, 0.148, 12), {
       at: [3.76 + side * 0.876, 2.53, -1.69],
       turn: [0, 0, 90],
-      color: BRASS,
+      ...BRASS,
     });
-  batch.add(post(0.018, 0.76, 8), { at: [4.38, 1.93, -1.63], color: BRASS });
-  batch.add(ball(0.069, 7), { at: [4.38, 1.57, -1.63], scale: [1, 1.25, 1], color: '#ffc44b' });
+  batch.add(post(0.018, 0.76, 8), { at: [4.38, 1.93, -1.63], ...BRASS });
+  batch.add(ball(0.069, 7), {
+    at: [4.38, 1.57, -1.63],
+    scale: [1, 1.25, 1],
+    color: '#ffc44b',
+    finish: 'brass',
+  });
 
   const glass = deskBatch(DESK.scale);
-  glass.block([3.76, 2.204, -1.67], [1.55, 0.21, 0.84], '#ffffff', 0.1);
-  const glow = new StandardMaterial();
-  glow.useLighting = false;
-  glow.diffuse = new Color(0, 0, 0);
-  glow.emissive = new Color().fromString('#ffecab');
-  glow.update();
-  mountPart(app, root, 'banker-light', glass.build(app.graphicsDevice), glow, false).once(
-    'destroy',
-    () => glow.destroy(),
-  );
+  glass.add(fillet([1.55, 0.21, 0.84], 0.1), {
+    at: [3.76, 2.204, -1.67],
+    color: '#ffecab',
+    bulb: 0,
+  });
+  mountPart(app, root, 'banker-light', glass.build(app.graphicsDevice), bulbs, false);
 };
 
 /**
  * 연구실 책상을 로컬 좌표로 만듭니다. 배치와 공용 재질의 수명은 방이 관리합니다.
  * update에 보이는 여덟 칸과 선택한 번호를 넘기면, 다 읽었을 때만 칸 번호를 돌려줍니다.
  */
-export const createLabDesk = (app: AppBase, material: Material) => {
+export const createLabDesk = (app: AppBase, material: Material, bulbs: Material) => {
   const root = new Entity('project-desk', app);
   const base = deskBatch(DESK.scale);
   addCabinets(base);
@@ -249,7 +256,7 @@ export const createLabDesk = (app: AppBase, material: Material) => {
     ],
     32,
   );
-  base.add(seat, { at: [x, seatBase, z], color: '#83964c' });
+  base.add(seat, { at: [x, seatBase, z], color: '#83964c', finish: 'cloth' });
   base.add(post(0.675, 0.12, 32), { at: [x, seatBase - 0.05, z], color: WALNUT, surface: 'wood' });
   for (const side of [-1, 1])
     for (const front of [-1, 1]) {
@@ -266,7 +273,7 @@ export const createLabDesk = (app: AppBase, material: Material) => {
     1,
   );
   const batch = deskBatch(DESK.scale);
-  addLamp(app, root, batch);
+  addLamp(app, root, batch, bulbs);
   addKeyboard(batch);
   addMouse(batch);
   addPencils(batch);

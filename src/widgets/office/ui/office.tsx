@@ -19,8 +19,11 @@ import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneAction, SceneFoot } from '@/entities/scene/ui/scene-foot';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { SceneSettings } from '@/entities/scene/ui/scene-settings';
+import { sceneTabItemClass, sceneTabRowClass } from '@/entities/scene/ui/scene-tab-class';
 import { WalkHint } from '@/entities/scene/ui/walk-hint';
+import type { RoomActions } from '@/entities/walker/model/playcanvas/room-controls';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
+import { RoomButtons } from '@/entities/walker/ui/room-buttons';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
 import { Link } from '@/i18n/navigation';
@@ -67,7 +70,8 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
   const [isLeaving, leave] = useSceneExit('/');
   const [input] = useState(createWalkInput);
   const [sound] = useState(createPrinterSound);
-  const [ready, setReady] = useState(false);
+  const [controls, onReady] = useState<RoomActions>();
+  const ready = controls !== undefined;
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const [isHintShown, dismissHint] = useWalkHint(ready);
   const action = useRef<HTMLButtonElement>(null);
@@ -140,7 +144,7 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
       <OfficeCanvas
         {...{ input, station, print, bleed, reduced, isSettingsOpen, isLeaving }}
         onExit={leave}
-        onReady={() => setReady(true)}
+        onReady={onReady}
         onPick={pick}
         onNearby={setNear}
         onFirstStep={dismissHint}
@@ -174,7 +178,7 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
           />
           {ready && (
             <div inert={isSettingsOpen}>
-              <div role="group" aria-label={t('name')} className={stationsClass}>
+              <div role="group" aria-label={t('name')} className={sceneTabRowClass}>
                 {(['game', 'resume', 'printer'] as const)
                   .filter(id => id !== near)
                   .map(id => (
@@ -182,12 +186,13 @@ const OfficeWorld = ({ resume, reelsUrl }: Omit<Props, 'fallback'>) => {
                       key={id}
                       type="button"
                       aria-haspopup="dialog"
-                      className={stationClass}
+                      className={sceneTabItemClass}
                       onClick={() => pick(id)}
                     >
                       {t(actions[id])}
                     </button>
                   ))}
+                <RoomButtons actions={controls} />
               </div>
               <SceneFoot isCovered={isCovered}>
                 {near ? (
@@ -241,28 +246,4 @@ const overlay = css({
   inset: '0',
   pointerEvents: 'none',
   '&[inert]': { visibility: 'hidden' },
-});
-
-/* 연구실처럼 눈앞에 없는 물건은 Tab으로 선택한 동안만 드러납니다. */
-const stationsClass = css({
-  position: 'absolute',
-  insetInline: '4',
-  bottom: '[calc(var(--scene-bleed, 0px) + max(1.75rem, env(safe-area-inset-bottom)) + 4rem)]',
-  display: 'flex',
-  justifyContent: 'center',
-});
-const stationClass = css({
-  srOnly: true,
-  _focusVisible: {
-    srOnly: false,
-    minHeight: '12',
-    px: '5',
-    borderRadius: 'full',
-    backgroundColor: '[rgb(38 38 43 / 0.94)]',
-    color: 'white',
-    fontWeight: 'semibold',
-    pointerEvents: 'auto',
-    outline: '[2px solid white]',
-    outlineOffset: '[2px]',
-  },
 });

@@ -2,10 +2,8 @@ import {
   BoundingBox,
   Color,
   Entity,
-  Ray,
   SHADOW_VSM_16F,
   SHADOWUPDATE_THISFRAME,
-  StandardMaterial,
   Vec3,
 } from 'playcanvas';
 
@@ -14,17 +12,23 @@ import { INTERIOR_MAPS, WINDOW_VIEWS } from '@/entities/scene/model/interior-map
 import { loadTextures } from '@/entities/scene/model/playcanvas/load-room-files';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
-import { dragRadians, KEY_TURN_SPEED, KEY_ZOOM_SPEED } from '@/entities/walker/model/camera-input';
 import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { DESK_HEIGHT } from '@/entities/walker/model/figure-dimensions';
-import { listenLook } from '@/entities/walker/model/listen-look';
-import { createDetail } from '@/entities/walker/model/playcanvas/create-detail';
 import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
+import { bindLeafSway } from '@/entities/walker/model/playcanvas/leaf-sway';
 import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
+import {
+  bindRoomControls,
+  type RoomActions,
+} from '@/entities/walker/model/playcanvas/room-controls';
 import { loadRoomDetail } from '@/entities/walker/model/playcanvas/room-detail';
 import { ROOM_BACKGROUND } from '@/entities/walker/model/playcanvas/room-floor';
+import { createBulbMaterial, createRoomLamps } from '@/entities/walker/model/playcanvas/room-lamps';
+import { createSlide, type RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
 import { deskBatch, mountPart } from '@/entities/walker/model/playcanvas/room-parts';
+import { addRoomPlant } from '@/entities/walker/model/playcanvas/room-plant';
+import { createRoomSurface } from '@/entities/walker/model/playcanvas/room-surface';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import {
@@ -40,7 +44,7 @@ import {
 } from '@/widgets/office/model/office';
 import { officeFloor } from '@/widgets/office/model/playcanvas/office-floor';
 import { addOfficeFurniture } from '@/widgets/office/model/playcanvas/office-furniture';
-import { addOfficeProps } from '@/widgets/office/model/playcanvas/office-props';
+import { addOfficeProps, OFFICE_LAMPS } from '@/widgets/office/model/playcanvas/office-props';
 import { addOfficeWalls } from '@/widgets/office/model/playcanvas/office-walls';
 
 export type OfficeProps = {
@@ -53,7 +57,7 @@ export type OfficeProps = {
   reduced: boolean;
   /** 문간으로 걸어 나갈 때 한 번만 부릅니다. */
   onExit: () => void;
-  onReady: () => void;
+  onReady: (actions: RoomActions) => void;
   onFirstStep: () => void;
   onNearby: (id: OfficeStation | null) => void;
   onPick: (id: OfficeStation | 'paper') => void;
@@ -64,7 +68,6 @@ const interactive: [OfficeStation, BoundingBox][] = [
   ['printer', new BoundingBox(new Vec3(2.42, 1.5, -1.36), new Vec3(0.49, 0.28, 0.5))],
 ];
 const paper = new BoundingBox(new Vec3(2.385, 1.295, -0.974), new Vec3(0.256, 0.09, 0.185));
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** 한 장면 안에서 걸을 때와 사무실 물건을 들여다볼 때의 시점을 이어 줍니다. 초당 위치 갱신은 React 밖에서 처리합니다. */
 export const startOffice = async (
@@ -89,19 +92,14 @@ export const startOffice = async (
   signal.throwIfAborted();
   const device = app.graphicsDevice;
   const night = time === 'evening';
-  const painted = new StandardMaterial();
-  painted.diffuseVertexColor = true;
-  painted.vertexColorGamma = true;
-  createDetail(
-    device,
-    detail,
-    { sky: ['#bad8fc', '#ffddaa', '#ffc682'], glow: '#ffcd7b', lamp: night ? 0.32 : 0.135 },
-    [
-      [-1.19, 2.452, -1.988],
-      [1.19, 2.452, -1.988],
-      [-1.045, 1.49, -0.086],
-    ],
-  )(painted);
+  const root = new Entity('office', app);
+  app.root.addChild(root);
+  const bindHalos = officeFloor(app, root, maps, night);
+  const lamps = createRoomLamps(OFFICE_LAMPS, () => {
+    app.renderNextFrame = true;
+  });
+  bindHalos(lamps.levels);
+  const painted = createRoomSurface(device, detail, lamps, night, night ? 0.32 : 0.135);
   app.scene.ambientLight = new Color().fromString(night ? '#77748f' : '#b9aca2');
   const sun = new Entity('office-sun', app);
   sun.addComponent('light', {
@@ -122,13 +120,31 @@ export const startOffice = async (
   sun.rotateLocal(52, 0, 0);
   app.root.addChild(sun);
 
-  const root = new Entity('office', app);
-  app.root.addChild(root);
-  officeFloor(app, root, maps, night);
   addOfficeWalls(app, root, painted, maps.backdrop);
   const furniture = deskBatch();
-  addOfficeFurniture(furniture);
-  const props = addOfficeProps(app, root, furniture, painted);
+  const drawer = deskBatch();
+  addOfficeFurniture(furniture, drawer);
+  const tray = drawer.build(device);
+  const trayNode = mountPart(app, root, 'paper-drawer', tray, painted);
+  const actions: RoomProp[] = [
+    {
+      name: 'drawer',
+      bounds: tray.aabb.clone(),
+      ...createSlide(trayNode, [0, 0, -0.161]),
+    },
+    ...bindLeafSway(
+      painted,
+      [
+        addRoomPlant(furniture, [-3.68, 0, 0.815], { scale: 0.836, compact: true }),
+        addRoomPlant(furniture, [2.93, 2.179, -1.826], {
+          shelfAngle: 180,
+          compact: true,
+        }),
+      ],
+      true,
+    ),
+  ];
+  const props = addOfficeProps(app, root, furniture, painted, createBulbMaterial(root, lamps));
   mountPart(app, root, 'office-furniture', furniture.build(device), painted);
   const tick = createOfficeClock(root);
   app.root.once('destroy', () => {
@@ -162,81 +178,33 @@ export const startOffice = async (
   let nearby: OfficeStation | null = null;
   let refreshScene = true;
   let settleWalk = 0;
-  let focus = 0,
-    walkYaw = 0;
+  let walkYaw = 0;
   let target: OfficeStation = 'game';
   let last: OfficeProps | undefined;
   let start = 0;
   let previousProgress = -1,
     previousLed = '';
-  const goal = { yaw: 0, pitch: 0.211, zoom: 1 };
-  const look = { ...goal };
-
-  const aim = (turn: number, pitch: number, zoom: number) => {
-    goal.yaw = clamp(goal.yaw + turn, -0.42, 0.42);
-    goal.pitch = clamp(goal.pitch + pitch, 0.06, 0.89);
-    goal.zoom = clamp(goal.zoom * zoom, 0.87, 2.88);
-  };
-  const stopLook = listenLook(canvas, {
-    onDrag: (x, y) => {
-      if (!isAway())
-        aim(-dragRadians(x, canvas.clientHeight), dragRadians(y, canvas.clientHeight), 1);
+  const controls = bindRoomControls({
+    app,
+    canvas,
+    lens,
+    input,
+    signal,
+    lamps,
+    isCovered,
+    props: actions,
+    limits: { pitch: 0.211, maxYaw: 0.42, vertical: [0.06, 0.89], zoom: [0.87, 2.88] },
+    mode: () => (getProps().station ? 'station' : 'walk'),
+    pick: ray => {
+      const { station, print } = getProps();
+      if (station)
+        return station === 'printer' && print === 'ready' && paper.intersectsRay(ray)
+          ? 'paper'
+          : undefined;
+      return interactive.find(([, box]) => box.intersectsRay(ray))?.[0];
     },
-    onZoom: factor => {
-      if (!isAway()) aim(0, 0, factor);
-    },
+    onPick: target => getProps().onPick(target),
   });
-  let tap: PointerEvent | null = null;
-  const pick = (event: PointerEvent) => {
-    const bounds = canvas.getBoundingClientRect();
-
-    const x = event.clientX - bounds.left,
-      y = event.clientY - bounds.top;
-    const origin = lens.screenToWorld(x, y, 0.05);
-    const ray = new Ray(origin, lens.screenToWorld(x, y, 2).sub(origin).normalize());
-    const { station, print } = getProps();
-    if (station)
-      return station === 'printer' && print === 'ready' && paper.intersectsRay(ray)
-        ? 'paper'
-        : undefined;
-    return interactive.find(([, box]) => box.intersectsRay(ray))?.[0];
-  };
-  canvas.addEventListener(
-    'pointerdown',
-    event => {
-      tap = event.isPrimary && event.button === 0 && !isCovered() ? event : null;
-    },
-    { signal },
-  );
-  canvas.addEventListener(
-    'pointermove',
-    event => {
-      if (isCovered()) return;
-      if (tap && Math.hypot(event.clientX - tap.clientX, event.clientY - tap.clientY) > 6)
-        tap = null;
-      if (!event.buttons && event.pointerType === 'mouse')
-        canvas.style.cursor = pick(event) !== undefined ? 'pointer' : 'grab';
-    },
-    { signal },
-  );
-  canvas.addEventListener(
-    'pointerup',
-    event => {
-      if (tap?.pointerId !== event.pointerId) return;
-      tap = null;
-      if (isCovered()) return;
-      const target = pick(event);
-      if (target !== undefined) getProps().onPick(target);
-    },
-    { signal },
-  );
-  canvas.addEventListener(
-    'pointercancel',
-    () => {
-      tap = null;
-    },
-    { signal },
-  );
   followSceneQuality(app, canvas, signal, () => {
     refreshScene = true;
   });
@@ -246,12 +214,11 @@ export const startOffice = async (
   signal.addEventListener(
     'abort',
     () => {
-      stopLook();
       stopKeys();
     },
     { once: true },
   );
-  app.once('postrender', () => getProps().onReady());
+  app.once('postrender', () => getProps().onReady(controls.actions));
   app.on('update', (elapsed: number) => {
     const scene = getProps();
     const { station, print, reduced, bleed, isSettingsOpen, isLeaving } = scene;
@@ -261,7 +228,6 @@ export const startOffice = async (
     }
     // 설정 창을 닫은 뒤 남은 속도로 문간까지 미끄러지지 않게 합니다.
     if (isSettingsOpen && !last?.isSettingsOpen) {
-      tap = null;
       input.release();
       walker.velocity.x = 0;
       walker.velocity.z = 0;
@@ -273,21 +239,14 @@ export const startOffice = async (
     const frame = printerFrame(print, now - start, reduced);
     const printChanged = frame.progress !== previousProgress || frame.led !== previousLed;
     const stick = input.readMove();
-    const keys = input.readLook();
     const walking = Boolean(stick.x || stick.y);
     if (canWalk && walking && !hasWalked) {
       hasWalked = true;
       scene.onFirstStep();
     }
-    if (canWalk && (keys.turn || keys.zoom))
-      aim(keys.turn * KEY_TURN_SPEED * dt, 0, Math.exp(keys.zoom * KEY_ZOOM_SPEED * dt));
     if (canWalk && (walking || speedOf(walker) > 0.02 || !walker.isGrounded)) settleWalk = 0.45;
     const step = canWalk && settleWalk > 0;
-    const cameraMoving =
-      look.yaw !== goal.yaw ||
-      look.pitch !== goal.pitch ||
-      look.zoom !== goal.zoom ||
-      focus !== Number(!!station);
+    const cameraMoving = controls.update(dt, reduced);
     const clockChanged = tick();
     const change =
       refreshScene ||
@@ -303,14 +262,7 @@ export const startOffice = async (
     last = scene;
     if (change) sun.light!.shadowUpdateMode = SHADOWUPDATE_THISFRAME;
     props.update(frame.progress, frame.led);
-    const ease = reduced ? 1 : 1 - Math.exp(-12 * dt);
-    const blend = (v: number, end: number) =>
-      Math.abs(v - end) < 0.0002 ? end : v + (end - v) * ease;
-    look.yaw = blend(look.yaw, goal.yaw);
-    look.zoom = blend(look.zoom, goal.zoom);
-    look.pitch = blend(look.pitch, goal.pitch);
     if (station) target = station;
-    focus = blend(focus, station ? 1 : 0);
     if (canWalk && (step || refreshScene)) {
       settleWalk = Math.max(0, settleWalk - dt);
       stepWalker(
@@ -333,10 +285,10 @@ export const startOffice = async (
     }
     if (!station && (step || refreshScene)) figure.pose(walker, dt, reduced);
     refreshScene = false;
-    figure.root.enabled = focus < 0.24;
+    figure.root.enabled = controls.look.focus < 0.24;
     const height = Math.max(1, canvas.clientHeight - 2 * bleed);
     const aspect = Math.max(0.31, canvas.clientWidth / height);
-    const view = officeView(walker, aspect, look, focus, target);
+    const view = officeView(walker, aspect, controls.look, controls.look.focus, target);
     camera.setPosition(view.x, view.y, view.z);
     camera.setEulerAngles((-view.pitch * 180) / Math.PI, (view.yaw * 180) / Math.PI, 0);
     walkYaw = view.yaw;

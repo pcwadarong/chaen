@@ -391,6 +391,25 @@
     "showRoom": "Voir en 3D",
     "leaveToLobby": "Retour au hall"
   },
+  "RoomProps": {
+    "shelfBook": "Tirer un livre de l’étagère",
+    "drawer": "Faire coulisser le tiroir à papier",
+    "chandelier": "Faire osciller le lustre",
+    "leftPlant": "Faire bouger une feuille de la plante de gauche",
+    "rightPlant": "Faire bouger une feuille de la plante de droite",
+    "flowerPot": "Faire bouger une feuille du pot de fleurs",
+    "hangingPlant": "Faire bouger une feuille de la plante suspendue",
+    "globe": "Faire tourner le globe",
+    "floorPlant": "Secouer la plante au sol",
+    "shelfPlant": "Secouer la plante sur l’étagère"
+  },
+  "RoomLights": {
+    "desk": "Lampe de bureau",
+    "wallLeft": "Applique gauche",
+    "wallRight": "Applique droite",
+    "platformLeft": "Lampe gauche de la plateforme",
+    "platformRight": "Lampe droite de la plateforme"
+  },
   "Lab": {
     "close": "Fermer",
     "scopeTitle": "Télescope",

@@ -391,6 +391,25 @@
     "showRoom": "3Dで見る",
     "leaveToLobby": "ロビーへ出る"
   },
+  "RoomProps": {
+    "shelfBook": "本棚の本を引き出す",
+    "drawer": "色紙の引き出しを開け閉めする",
+    "chandelier": "シャンデリアを揺らす",
+    "leftPlant": "左の鉢の葉を揺らす",
+    "rightPlant": "右の鉢の葉を揺らす",
+    "flowerPot": "花の鉢の葉を揺らす",
+    "hangingPlant": "吊り鉢の葉を揺らす",
+    "globe": "地球儀を回す",
+    "floorPlant": "床の植物を揺らす",
+    "shelfPlant": "棚の植物を揺らす"
+  },
+  "RoomLights": {
+    "desk": "デスクライト",
+    "wallLeft": "左の壁の照明",
+    "wallRight": "右の壁の照明",
+    "platformLeft": "観測台の左の照明",
+    "platformRight": "観測台の右の照明"
+  },
   "Lab": {
     "close": "閉じる",
     "scopeTitle": "星座観察",

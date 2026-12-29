@@ -8,6 +8,7 @@ import {
   type Material,
   type Mesh,
   MeshInstance,
+  type RenderComponent,
   SHADOW_VSM_16F,
   StandardMaterial,
 } from 'playcanvas';
@@ -124,7 +125,7 @@ export const createVillage = (
 ) => {
   const { graphicsDevice: device, root, scene } = app;
   const painted = createPaintedMaterial();
-  const applyDetail = createDetail(
+  const { applyDetail, applyExteriorPaint } = createDetail(
     device,
     detail,
     mood,
@@ -156,6 +157,16 @@ export const createVillage = (
   const light = createShapeBatch();
   exterior.models.forEach(model => root.addChild(model));
   lightWorkshopLamps(root, mood);
+  // 벽등용 복사본까지 포함하되 여러 건물이 공유하는 원본에는 한 번만 입힙니다.
+  const paints = new Set<StandardMaterial>();
+  for (const model of exterior.models) {
+    for (const render of model.findComponents('render') as RenderComponent[]) {
+      for (const { material } of render.meshInstances) {
+        if (material instanceof StandardMaterial && material.name === 'paint') paints.add(material);
+      }
+    }
+  }
+  paints.forEach(applyExteriorPaint);
   addVillageBuildings(solid, light, exterior.placed, mood.glow);
   addVillageNature(solid, light);
   addMesh('buildings', solid.build(device), painted, true);

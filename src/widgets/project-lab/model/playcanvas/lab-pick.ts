@@ -1,4 +1,4 @@
-import { BoundingBox, type CameraComponent, Ray, Vec3 } from 'playcanvas';
+import { BoundingBox, type Ray, Vec3 } from 'playcanvas';
 
 import {
   DISK_RACK,
@@ -63,27 +63,12 @@ const pickDisk = (ray: Ray, count: number) => {
   }
 };
 
-/** 화면의 한 점에서 장면 속으로 뻗은 광선입니다. */
-const rayAt = (camera: CameraComponent, x: number, y: number) => {
-  const origin = camera.screenToWorld(x, y, 0.05);
-  return new Ray(origin, camera.screenToWorld(x, y, 2).sub(origin).normalize());
-};
+/** 디스켓을 살짝 빗나가도 책상 위를 누른 경우엔 물러나지 않습니다. */
+export const isOnDesk = (ray: Ray) =>
+  stations.some(([target, box]) => target !== 'scope' && box.intersectsRay(ray));
 
-/** 책상이나 그 위의 물건을 눌렀는지 봅니다. 디스켓을 살짝 빗나간 손가락이 책상에서 물러나게 하지 않습니다. */
-export const isOnDesk = (camera: CameraComponent, x: number, y: number) => {
-  const ray = rayAt(camera, x, y);
-  return stations.some(([target, box]) => target !== 'scope' && box.intersectsRay(ray));
-};
-
-/** 픽셀 좌표에서 광선을 쏴 앞쪽 물건부터 확인합니다. */
-export const pickLab = (
-  camera: CameraComponent,
-  x: number,
-  y: number,
-  atComputer: boolean,
-  count: number,
-) => {
-  const ray = rayAt(camera, x, y);
+/** 방을 둘러볼 때와 책상에 앉았을 때 고를 수 있는 대상을 구분합니다. */
+export const pickLab = (ray: Ray, atComputer: boolean, count: number) => {
   const slot = atComputer ? pickDisk(ray, count) : undefined;
   return slot ?? (atComputer ? devices : stations).find(([, box]) => box.intersectsRay(ray))?.[0];
 };

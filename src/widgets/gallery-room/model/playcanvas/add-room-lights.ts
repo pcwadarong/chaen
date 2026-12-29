@@ -164,7 +164,7 @@ export const addRoomLights = ({ app, layers, mood, spec, time }: AddRoomLightsPa
     /** 켜고 끄는 등의 밝기를 바꿉니다. */
     setLamps: (levels: RoomEffects['lamps']) =>
       lamps.forEach(({ component, intensity, kind }) => {
-        component.enabled = levels[kind] > 0;
+        // 꺼진 뒤에도 광원 구성을 유지하고 세기만 0으로 낮춥니다.
         component.intensity = toEngineIntensity(intensity * levels[kind]);
       }),
   };

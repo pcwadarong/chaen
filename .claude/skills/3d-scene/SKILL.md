@@ -70,6 +70,13 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 - 지금 카메라는 한 장소 안에서만 움직여 거리별 LOD가 없다. 걸어 다니는 마을처럼 먼 물체와 여러 캐릭터가 생기면 그때 거리와 **인원 상한**을 같이 정한다(전역 `3d-build`의 render-cost.md)
 - 켜지고 꺼지는 조명은 개수를 바꾸지 말고 세기를 바꾼다. 개수가 바뀌면 조명을 받는 모든 재질이 다시 컴파일된다(`lobby-buildings.tsx`의 `pointLight`)
 
+## 실내 조작을 추가할 때
+
+- 방마다 같은 조작을 다시 구현하지 않는다. 사무실과 연구실은 [공용 입력 처리](../../../src/entities/walker/model/playcanvas/room-controls.ts)에 대상과 방별 카메라 제한을 등록한다. 클릭과 드래그의 경계는 로비와 전시실까지 [카메라 입력](../../../src/entities/walker/model/camera-input.ts)의 `TAP_DISTANCE`를 따른다.
+- 물건 앞에 다가가고 물러나는 전환은 [실내 포커스](../../../src/entities/walker/model/room-focus.ts), 키보드로 초점을 받는 버튼은 [RoomButtons](../../../src/entities/walker/ui/room-buttons.tsx)를 재사용한다. 갤러리에서 작품 사이를 넘기거나 그림 앞의 벽을 걷어 내는 계산은 전시실에서 관리한다.
+- 조명 전환 시간과 밝기 곡선은 [lamp-fade.ts](../../../src/entities/scene/model/lamp-fade.ts)에서 관리한다. 갤러리와 사무실, 연구실 모두 전환 중 다시 누르면 현재 밝기에서 되돌아간다. 사무실과 연구실은 [공용 조명](../../../src/entities/walker/model/playcanvas/room-lamps.ts)에 위치와 선택 영역을 등록한다.
+- 돌리거나 흔들거나 밀 수 있는 소품은 [RoomProp](../../../src/entities/walker/model/playcanvas/room-motion.ts)에 선택 영역과 동작을 연결한다. 클릭과 키보드가 같은 동작을 부른다. 책과 서랍처럼 잠깐 움직였다 돌아오는 소품은 `createSlide`를 공유한다. 움직이는 부분만 분리하고 기존 장면의 업데이트에서 진행한다. 동작 줄이기와 정지 후 추가 프레임 여부도 확인한다.
+
 ## 렌더 루프
 
 - 새 캔버스는 `useCanvasVisibilityFrameloop`(`src/shared/lib/three/use-render-when-visible.ts`)의 값을 `frameloop` **prop으로** 넘긴다. 안에서 `setFrameloop`을 부르면 다음 리렌더에서 prop 값으로 돌아간다

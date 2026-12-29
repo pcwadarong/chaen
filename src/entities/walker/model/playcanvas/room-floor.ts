@@ -7,6 +7,7 @@ import {
   type Texture,
 } from 'playcanvas';
 
+import { OAK_FLOOR } from '@/entities/scene/model/interior-maps';
 import type { Doorway } from '@/entities/walker/model/doorway';
 import { DOORWAY_FADE, toDoorwayUniform } from '@/entities/walker/model/playcanvas/doorway-fade';
 import { mountPart } from '@/entities/walker/model/playcanvas/room-parts';
@@ -27,7 +28,7 @@ export const addRoomFloor = (
 ) => {
   const { b, g, r } = new Color().fromString(ROOM_BACKGROUND);
   for (const [batch, map, name, tile] of [
-    [oakFloor, floor, 'oak', 3.4],
+    [oakFloor, floor, 'oak', OAK_FLOOR.tileMeters],
     [rug, weave, 'rug', 1.7],
   ] as const) {
     const paint = new StandardMaterial();
@@ -58,7 +59,7 @@ export const addRoomFloor = (
         /* glsl */ `
         void getAlbedo() {
           vec3 oak = texture2D({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}).rgb;
-          dAlbedo = vVertexColor.rgb * mix(oak, vec3(.62, .56, .5), .32);
+          dAlbedo = vVertexColor.rgb * mix(oak, vec3(${OAK_FLOOR.wash.color.join(', ')}), ${OAK_FLOOR.wash.amount});
         }
       `,
       );

@@ -1,5 +1,6 @@
 import {
   type AppBase,
+  BoundingBox,
   type CameraComponent,
   Color,
   CULLFACE_NONE,
@@ -13,11 +14,15 @@ import {
   ShaderMaterial,
   type Texture,
   Vec2,
+  Vec3,
 } from 'playcanvas';
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { toDoorwayUniform } from '@/entities/walker/model/playcanvas/doorway-fade';
+import { bindLeafSway } from '@/entities/walker/model/playcanvas/leaf-sway';
+import { createSwing, type RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
+import { surfaceParams } from '@/entities/walker/model/playcanvas/surface-response';
 import type { Walker } from '@/entities/walker/model/walk';
 import type { LobbyDoorAccess, LobbySpec } from '@/widgets/gallery-room/model/lobby';
 import { addRoomLights } from '@/widgets/gallery-room/model/playcanvas/add-room-lights';
@@ -34,8 +39,6 @@ import { ROOM_FIGURE_SCALE, ROOM_PACE } from '@/widgets/gallery-room/model/room-
 
 /** 로비는 위아래를 어둠으로 덮지 않고 문간 옆만 자릅니다. 덮는 구간은 보이지 않는 먼 곳에 둡니다. */
 const NO_FADE = [100, 101, 100, 101];
-/** 나무의 윤기입니다. */
-const WOOD_SHEEN = { blur: 3.5, sheen: 0.07 } as const;
 const FOCUS_COLOR = '#fff1c9';
 /** 캐릭터가 밟는 칠입니다. 발밑에 그늘이 집니다. */
 const TRODDEN = ['stone', 'woven'];
@@ -150,16 +153,17 @@ export const createLobby = ({
     return material;
   };
 
+  const props: RoomProp[] = [];
   /** 이름이 `props__<칠>`인 것의 재질입니다. */
   const createFinished = (name: string, extra: readonly LitPart[] = []) => {
     const finish = spec.finishes[name];
     if (!finish) throw new Error(`로비에 칠 ${name}이(가) 없습니다.`);
 
-    const { blur = 0, detail, sheen } = finish;
+    const { kind, detail } = finish;
     const material = createLit(
       [
         ...(detail ? ['DETAIL' as const] : []),
-        ...(sheen ? ['SHEEN' as const] : []),
+        'SHEEN',
         ...(TRODDEN.includes(name) ? ['FEET' as const] : []),
         ...extra,
       ],
@@ -174,13 +178,30 @@ export const createLobby = ({
               ],
             }
           : {}),
-        ...(sheen ? { uSheen: sheen, uSheenBlur: blur } : {}),
+        uSurface: surfaceParams(kind),
       },
     );
     // 잎은 한 겹이라 뒷면도 보입니다.
     if (name === 'leaf') {
       material.cull = CULLFACE_NONE;
       material.twoSidedLighting = true;
+      // lobby.v6의 두 화분은 같은 메시입니다. 화분별 밑동을 등록해 누른 쪽만 흔듭니다.
+      props.push(
+        ...bindLeafSway(material, [
+          {
+            name: 'leftPlant',
+            bounds: new BoundingBox(new Vec3(-2.59, 1, -0.09), new Vec3(0.73, 0.99, 0.73)),
+            root: [-2.68, 0.573, -0.12],
+            reach: 1.43,
+          },
+          {
+            name: 'rightPlant',
+            bounds: new BoundingBox(new Vec3(4.36, 1, -0.16), new Vec3(0.72, 1, 0.81)),
+            root: [4.36, 0.608, -0.1],
+            reach: 1.52,
+          },
+        ]),
+      );
     }
 
     return material;
@@ -199,8 +220,7 @@ export const createLobby = ({
 
   const createWood = () => {
     const material = createLit(['SHEEN', 'FEET'], {
-      uSheen: WOOD_SHEEN.sheen,
-      uSheenBlur: WOOD_SHEEN.blur,
+      uSurface: surfaceParams('wood'),
     });
     material.diffuseMap = maps.grain;
     material.diffuseMapChannel = 'rrr';
@@ -276,6 +296,23 @@ export const createLobby = ({
   };
   root.addChild(source);
   (source.findComponents('render') as RenderComponent[]).forEach(dress);
+  // 압축 모델에서 금속과 전구의 원점이 다릅니다. 두 원점을 천장 고리에 상대적으로 옮깁니다.
+  const frame = source.findByName('chandelier__metal');
+  const bulbs = source.findByName('glow_chandelier');
+  if (frame instanceof Entity && bulbs instanceof Entity && frame.render) {
+    const bounds = frame.render.meshInstances[0].aabb.clone();
+    const hook = bounds.center.clone();
+    hook.y += bounds.halfExtents.y;
+    const pivot = new Entity('chandelier-hook', app);
+    root.addChild(pivot);
+    pivot.setPosition(hook);
+    for (const part of [frame, bulbs]) {
+      const position = part.getPosition().clone();
+      part.reparent(pivot);
+      part.setPosition(position);
+    }
+    props.push({ name: 'chandelier', bounds, ...createSwing(pivot) });
+  }
 
   /** 그림을 붙인 네모난 판을 세웁니다. */
   const addPanel = (
@@ -352,6 +389,7 @@ export const createLobby = ({
   scene.on(EVENT_PRERENDER, ({ entity }: CameraComponent) => setEffects(entity !== camera));
 
   return {
+    props,
     camera,
     /** 다음 프레임에 바닥에 비칠 로비를 찍습니다. */
     captureReflection: reflection.capture,
@@ -362,7 +400,9 @@ export const createLobby = ({
       figure.pose(walker, delta, isCalm);
       Object.assign(feet, { x: walker.x, y: walker.y, z: walker.z });
     },
-    /** 샹들리에를 걷어낸 정도(0~1)입니다. 2층에서는 카메라가 샹들리에 바로 뒤에 있어 화면을 가립니다. */
+    /** 2층에서 화면을 가리지 않게 걷어낸 샹들리에는 누르지 못하게 합니다. */
+    isChandelierVisible: () => cut < CHANDELIER_REACH * 0.95,
+    /** 카메라가 2층에 가까워질수록 걷어낼 거리를 늘립니다. */
     clearChandelier: (amount: number) => {
       cut = amount * CHANDELIER_REACH;
     },

@@ -1,21 +1,21 @@
 import { lathe, type Point, polar, ring } from '@/entities/walker/model/playcanvas/room-shapes';
 import {
-  ball,
   box,
   extrude,
   post,
   type ShapeBatch,
 } from '@/entities/walker/model/playcanvas/shape-batch';
 
-const GOLD = '#e7a444';
+const GOLD = { color: '#e7a444', finish: 'brass' } as const;
 const GREEN = '#31584b';
 const X = -3.12,
   Z = -2.55;
 // 기본 고도 60도에서 접안렌즈가 발판 위 약 98cm에 놓입니다.
 const AXIS = 2.74;
+export const PLATFORM_LIGHTS = [-1, 1].map((side): Point => [X + side * 1.14, 1.936, Z + 1.16]);
 
 /** 원형 난간 앞을 계단 폭만큼 비우고 절단면은 황동 등이 달린 기둥 속에 숨깁니다. */
-export const addLabPlatform = (batch: ShapeBatch, glow: ShapeBatch) => {
+export const addLabPlatform = (batch: ShapeBatch) => {
   const center: Point = [X, 0, Z];
   batch.add(post(1.61, 0.82, 64), { at: [X, 0.41, Z], surface: 'wood', color: '#8e4d29' });
   for (let i = 0; i < 36; i++) {
@@ -91,18 +91,15 @@ export const addLabPlatform = (batch: ShapeBatch, glow: ShapeBatch) => {
       color: '#8a492a',
     });
   }
-  for (const side of [-1, 1]) {
-    const x = X + side * 1.14,
-      z = Z + 1.16;
+  for (const [x, , z] of PLATFORM_LIGHTS) {
     batch.add(box(0.235, 1.63, 0.245, 0.03), { at: [x, 0, z], surface: 'wood', color: '#98532d' });
     batch.add(box(0.306, 0.11, 0.308, 0.024), {
       at: [x, 1.555, z],
       surface: 'wood',
       color: '#b66932',
     });
-    batch.add(post(0.09, 0.13, 16), { at: [x, 1.72, z], color: GOLD });
-    batch.add(ring(0.12, 0.016, 0.056, 16), { at: [x, 1.763, z], color: GOLD });
-    glow.add(ball(0.17, 10), { at: [x, 1.936, z], color: '#ffefa5' });
+    batch.add(post(0.09, 0.13, 16), { at: [x, 1.72, z], ...GOLD });
+    batch.add(ring(0.12, 0.016, 0.056, 16), { at: [x, 1.763, z], ...GOLD });
   }
 };
 
@@ -130,11 +127,16 @@ export const addLabMount = (batch: ShapeBatch) => {
     ),
     { at: [X, 0, Z], color: GREEN },
   );
-  batch.add(ring(0.355, 0.245, 0.124), { at: [X, 1.121, Z], color: GOLD });
+  batch.add(ring(0.355, 0.245, 0.124), { at: [X, 1.121, Z], ...GOLD });
   const rivet = rivetHead(0.026);
   for (let i = 0; i < 10; i++) {
     const [x, , z] = polar(0.349, i * 36, 0);
-    batch.add(rivet, { at: [X + x, 1.12, Z + z], turn: [90, i * 36, 0], color: '#fcd178' });
+    batch.add(rivet, {
+      at: [X + x, 1.12, Z + z],
+      turn: [90, i * 36, 0],
+      color: '#fcd178',
+      finish: 'brass',
+    });
   }
   batch.add(
     extrude(
@@ -168,20 +170,20 @@ export const addLabMount = (batch: ShapeBatch) => {
       ),
       { at: [X, AXIS - 0.54, z], color: GREEN },
     );
-    for (const [r, d, offset, color] of [
-      [0.255, 0.168, 0, GREEN],
+    for (const [r, d, offset, paint] of [
+      [0.255, 0.168, 0, { color: GREEN }],
       [0.156, 0.08, 0.105, GOLD],
-      [0.078, 0.056, 0.157, '#f2b950'],
+      [0.078, 0.056, 0.157, { color: '#f2b950', finish: 'brass' }],
     ] as const)
-      batch.add(post(r, d, 32), { at: [X, AXIS, z + side * offset], turn: [90, 0, 0], color });
+      batch.add(post(r, d, 32), { at: [X, AXIS, z + side * offset], turn: [90, 0, 0], ...paint });
   }
   const x = X + 0.11,
     y = 1.87,
     z = Z + 0.32;
   batch.add(post(0.044, 0.35, 12), { at: [x, y, Z + 0.16], turn: [90, 0, 0], color: '#ad6d34' });
-  batch.add(ring(0.142, 0.113, 0.052, 24), { at: [x, y, z], turn: [90, 0, 0], color: GOLD });
+  batch.add(ring(0.142, 0.113, 0.052, 24), { at: [x, y, z], turn: [90, 0, 0], ...GOLD });
   for (let i = 0; i < 3; i++)
-    batch.add(box(0.248, 0.019, 0.02, 0.004), { at: [x, y, z], turn: [0, 0, 60 * i], color: GOLD });
+    batch.add(box(0.248, 0.019, 0.02, 0.004), { at: [x, y, z], turn: [0, 0, 60 * i], ...GOLD });
 };
 
 export const LAB_PIVOT: Point = [X, AXIS, Z];
@@ -210,10 +212,15 @@ export const addLabTube = (batch: ShapeBatch) => {
     [2.08, 0.357, 0.18],
     [4.28, 0.413, 0.24],
   ]) {
-    batch.add(ring(r, r - 0.078, h, 40), { at: [0, y, 0], color: GOLD });
+    batch.add(ring(r, r - 0.078, h, 40), { at: [0, y, 0], ...GOLD });
     if (y < 0) continue;
     for (let i = 0; i < 10; i++)
-      batch.add(rivet, { at: polar(r - 0.01, i * 36, y), turn: [90, i * 36, 0], color: '#fcc362' });
+      batch.add(rivet, {
+        at: polar(r - 0.01, i * 36, y),
+        turn: [90, i * 36, 0],
+        color: '#fcc362',
+        finish: 'brass',
+      });
   }
   for (const [y, r, h, color] of [
     [-0.675, 0.15, 0.16, '#98734d'],

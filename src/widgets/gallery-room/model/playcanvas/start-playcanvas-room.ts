@@ -7,6 +7,7 @@ import {
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
+import { type RoomProp, stepRoomProps } from '@/entities/walker/model/playcanvas/room-motion';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
@@ -43,6 +44,8 @@ type StartRoomParams = {
   isVisible: () => boolean;
   /** 바로 볼 수 있는 그림이나 피규어가 바뀌면 부릅니다. 멀어지면 null입니다. */
   onNearby: (subject: NearbySubject) => void;
+  /** 방을 처음 그리고 나서, 장식에 화분이 더 있으면 그린 뒤 한 번 더 알립니다. */
+  onPlants: (plants: readonly RoomProp[]) => void;
   /** 방의 첫 프레임을 그린 뒤 부릅니다. */
   onReady: () => void;
   /** 떠나면 받기를 멈추고 앱을 지우는 신호입니다. */
@@ -69,6 +72,7 @@ export const startPlaycanvasRoom = async ({
   isVisible,
   onNearby,
   onReady,
+  onPlants,
   signal,
   time,
 }: StartRoomParams) => {
@@ -145,6 +149,8 @@ export const startPlaycanvasRoom = async ({
     if (!isStill && (look.turn !== 0 || look.zoom !== 0))
       controls.lookWithKeys(look, Math.min(delta, 0.05));
     if (isWalking || jump) rested = 0;
+    if (stepRoomProps(room.plants, Math.min(delta, 0.05), getProps().reducedMotion))
+      app.renderNextFrame = true;
     if (!isDirty && rested >= REST_AFTER) return;
 
     const { reducedMotion } = getProps();
@@ -175,7 +181,12 @@ export const startPlaycanvasRoom = async ({
     }
     app.renderNextFrame = true;
   });
-  app.once('postrender', onReady);
+  let ready = false;
+  app.once('postrender', () => {
+    ready = true;
+    onPlants([...room.plants]);
+    onReady();
+  });
   // 잃었던 GPU 메모리를 되찾으면 엔진이 모델과 텍스처는 다시 올리지만, 찍어 둔 반사와 그림자는 비어 있습니다.
   device.on('devicerestored', () => {
     room.castShadows();
@@ -206,6 +217,7 @@ export const startPlaycanvasRoom = async ({
     ]);
     if (signal.aborted) return;
 
+    const previousPlantCount = room.plants.length;
     room.addDecor(
       decor,
       { ...maps, ...decorMaps },
@@ -213,6 +225,8 @@ export const startPlaycanvasRoom = async ({
         ? createDrawnTexture(device, drawTabletScreen, TABLET_SIZE.width, TABLET_SIZE.height)
         : undefined,
     );
+    if (ready && room.plants.length !== previousPlantCount)
+      app.once('postrender', () => onPlants([...room.plants]));
     hasDecor = true;
     room.captureReflection();
     invalidate();

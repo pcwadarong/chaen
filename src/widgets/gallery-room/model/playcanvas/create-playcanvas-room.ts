@@ -27,6 +27,9 @@ import {
 
 import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { toDoorwayUniform } from '@/entities/walker/model/playcanvas/doorway-fade';
+import { bindLeafSway, type LeafTarget } from '@/entities/walker/model/playcanvas/leaf-sway';
+import type { RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
+import { RESPONSE, surfaceParams } from '@/entities/walker/model/playcanvas/surface-response';
 import type { Walker } from '@/entities/walker/model/walk';
 import { addRoomLights } from '@/widgets/gallery-room/model/playcanvas/add-room-lights';
 import { FLAT_SHADER, type FlatPart } from '@/widgets/gallery-room/model/playcanvas/flat-shader';
@@ -73,7 +76,6 @@ type LitOptions = MaterialOptions & {
 const BLANK_COLOR = '#f1eee9';
 /** 타일은 로비 수준으로 반사를 낮추고 나무 바닥에는 흐린 빛만 남깁니다. */
 const TILE_SHINE = 0.24;
-const LIGHT_BAR_SHINE = 0.2;
 const WHITE: LinearColor = [1, 1, 1];
 /** 고르게 받는 빛입니다. 위는 하늘, 아래는 바닥에서 튄 따뜻한 빛입니다. */
 const AMBIENT_SKY: LinearColor = [0.34, 0.315, 0.3];
@@ -244,29 +246,37 @@ export const createPlaycanvasRoom = ({
     texture: Texture,
     soften: number | undefined,
     parts: readonly LitPart[],
-    wood: boolean,
-  ) =>
-    createLitMaterial(
-      [...(soften ? ['SOFTEN' as const] : []), ...(wood ? ['SHEEN' as const] : []), ...parts],
+    mapKey: string,
+  ) => {
+    const finish = mapKey === 'wood' ? 'wood' : mapKey === 'rug' ? 'cloth' : undefined;
+    return createLitMaterial(
+      [...(soften ? ['SOFTEN' as const] : []), ...(finish ? ['SHEEN' as const] : []), ...parts],
       {
         map: { texture },
         uniforms: {
           ...(soften ? { uSoften: soften } : {}),
-          ...(wood ? { uSheen: 0.07, uSheenBlur: 3.5 } : {}),
+          ...(finish ? { uSurface: surfaceParams(finish) } : {}),
         },
         usesVertexColor: true,
       },
     );
+  };
 
   /** 점의 색에 칠의 결과 윤기를 더한 재질을 만듭니다. */
   const createFinishedMaterial = (
     name: string,
-    { blur = 0, detail, sheen: shine }: RoomFinish,
+    { kind, detail }: RoomFinish,
     {
       color,
       isOnWall = false,
+      appearsLater = false,
       usesVertexColor = true,
-    }: { color?: LinearColor; isOnWall?: boolean; usesVertexColor?: boolean } = {},
+    }: {
+      color?: LinearColor;
+      isOnWall?: boolean;
+      appearsLater?: boolean;
+      usesVertexColor?: boolean;
+    } = {},
   ) => {
     if (detail && !maps[detail.map])
       throw new Error(`칠 ${name}의 무늬 ${detail.map}이(가) 없습니다.`);
@@ -275,8 +285,9 @@ export const createPlaycanvasRoom = ({
       [
         'CUTAWAY',
         ...(isOnWall ? ['WALLSIDE' as const] : []),
+        ...(appearsLater ? ['APPEAR' as const] : []),
         ...(detail ? ['DETAIL' as const] : []),
-        ...(shine ? ['SHEEN' as const] : []),
+        'SHEEN',
       ],
       {
         color,
@@ -291,7 +302,7 @@ export const createPlaycanvasRoom = ({
                 ],
               }
             : {}),
-          ...(shine ? { uSheen: shine, uSheenBlur: blur } : {}),
+          uSurface: surfaceParams(kind),
         },
         usesVertexColor,
       },
@@ -392,6 +403,13 @@ export const createPlaycanvasRoom = ({
     );
 
   const pickTargets: PickTarget[] = [];
+  const plants: RoomProp[] = [];
+  /** 소품을 실제로 불러온 뒤에만 누르는 자리와 밑동을 연결합니다. */
+  const registerPlant = (material: Material, leaf: LeafTarget) => {
+    const [plant] = bindLeafSway(material, [leaf]);
+    plants.push(plant);
+    pickTargets.push({ ...toBox(plant.bounds), kind: 'plant', touch: plant.touch });
+  };
   const switches: {
     lamp: RoomLamp;
     material: ShaderMaterial;
@@ -455,7 +473,8 @@ export const createPlaycanvasRoom = ({
     else if (name.startsWith('rug__cloth')) {
       const { gain = 1 } = spec.assets.maps.weave;
       const [r, g, b] = tint ?? color;
-      meshInstance.material = createLitMaterial(['CUTAWAY', ...rugParts], {
+      meshInstance.material = createLitMaterial(['CUTAWAY', 'SHEEN', ...rugParts], {
+        uniforms: { uSurface: surfaceParams('cloth') },
         color: [r * gain, g * gain, b * gain],
         map: { isValue: true, repeat: 2.5, texture: maps.weave },
       });
@@ -470,7 +489,7 @@ export const createPlaycanvasRoom = ({
         maps[mapKey],
         spec.assets.maps[mapKey].soften,
         ['CUTAWAY', ...rugParts],
-        mapKey === 'wood',
+        mapKey,
       );
     else {
       const isPartition = name.startsWith('part');
@@ -488,6 +507,17 @@ export const createPlaycanvasRoom = ({
       if (castsAsWall) material.cull = CULLFACE_NONE;
       meshInstance.material = material;
       if (isPartition) pickTargets.push({ ...toBox(meshInstance.aabb), kind: 'occluder' });
+    }
+    if (name === 'plant__paint') {
+      // gallery_props.v3에서 밑동을 화분의 배치, 방향과 크기에 맞춰 옮깁니다.
+      const transform = render.entity.parent!.getWorldTransform();
+      const root = transform.transformPoint(new Vec3(0, 0.367, 0));
+      registerPlant(meshInstance.material, {
+        name: 'floorPlant',
+        bounds: meshInstance.aabb.clone(),
+        root: [root.x, root.y, root.z],
+        reach: 0.92 * transform.getScale().y,
+      });
     }
   });
 
@@ -572,7 +602,7 @@ export const createPlaycanvasRoom = ({
         ['FADE', 'WALLSIDE', 'CUTAWAY', ...(part === 'glow' ? [] : ['SHEEN' as const])],
         {
           color: toLinear(bar.colors[part]),
-          uniforms: part === 'glow' ? {} : { uSheen: LIGHT_BAR_SHINE },
+          uniforms: part === 'glow' ? {} : { uSheen: RESPONSE.iron.sheen },
         },
       );
       const bars = new MeshInstance(template.mesh, material);
@@ -687,6 +717,7 @@ export const createPlaycanvasRoom = ({
     /** 켜 둔 조명의 밝기입니다. 켜고 끌 때 이 밝기와 꺼진 사이를 오갑니다. */
     lampLevel: mood.lamp,
     pickTargets,
+    plants,
 
     /**
      * 장식을 방에 놓고 그림자를 다시 드리웁니다.
@@ -736,9 +767,32 @@ export const createPlaycanvasRoom = ({
             decorMaps[mapKey],
             decorSpec?.maps[mapKey]?.soften,
             parts,
-            mapKey === 'wood',
+            mapKey,
           );
-        else meshInstance.material = createLitMaterial(parts, { usesVertexColor: true });
+        else {
+          const finishName = name.split('__')[1];
+          const finish = spec.finishes?.[finishName];
+          meshInstance.material = finish
+            ? createFinishedMaterial(finishName, finish, { appearsLater: true })
+            : createLitMaterial(parts, { usesVertexColor: true });
+        }
+        if (!meshInstance.material || spec.hall !== 'illustration') return;
+        // illustration_decor.v5의 꽃은 줄기와 함께 흔들고 매다는 끈은 고정합니다.
+        if (name === 'decor__paint')
+          registerPlant(meshInstance.material, {
+            name: 'flowerPot',
+            bounds: new BoundingBox(new Vec3(-3.286, 0.72, -2.154), new Vec3(0.2, 0.21, 0.2)),
+            root: [-3.3, 0.618, -2.15],
+            reach: 0.3,
+            rimY: 0.653,
+          });
+        if (name === 'round__paint')
+          registerPlant(meshInstance.material, {
+            name: 'hangingPlant',
+            bounds: new BoundingBox(new Vec3(-3.346, 2.073, -2.432), new Vec3(0.3, 0.21, 0.31)),
+            root: [-3.346, 2.09, -2.432],
+            reach: 0.35,
+          });
       });
       lights.castShadows();
     },

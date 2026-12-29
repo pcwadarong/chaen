@@ -5,7 +5,10 @@ import { css } from 'styled-system/css';
 
 import { findGalleryHallBySlug } from '@/entities/gallery/model/halls';
 import { resolveDayTime } from '@/entities/scene/model/day-time';
+import { sceneTabRowClass } from '@/entities/scene/ui/scene-tab-class';
+import type { RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
+import { PropButtons } from '@/entities/walker/ui/room-buttons';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
 import {
   type LobbyNearby,
@@ -38,6 +41,7 @@ export const LobbyCanvas = (props: LobbyCanvasProps) => {
   );
   const containerRef = useRef<HTMLDivElement>(null);
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [roomProps, setRoomProps] = useState<readonly RoomProp[]>([]);
   const [error, setError] = useState<unknown>(null);
   const isVisible = useCanvasVisibilityFrameloop(canvas) !== 'never';
   const isVisibleRef = useRef(isVisible);
@@ -67,6 +71,7 @@ export const LobbyCanvas = (props: LobbyCanvasProps) => {
       isVisible: () => isVisibleRef.current,
       onNearby,
       onReady,
+      onPropsReady: setRoomProps,
       signal: controller.signal,
       spot,
       time,
@@ -90,7 +95,16 @@ export const LobbyCanvas = (props: LobbyCanvasProps) => {
   // 그리는 중에 던져야 바깥의 오류 경계가 링크와 폼으로 바꿉니다.
   if (error) throw error;
 
-  return <div className={containerClass} ref={containerRef} />;
+  return (
+    <>
+      <div className={containerClass} ref={containerRef} />
+      {roomProps.length > 0 && !props.isPaused ? (
+        <div className={sceneTabRowClass}>
+          <PropButtons props={roomProps} />
+        </div>
+      ) : null}
+    </>
+  );
 };
 
 const containerClass = css({ position: 'absolute', inset: '0' });

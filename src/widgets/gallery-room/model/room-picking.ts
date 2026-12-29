@@ -6,6 +6,7 @@ type PickOwner =
   | { index: number; kind: 'art' }
   | { kind: 'figure' }
   | { kind: 'lamp'; lamp: RoomLamp }
+  | { kind: 'plant'; touch: () => void }
   | { kind: 'occluder' };
 
 /** 앞에서만 눌리는 사각형입니다. 두 방향은 가운데에서 변까지의 거리만큼 깁니다. */
@@ -14,7 +15,7 @@ type QuadShape = { center: Point; shape: 'quad'; toRight: Point; toTop: Point };
 type BoxShape = { max: Point; min: Point; shape: 'box' };
 
 export type PickTarget = PickOwner & (BoxShape | QuadShape);
-export type Picked = { index: number; isFigure: boolean; lamp?: RoomLamp };
+export type Picked = { index: number; isFigure: boolean; lamp?: RoomLamp; touch?: () => void };
 
 const AXES = [0, 1, 2] as const;
 
@@ -100,6 +101,7 @@ export const pickTarget = (
   return {
     index: first.kind === 'art' ? first.index : -1,
     isFigure,
+    ...(first.kind === 'plant' ? { touch: first.touch } : {}),
     ...(first.kind === 'lamp' ? { lamp: first.lamp } : {}),
   };
 };

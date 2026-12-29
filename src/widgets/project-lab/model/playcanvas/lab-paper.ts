@@ -65,7 +65,10 @@ const makeSheet = (app: AppBase, parent: Entity, left: boolean) => {
     mesh.update();
   };
   bend(left ? 1 : 0);
-  return { bend, draw: sheet.draw };
+  /** 원본 종이 텍스처는 다시 그리지 않고 이 장의 발광 세기만 바꿉니다. */
+  const setBrightness = (value: number) =>
+    surface.setParameter('material_emissiveIntensity', value);
+  return { bend, draw: sheet.draw, setBrightness };
 };
 
 // 류류체에는 가나와 한자, 프랑스어 악센트가 없어 해당 언어는 한 면 전체에 같은 서체를 씁니다.
@@ -305,5 +308,10 @@ export const createSpread = (app: AppBase, parent: Entity, requestRender: () => 
     paint(left, page?.left);
     paint(right, page?.right);
   };
-  return { left, right, print };
+  /** 책상 위의 양쪽 종이에 같은 밝기를 적용합니다. */
+  const setBrightness = (value: number) => {
+    left.setBrightness(value);
+    right.setBrightness(value);
+  };
+  return { left, right, print, setBrightness };
 };

@@ -11,10 +11,12 @@ import {
   dragRadians,
   KEY_TURN_SPEED,
   KEY_ZOOM_SPEED,
+  TAP_DISTANCE,
   wheelFactor,
 } from '@/entities/walker/model/camera-input';
 import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
+import { type RoomProp, stepRoomProps } from '@/entities/walker/model/playcanvas/room-motion';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
@@ -40,8 +42,6 @@ import type { Point } from '@/widgets/gallery-room/model/room-view';
 import { ROOM_PACE } from '@/widgets/gallery-room/model/room-walk';
 import { stepSpring } from '@/widgets/gallery-room/model/spring';
 
-/** 이보다 멀리 끌면 누른 것으로 보지 않습니다. */
-const TAP_DISTANCE = 6;
 const TURN_RATE = 9;
 const SETTLED_YAW = 0.0002;
 /** 카메라가 캐릭터를 뒤따르는 빠르기와, 처음 걸을 때 홀 전체에서 다가가는 빠르기입니다. */
@@ -82,6 +82,7 @@ type StartLobbyParams = {
   /** 바로 쓸 수 있는 것이 바뀌면 부릅니다. 멀어지면 null입니다. */
   onNearby: (nearby: LobbyNearby) => void;
   /** 로비의 첫 프레임을 그린 뒤 부릅니다. */
+  onPropsReady: (props: readonly RoomProp[]) => void;
   onReady: () => void;
   signal: AbortSignal;
   /** 처음 설 자리입니다. 걸은 자리를 여기에 적어, 로비를 다시 만들어도 이어 걷습니다. */
@@ -116,6 +117,7 @@ export const startLobby = async ({
   isVisible,
   onNearby,
   onReady,
+  onPropsReady,
   signal,
   spot,
   time,
@@ -223,6 +225,8 @@ export const startLobby = async ({
       if (turn !== 0) turnTo(goalYaw - turn * KEY_TURN_SPEED * elapsed);
       if (keyZoom !== 0) adjust(0, Math.exp(keyZoom * KEY_ZOOM_SPEED * elapsed));
     }
+    if (stepRoomProps(lobby.props, Math.min(delta, 0.05), reducedMotion))
+      app.renderNextFrame = true;
     if (isWalking || jump) rested = 0;
     if (!isDirty && rested >= REST_AFTER) return;
 
@@ -292,25 +296,26 @@ export const startLobby = async ({
     app.renderNextFrame = true;
   });
 
-  /** 화면의 한 점 아래에 있는 것의 번호를 찾습니다. 없으면 -1입니다. */
+  /** 문과 매표소를 먼저 확인하고, 빈 곳이면 소품을 누르는 동작을 찾습니다. */
   const pick = ({ clientX, clientY }: MouseEvent) => {
     const { left, top } = canvas.getBoundingClientRect();
     const [x, y] = [clientX - left, clientY - top];
     const from = camera.screenToWorld(x, y, camera.nearClip);
     const ray = new Ray(from, camera.screenToWorld(x, y, camera.farClip).sub(from).normalize());
 
-    return getProps().targets.findIndex(target => {
+    const index = getProps().targets.findIndex(target => {
       const { max, min } = target.kind === 'booth' ? spec.booth.pick : target.door.pick;
       const box = new BoundingBox();
       box.setMinMax(new Vec3(...min), new Vec3(...max));
 
       return box.intersectsRay(ray);
     });
-  };
-
-  /** 누를 수 있는 것을 가리키면 마우스를 손 모양으로 바꿉니다. */
-  const hover = (index: number) => {
-    canvas.style.cursor = index >= 0 ? 'pointer' : '';
+    if (index >= 0) return () => getProps().onActivate(index);
+    return lobby.props.find(
+      prop =>
+        prop.bounds.intersectsRay(ray) &&
+        (prop.name !== 'chandelier' || lobby.isChandelierVisible()),
+    )?.touch;
   };
 
   const listen = <K extends keyof HTMLElementEventMap>(
@@ -334,7 +339,8 @@ export const startLobby = async ({
     if (getProps().isPaused) return;
     const previous = pointers.get(event.pointerId);
     if (!previous) {
-      if (event.pointerType === 'mouse' && !pointers.size) hover(pick(event));
+      if (event.pointerType === 'mouse' && !pointers.size)
+        canvas.style.cursor = pick(event) ? 'pointer' : '';
       return;
     }
     const before = pointers.size === 2 ? gap() : 0;
@@ -379,13 +385,18 @@ export const startLobby = async ({
   );
   // 손을 뗄 때 창을 열면, 터치에서는 뒤따라오는 click이 창의 바탕에 떨어져 바로 닫힙니다.
   listen('click', event => {
-    const index = isTap && !getProps().isPaused ? pick(event) : -1;
+    const action = isTap && !getProps().isPaused ? pick(event) : undefined;
     isTap = false;
-    if (index >= 0) getProps().onActivate(index);
+    action?.();
   });
-  listen('pointerleave', () => hover(-1));
+  listen('pointerleave', () => {
+    canvas.style.cursor = '';
+  });
 
-  app.once('postrender', onReady);
+  app.once('postrender', () => {
+    onPropsReady([...lobby.props]);
+    onReady();
+  });
   // 잃었던 GPU 메모리를 되찾으면 찍어 둔 반사와 그림자는 비어 있습니다.
   device.on('devicerestored', () => {
     lobby.castShadows();
