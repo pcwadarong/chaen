@@ -357,6 +357,12 @@ const revealClass = css({
 /* 초점선이 잘리지 않게 옆으로 조금 넓혀 자릅니다. */
 const restClass = css({ minHeight: '0', overflow: 'hidden', mx: '-2', px: '2' });
 
+// 접힌 영역의 가장자리나 옆 입력란이 초점선을 가리지 않게 안쪽에 그립니다.
+const fieldFocus = {
+  outline: '[2px solid var(--colors-focus-ring)]',
+  outlineOffset: '[-2px]',
+} as const;
+
 const contentClass = css({
   '&&': {
     display: 'block',
@@ -367,8 +373,7 @@ const contentClass = css({
     overflowY: 'auto',
     fontSize: 'md',
     lineHeight: 'relaxed',
-    // 초점은 쪽지 전체의 테두리가 보여 줍니다.
-    _focusVisible: { outline: 'none' },
+    _focusVisible: fieldFocus,
   },
 });
 
@@ -378,7 +383,7 @@ const fieldStyle = {
   backgroundColor: 'transparent',
   color: 'text',
   fontSize: 'md',
-  outline: 'none',
+  _focusVisible: fieldFocus,
   _placeholder: { color: 'muted' },
 } as const;
 const fieldClass = css(fieldStyle, { flex: '1' });

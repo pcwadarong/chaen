@@ -43,6 +43,19 @@ test.describe('방명록 쪽지', () => {
     await expect.poll(() => readRevealHeight(page)).toBeGreaterThan(0);
   });
 
+  test('서명 칸 사이를 Tab으로 이동하면 현재 입력란의 초점선만 보여야 한다', async ({ page }) => {
+    await page.getByLabel('방명록 내용').focus();
+    const nickname = page.getByLabel('닉네임');
+    const password = page.getByLabel('비밀번호');
+    await page.keyboard.press('Tab');
+    await expect(nickname).toBeFocused();
+    await expect(nickname).not.toHaveCSS('outline-style', 'none', { timeout: 1500 });
+    await page.keyboard.press('Tab');
+    await expect(password).toBeFocused();
+    await expect(password).not.toHaveCSS('outline-style', 'none', { timeout: 1500 });
+    await expect(nickname).toHaveCSS('outline-style', 'none');
+  });
+
   test('본문을 쓴 뒤라면, 다른 곳을 눌러도 접히지 않아야 한다', async ({ page }) => {
     await page.getByLabel('방명록 내용').fill('안녕하세요');
     await page.getByRole('heading', { name: '안부게시판' }).click();
