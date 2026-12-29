@@ -42,4 +42,30 @@ describe('VillageHomePage', () => {
 
     expect(screen.queryByText('그림에서 이어진 3D 마을')).not.toBeNull();
   });
+
+  it('그림으로 들어갔다 글로 돌아온 뒤 토글로 들어가면, 그림에서 이어지지 않아야 한다', () => {
+    query.value = 'reading=1';
+    const { rerender } = render(<VillageHomePage />);
+    const enter = screen.getByRole('link', { name: 'enter' });
+    enter.addEventListener('click', event => event.preventDefault());
+    fireEvent.click(enter);
+    for (const next of ['', 'reading=1', '']) {
+      query.value = next;
+      rerender(<VillageHomePage />);
+    }
+
+    expect(screen.queryByText('3D 마을')).not.toBeNull();
+  });
+
+  it('글 화면의 그림을 새 탭으로 열면, 이 화면은 그림에서 이어지지 않아야 한다', () => {
+    query.value = 'reading=1';
+    const { rerender } = render(<VillageHomePage />);
+    const enter = screen.getByRole('link', { name: 'enter' });
+    enter.addEventListener('click', event => event.preventDefault());
+    fireEvent.click(enter, { metaKey: true });
+    query.value = '';
+    rerender(<VillageHomePage />);
+
+    expect(screen.queryByText('3D 마을')).not.toBeNull();
+  });
 });

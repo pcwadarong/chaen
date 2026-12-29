@@ -79,7 +79,11 @@ export const Modal = ({
       >
         <XButton
           ariaLabel={closeAriaLabel}
-          className={cx(closeButtonClass, isFullScreenOnMobile && fullScreenCloseClass)}
+          className={cx(
+            closeButtonClass,
+            isFullScreenOnMobile && fullScreenCloseClass,
+            isOverScene && sceneCloseClass,
+          )}
           onClick={onClose}
         />
         {children}
@@ -130,6 +134,13 @@ const fullScreenBackdropClass = css({
 });
 
 const sceneBackdropClass = css({ '&&': { backgroundColor: '[rgb(38 38 43 / 0.24)]' } });
+
+/* 장면 위의 창은 늘 밝은 유리라, 어두운 테마에서도 X를 어둡게 둡니다. */
+const sceneCloseClass = css({
+  '--colors-text': 'var(--colors-zinc-800)',
+  '--colors-text-subtle': 'rgb(39 39 42 / 0.1)',
+  '&&': { color: 'zinc.800' },
+});
 
 const fullScreenFrameClass = css({
   '&&': { mdDown: { borderRadius: '[0]' } },

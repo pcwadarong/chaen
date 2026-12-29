@@ -32,7 +32,8 @@ export const VillageCover = ({ from, isReady }: VillageCoverProps) => (
 const imageClass = css({
   position: 'absolute',
   insetInline: '0',
-  bottom: '0',
+  // 3D 장면은 브라우저 막대 뒤까지 넘치므로, 눈에 보이는 자리에 맞춥니다. 글 화면에서는 0입니다.
+  bottom: '[var(--scene-bleed, 0px)]',
   width: 'full',
   height: '[100dvh]',
   maxWidth: '[none]',

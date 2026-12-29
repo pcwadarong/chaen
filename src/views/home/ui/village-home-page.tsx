@@ -1,7 +1,7 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import React, { lazy, useState } from 'react';
+import React, { lazy, useEffect, useState } from 'react';
 import { css } from 'styled-system/css';
 
 import { useAuth } from '@/shared/providers';
@@ -22,6 +22,11 @@ export const VillageHomePage = ({ isPreview = false }: { isPreview?: boolean }) 
   const { isAdmin } = useAuth();
   const isReading = useSearchParams().get('reading') === '1';
   const [coverFrom, setCoverFrom] = useState<number>();
+
+  // 그림을 눌러 들어갈 때만 씁니다. 글로 돌아오면 비워, 토글로 들어갈 때 그림이 다시 커지지 않습니다.
+  useEffect(() => {
+    if (isReading) setCoverFrom(undefined);
+  }, [isReading]);
 
   return (
     <main className={pageClass} data-hide-app-frame-footer="true">

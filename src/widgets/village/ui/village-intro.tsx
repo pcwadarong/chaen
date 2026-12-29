@@ -46,7 +46,11 @@ export const VillageIntro = ({ onEnter }: VillageIntroProps) => {
       <Link
         className={pictureClass}
         href="/"
-        onClick={event => onEnter(event.currentTarget.getBoundingClientRect().top)}
+        onClick={event => {
+          // 새 탭으로 열면 이 화면은 그대로 남습니다.
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          onEnter(event.currentTarget.getBoundingClientRect().top);
+        }}
         prefetch={false}
       >
         <VillagePicture />

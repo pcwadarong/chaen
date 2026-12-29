@@ -261,6 +261,7 @@ export const GlobalNav = () => {
       unbind();
       activeBinding = getScrollBinding();
       lastScrollYRef.current = activeBinding.readScrollTop();
+      setIsScrolled(lastScrollYRef.current > SCROLLED_TOP);
       setIsHidden(false);
       bind();
     };
