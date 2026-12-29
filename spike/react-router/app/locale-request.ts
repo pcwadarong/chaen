@@ -8,7 +8,7 @@ const getPathLocale = (request: Request) => new URL(request.url).pathname.split(
 
 /**
  * 언어가 없는 주소를 마지막에 본 언어로, 없으면 기본 언어로 보냅니다.
- * 운영의 `src/middleware.ts`와 같은 규칙입니다. 점이 있는 주소는 파일로 봅니다.
+ * 점이 있는 주소는 파일로 봅니다.
  *
  * @returns 보낼 필요가 없으면 `null`입니다.
  */
@@ -30,7 +30,7 @@ export const redirectToLocale = (request: Request): Response | null => {
 
 /**
  * `/ko/admin/...`처럼 언어가 붙은 관리자 주소를 언어 없는 주소로 보냅니다. 관리자 화면에는 언어 주소가 없습니다.
- * 운영의 `src/middleware.ts`가 하던 일이고, 검색어는 그대로 둡니다.
+ * 검색어는 그대로 둡니다.
  *
  * @returns 보낼 필요가 없으면 `null`입니다.
  */

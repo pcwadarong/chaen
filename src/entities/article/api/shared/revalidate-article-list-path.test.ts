@@ -8,12 +8,9 @@ vi.mock('@/shared/lib/cache/request-cache', () => ({
 }));
 
 describe('revalidateArticleListPath', () => {
-  it('검색 조건 없는 첫 페이지는 미리 만든 내부 주소에서 나가므로, 공개 주소와 함께 다시 만들게 해야 한다', () => {
+  it('언어를 넘기면, 그 언어의 글 목록을 다시 만들게 해야 한다', () => {
     revalidateArticleListPath('ko');
 
-    expect(vi.mocked(revalidatePath).mock.calls).toEqual([
-      ['/ko/articles'],
-      ['/ko/articles/_index'],
-    ]);
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual([['/ko/articles']]);
   });
 });

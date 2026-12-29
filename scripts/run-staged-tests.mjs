@@ -43,7 +43,7 @@ const findVitestFilesInDirectory = directoryPath => {
       [
         '--files',
         directoryPath,
-        // src 바로 아래 파일(middleware.ts)을 고쳤다고 전체 테스트를 돌리지 않는다.
+        // src 바로 아래 파일을 고쳤다고 전체 테스트를 돌리지 않는다.
         ...(directoryPath === 'src' ? ['--max-depth', '1'] : []),
         '-g',
         '*.test.ts',

@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react';
+import React from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { ProjectListItem } from '@/entities/project/model/types';
@@ -8,7 +8,6 @@ import { PageHeader, PageSection, PageShell } from '@/widgets/page-shell/ui/page
 import { ProjectFeed } from '@/widgets/project-feed/ui/project-feed';
 
 export type ProjectListPageProps = {
-  prerenderList?: boolean;
   initialCursor: string | null;
   initialItems: ProjectListItem[];
   locale: string;
@@ -18,7 +17,6 @@ export type ProjectListPageProps = {
 
 /** 프로젝트 목록 페이지 컨테이너입니다. */
 export const ProjectListPage = ({
-  prerenderList,
   initialCursor,
   initialItems,
   locale,
@@ -55,12 +53,11 @@ export const ProjectListPage = ({
       </PageSection>
     </PageShell>
   );
-  const mode = (
+
+  // 연구실로 바로 들어오면 ProjectMode가 목록을 그리지 않아 카드의 큰 GIF를 받지 않습니다.
+  return (
     <ProjectMode initialCursor={initialCursor} initialItems={initialItems}>
       {list}
     </ProjectMode>
   );
-  // 정적 생성 때만 검색 조건을 모릅니다. 서버가 주소를 아는 경우 목록까지 전송하면
-  // 연구실에 바로 들어가도 브라우저가 프로젝트 카드의 큰 GIF를 내려받습니다.
-  return prerenderList ? <Suspense fallback={list}>{mode}</Suspense> : mode;
 };
