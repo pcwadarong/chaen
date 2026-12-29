@@ -89,6 +89,8 @@ type RoomControlsParams = {
 
 /** 손을 따라 움직일 때는 바짝 붙고, 작품을 오갈 때는 천천히 출발해 천천히 멈춥니다. */
 const FOLLOW_RATE = 16;
+/** 세로 화면에서는 옆으로 달릴 때 얼굴까지 들어오도록 위치를 더 빨리 따라갑니다. */
+const PORTRAIT_FOLLOW_RATE = 20;
 const TRAVEL_RATE = 6.2;
 /** 첫걸음에 방 전체에서 캐릭터 쪽으로 당길 거리(m)입니다. 좁은 세로 화면은 한 번에 1.7배까지만 당깁니다. */
 const WALK_DISTANCE = 5.65;
@@ -571,11 +573,12 @@ export const createRoomControls = ({
             yaw: goal.yaw,
           }),
         );
+      const followRate = isWalking && resolveAspect() < 1 ? PORTRAIT_FOLLOW_RATE : FOLLOW_RATE;
       moveView(
         now,
         velocity,
         goal,
-        state.transition === 'subject' ? TRAVEL_RATE : FOLLOW_RATE,
+        state.transition === 'subject' ? TRAVEL_RATE : followRate,
         isInstant ? Number.POSITIVE_INFINITY : delta,
         state.transition ? TRAVEL_RATE : FOLLOW_RATE,
       );

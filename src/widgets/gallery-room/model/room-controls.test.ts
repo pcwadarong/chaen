@@ -123,7 +123,7 @@ describe('createRoomControls', () => {
   });
 
   it.each(Object.values(ROOM_SPECS))(
-    '세로 화면에서 $hall 입장 직후 오른쪽으로 달리면 첫 확대 중에도 몸통이 화면 안에 남아야 한다',
+    '세로 화면에서 $hall 입장 직후 오른쪽으로 달리면 첫 확대 중에도 얼굴이 잘리지 않도록 몸통 옆에 여백이 남아야 한다',
     spec => {
       const walker = createWalker({ ...spec.walk.spawn, heading: Math.PI }, 0);
       const { controls } = setup({ spec }, 844, 390, walker);
@@ -137,7 +137,8 @@ describe('createRoomControls', () => {
         const { x } = projectPoint(pose, { aspect: 390 / 844, fov }, [walker.x, torso, walker.z]);
         rightmost = Math.max(rightmost, x);
       }
-      expect(rightmost).toBeLessThan(1);
+      // 390px 너비에서 달리는 캐릭터의 머리 반쪽과 코가 들어갈 여백입니다.
+      expect(rightmost).toBeLessThan(0.75);
     },
   );
 
