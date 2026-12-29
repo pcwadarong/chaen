@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import React from 'react';
 
@@ -31,6 +31,24 @@ describe('SceneSettings', () => {
   beforeEach(() => {
     pickSceneQuality('high');
     setSceneQualityAuto(true);
+  });
+
+  it('창이 닫혀 있을 때 화질이 바뀌면 설정은 다시 그리지 않고 다음에 열 때 새 단계를 보여야 한다', () => {
+    const renderSettings = vi.fn();
+    render(
+      <NextIntlClientProvider locale="ko" messages={koMessages}>
+        <React.Profiler id="settings" onRender={renderSettings}>
+          <SceneSettings />
+        </React.Profiler>
+      </NextIntlClientProvider>,
+    );
+    renderSettings.mockClear();
+
+    act(() => pickSceneQuality('low'));
+
+    expect(renderSettings).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /설정/ }));
+    expect(screen.getByRole('button', { name: '낮음' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('소리가 나는 장면에서만, 소리 스위치가 있고 누르면 바뀌어야 한다', () => {

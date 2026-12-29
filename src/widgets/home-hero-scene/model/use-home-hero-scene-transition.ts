@@ -19,6 +19,7 @@ import {
 
 type UseHomeHeroSceneTransitionParams = {
   readonly blackoutOverlayRef: RefObject<HTMLDivElement | null>;
+  readonly interactionDisabledProgressThreshold: number;
   readonly sceneLayout: HomeHeroSceneLayout;
   readonly sceneViewportMode: SceneViewportMode;
   readonly triggerRef: RefObject<HTMLElement | null>;
@@ -31,21 +32,17 @@ type UseHomeHeroSceneTransitionParams = {
  */
 export const useHomeHeroSceneTransition = ({
   blackoutOverlayRef,
+  interactionDisabledProgressThreshold,
   sceneLayout,
   sceneViewportMode,
   triggerRef,
   webUiContentRef,
   webUiRef,
 }: UseHomeHeroSceneTransitionParams) => {
-  const { camera } = useThree();
+  const camera = useThree(state => state.camera);
   const prefersReducedMotion = usePrefersReducedMotion();
-  const {
-    isCloseupCostumeHidden,
-    monitorOverlayOpacity,
-    isScrollDriven,
-    isSequenceActive,
-    progress,
-  } = useScrollTimeline({
+  const ui = useScrollTimeline({
+    interactionDisabledProgressThreshold,
     blackoutOverlayRef,
     enabled: sceneViewportMode === SCENE_VIEWPORT_MODE.wide && !prefersReducedMotion,
     initialPosition: sceneLayout.camera.position,
@@ -62,7 +59,7 @@ export const useHomeHeroSceneTransition = ({
     perspectiveCamera.far = HOME_HERO_CAMERA_FAR;
     perspectiveCamera.updateProjectionMatrix();
 
-    if (sceneViewportMode === SCENE_VIEWPORT_MODE.wide && isScrollDriven) {
+    if (sceneViewportMode === SCENE_VIEWPORT_MODE.wide && ui.isScrollDriven) {
       perspectiveCamera.updateMatrixWorld();
 
       return;
@@ -71,13 +68,7 @@ export const useHomeHeroSceneTransition = ({
     perspectiveCamera.position.set(...sceneLayout.camera.position);
     perspectiveCamera.lookAt(...sceneLayout.camera.lookAt);
     perspectiveCamera.updateMatrixWorld();
-  }, [camera, isScrollDriven, sceneLayout, sceneViewportMode]);
+  }, [camera, ui.isScrollDriven, sceneLayout, sceneViewportMode]);
 
-  return {
-    isCloseupCostumeHidden,
-    monitorOverlayOpacity,
-    isSequenceActive,
-    isScrollDriven,
-    progress,
-  };
+  return ui;
 };

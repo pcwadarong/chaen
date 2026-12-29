@@ -68,12 +68,10 @@ export const HomeHeroStageCanvas = ({
   const { renderQuality } = useMemo(
     () =>
       resolveHomeHeroStageCanvasRuntime({
-        interactionDisabledProgressThreshold,
         isSequenceActive: false,
-        progress: 0,
         sceneViewportMode,
       }),
-    [interactionDisabledProgressThreshold, sceneViewportMode],
+    [sceneViewportMode],
   );
   useAllowCanvasContextMenu(canvasElement);
   const sceneLayout = useMemo(
@@ -186,8 +184,9 @@ const HomeHeroCameraRig = ({
   readonly showOutlineEffect: boolean;
   readonly interactionHandlers: HomeHeroCanvasInteractionHandlers;
 }) => {
-  const { isCloseupCostumeHidden, isSequenceActive, monitorOverlayOpacity, progress } =
+  const { isCloseupCostumeHidden, isSequenceActive, monitorOverlayOpacity, isInteractionEnabled } =
     useHomeHeroSceneTransition({
+      interactionDisabledProgressThreshold,
       blackoutOverlayRef: sceneRefs.blackoutOverlayRef,
       sceneLayout,
       sceneViewportMode,
@@ -199,12 +198,10 @@ const HomeHeroCameraRig = ({
   const runtime = React.useMemo(
     () =>
       resolveHomeHeroStageCanvasRuntime({
-        interactionDisabledProgressThreshold,
         isSequenceActive,
-        progress,
         sceneViewportMode,
       }),
-    [interactionDisabledProgressThreshold, isSequenceActive, progress, sceneViewportMode],
+    [isSequenceActive, sceneViewportMode],
   );
 
   React.useEffect(() => {
@@ -232,7 +229,7 @@ const HomeHeroCameraRig = ({
         minPolarAngle={sceneLayout.camera.minPolarAngle}
         target={sceneLayout.camera.lookAt}
       />
-      {runtime.isInteractionEnabled ? (
+      {isInteractionEnabled ? (
         <SceneInteractionController
           onBrowseProjects={interactionHandlers.onBrowseProjects}
           onOpenImageViewer={interactionHandlers.onOpenImageViewer}

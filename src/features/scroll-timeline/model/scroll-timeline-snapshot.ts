@@ -256,3 +256,42 @@ export const getScrollTimelineSnapshot = ({
     webUiOpacity: ratio,
   };
 };
+
+type ScrollTimelineUi = Pick<
+  ScrollTimelineSnapshot,
+  'isCloseupCostumeHidden' | 'isScrollDriven' | 'isSequenceActive'
+> & {
+  readonly isInteractionEnabled: boolean;
+  readonly monitorOverlayOpacity: number;
+};
+
+/**
+ * 카메라의 연속적인 이동과 독립적으로, React에서 바뀌는 조작과 표시 상태만 고릅니다.
+ * 같은 구간을 스크롤하면 이전 객체를 그대로 돌려줘 상태 갱신을 건너뜁니다.
+ */
+export const getScrollTimelineUi = (
+  snapshot: ScrollTimelineSnapshot,
+  interactionDisabledProgressThreshold: number,
+  previous?: ScrollTimelineUi,
+): ScrollTimelineUi => {
+  const { isCloseupCostumeHidden, isScrollDriven, isSequenceActive } = snapshot;
+  const isInteractionEnabled = snapshot.progress < interactionDisabledProgressThreshold;
+  const monitorOverlayOpacity = snapshot.isMonitorOverlayVisible ? 1 : 0;
+  if (
+    previous &&
+    previous.isCloseupCostumeHidden === isCloseupCostumeHidden &&
+    previous.isScrollDriven === isScrollDriven &&
+    previous.isSequenceActive === isSequenceActive &&
+    previous.isInteractionEnabled === isInteractionEnabled &&
+    previous.monitorOverlayOpacity === monitorOverlayOpacity
+  )
+    return previous;
+
+  return {
+    isCloseupCostumeHidden,
+    isScrollDriven,
+    isSequenceActive,
+    isInteractionEnabled,
+    monitorOverlayOpacity,
+  };
+};

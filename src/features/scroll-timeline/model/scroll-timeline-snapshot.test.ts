@@ -2,7 +2,10 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { getScrollTimelineSnapshot } from '@/features/scroll-timeline/model/scroll-timeline-snapshot';
+import {
+  getScrollTimelineSnapshot,
+  getScrollTimelineUi,
+} from '@/features/scroll-timeline/model/scroll-timeline-snapshot';
 
 const DESKTOP_INITIAL_POSITION = [0, 1, 9] as const;
 
@@ -129,5 +132,33 @@ describe('getScrollTimelineSnapshot', () => {
     });
 
     expect(compensatedSnapshot.cameraPosition).toEqual(baselineSnapshot.cameraPosition);
+  });
+});
+
+describe('getScrollTimelineUi', () => {
+  const at = (progress: number) =>
+    getScrollTimelineSnapshot({ initialPosition: DESKTOP_INITIAL_POSITION, progress });
+
+  it('카메라만 움직이는 구간에서는 같은 UI 상태를 유지하고 조작 경계에서만 바뀌어야 한다', () => {
+    const start = getScrollTimelineUi(at(0.1), 0.5);
+    expect(start.isInteractionEnabled).toBe(true);
+    expect(getScrollTimelineUi(at(0.49), 0.5, start)).toBe(start);
+
+    const locked = getScrollTimelineUi(at(0.5), 0.5, start);
+    expect(locked.isInteractionEnabled).toBe(false);
+    expect(getScrollTimelineUi(at(0.49), 0.5, locked).isInteractionEnabled).toBe(true);
+    expect(getScrollTimelineUi(at(0.5), 0.6, locked).isInteractionEnabled).toBe(true);
+  });
+
+  it('가까이 다가가면 옷과 모니터가 바뀌고, 끝에 도달하면 카메라 조작이 풀려야 한다', () => {
+    const before = getScrollTimelineUi(at(0.5), 0.5);
+    const near = getScrollTimelineUi(at(0.7), 0.5, before);
+    expect(near).toMatchObject({
+      isCloseupCostumeHidden: true,
+      monitorOverlayOpacity: 1,
+      isSequenceActive: true,
+    });
+    expect(getScrollTimelineUi(at(0.92), 0.5, near)).toBe(near);
+    expect(getScrollTimelineUi(at(1), 0.5, near).isSequenceActive).toBe(false);
   });
 });

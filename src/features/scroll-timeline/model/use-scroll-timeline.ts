@@ -10,6 +10,7 @@ import type { PerspectiveCamera } from 'three';
 import { getDisabledScrollTimelineSnapshot } from '@/features/scroll-timeline/model/disabled-scroll-timeline-snapshot';
 import {
   getScrollTimelineSnapshot,
+  getScrollTimelineUi,
   type ScrollTimelineSnapshot,
   type Vector3Tuple,
 } from '@/features/scroll-timeline/model/scroll-timeline-snapshot';
@@ -20,26 +21,11 @@ type UseScrollTimelineParams = {
   readonly blackoutOverlayRef: RefObject<HTMLDivElement | null>;
   readonly enabled: boolean;
   readonly initialPosition: Vector3Tuple;
+  readonly interactionDisabledProgressThreshold: number;
   readonly onScrollStateChange?: (isScrolling: boolean) => void;
   readonly triggerRef: RefObject<HTMLElement | null>;
   readonly webUiContentRef?: RefObject<HTMLDivElement | null>;
   readonly webUiRef: RefObject<HTMLDivElement | null>;
-};
-
-type UseScrollTimelineResult = {
-  readonly isCloseupCostumeHidden: boolean;
-  readonly monitorOverlayOpacity: number;
-  readonly isSequenceActive: boolean;
-  readonly isScrollDriven: boolean;
-  readonly progress: number;
-};
-
-type ScrollTimelineUiState = {
-  readonly isCloseupCostumeHidden: boolean;
-  readonly monitorOverlayOpacity: number;
-  readonly progress: number;
-  readonly isScrollDriven: boolean;
-  readonly isSequenceActive: boolean;
 };
 
 const DESKTOP_FRAME_MEDIA_QUERY = viewportMediaQuery.desktopUp;
@@ -86,6 +72,8 @@ const syncOverlayState = (
   webUiElement.style.opacity = snapshot.webUiOpacity.toFixed(3);
   const interactive = isWebUiInteractive(snapshot);
 
+  // 카메라만 움직이는 동안 같은 접근성 속성을 계속 쓰지 않습니다.
+  if (webUiElement.getAttribute('aria-hidden') === String(!interactive)) return;
   webUiElement.style.pointerEvents = interactive ? 'auto' : 'none';
   webUiElement.setAttribute('aria-hidden', interactive ? 'false' : 'true');
   webUiElement.toggleAttribute('inert', !interactive);
@@ -98,31 +86,19 @@ export const useScrollTimeline = ({
   blackoutOverlayRef,
   enabled,
   initialPosition,
+  interactionDisabledProgressThreshold,
   onScrollStateChange,
   triggerRef,
   webUiContentRef,
   webUiRef,
-}: UseScrollTimelineParams): UseScrollTimelineResult => {
-  const { camera } = useThree();
-  const snapshotRef = useRef<ScrollTimelineSnapshot>(
-    getScrollTimelineSnapshot({
-      initialPosition,
-      progress: 0,
-    }),
+}: UseScrollTimelineParams) => {
+  const camera = useThree(state => state.camera);
+  const [initial] = useState(() => getScrollTimelineSnapshot({ initialPosition, progress: 0 }));
+  const snapshotRef = useRef(initial);
+  const [ui, setUi] = useState(() =>
+    getScrollTimelineUi(initial, interactionDisabledProgressThreshold),
   );
-  const isScrollDrivenRef = useRef(false);
-  const uiStateRef = useRef<ScrollTimelineUiState>({
-    isCloseupCostumeHidden: false,
-    monitorOverlayOpacity: 0,
-    progress: 0,
-    isScrollDriven: false,
-    isSequenceActive: false,
-  });
-  const [isCloseupCostumeHidden, setIsCloseupCostumeHidden] = useState(false);
-  const [isScrollDriven, setIsScrollDriven] = useState(false);
-  const [monitorOverlayOpacity, setMonitorOverlayOpacity] = useState(0);
-  const [progress, setProgress] = useState(0);
-  const [isSequenceActive, setIsSequenceActive] = useState(false);
+  const uiStateRef = useRef(ui);
 
   useEffect(() => {
     const perspectiveCamera = camera as PerspectiveCamera;
@@ -131,53 +107,22 @@ export const useScrollTimeline = ({
     const getViewportHeight = (scroller?: HTMLElement) =>
       scroller?.clientHeight ?? window.innerHeight;
     const getWebUiHeight = () => webUiContentRef?.current?.clientHeight ?? 0;
+    /** 장면에는 모든 프레임을 반영하고, UI 경계를 넘었을 때만 React에 알립니다. */
     const applySnapshot = (nextSnapshot: ScrollTimelineSnapshot) => {
       snapshotRef.current = nextSnapshot;
       syncOverlayState(blackoutOverlayElement, webUiElement, nextSnapshot);
 
-      if (uiStateRef.current.isCloseupCostumeHidden !== nextSnapshot.isCloseupCostumeHidden) {
-        uiStateRef.current = {
-          ...uiStateRef.current,
-          isCloseupCostumeHidden: nextSnapshot.isCloseupCostumeHidden,
-        };
-        setIsCloseupCostumeHidden(nextSnapshot.isCloseupCostumeHidden);
-      }
-
-      const nextMonitorOverlayOpacity = nextSnapshot.isMonitorOverlayVisible ? 1 : 0;
-
-      if (uiStateRef.current.monitorOverlayOpacity !== nextMonitorOverlayOpacity) {
-        uiStateRef.current = {
-          ...uiStateRef.current,
-          monitorOverlayOpacity: nextMonitorOverlayOpacity,
-        };
-        setMonitorOverlayOpacity(nextMonitorOverlayOpacity);
-      }
-
-      if (uiStateRef.current.progress !== nextSnapshot.progress) {
-        uiStateRef.current = {
-          ...uiStateRef.current,
-          progress: nextSnapshot.progress,
-        };
-        setProgress(nextSnapshot.progress);
-      }
-
-      isScrollDrivenRef.current = nextSnapshot.isScrollDriven;
-
-      if (uiStateRef.current.isScrollDriven !== nextSnapshot.isScrollDriven) {
-        uiStateRef.current = {
-          ...uiStateRef.current,
-          isScrollDriven: nextSnapshot.isScrollDriven,
-        };
-        setIsScrollDriven(nextSnapshot.isScrollDriven);
-      }
-
-      if (uiStateRef.current.isSequenceActive !== nextSnapshot.isSequenceActive) {
-        uiStateRef.current = {
-          ...uiStateRef.current,
-          isSequenceActive: nextSnapshot.isSequenceActive,
-        };
-        setIsSequenceActive(nextSnapshot.isSequenceActive);
-        onScrollStateChange?.(nextSnapshot.isSequenceActive);
+      const previous = uiStateRef.current;
+      const next = getScrollTimelineUi(
+        nextSnapshot,
+        interactionDisabledProgressThreshold,
+        previous,
+      );
+      if (next === previous) return;
+      uiStateRef.current = next;
+      setUi(next);
+      if (previous.isSequenceActive !== next.isSequenceActive) {
+        onScrollStateChange?.(next.isSequenceActive);
       }
     };
 
@@ -296,6 +241,7 @@ export const useScrollTimeline = ({
     camera,
     enabled,
     initialPosition,
+    interactionDisabledProgressThreshold,
     onScrollStateChange,
     triggerRef,
     webUiRef,
@@ -303,16 +249,10 @@ export const useScrollTimeline = ({
   ]);
 
   useFrame(() => {
-    if (!enabled || !isScrollDrivenRef.current) return;
+    if (!enabled || !snapshotRef.current.isScrollDriven) return;
 
     syncCameraSnapshot(camera as PerspectiveCamera, snapshotRef.current);
   });
 
-  return {
-    isCloseupCostumeHidden,
-    monitorOverlayOpacity,
-    progress,
-    isSequenceActive,
-    isScrollDriven,
-  };
+  return ui;
 };

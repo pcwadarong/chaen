@@ -7,18 +7,22 @@ import { koMessages } from '@/i18n/testing/ko-messages';
 
 import '@testing-library/jest-dom/vitest';
 
+const renderMenuLink = vi.fn();
+
 vi.mock('@/i18n/navigation', () => ({
-  Link: ({ href, prefetch: _prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) => (
-    <a href={href} {...props} />
-  ),
+  Link: ({ href, prefetch: _prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) => {
+    if (href?.startsWith('/?at=')) renderMenuLink(href);
+
+    return <a href={href} {...props} />;
+  },
 }));
 
-const renderBar = (props: Partial<ComponentProps<typeof SceneBar>>) =>
-  render(
-    <NextIntlClientProvider locale="ko" messages={koMessages}>
-      <SceneBar readingHref="/project" {...props} />
-    </NextIntlClientProvider>,
-  );
+const bar = (props: Partial<ComponentProps<typeof SceneBar>>) => (
+  <NextIntlClientProvider locale="ko" messages={koMessages}>
+    <SceneBar readingHref="/project" {...props} />
+  </NextIntlClientProvider>
+);
+const renderBar = (props: Partial<ComponentProps<typeof SceneBar>>) => render(bar(props));
 const exit = { href: '/', label: '마을로 나가기' };
 
 describe('SceneBar', () => {
@@ -37,6 +41,21 @@ describe('SceneBar', () => {
     expect(button.textContent).not.toContain('연구실');
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('link', { name: '마을로 나가기' })).not.toBeInTheDocument();
+  });
+
+  it('물러나기 버튼만 바뀌면 건물 메뉴를 다시 그리지 않고, 3D를 벗어나면 글 링크를 보여야 한다', () => {
+    const { rerender } = render(bar({ exit }));
+    expect(renderMenuLink).toHaveBeenCalled();
+    renderMenuLink.mockClear();
+
+    rerender(bar({ back: { label: '연구실', onBack: vi.fn() } }));
+
+    expect(renderMenuLink).not.toHaveBeenCalled();
+    rerender(bar({ isSceneless: true }));
+    expect(screen.getByRole('link', { name: '갤러리' })).toHaveAttribute(
+      'href',
+      '/gallery?reading=1',
+    );
   });
 
   it('메뉴를 누르면, 마을의 그 건물 앞으로 가야 한다', () => {

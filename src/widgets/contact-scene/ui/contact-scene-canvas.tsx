@@ -22,7 +22,7 @@ const CONTACT_SCENE_CAMERA_POSITION: Vector3Tuple = [0, 1, 10];
 
 /** contact scene 카메라를 중앙 타깃에 고정해 레이아웃 컬럼 안에서 안정적으로 보이게 합니다. */
 const ContactSceneCameraRig = () => {
-  const { camera } = useThree();
+  const camera = useThree(state => state.camera);
 
   useEffect(() => {
     camera.position.set(

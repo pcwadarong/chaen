@@ -3,12 +3,10 @@
 import { useProgress } from '@react-three/drei';
 import { useEffect } from 'react';
 
-const SCENE_LOADING_PROGRESS_FALLBACK = 8;
 const readyBridgeTokens = new WeakMap<(isReady: boolean) => void, symbol>();
 
 type HomeHeroStageLoadingProgressBridgeProps = Readonly<{
   onLoadingChange: (isLoading: boolean) => void;
-  onProgressChange: (progress: number) => void;
 }>;
 
 type HomeHeroStageReadyBridgeProps = Readonly<{
@@ -17,22 +15,16 @@ type HomeHeroStageReadyBridgeProps = Readonly<{
 }>;
 
 /**
- * drei loading manager 상태를 읽어 홈 씬 로더 progress와 준비 상태를 동기화합니다.
+ * 첫 로딩 중에는 에셋별 진행률을 표시하지 않아 시작과 끝만 구독합니다.
  */
 export const HomeHeroStageLoadingProgressBridge = ({
   onLoadingChange,
-  onProgressChange,
 }: HomeHeroStageLoadingProgressBridgeProps) => {
-  const { active, progress } = useProgress();
+  const active = useProgress(state => state.active);
 
   useEffect(() => {
-    const normalizedProgress = active
-      ? Math.max(Math.round(progress), SCENE_LOADING_PROGRESS_FALLBACK)
-      : 100;
-
     onLoadingChange(active);
-    onProgressChange(Math.min(100, normalizedProgress));
-  }, [active, onLoadingChange, onProgressChange, progress]);
+  }, [active, onLoadingChange]);
 
   return null;
 };
