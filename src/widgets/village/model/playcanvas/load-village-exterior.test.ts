@@ -1,5 +1,8 @@
 /* @vitest-environment node */
 
+import { type Node, NodeIO } from '@gltf-transform/core';
+import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
+import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { type AppBase, type Entity, GraphNode } from 'playcanvas';
 import { assert, describe, expect, it, vi } from 'vitest';
 
@@ -10,8 +13,8 @@ import { VILLAGE_PLACES } from '@/widgets/village/model/village-map';
 vi.mock('@/shared/lib/playcanvas/load-model', () => ({ loadModel: vi.fn() }));
 
 const app = {} as AppBase;
-const gallery = '/models/village_gallery.v1.glb';
-const workshops = '/models/village_workshops.v1.glb';
+const gallery = '/models/village_gallery.v2.glb';
+const workshops = '/models/village_workshops.v2.glb';
 
 /** Meshopt가 위치와 배율을 저장한 건물들을 한 파일로 묶습니다. */
 const createModel = (...ids: string[]) => {
@@ -25,7 +28,51 @@ const createModel = (...ids: string[]) => {
   return root as Entity;
 };
 
+/** 배포할 압축 모델에서 벽등과 시계 바늘을 구성하는 노드를 읽습니다. */
+const readWorkshopNodes = async () => {
+  await MeshoptDecoder.ready;
+  const document = await new NodeIO()
+    .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
+    .registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
+    .read(`public${workshops}`);
+  return document.getRoot().listNodes();
+};
+
 describe('마을 외관', () => {
+  it.each([
+    { place: '아틀리에', shell: 'studio' },
+    { place: '사무실', shell: 'office-shell' },
+  ])(
+    '압축한 $place 외관에는 벽등의 전구, 빛이 번지는 벽, 빛이 닿지 않는 곳의 세기가 남아야 한다',
+    async ({ shell }) => {
+      const nodes = await readWorkshopNodes();
+      const exterior = nodes.find(node => node.getName() === shell);
+      const primitives = exterior?.getMesh()?.listPrimitives();
+      assert.exists(primitives);
+      expect(primitives).toHaveLength(1);
+      expect(primitives[0].getMaterial()?.getName()).toBe('paint');
+      const colors = primitives[0].getAttribute('COLOR_0');
+      assert.exists(colors);
+      expect(colors.getType()).toBe('VEC4');
+      const strength = new Set<number>();
+      for (let i = 0; i < colors.getCount(); i++) strength.add(colors.getElement(i, [])[3]);
+      expect(strength.has(0)).toBe(true);
+      expect(strength.has(1)).toBe(true);
+      expect(strength.size).toBeGreaterThan(2);
+    },
+  );
+
+  it('압축한 사무실에는 시침과 분침을 따로 돌릴 수 있도록 각 회전축에 바늘이 남아야 한다', async () => {
+    const nodes = await readWorkshopNodes();
+    const office = nodes.find(node => node.getName() === 'office');
+    assert.exists(office);
+    for (const name of ['office-hour', 'office-minute']) {
+      const pivot: Node | undefined = office.listChildren().find(node => node.getName() === name);
+      assert.exists(pivot);
+      expect(pivot.listChildren().some(child => child.getMesh())).toBe(true);
+    }
+  });
+
   it('두 파일을 함께 받아 압축 좌표를 복원하고 아틀리에만 바닥을 기준으로 90% 크기로 놓아야 한다', async () => {
     const files = new Map([
       [gallery, createModel('gallery', 'board')],

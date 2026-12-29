@@ -26,8 +26,8 @@ const OUTPUTS = {
   lobby: 'v6',
   photo_decor: 'v7',
   photo_room: 'v9',
-  village_gallery: 'v1',
-  village_workshops: 'v1',
+  village_gallery: 'v2',
+  village_workshops: 'v2',
 };
 
 /**
