@@ -15,7 +15,9 @@ import {
   resolveNextIndex,
   resolveOverviewDistance,
 } from '@/widgets/gallery-room/model/room-layout';
+import type { RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 import { projectPoint, resolvePose } from '@/widgets/gallery-room/model/room-view';
+import { keepInRoom } from '@/widgets/gallery-room/model/room-walk';
 import { COMMERCIAL_ROOM_SPEC } from '@/widgets/gallery-room/model/rooms/commercial-room-spec';
 import { ROOM_SPECS } from '@/widgets/gallery-room/model/rooms/room-specs';
 
@@ -224,6 +226,9 @@ describe('둘러보기', () => {
   });
 });
 
+/** 그 자리에서 앞으로 끝까지 걸어 나온 z입니다. */
+const frontOf = (spec: RoomSpec, x: number) => keepInRoom(spec, { x, z: 99 }).z;
+
 describe('resolveFollowTarget', () => {
   it.each(Object.values(ROOM_SPECS))(
     '세로 화면에서 $hall 입구를 걸을 때 발밑에 안내가 들어갈 여백이 있어야 한다',
@@ -232,7 +237,12 @@ describe('resolveFollowTarget', () => {
       const aspect = 390 / 844;
       const distance = resolveOverviewDistance(spec, aspect, 1.7);
       const view = { aspect, distance, pitch: camera.pitch, yaw: 0 };
-      for (const z of [walk.spawn.z - 0.5, walk.spawn.z, walk.spawn.z + 0.5, walk.front]) {
+      for (const z of [
+        walk.spawn.z - 0.5,
+        walk.spawn.z,
+        walk.spawn.z + 0.5,
+        frontOf(spec, walk.spawn.x),
+      ]) {
         const walker = { x: walk.spawn.x, z };
         const target = resolveFollowTarget(spec, walker, view);
         const pose = resolvePose({ ...view, target });
@@ -277,12 +287,12 @@ describe('resolveFollowTarget', () => {
   it.each(Object.values(ROOM_SPECS))(
     '기본 배율에서 $hall 입구 양쪽 모서리를 비스듬히 내려다봐도 사람의 머리와 발이 보여야 한다',
     spec => {
-      const { bounds, camera, walk } = spec;
+      const { bounds, camera } = spec;
       const aspect = 16 / 9;
       const distance = resolveOverviewDistance(spec, aspect, 1);
       for (const side of [-1, 1]) {
         const x = side < 0 ? bounds.left + 0.24 : bounds.right - 0.24;
-        const walker = { x, z: walk.front };
+        const walker = { x, z: frontOf(spec, x) };
         const yaw = side * camera.maxYaw;
         for (const pitch of [0.7, 1.15]) {
           const target = resolveFollowTarget(spec, walker, { aspect, distance, pitch, yaw });
@@ -313,13 +323,13 @@ describe('resolveFollowTarget', () => {
   it.each(Object.values(ROOM_SPECS))(
     '세로로 든 폰에서 확대하고 돌려도, $hall 방의 걷는 사람이 화면 옆으로 나가지 않아야 한다',
     spec => {
-      const { bounds, camera, walk } = spec;
+      const { bounds, camera } = spec;
       const aspect = 9 / 19.5;
 
       [1, 1.6, clampZoom(spec, aspect, 100)].forEach(zoom =>
         [-camera.maxYaw, 0, camera.maxYaw].forEach(yaw =>
           [bounds.left + 0.24, 0, bounds.right - 0.24].forEach(x =>
-            [bounds.back + 0.24, walk.front].forEach(z => {
+            [bounds.back + 0.24, frontOf(spec, x)].forEach(z => {
               const distance = resolveOverviewDistance(spec, aspect, zoom);
               const target = resolveFollowTarget(
                 spec,

@@ -5,45 +5,44 @@ import React, { type ComponentProps } from 'react';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { koMessages } from '@/i18n/testing/ko-messages';
 
+import '@testing-library/jest-dom/vitest';
+
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, prefetch: _prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) => (
     <a href={href} {...props} />
   ),
 }));
 
-const renderBar = (back: ComponentProps<typeof SceneBar>['back']) =>
+const renderBar = (props: Partial<ComponentProps<typeof SceneBar>>) =>
   render(
     <NextIntlClientProvider locale="ko" messages={koMessages}>
-      <SceneBar back={back} readingHref="/project" />
+      <SceneBar readingHref="/project" {...props} />
     </NextIntlClientProvider>,
   );
+const exit = { href: '/', label: '마을로 나가기' };
 
 describe('SceneBar', () => {
-  it('걸어서 떠나는 곳에서도 키보드로 출구 링크에 닿을 수 있어야 한다', () => {
-    render(
-      <NextIntlClientProvider locale="ko" messages={koMessages}>
-        <SceneBar exit={{ href: '/', label: '마을로 나가기' }} readingHref="/resume" />
-      </NextIntlClientProvider>,
-    );
-    const exit = screen.getByRole('link', { name: '마을로 나가기' });
-    expect(exit.getAttribute('href')).toBe('/');
-    exit.focus();
-    expect(document.activeElement).toBe(exit);
+  it('걸어서 나가는 장소라면, 걷지 않는 사람도 쓸 수 있게 나가는 링크가 있어야 한다', () => {
+    renderBar({ exit });
+
+    expect(screen.getByRole('link', { name: '마을로 나가기' })).toHaveAttribute('href', '/');
   });
 
-  it('다른 장소로 나갈 때는, 갈 곳의 이름이 보여야 한다', () => {
-    renderBar({ href: '/', label: '마을' });
-
-    expect(screen.getByRole('link', { name: '마을' }).textContent).toContain('마을');
-  });
-
-  it('같은 장소 안에서 물러날 때는, 이름을 화면에 쓰지 않고 읽어 주기만 하며 페이지를 옮기지 않아야 한다', () => {
+  it('가까이 들여다보는 중이면, 이름을 화면에 쓰지 않는 물러나기 버튼만 있어야 한다', () => {
     const onBack = vi.fn();
-    renderBar({ href: '/project?lab=1', label: '연구실', onBack });
-    const link = screen.getByRole('link', { name: '연구실' });
+    renderBar({ back: { label: '연구실', onBack }, exit });
+    const button = screen.getByRole('button', { name: '연구실' });
+    fireEvent.click(button);
 
-    expect(link.textContent).not.toContain('연구실');
-    expect(fireEvent.click(link)).toBe(false);
+    expect(button.textContent).not.toContain('연구실');
     expect(onBack).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('link', { name: '마을로 나가기' })).not.toBeInTheDocument();
+  });
+
+  it('3D를 그리지 못했다면, 나가는 링크 대신 전역 메뉴를 남긴다고 표시해야 한다', () => {
+    renderBar({ exit, keepsMenu: true });
+
+    expect(screen.queryByRole('link', { name: '마을로 나가기' })).not.toBeInTheDocument();
+    expect(screen.getByRole('navigation')).toHaveAttribute('data-scene-menu');
   });
 });

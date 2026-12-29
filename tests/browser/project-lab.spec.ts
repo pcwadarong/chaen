@@ -28,7 +28,12 @@ test('연구실에서 디스켓을 바꾸면 선택한 프로젝트만 열리고
   await expect(page.getByRole('link', { name: /Photo Diary/ })).toBeVisible();
   await page.getByRole('button', { name: '꺼내기' }).click();
   await expect(page.getByRole('link', { name: /Photo Diary/ })).toHaveCount(0);
-  await page.getByRole('link', { name: '연구실', exact: true }).click();
+  // 책상 옆의 벽을 누르면 물러나고, 책상을 누르면 그대로 있습니다.
+  const back = page.getByRole('button', { name: '연구실', exact: true });
+  await page.mouse.click(320, 335);
+  await expect(back).toBeVisible();
+  await page.mouse.click(20, 120);
+  await expect(back).toHaveCount(0);
   await page.getByRole('button', { name: '망원경 보기' }).press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -169,5 +174,14 @@ test('연구실에서 책상 앞까지 걸어가 E를 누르면 디스켓을 고
   await expect(computer).toBeFocused();
   await page.keyboard.down('s');
   await expect(computer).not.toContainText('E');
+  await page.keyboard.up('s');
+});
+
+test('연구실에서 문간으로 걸어 들어가면, 버튼 없이 마을로 나가야 한다', async ({ page }) => {
+  await page.goto('/ko/test/project-lab');
+  await expect(page.getByRole('button', { name: '컴퓨터 보기' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: '메뉴 열기' })).toHaveCount(0);
+  await page.keyboard.down('s');
+  await expect(page).toHaveURL(/\/ko$/, { timeout: 30_000 });
   await page.keyboard.up('s');
 });

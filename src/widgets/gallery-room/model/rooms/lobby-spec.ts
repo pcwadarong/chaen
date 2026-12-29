@@ -177,8 +177,8 @@ export const LOBBY_SPEC = {
   shine: 0.3,
   sky: [0.34, 0.31, 0.28],
   walk: {
-    exit: 5.8,
-    front: 6.6,
+    /** 계단에서 내려온 빨간 카펫과 폭이 같습니다. */
+    doorway: { from: 5.6, halfX: 1.4, to: 6.6, x: 0 },
     rope: { halfX: 0.85, halfZ: 0.3, z: BACK + 0.3 },
     solids: SOLIDS,
     spawn: { x: 0, z: 4.3 },

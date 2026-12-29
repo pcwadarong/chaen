@@ -12,11 +12,13 @@ import { loadTextures } from '@/entities/scene/model/playcanvas/load-room-files'
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { dragRadians, KEY_TURN_SPEED, KEY_ZOOM_SPEED } from '@/entities/walker/model/camera-input';
+import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { listenLook } from '@/entities/walker/model/listen-look';
 import { createDetail } from '@/entities/walker/model/playcanvas/create-detail';
 import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { loadRoomDetail } from '@/entities/walker/model/playcanvas/room-detail';
+import { ROOM_BACKGROUND } from '@/entities/walker/model/playcanvas/room-floor';
 import { polar } from '@/entities/walker/model/playcanvas/room-shapes';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
@@ -24,6 +26,7 @@ import { LAB_ENTRY, resolveLabView } from '@/widgets/project-lab/model/lab-camer
 import { labChange, type LabScene } from '@/widgets/project-lab/model/lab-frame';
 import {
   DESK,
+  LAB_DOORWAY,
   LAB_GROUND,
   LAB_PACE,
   nearbyStation,
@@ -32,7 +35,7 @@ import {
 import { createLabBook } from '@/widgets/project-lab/model/playcanvas/lab-book';
 import { createLabDesk } from '@/widgets/project-lab/model/playcanvas/lab-desk';
 import { WALL_LIGHTS } from '@/widgets/project-lab/model/playcanvas/lab-interior';
-import { type LabTarget, pickLab } from '@/widgets/project-lab/model/playcanvas/lab-pick';
+import { isOnDesk, type LabTarget, pickLab } from '@/widgets/project-lab/model/playcanvas/lab-pick';
 import { createLabRoom } from '@/widgets/project-lab/model/playcanvas/lab-room';
 
 export type LabProps = LabScene & {
@@ -43,6 +46,10 @@ export type LabProps = LabScene & {
   onReady: () => void;
   onNearby: (station: Station | null) => void;
   onPick: (target: LabTarget) => void;
+  /** 책상을 보는 동안 책상 밖의 빈 곳을 누르면 부릅니다. */
+  onLeave: () => void;
+  /** 문간으로 걸어 나가면 부릅니다. */
+  onExit: () => void;
   onLoaded: (id: string | undefined) => void;
 };
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -117,7 +124,7 @@ export const startLab = async (
   camera.addComponent('camera', {
     nearClip: 0.04,
     farClip: 55,
-    clearColor: new Color().fromString('#171618'),
+    clearColor: new Color().fromString(ROOM_BACKGROUND),
   });
   app.root.addChild(camera);
   const lens = camera.camera!;
@@ -131,6 +138,7 @@ export const startLab = async (
   };
   const stopKeys = input.listen(isAway);
   let nearby: Station | null = null;
+  let hasLeft = false;
   let loadedId: string | undefined;
   let movingDisk = false;
   let refreshScene = true;
@@ -160,16 +168,13 @@ export const startLab = async (
     },
   });
   let tap: PointerEvent | null = null;
-  const pick = (event: PointerEvent) => {
-    const bounds = canvas.getBoundingClientRect();
-    return pickLab(
-      lens,
-      event.clientX - bounds.left,
-      event.clientY - bounds.top,
-      getProps().atDesk,
-      getProps().disks.length,
-    );
+  /** 캔버스 안에서 누른 자리입니다. */
+  const pointOf = (event: PointerEvent): [x: number, y: number] => {
+    const { left, top } = canvas.getBoundingClientRect();
+    return [event.clientX - left, event.clientY - top];
   };
+  const pick = (event: PointerEvent) =>
+    pickLab(lens, ...pointOf(event), getProps().atDesk, getProps().disks.length);
   canvas.addEventListener(
     'pointerdown',
     event => {
@@ -193,8 +198,10 @@ export const startLab = async (
       if (tap?.pointerId !== event.pointerId || getProps().paused) return;
       tap = null;
       if (getProps().isSettingsOpen) return;
+      const { atDesk, onLeave, onPick } = getProps();
       const target = pick(event);
-      if (target !== undefined) getProps().onPick(target);
+      if (target !== undefined) onPick(target);
+      else if (atDesk && !isOnDesk(lens, ...pointOf(event))) onLeave();
     },
     { signal },
   );
@@ -267,6 +274,10 @@ export const startLab = async (
         LAB_PACE,
       );
       figure.pose(walker, dt, reduced);
+      if (!hasLeft && isSteppingOut(LAB_DOORWAY, walker, Boolean(stick.x || stick.y))) {
+        hasLeft = true;
+        props.onExit();
+      }
       const next = nearbyStation(walker);
       if (nearby !== next) {
         nearby = next;

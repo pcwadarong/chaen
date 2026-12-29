@@ -18,6 +18,7 @@ import {
 } from '@/entities/walker/model/playcanvas/room-parts';
 import { lathe, type Point, RAD } from '@/entities/walker/model/playcanvas/room-shapes';
 import { archOutline, ball, box, extrude } from '@/entities/walker/model/playcanvas/shape-batch';
+import { OFFICE_DOORWAY } from '@/widgets/office/model/office';
 
 const wood = '#a75b32',
   honey = '#c47740',
@@ -25,6 +26,9 @@ const wood = '#a75b32',
   olive = '#777e45',
   shade = '#595d32',
   brass = '#e8a641';
+
+/** 창이 난 벽이 끝나고 앞쪽 옆벽이 시작하는 z입니다. */
+const SIDE_WALL_BACK = 1.32;
 
 /** 내벽, 창틀, 아래쪽 판벽을 같은 기준선에서 쌓습니다. 방 안쪽이 각 벽의 +Z입니다. */
 const wallAt = (
@@ -367,14 +371,15 @@ export const addOfficeWalls = (app: AppBase, root: Entity, material: Material, m
       ),
       { at: [s * 1.19, 2.245, -1.988], color: brass },
     );
-    // 가까운 쪽 벽은 카메라에서 안쪽 면만 보이도록 열어 둡니다.
+    // 가까운 쪽 벽은 카메라에서 안쪽 면만 보이도록 열어 두고, 바닥이 끝나는 곳까지만 세웁니다.
+    const half = (OFFICE_DOORWAY.from - SIDE_WALL_BACK) / 2;
     batch.add(
       {
-        positions: [-6, 0, 0, 6, 0, 0, 6, 16, 0, -6, 16, 0],
+        positions: [-half, 0, 0, half, 0, 0, half, 16, 0, -half, 16, 0],
         normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
         indices: [0, 1, 2, 0, 2, 3],
       },
-      { at: [s * 4.721, 0, 7.32], turn: [0, -s * 90, 0], color: cream },
+      { at: [s * 4.721, 0, SIDE_WALL_BACK + half], turn: [0, -s * 90, 0], color: cream },
     );
   }
   batch.add(extrude(archOutline(1.766, 1.276), 0.044, 0.011), {

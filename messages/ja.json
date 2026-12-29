@@ -349,10 +349,8 @@
     "enterHall": "展示を見に行く",
     "enterCode": "入場コードを入力",
     "hallClosed": "今は閉まっています",
-    "leaveToVillage": "村へ出る",
     "lobbyEntering": "展示室に入っています",
     "closeTicket": "閉じる",
-    "backToLobby": "ロビーへ",
     "lobby": "ロビー",
     "viewFigure": "フィギュアを見る"
   },
@@ -393,7 +391,8 @@
     "touchHint": "スティックで歩き、画面をドラッグして見回します",
     "showReading": "文章で見る (Lo-fi)",
     "showRoom": "3Dで見る",
-    "village": "村"
+    "leaveToVillage": "村へ出る",
+    "leaveToLobby": "ロビーへ出る"
   },
   "Lab": {
     "close": "閉じる",

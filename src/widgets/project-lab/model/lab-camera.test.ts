@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DISK_RACK } from '@/widgets/project-lab/model/disk-motion';
 import { LAB_ENTRY, resolveLabView } from '@/widgets/project-lab/model/lab-camera';
-import { DESK } from '@/widgets/project-lab/model/lab-walk';
+import { DESK, LAB_DOORWAY } from '@/widgets/project-lab/model/lab-walk';
 
 const entrance = { x: 0, y: 0, z: LAB_ENTRY.z };
 const look = { pitch: LAB_ENTRY.pitch, yaw: 0, zoom: 1 };
@@ -52,5 +52,10 @@ describe.each([16 / 9, 390 / 844])('연구실 화면 비율 %s', aspect => {
     const walker = { x: 0, y: 0, z: 3.6 };
     const v = resolveLabView(walker, aspect, { ...look, pitch: 0.18 }, 0);
     expect(project(v, aspect, 0, 0, walker.z).y).toBeGreaterThan(-0.76);
+  });
+  it('문턱에 서면, 방을 정면으로 보고 문간의 끝까지 화면에 보여야 한다', () => {
+    const v = resolveLabView({ x: 0, y: 0, z: LAB_DOORWAY.from }, aspect, look, 0);
+    expect(v.yaw).toBeCloseTo(0);
+    expect(project(v, aspect, 0, 0, LAB_DOORWAY.to).y).toBeGreaterThan(-1);
   });
 });

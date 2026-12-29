@@ -3,6 +3,7 @@ import type { AppBase, Entity, Texture } from 'playcanvas';
 import { addRoomFloor } from '@/entities/walker/model/playcanvas/room-floor';
 import { lathe, type Point, polar } from '@/entities/walker/model/playcanvas/room-shapes';
 import { createShapeBatch, type ShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
+import { LAB_DOORWAY } from '@/widgets/project-lab/model/lab-walk';
 
 const RUG: Point = [0.25, 0, 1.65];
 
@@ -113,4 +114,4 @@ const starRug = () => {
 
 /** 연구실의 원형 마루와 별무늬 러그에 공통 재질을 입힙니다. */
 export const addLabFloor = (app: AppBase, root: Entity, floor: Texture, weave: Texture) =>
-  addRoomFloor(oakFloor(), starRug(), app, root, floor, weave);
+  addRoomFloor(oakFloor(), starRug(), app, root, floor, weave, LAB_DOORWAY);

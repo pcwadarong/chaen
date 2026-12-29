@@ -1,4 +1,5 @@
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
+import type { Doorway } from '@/entities/walker/model/doorway';
 import type {
   LinearColor,
   RoomBackdrop,
@@ -68,9 +69,8 @@ export type LobbyCamera = {
 
 /** 로비에서 걷는 데 필요한 값입니다. */
 export type LobbyWalk = {
-  /** 이보다 앞으로 나오면 마을로 나갈 수 있습니다. */
-  exit: number;
-  front: number;
+  /** 마을로 나가는 문간입니다. 빨간 카펫이 이 안까지 이어집니다. */
+  doorway: Doorway;
   /** 관리자가 닫은 문 앞의 줄입니다. 문의 가운데가 원점입니다. */
   rope: { halfX: number; halfZ: number; z: number };
   /** 두 층에서 함께 막힙니다. 한 자리에는 바닥이 하나뿐이라 층을 나누지 않습니다. */

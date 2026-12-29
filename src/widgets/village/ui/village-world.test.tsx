@@ -18,6 +18,9 @@ vi.mock('@/widgets/village/model/playcanvas/start-village', () => ({
   startVillage: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('@/entities/scene/lib/use-scene-bleed', () => ({ useSceneBleed: vi.fn(() => 0) }));
+vi.mock('@/features/change-preferences/ui/scene-preferences', () => ({
+  ScenePreferences: () => null,
+}));
 vi.mock('next-intl', () => ({
   useLocale: () => 'ko',
   useTranslations: () => (key: string) => key,

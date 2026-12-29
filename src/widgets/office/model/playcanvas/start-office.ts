@@ -15,7 +15,7 @@ import { loadTextures } from '@/entities/scene/model/playcanvas/load-room-files'
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { dragRadians, KEY_TURN_SPEED, KEY_ZOOM_SPEED } from '@/entities/walker/model/camera-input';
-import { isSteppingOut } from '@/entities/walker/model/exit-mat';
+import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { DESK_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { listenLook } from '@/entities/walker/model/listen-look';
 import { createDetail } from '@/entities/walker/model/playcanvas/create-detail';
@@ -23,13 +23,14 @@ import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
 import { loadRoomDetail } from '@/entities/walker/model/playcanvas/room-detail';
+import { ROOM_BACKGROUND } from '@/entities/walker/model/playcanvas/room-floor';
 import { deskBatch, mountPart } from '@/entities/walker/model/playcanvas/room-parts';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import {
   nearbyStation,
+  OFFICE_DOORWAY,
   OFFICE_ENTRY,
-  OFFICE_EXIT,
   OFFICE_GROUND,
   OFFICE_PACE,
   type OfficeStation,
@@ -50,7 +51,7 @@ export type OfficeProps = {
   print: PrinterState;
   bleed: number;
   reduced: boolean;
-  /** 빨간 천을 밟고 마을 쪽으로 걸을 때 한 번만 부릅니다. */
+  /** 문간으로 걸어 나갈 때 한 번만 부릅니다. */
   onExit: () => void;
   onReady: () => void;
   onFirstStep: () => void;
@@ -139,7 +140,7 @@ export const startOffice = async (
   camera.addComponent('camera', {
     nearClip: 0.04,
     farClip: 55,
-    clearColor: new Color().fromString('#171618'),
+    clearColor: new Color().fromString(ROOM_BACKGROUND),
   });
   app.root.addChild(camera);
   const lens = camera.camera!;
@@ -258,7 +259,7 @@ export const startOffice = async (
       refreshScene = true;
       return;
     }
-    // 설정 창을 닫은 뒤 남은 속도로 천까지 미끄러지지 않게 합니다.
+    // 설정 창을 닫은 뒤 남은 속도로 문간까지 미끄러지지 않게 합니다.
     if (isSettingsOpen && !last?.isSettingsOpen) {
       tap = null;
       input.release();
@@ -319,7 +320,7 @@ export const startOffice = async (
         OFFICE_GROUND,
         OFFICE_PACE,
       );
-      if (isSteppingOut(OFFICE_EXIT, walker, walking)) {
+      if (isSteppingOut(OFFICE_DOORWAY, walker, walking)) {
         hasLeft = true;
         input.release();
         scene.onExit();

@@ -16,7 +16,7 @@
 - **뮤테이션 후 캐시 갱신은 낙관적 업데이트가 기본이 아니다.** 서버가 id를 생성하거나 페이지를 clamp하는 도메인은 성공 후 결정적 재조회 → `setQueryData`(정확한 키) → `scope()` prefix `invalidateQueries({refetchType:'none'})`(형제 키) 패턴을 쓴다. 재조회 실패 시엔 `invalidateQueries`(기본 refetchType)로 자동 복구하는 경로를 반드시 둔다.
 - **캐릭터 GLB(`character.glb`)에 대해 gltf-transform의 `flatten()`, `join()`, `palette()`, `instance()`, `simplify()`, `weld()`, 단독 `quantize()`는 절대 실행하지 않는다.** 런타임이 메시/노드를 정확한 이름으로 조회하기 때문이다(`use-character-materials.ts`, `prepare-character-instance.ts`). 이름이 바뀌거나 병합되면 조용히 깨진다(에러 없이 잘못된 메시에 적용).
 - **3D 공간과 소품은 [AGENTS.md의 제작 순서](AGENTS.md#3d-제작-순서)와 [3d-scene의 공통 재질표](.claude/skills/3d-scene/references/materials.md)를 먼저 확인한다.** 나무, 쿠션과 천, 풀과 잎, 철과 황동 등은 기존 재질을 재사용한다. 새 재질은 이유와 범위를 기록한 예외에만 쓴다.
-- **3D 화면에 버튼이나 안내를 더하기 전에 [UI 규칙](.claude/skills/3d-scene/references/scene-ui.md)을 읽는다.** 장소마다 새로 만들지 않고 `src/entities/scene/ui`의 부품을 쓴다. 버튼은 할 일만 적어 그 물건 앞에서만 보이고, Lo-fi 화면은 함께 바꾸지 않는다.
+- **3D 화면에 버튼이나 안내를 더하기 전에 [UI 규칙](.claude/skills/3d-scene/references/scene-ui.md)을 읽는다.** 장소마다 새로 만들지 않고 `src/entities/scene/ui`의 부품을 쓴다. 버튼은 할 일만 적어 그 물건 앞에서만 보이고, 다른 장소로는 메뉴 대신 방 앞쪽의 네모난 문간으로 걸어 나간다. Lo-fi 화면은 함께 바꾸지 않는다.
 - **3D 에셋 파일은 내용이 바뀔 때마다 `.vN` 접미사를 올린다** (`character.v4.glb` 등). `/public/` 파일은 콘텐츠 해싱이 안 되므로 immutable 캐시 헤더의 전제가 파일명 버전이다.
 - **`⚡ perf:`는 유효한 커밋 타입이다(`.cz-config.js`/`commit-msg` 훅에 등록됨). 단, variation selector가 붙은 `⚡️`(U+26A1 U+FE0F)가 아니라 순수 `⚡`(U+26A1)여야 훅 정규식이 매치한다** — 시각적으로 구분이 안 되므로 이모지를 직접 타이핑하지 말고 `pnpm commit`(cz)으로 생성하거나 이 문서/`.cz-config.js`에서 복사한다.
 - **이 저장소용 `gh` 명령은 기본 계정이 아니라 `env -u GITHUB_TOKEN gh`로 실행해 `pcwadarong` 개인 계정을 쓴다.**
@@ -42,7 +42,7 @@
 | 10  | 로컬에서 통과한 날짜 경계 테스트가 CI에서만 실패한다고 보고하며 "flaky"로 넘긴다                                                | 같은 코드가 로컬/CI에서 다르게 동작하면 인프라 문제로 치부하기 쉬움       | 로컬 타임존(Asia/Seoul)과 CI(UTC)가 다르다 — `TZ=UTC pnpm test:vitest`로 먼저 재현한다. §1                                                                                                        |
 | 11  | 글쓰기 에디터를 고치려고 이 레포에 서식 도구나 미리보기 코드를 새로 만든다                                                      | 화면이 이 레포에 있으니 코드도 여기 있다고 생각하기 쉬움                  | chaeditor를 고쳐 배포하고 버전을 올린다. §1                                                                                                                                                       |
 | 12  | 미리보기가 맞게 나오는 것만 보고 끝낸다                                                                                         | 미리보기가 곧 발행된 모습이라고 생각하기 쉬움                             | 미리보기는 chaeditor가, 발행된 글은 `src/shared/ui/markdown`이 그린다. 문법을 바꾸면 둘 다 본다. §1                                                                                               |
-| 13  | 3D 화면을 고치면서 장소 이름, 바로가기 버튼, 상자를 덧붙이거나 Lo-fi 화면까지 바꾼다                                            | 버튼이 많고 두 화면이 닮아야 친절하다고 생각하기 쉬움                     | 장면이 먼저 보이게 하고 `3d-scene`의 `references/scene-ui.md`를 따른다. §1                                                                                                                        |
+| 13  | 3D 화면을 고치면서 장소 이름, 바로가기 버튼, 햄버거, 상자를 덧붙이거나 Lo-fi 화면까지 바꾼다                                    | 버튼이 많고 두 화면이 닮아야 친절하다고 생각하기 쉬움                     | 장면이 먼저 보이게 하고 `3d-scene`의 `references/scene-ui.md`를 따른다. §1                                                                                                                        |
 
 ## 3. 산출물별 품질 기준 — 형용사 아닌 체크 가능한 조건
 

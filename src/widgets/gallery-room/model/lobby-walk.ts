@@ -3,8 +3,8 @@ import type { Walker, WalkGround } from '@/entities/walker/model/walk';
 import type { LobbyDoorAccess, LobbySpec } from '@/widgets/gallery-room/model/lobby';
 import { createRoomGround } from '@/widgets/gallery-room/model/room-walk';
 
-/** 가까이 있어 바로 쓸 수 있는 것입니다. 관은 그 관의 문이고, `exit`는 마을로 나가는 앞쪽 끝입니다. */
-export type LobbyNearby = 'booth' | 'exit' | GalleryHallId | null;
+/** 가까이 있어 바로 쓸 수 있는 것입니다. 관은 그 관의 문입니다. */
+export type LobbyNearby = 'booth' | GalleryHallId | null;
 
 /** 로비에 선 자리와 보는 쪽입니다. 로비를 다시 만들어도 이 자리에서 이어 걷습니다. */
 export type LobbySpot = Pick<Walker, 'heading' | 'x' | 'z'> & {
@@ -42,7 +42,7 @@ export const createLobbyGround = (
   return {
     ...createRoomGround({
       bounds,
-      walk: { front: walk.front, solids: [...walk.solids, ...ropes] },
+      walk: { doorway: walk.doorway, solids: [...walk.solids, ...ropes] },
     }),
     floorAt: (x, z) => {
       if (z <= top) return count * rise;
@@ -66,7 +66,7 @@ export const createLobbyGround = (
  * @param current 지금 고른 것입니다.
  */
 export const findLobbyNearby = (
-  { booth, bounds, doors, walk }: Pick<LobbySpec, 'booth' | 'bounds' | 'doors' | 'walk'>,
+  { booth, bounds, doors }: Pick<LobbySpec, 'booth' | 'bounds' | 'doors'>,
   { x, z }: Pick<Walker, 'x' | 'z'>,
   current: LobbyNearby,
 ): LobbyNearby => {
@@ -79,10 +79,10 @@ export const findLobbyNearby = (
     );
   });
   if (door) return door.hallId;
-  if (Math.hypot(x - booth.stand.x, z - booth.stand.z) <= BOOTH_REACH + slackOf('booth'))
-    return 'booth';
 
-  return z >= walk.exit - slackOf('exit') ? 'exit' : null;
+  return Math.hypot(x - booth.stand.x, z - booth.stand.z) <= BOOTH_REACH + slackOf('booth')
+    ? 'booth'
+    : null;
 };
 
 /**

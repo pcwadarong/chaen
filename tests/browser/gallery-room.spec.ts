@@ -10,20 +10,6 @@ test.describe('전시실 걷기 브라우저 테스트', () => {
     await expect(page.getByText('Loading 3D scene')).toHaveCount(0, { timeout: 30_000 });
   });
 
-  test('입구 쪽으로 돌아서면 로비로 나가는 버튼이 나타나고 방 안쪽을 향하면 사라져야 한다', async ({
-    page,
-  }) => {
-    const exit = page.getByRole('button', { name: '로비로' });
-    await expect(exit).toHaveCount(0);
-
-    await page.keyboard.down('KeyS');
-    await expect(exit).toBeVisible({ timeout: 20_000 });
-    await page.keyboard.up('KeyS');
-    await page.keyboard.down('KeyW');
-    await expect(exit).toHaveCount(0);
-    await page.keyboard.up('KeyW');
-  });
-
   test('그림 앞까지 걸어가 E를 누르면, 그 그림 앞으로 다가가고 Escape로 돌아와야 한다', async ({
     page,
   }) => {
@@ -44,5 +30,11 @@ test.describe('전시실 걷기 브라우저 테스트', () => {
 
     await page.keyboard.press('Escape');
     await expect(prompt).toBeVisible();
+  });
+
+  test('문간으로 걸어 들어가면, 버튼 없이 나온 문 앞으로 가야 한다', async ({ page }) => {
+    await page.keyboard.down('KeyS');
+    await expect(page).toHaveURL(/\/ko\/gallery\?from=illustration$/, { timeout: 30_000 });
+    await page.keyboard.up('KeyS');
   });
 });

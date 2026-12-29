@@ -167,7 +167,7 @@ export const resolveFollowTarget = (
     camera,
     halfExtents,
     panLimit,
-    walk: { front, nook, spawn },
+    walk: { doorway, nook, spawn },
   }: Pick<RoomSpec, 'camera' | 'halfExtents' | 'panLimit' | 'walk'>,
   { x, z }: { x: number; z: number },
   {
@@ -204,8 +204,8 @@ export const resolveFollowTarget = (
   const end = 4 + 1.5 * portrait;
   const close = (start - distance) / (start - end);
   const overhead = (pitch - camera.pitch) / (Math.PI / 4 - camera.pitch);
-  // 처음 들어온 구도는 그대로 두고, 입구로 물러설수록 발밑에 복귀 버튼이 들어갈 자리를 남깁니다.
-  const entrance = (z - spawn.z) / (front - spawn.z);
+  // 처음 들어온 구도는 그대로 두고, 문간으로 갈수록 사람을 따라가 문간 안이 보이게 합니다.
+  const entrance = (z - spawn.z) / (doorway.from - spawn.z);
   const t = clamp(Math.max(close, overhead, entrance), 0, 1);
   const follow = t * t * (3 - 2 * t);
   const wideX = target.x + excess * cosYaw;

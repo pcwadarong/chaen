@@ -349,10 +349,8 @@
     "enterHall": "전시 보러 가기",
     "enterCode": "입장 코드 넣기",
     "hallClosed": "지금은 닫혀 있어요",
-    "leaveToVillage": "마을로 나가기",
     "lobbyEntering": "전시관으로 들어가는 중",
     "closeTicket": "닫기",
-    "backToLobby": "로비로",
     "lobby": "로비",
     "viewFigure": "피규어 보기"
   },
@@ -393,7 +391,8 @@
     "touchHint": "조이스틱으로 걷고, 화면을 끌어 둘러봐요",
     "showReading": "글로 보기 (Lo-fi)",
     "showRoom": "3D로 보기",
-    "village": "마을"
+    "leaveToVillage": "마을로 나가기",
+    "leaveToLobby": "로비로 나가기"
   },
   "Lab": {
     "close": "닫기",

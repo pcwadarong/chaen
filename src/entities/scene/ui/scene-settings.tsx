@@ -175,8 +175,7 @@ const rootClass = css({ position: 'relative', pointerEvents: 'auto' });
 const panelClass = css({
   position: 'absolute',
   top: '[calc(100% + var(--spacing-2))]',
-  right: { base: '-11', md: '-12' },
-  '[data-scene-exit] &': { right: '0' },
+  right: '0',
   width: '[min(20rem, calc(100vw - var(--spacing-4)))]',
   maxHeight: '[calc(100dvh - var(--global-nav-height, 4.5rem) - var(--spacing-4))]',
   overflowY: 'auto',

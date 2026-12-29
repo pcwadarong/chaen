@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import React from 'react';
 
+import { buildGalleryReturnHref } from '@/entities/gallery/model/halls';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { koMessages } from '@/i18n/testing/ko-messages';
 import type { RoomControlsProps } from '@/widgets/gallery-room/model/room-controls';
@@ -39,6 +40,9 @@ vi.mock('@/i18n/navigation', () => ({
     <a href={typeof href === 'string' ? href : '/lofi'} {...props} />
   ),
 }));
+vi.mock('@/features/change-preferences/ui/scene-preferences', () => ({
+  ScenePreferences: () => null,
+}));
 vi.mock('@/shared/lib/dom/use-scene-webgl-availability', () => ({
   useSceneWebglAvailability: () => true,
 }));
@@ -51,6 +55,7 @@ vi.mock('@/shared/lib/dom/use-prefers-reduced-motion', () => ({
  */
 const canvas = () =>
   canvasState.props as RoomControlsProps & {
+    onExit: () => void;
     onNearby: (subject: NearbySubject) => void;
     onReady: () => void;
   };
@@ -152,31 +157,6 @@ describe('LitGalleryRoom', () => {
     expect(screen.queryByRole('button', { name: /작품 제목 2/ })).not.toBeInTheDocument();
   });
 
-  it.each([
-    { action: 'KeyE', spec: COMMERCIAL_ROOM_SPEC, from: 'commercial' },
-    { action: 'Enter', spec: ILLUSTRATION_ROOM_SPEC, from: 'illustration' },
-    { action: '버튼', spec: PHOTO_ROOM_SPEC, from: 'photography' },
-  ])(
-    '$from 출구에서 로비로 돌아가면($action) 해당 관의 문 앞에 서야 한다',
-    ({ action, spec, from }) => {
-      render(
-        <NextIntlClientProvider locale="ko" messages={koMessages}>
-          <LitGalleryRoom items={[]} name={from} spec={spec} />
-        </NextIntlClientProvider>,
-      );
-      standBy('exit');
-      const exit = screen.getByRole('button', { name: '로비로' });
-      expect(router.push).not.toHaveBeenCalled();
-      if (action === '버튼') fireEvent.click(exit);
-      else press(action);
-
-      expect(router.push).toHaveBeenCalledExactlyOnceWith({
-        pathname: '/gallery',
-        query: { from },
-      });
-    },
-  );
-
   it('피규어 앞에서 E를 누르면, 피규어로 다가가야 한다', () => {
     renderRoom();
     standBy('figure');
@@ -234,7 +214,7 @@ describe('LitGalleryRoom', () => {
     renderRoom();
     press('KeyF');
     expect(canvas().isFigureFocused).toBe(true);
-    expect(screen.getByRole('link', { name: '전체 보기' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '전체 보기' })).toBeInTheDocument();
 
     press('Escape');
     expect(canvas().isFigureFocused).toBe(false);
@@ -308,10 +288,20 @@ describe('LitGalleryRoom', () => {
   it('작품 앞에서 되돌아가기를 누르면, 로비로 나가지 않고 방 전체로 물러나야 한다', () => {
     renderRoom();
     select(1);
-    fireEvent.click(screen.getByRole('link', { name: '전체 보기' }));
+    fireEvent.click(screen.getByRole('button', { name: '전체 보기' }));
 
     expect(canvas().activeIndex).toBe(-1);
-    expect(screen.getByRole('link', { name: '로비' })).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: '로비로 나가기' })).toBeInTheDocument();
+  });
+
+  it('문간으로 걸어 나가면, 걷기를 멈추고 나온 문 앞으로 가야 한다', () => {
+    renderRoom();
+    React.act(() => canvas().onReady());
+    React.act(() => canvas().onExit());
+
+    expect(router.push).toHaveBeenCalledWith(buildGalleryReturnHref(COMMERCIAL_ROOM_SPEC.hall));
+    expect(canvas().isPaused).toBe(true);
   });
 
   it('초점이 링크에 없을 때 Enter를 누르면, 첫 작품 앞으로 간 뒤 감상 화면을 열어야 한다', () => {

@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl';
 import React, { type ComponentProps, type ReactNode } from 'react';
 import { css } from 'styled-system/css';
 
+import { sceneIconButtonClass } from '@/entities/scene/ui/scene-glass';
 import { SceneModeToggle } from '@/entities/scene/ui/scene-mode-toggle';
 import { Link } from '@/i18n/navigation';
 import { ArrowUpIcon } from '@/shared/ui/icons/app-icons';
@@ -9,16 +10,12 @@ import { ArrowUpIcon } from '@/shared/ui/icons/app-icons';
 type SceneHref = ComponentProps<typeof Link>['href'];
 
 type SceneBarProps = {
-  /** 되돌아갈 곳입니다. 없으면 그 자리에 전역 메뉴의 이름이 보입니다. */
-  back?: {
-    href: SceneHref;
-    /** 갈 곳의 이름입니다. 장면 안에서 물러날 때는 보이지 않고 보조 기술에만 읽어 줍니다. */
-    label: string;
-    /** 페이지를 옮기지 않고 장면 안에서 물러날 때 넘깁니다. 화살표만 보입니다. */
-    onBack?: () => void;
-  };
-  /** 걸어서 나가는 곳에는 키보드 초점이 올 때만 출구 링크를 표시합니다. */
+  /** 장면 안에서 가까이 들여다보다 물러날 때 넘깁니다. 화살표만 보이고 이름은 보조 기술에만 읽어 줍니다. */
+  back?: { label: string; onBack: () => void };
+  /** 걸어서 나가는 곳입니다. 걷지 않는 사람도 나갈 수 있게, Tab으로 초점이 왔을 때만 보이는 링크를 둡니다. */
   exit?: { href: SceneHref; label: string };
+  /** 3D를 그리지 못해 걸어 나갈 수 없는 화면입니다. 전역 메뉴를 그대로 둡니다. */
+  keepsMenu?: boolean;
   /** 같은 내용을 글로 보여 주는 주소입니다. */
   readingHref: SceneHref;
   /** 설정 버튼입니다. */
@@ -26,9 +23,15 @@ type SceneBarProps = {
 };
 
 /**
- * 3D 화면의 위쪽입니다. 왼쪽은 되돌아가기, 오른쪽은 보기 전환과 설정이고, 걸어서 나갈 수 있는 곳은 전역 메뉴 자리를 비웁니다.
+ * 3D 화면의 위쪽입니다. 오른쪽에 보기 전환과 설정이 있고, 왼쪽에는 가까이 들여다볼 때만 물러나는 화살표가 있습니다.
  */
-export const SceneBar = ({ back, exit, readingHref, settings }: SceneBarProps) => {
+export const SceneBar = ({
+  back,
+  exit,
+  keepsMenu = false,
+  readingHref,
+  settings,
+}: SceneBarProps) => {
   const t = useTranslations('Scene');
 
   return (
@@ -37,25 +40,19 @@ export const SceneBar = ({ back, exit, readingHref, settings }: SceneBarProps) =
       <nav
         aria-label={t('menu')}
         className={barClass}
-        data-scene-back={back ? '' : undefined}
-        data-scene-exit={exit ? '' : undefined}
+        data-scene-exit={exit && !keepsMenu ? '' : undefined}
+        data-scene-menu={keepsMenu ? '' : undefined}
       >
         {back ? (
-          <Link
-            aria-label={back.onBack ? back.label : undefined}
-            className={backClass}
-            href={back.href}
-            onClick={event => {
-              if (!back.onBack || event.metaKey || event.ctrlKey || event.shiftKey) return;
-              event.preventDefault();
-              back.onBack();
-            }}
-            prefetch={false}
+          <button
+            aria-label={back.label}
+            className={sceneIconButtonClass}
+            onClick={back.onBack}
+            type="button"
           >
             <ArrowUpIcon aria-hidden="true" className={backIconClass} color="current" size={26} />
-            {back.onBack ? null : back.label}
-          </Link>
-        ) : exit ? (
+          </button>
+        ) : exit && !keepsMenu ? (
           <Link className={exitClass} href={exit.href} prefetch={false}>
             {exit.label}
           </Link>
@@ -80,7 +77,7 @@ const shadeClass = css({
   pointerEvents: 'none',
 });
 
-/* 위에 얹힌 전역 메뉴와 같은 높이입니다. 오른쪽 끝에는 햄버거의 자리를 비웁니다. */
+/* 위에 얹힌 전역 메뉴와 같은 높이입니다. 전역 메뉴를 두는 화면에서만 오른쪽 끝에 햄버거의 자리를 비웁니다. */
 const barClass = css({
   position: 'absolute',
   top: '[var(--scene-bleed, 0px)]',
@@ -94,13 +91,13 @@ const barClass = css({
     md: '[max(var(--spacing-4), env(safe-area-inset-left))]',
   },
   pr: {
-    base: '[calc(max(var(--spacing-2), env(safe-area-inset-right)) + var(--spacing-11))]',
-    md: '[calc(max(var(--spacing-4), env(safe-area-inset-right)) + var(--spacing-12))]',
+    base: '[max(var(--spacing-2), env(safe-area-inset-right))]',
+    md: '[max(var(--spacing-4), env(safe-area-inset-right))]',
   },
-  '&[data-scene-exit]': {
+  '&[data-scene-menu]': {
     pr: {
-      base: '[max(var(--spacing-2), env(safe-area-inset-right))]',
-      md: '[max(var(--spacing-4), env(safe-area-inset-right))]',
+      base: '[calc(max(var(--spacing-2), env(safe-area-inset-right)) + var(--spacing-11))]',
+      md: '[calc(max(var(--spacing-4), env(safe-area-inset-right)) + var(--spacing-12))]',
     },
   },
   display: 'flex',
@@ -122,33 +119,9 @@ const exitClass = css({
   _focusVisible: { outline: '[2px solid white]', outlineOffset: '[2px]' },
 });
 
-const backClass = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '1.5',
-  minWidth: '12',
-  minHeight: '12',
-  pl: '1.5',
-  pr: '4',
-  '&[aria-label]': { px: '1.5' },
-  borderRadius: 'full',
-  color: 'white',
-  fontSize: 'lg',
-  fontWeight: 'bold',
-  whiteSpace: 'nowrap',
-  textShadow: '[0 1px 5px rgb(0 0 0 / 0.5)]',
-  pointerEvents: 'auto',
-  transition: '[scale 120ms ease-out, background-color 160ms ease-out]',
-  _active: { scale: '[0.96]' },
-  '@media (hover: hover)': { _hover: { backgroundColor: '[rgb(255 255 255 / 0.16)]' } },
-  _focusVisible: { outline: '[2px solid white]', outlineOffset: '[1px]' },
-  _motionReduce: { transition: '[none]' },
-});
-
 const backIconClass = css({
   flexShrink: '0',
   transform: '[rotate(-90deg)]',
-  filter: '[drop-shadow(0 1px 2px rgb(0 0 0 / 0.45))]',
 });
 
 const actionsClass = css({

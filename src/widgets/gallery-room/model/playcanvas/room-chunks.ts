@@ -1,3 +1,5 @@
+import { DOORWAY_FADE } from '@/entities/walker/model/playcanvas/doorway-fade';
+
 /**
  * 구석과 가장자리를 다루는 셰이더 조각입니다. 빛을 받는 재질과 받지 않는 재질이 함께 씁니다.
  * `ROOM_POSITION`은 그 셰이더에서 방의 좌표를 담은 이름입니다. 쓰기 전에 정합니다.
@@ -8,10 +10,12 @@ export const ROOM_DECLARATION = /* glsl */ `
 uniform vec3 roomBackground;
 uniform vec4 roomFade;
 uniform float roomFadeAmount;
+uniform vec4 roomDoorway;
 uniform vec4 roomBounds;
 uniform float roomCut;
 uniform float roomAppear;
 uniform samplerCube roomCube;
+${DOORWAY_FADE}
 `;
 
 /** 카메라 앞 물체를 점무늬로 걷어낼 때 완전히 사라지기까지 필요한 깊이입니다. */
@@ -50,6 +54,8 @@ export const ROOM_FADE = /* glsl */ `
 #ifdef FADE
   {
     float clearance = (1. - smoothstep(roomFade.x, roomFade.y, ROOM_POSITION.y)) * (1. - smoothstep(roomFade.z, roomFade.w, ROOM_POSITION.z));
+    /* 로비의 지붕은 세로 화면에서 앞쪽까지 보여, 벽 높이까지만 지웁니다. */
+    if (ROOM_POSITION.y < 5.) clearance *= doorwayClearance(ROOM_POSITION, roomDoorway);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, roomBackground, (1. - clearance) * roomFadeAmount);
   }
 #endif

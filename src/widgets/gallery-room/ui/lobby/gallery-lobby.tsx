@@ -12,6 +12,7 @@ import {
   type GalleryHallId,
 } from '@/entities/gallery/model/halls';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
+import { useSceneExit } from '@/entities/scene/lib/use-scene-exit';
 import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
@@ -21,6 +22,7 @@ import { SceneSettings } from '@/entities/scene/ui/scene-settings';
 import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
+import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
 import { TicketForm } from '@/features/gallery-ticket/ui/ticket-form';
 import { Link, useRouter } from '@/i18n/navigation';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
@@ -69,6 +71,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
   const t = useTranslations('Gallery');
   const scene = useTranslations('Scene');
   const router = useRouter();
+  const [isLeaving, leave] = useSceneExit('/');
   const isWebglAvailable = useSceneWebglAvailability();
   const reducedMotion = usePrefersReducedMotion();
   const bleed = useSceneBleed();
@@ -140,7 +143,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
     [input],
   );
   const hasScene = isWebglAvailable !== false && !isBroken;
-  const isPaused = isTicketOpen || isSettingsOpen || enteringHallId !== null;
+  const isPaused = isTicketOpen || isSettingsOpen || isLeaving || enteringHallId !== null;
   const nearbyIndex = targets.findIndex(target =>
     target.kind === 'booth' ? nearby === 'booth' : nearby === target.door.hallId,
   );
@@ -148,10 +151,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
   /**
    * 캐릭터 앞에 있는 것을 씁니다. 관리자가 닫은 문은 할 수 있는 것이 없습니다.
    */
-  const handleUseNearby = useCallback(() => {
-    if (nearby === 'exit') router.push('/');
-    else activate(nearbyIndex);
-  }, [activate, nearby, nearbyIndex, router]);
+  const handleUseNearby = useCallback(() => activate(nearbyIndex), [activate, nearbyIndex]);
 
   // 그린 뒤에 들으면, 느린 기기에서는 버튼이 보여도 잠깐 키를 놓칩니다.
   useLayoutEffect(() => {
@@ -183,12 +183,6 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
   /** 앞에 있는 것으로 할 수 있는 일입니다. */
   const renderNearby = () => {
     if (!nearby) return null;
-    if (nearby === 'exit')
-      return (
-        <SceneAction key="exit" onAct={handleUseNearby}>
-          {t('leaveToVillage')}
-        </SceneAction>
-      );
     if (nearby === 'booth')
       return (
         <SceneAction key="booth" onAct={handleUseNearby} opensDialog>
@@ -259,6 +253,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
               isPaused={isPaused}
               nameOf={nameOf}
               onActivate={activate}
+              onExit={leave}
               onNearby={handleNearby}
               onReady={handleReady}
               reducedMotion={reducedMotion}
@@ -294,7 +289,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
             {enterNotice}
           </p>
           {/* 입장 코드 창이 열려도 버튼은 둡니다. 없애면 창을 닫을 때 초점이 돌아올 곳이 없습니다. */}
-          {isReady && !enteringHallId ? (
+          {isReady && !enteringHallId && !isLeaving ? (
             <>
               <SceneFoot isCovered={isTicketOpen}>
                 {enterNotice ? (
@@ -308,14 +303,24 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
           ) : null}
         </SceneErrorBoundary>
       )}
-      {enteringHallId ? (
-        <SceneLoadingShell className={loadingClass} srLabel={t('lobbyEntering')} />
+      {enteringHallId || isLeaving ? (
+        <SceneLoadingShell
+          className={loadingClass}
+          srLabel={enteringHallId ? t('lobbyEntering') : undefined}
+        />
       ) : null}
       <h1 className={srOnlyClass}>{t('lobbyTitle')}</h1>
       <SceneBar
-        back={{ href: '/', label: scene('village') }}
+        exit={{ href: '/', label: scene('leaveToVillage') }}
+        keepsMenu={!hasScene}
         readingHref={{ pathname: '/gallery', query: { reading: '1' } }}
-        settings={hasScene ? <SceneSettings onOpenChange={handleSettings} /> : null}
+        settings={
+          hasScene ? (
+            <SceneSettings onOpenChange={handleSettings}>
+              <ScenePreferences />
+            </SceneSettings>
+          ) : null
+        }
       />
       {ticket}
     </section>

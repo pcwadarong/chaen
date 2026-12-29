@@ -1,6 +1,7 @@
 /* @vitest-environment node */
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
+import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { createWalker, STEP_UP, stepWalker } from '@/entities/walker/model/walk';
 import type { LobbyDoorAccess } from '@/widgets/gallery-room/model/lobby';
 import {
@@ -79,7 +80,10 @@ describe('로비에서 걷기', () => {
       const { spots } = findReachable(access);
       const found = new Set(spots.map(spot => findLobbyNearby(LOBBY_SPEC, spot, null)));
 
-      expect([...HALLS, 'booth', 'exit'].filter(id => !found.has(id as GalleryHallId))).toEqual([]);
+      expect([...HALLS, 'booth'].filter(id => !found.has(id as GalleryHallId))).toEqual([]);
+      expect(
+        spots.some(spot => isSteppingOut(LOBBY_SPEC.walk.doorway, { ...spot, heading: 0 }, true)),
+      ).toBe(true);
     },
   );
 
