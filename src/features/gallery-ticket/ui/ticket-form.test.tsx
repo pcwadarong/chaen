@@ -18,10 +18,10 @@ vi.mock('@/shared/lib/dom/load-document', () => ({ loadDocument: vi.fn() }));
 /**
  * 코드를 넣고 입장을 누릅니다.
  */
-const submit = (onEnter?: (path: string) => void) => {
+const submit = (onEnter?: (path: string) => void, isReading = false) => {
   render(
     <IntlProvider locale="ko" messages={koMessages}>
-      <TicketForm onEnter={onEnter} />
+      <TicketForm isReading={isReading} onEnter={onEnter} />
     </IntlProvider>,
   );
   fireEvent.change(screen.getByLabelText('입장 코드'), { target: { value: 'ABCDE-FGHJK' } });
@@ -46,6 +46,15 @@ describe('TicketForm', () => {
 
     await waitFor(() => expect(loadDocument).toHaveBeenCalledWith('/ko/gallery/commercial'));
     expect(onEnter).toHaveBeenCalledExactlyOnceWith('/ko/gallery/commercial');
+  });
+
+  it('글 화면에서 맞는 코드를 넣으면, 3D가 아니라 글 화면을 열어야 한다', async () => {
+    vi.mocked(enterGallery).mockResolvedValue(createActionSuccess('/ko/gallery/commercial'));
+    submit(undefined, true);
+
+    await waitFor(() =>
+      expect(loadDocument).toHaveBeenCalledWith('/ko/gallery/commercial?reading=1'),
+    );
   });
 
   it('틀린 코드를 넣으면, 이유를 알리고 이동하지 않아야 한다', async () => {
