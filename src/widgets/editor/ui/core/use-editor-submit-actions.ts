@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { EDITOR_ERROR_MESSAGE, parseEditorError } from '@/entities/editor/model/editor-error';
+import type { PushToast } from '@/shared/ui/toast/use-toasts';
 import type { EditorState } from '@/widgets/editor/ui/core/editor-core.types';
 import {
   buildEditorStateSnapshot,
-  createSaveErrorToast,
   resolveSavedAt,
   shouldScheduleEditorAutosave,
 } from '@/widgets/editor/ui/core/editor-core-state';
@@ -22,7 +22,7 @@ type UseEditorSubmitActionsParams = {
   onDraftSave?: (state: EditorState) => Promise<{ savedAt?: string | null } | void>;
   onOpenPublishPanel?: (state: EditorState) => void;
   onSavedStateChange: (state: EditorState) => void;
-  pushToast: (item: ReturnType<typeof createSaveErrorToast>) => void;
+  pushToast: PushToast;
   validationCanSave: boolean;
 };
 
@@ -74,9 +74,7 @@ export const useEditorSubmitActions = ({
       if (validationCanSave) return true;
 
       if (source === 'manual') {
-        pushToast(
-          createSaveErrorToast(`저장하려면 ${EDITOR_ERROR_MESSAGE.missingCompleteTranslation}`),
-        );
+        pushToast(`저장하려면 ${EDITOR_ERROR_MESSAGE.missingCompleteTranslation}`, 'error');
       }
 
       return false;
@@ -107,7 +105,7 @@ export const useEditorSubmitActions = ({
         if (saveRequestIdRef.current !== requestId) return;
 
         const parsedError = parseEditorError(error, 'draftSaveFailed');
-        pushToast(createSaveErrorToast(parsedError.message));
+        pushToast(parsedError.message, 'error');
       } finally {
         if (saveRequestIdRef.current === requestId) {
           setIsSaving(false);
@@ -160,11 +158,10 @@ export const useEditorSubmitActions = ({
         await onDirectPublish(snapshot);
       } catch (error) {
         pushToast(
-          createSaveErrorToast(
-            onDirectPublishError
-              ? onDirectPublishError(error)
-              : parseEditorError(error, 'publishFailed').message,
-          ),
+          onDirectPublishError
+            ? onDirectPublishError(error)
+            : parseEditorError(error, 'publishFailed').message,
+          'error',
         );
       } finally {
         setIsPublishingDirectly(false);

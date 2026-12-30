@@ -46,7 +46,6 @@ const LOAD_FAILED_MESSAGE = '최신 내용을 불러오지 못했어요';
 const PHOTOS_LOAD_FAILED_MESSAGE = '사진 목록을 불러오지 못했어요';
 /** 최신 내용을 불러오는 동안 `pendingKeys`에 담기는 이름입니다. */
 export const LOAD_LATEST_KEY = 'latest';
-const SUCCESS_NOTICE_MS = 2600;
 
 /**
  * 화면이 들고 있을 설정을 정합니다.
@@ -181,15 +180,6 @@ export const useAdminGallery = (
     () => subscribeGalleryState(saved => commit(adoptState(stateRef.current, saved))),
     [commit],
   );
-
-  // 실패는 읽고 조치해야 하므로 남겨두고, 성공 알림만 저절로 사라집니다.
-  useEffect(() => {
-    if (notice?.tone !== 'success') return;
-
-    const timeoutId = window.setTimeout(() => setNoticeState(null), SUCCESS_NOTICE_MS);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [notice]);
 
   const run: RunGalleryAction = useCallback(
     (key, action, successMessage) => {

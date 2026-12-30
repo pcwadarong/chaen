@@ -10,7 +10,8 @@ import { Button } from '@/shared/ui/button/button';
 import { ChevronRightIcon } from '@/shared/ui/icons/app-icons';
 import { Popover } from '@/shared/ui/popover/popover';
 import { TagSelector } from '@/shared/ui/tag-selector/tag-selector';
-import { type ToastItem, ToastViewport } from '@/shared/ui/toast/toast';
+import { ToastViewport } from '@/shared/ui/toast/toast';
+import { useToasts } from '@/shared/ui/toast/use-toasts';
 import {
   EDITOR_LOCALES,
   type EditorCoreProps,
@@ -83,7 +84,7 @@ export const EditorCore = ({
       initialTranslations: initialSnapshot.translations,
     });
   const [savedState, setSavedState] = useState<EditorState>(initialSnapshot);
-  const [toastItems, setToastItems] = useState<ToastItem[]>([]);
+  const { closeToast, pushToast, toasts } = useToasts();
   const { availableModes, changePaneMode, paneMode } = useEditorPaneMode(useIsMobileEditorLayout());
   const tagLabel = contentType === 'project' ? '기술 스택' : '태그';
   const adapters = useMarkdownEditorAdapters();
@@ -108,15 +109,6 @@ export const EditorCore = ({
 
   useEditorBeforeUnloadGuard(dirty);
 
-  /**
-   * autosave 기준을 만족하면 마지막 입력 후 180초 뒤 draft save를 실행합니다.
-   */
-  const pushToast = useCallback((item: ToastItem) => {
-    setToastItems(previous => [...previous, item]);
-  }, []);
-  const closeToast = useCallback((id: string) => {
-    setToastItems(previous => previous.filter(item => item.id !== id));
-  }, []);
   const { handleManualSave, handlePublishAction, isPublishingDirectly, isSaving, lastSavedAt } =
     useEditorSubmitActions({
       currentState: {
@@ -311,9 +303,7 @@ export const EditorCore = ({
         );
       })}
 
-      {toastItems.length > 0 ? (
-        <ToastViewport closeLabel="닫기" items={toastItems} onClose={closeToast} />
-      ) : null}
+      <ToastViewport closeLabel="알림 닫기" items={toasts} onClose={closeToast} />
     </section>
   );
 };

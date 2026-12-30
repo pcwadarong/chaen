@@ -51,6 +51,16 @@ const STATE: SavedGalleryState = {
       label: 'A 회사',
       passSecret: '',
     },
+    {
+      code: 'FGHJK-67890',
+      enabled: true,
+      expiresOn: '2026-12-01',
+      expiresTime: null,
+      grants: [{ artworkIds: null, hallId: 'commission' }],
+      id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+      label: 'B 회사',
+      passSecret: '',
+    },
   ],
 };
 

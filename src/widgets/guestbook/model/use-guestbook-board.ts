@@ -10,10 +10,7 @@ import { useBrowseGuestbook } from '@/features/guestbook-entry/model/use-browse-
 import { useManageGuestbookEntryModal } from '@/features/guestbook-entry/model/use-manage-guestbook-entry-modal';
 import type { ActionResult } from '@/shared/lib/action/action-result';
 import { useAuth } from '@/shared/providers';
-import type { ToastItem } from '@/shared/ui/toast/toast';
-
-const createOptimisticId = () =>
-  `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+import { useToasts } from '@/shared/ui/toast/use-toasts';
 
 type UseGuestbookBoardOptions = {
   initialCursor?: string | null;
@@ -55,7 +52,7 @@ export const useGuestbookBoard = ({
     locale,
   });
 
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const { closeToast: handleToastClose, pushToast, toasts } = useToasts();
   const [replyTarget, setReplyTarget] = useState<GuestbookThreadItem | null>(null);
   const [composeState, composeAction, isComposePending] = useActionState(
     submitGuestbookEntry,
@@ -64,30 +61,9 @@ export const useGuestbookBoard = ({
   const isInitialComposeRenderRef = useRef(true);
   const lastHandledComposeStateRef = useRef<ActionResult<{ entry: unknown }> | null>(null);
 
-  const pushToast = useCallback((message: string, tone: ToastItem['tone']) => {
-    const id = createOptimisticId();
-    setToasts(previous => [...previous, { id, message, tone }]);
-  }, []);
   const handleReplyTargetReset = useCallback(() => {
     setReplyTarget(null);
   }, []);
-  const handleToastClose = useCallback((id: string) => {
-    setToasts(previous => previous.filter(item => item.id !== id));
-  }, []);
-
-  useEffect(() => {
-    if (toasts.length === 0) return;
-
-    const timers = toasts.map(item =>
-      window.setTimeout(() => {
-        setToasts(previous => previous.filter(toast => toast.id !== item.id));
-      }, 2600),
-    );
-
-    return () => {
-      timers.forEach(timer => window.clearTimeout(timer));
-    };
-  }, [toasts]);
 
   useEffect(() => {
     if (isInitialComposeRenderRef.current) {

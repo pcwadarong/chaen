@@ -6,7 +6,7 @@ import { GUESTBOOK_ERROR_CODE } from '@/entities/guestbook/model/guestbook-error
 import type { GuestbookEntry, GuestbookThreadItem } from '@/entities/guestbook/model/types';
 import { deleteGuestbookEntryAction } from '@/features/guestbook-entry/api/delete-guestbook-entry';
 import { updateGuestbookEntryAction } from '@/features/guestbook-entry/api/update-guestbook-entry';
-import type { ToastItem } from '@/shared/ui/toast/toast';
+import type { PushToast } from '@/shared/ui/toast/use-toasts';
 
 type ActionModalState =
   | {
@@ -39,7 +39,7 @@ type UseManageGuestbookEntryModalParams = {
   applyServerThreadEntry: (entry: GuestbookThreadItem | GuestbookEntry) => void;
   isAdmin: boolean;
   items: GuestbookThreadItem[];
-  pushToast: (message: string, tone: ToastItem['tone']) => void;
+  pushToast: PushToast;
   removeThreadById: (id: string) => void;
   text: GuestbookModalTextMap;
   updateThreadById: (

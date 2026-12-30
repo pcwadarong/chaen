@@ -1,4 +1,3 @@
-import type { ToastItem } from '@/shared/ui/toast/toast';
 import {
   type DraftSaveResult,
   EDITOR_LOCALES,
@@ -32,15 +31,6 @@ export const buildEditorStateSnapshot = ({
     },
     createEmptyTranslations(),
   ),
-});
-
-/**
- * 저장 실패/검증 실패 토스트를 구성합니다.
- */
-export const createSaveErrorToast = (message: string): ToastItem => ({
-  id: `save-error-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-  message,
-  tone: 'error',
 });
 
 /**

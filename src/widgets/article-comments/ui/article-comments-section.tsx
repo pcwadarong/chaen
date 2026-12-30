@@ -33,7 +33,8 @@ import { Input } from '@/shared/ui/input/input';
 import { Modal } from '@/shared/ui/modal/modal';
 import { SortOrderTabs } from '@/shared/ui/sort-order-tabs/sort-order-tabs';
 import { Textarea } from '@/shared/ui/textarea/textarea';
-import { type ToastItem, ToastViewport } from '@/shared/ui/toast/toast';
+import { ToastViewport } from '@/shared/ui/toast/toast';
+import { useToasts } from '@/shared/ui/toast/use-toasts';
 import { createArticleCommentsText } from '@/widgets/article-comments/ui/state/article-comments-text';
 import type {
   CommentQueryState,
@@ -53,7 +54,6 @@ type ModalState = {
 } | null;
 
 const LOAD_LAST_PAGE = 9999;
-const TOAST_DURATION_MS = 2600;
 
 /**
  * 초기 페이지 데이터가 없을 때 사용하는 빈 댓글 페이지 기본값입니다.
@@ -122,7 +122,7 @@ export const ArticleCommentsSection = ({
   const [modalContent, setModalContent] = useState('');
   const [modalPassword, setModalPassword] = useState('');
   const [modalError, setModalError] = useState<string | null>(null);
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const { closeToast, pushToast, toasts } = useToasts();
 
   const updateCommentMutation = useMutation({
     mutationFn: (variables: { commentId: string; content: string; password: string }) =>
@@ -156,20 +156,6 @@ export const ArticleCommentsSection = ({
   );
 
   useEffect(() => {
-    if (toasts.length === 0) return;
-
-    const timers = toasts.map(item =>
-      window.setTimeout(() => {
-        setToasts(previous => previous.filter(toast => toast.id !== item.id));
-      }, TOAST_DURATION_MS),
-    );
-
-    return () => {
-      timers.forEach(timer => window.clearTimeout(timer));
-    };
-  }, [toasts]);
-
-  useEffect(() => {
     if (!replyTarget) return;
 
     const hasReplyThread = pageData.items.some(thread => thread.id === replyTarget.parentId);
@@ -177,11 +163,6 @@ export const ArticleCommentsSection = ({
       setReplyTarget(null);
     }
   }, [pageData.items, replyTarget]);
-
-  const pushToast = useCallback((message: string, tone: ToastItem['tone']) => {
-    const id = `toast-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    setToasts(previous => [...previous, { id, message, tone }]);
-  }, []);
 
   /**
    * 뮤테이션(작성/수정/삭제) 성공 후 대상 페이지를 결정적으로 재조회합니다.
@@ -442,9 +423,6 @@ export const ArticleCommentsSection = ({
   const handleModalConfirm = useCallback(() => {
     void handleConfirmModal();
   }, [handleConfirmModal]);
-  const handleToastClose = useCallback((id: string) => {
-    setToasts(previous => previous.filter(item => item.id !== id));
-  }, []);
   const hasRenderableComments = pageData.totalCount > 0;
   const shouldRenderSortTabs = hasRenderableComments;
   const shouldRenderThreadPanel = hasRenderableComments || isLoading || Boolean(errorMessage);
@@ -575,7 +553,7 @@ export const ArticleCommentsSection = ({
         </div>
       </Modal>
 
-      <ToastViewport closeLabel={text.closeLabel} items={toasts} onClose={handleToastClose} />
+      <ToastViewport closeLabel={text.closeLabel} items={toasts} onClose={closeToast} />
     </section>
   );
 };

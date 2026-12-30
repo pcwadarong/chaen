@@ -626,7 +626,7 @@ describe('PublishPanel', () => {
     expect(screen.queryByText(EDITOR_ERROR_MESSAGE.publishFailed)).toBeNull();
   });
 
-  it('publish 중 일반 서버 오류가 오면 toast로 표시한다', async () => {
+  it('발행에 실패하면, 이유가 발행 버튼이 있는 패널 안에 보여야 한다', async () => {
     const onSubmit = vi.fn().mockRejectedValue(createEditorError('publishFailed'));
 
     mockSlugCheckResponse(false);
@@ -636,6 +636,7 @@ describe('PublishPanel', () => {
     await screen.findByText('사용 가능한 슬러그입니다.');
     fireEvent.click(screen.getByRole('button', { hidden: true, name: '발행하기' }));
 
-    expect(await screen.findByText(EDITOR_ERROR_MESSAGE.publishFailed)).toBeTruthy();
+    const error = await screen.findByText(EDITOR_ERROR_MESSAGE.publishFailed);
+    expect(screen.getByRole('dialog', { hidden: true }).contains(error)).toBe(true);
   });
 });

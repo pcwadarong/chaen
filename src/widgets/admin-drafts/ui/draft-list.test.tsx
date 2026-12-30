@@ -40,7 +40,7 @@ const Drafts = ({
         onDelete={drafts.deleteDraft}
         pendingDraftId={drafts.pendingDraftId}
       />
-      <ToastViewport items={drafts.toastItems} onClose={drafts.closeToast} />
+      <ToastViewport closeLabel="알림 닫기" items={drafts.toastItems} onClose={drafts.closeToast} />
     </>
   );
 };
