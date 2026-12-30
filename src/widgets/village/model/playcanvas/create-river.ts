@@ -1,5 +1,6 @@
 import {
   type AppBase,
+  BoundingBox,
   Color,
   Entity,
   Mesh,
@@ -201,7 +202,17 @@ const createWaterMesh = (app: AppBase) => {
   mesh.setIndices(indices);
   mesh.update();
 
-  return mesh;
+  // 강 전체를 한 상자로 감싸면 광장에서도 늘 보입니다. 연속한 네 구간씩 묶고
+  // 이웃 상자에 경계 행을 함께 넣어 굽이와 양쪽 둑의 삼각형을 빠짐없이 감쌉니다.
+  const bounds: BoundingBox[] = [];
+  const stride = ACROSS.length * 3;
+  const span = 4;
+  for (let row = 0; row < RIVER_LINE.length - 1; row += span) {
+    const box = new BoundingBox();
+    box.compute(positions.slice(row * stride, (row + span + 1) * stride));
+    bounds.push(box);
+  }
+  return { bounds, mesh };
 };
 
 /**
@@ -254,11 +265,21 @@ export const createRiver = (
   material.update();
 
   const water = new Entity('river', app);
+  const { bounds, mesh } = createWaterMesh(app);
   water.addComponent('render', {
     castShadows: false,
-    meshInstances: [new MeshInstance(createWaterMesh(app), material)],
+    meshInstances: [new MeshInstance(mesh, material)],
     receiveShadows: false,
   });
+  // 첫 update 뒤에 PlayCanvas가 레이어에서 셰이더를 수집합니다. 물결은 바로 멈추되
+  // 수면은 사전 컴파일이 끝난 뒤 첫 화면을 그리기 직전에 시야에 맞춥니다.
+  let inView = true;
+  let renderStarted = false;
+  app.once('prerender', () => {
+    renderStarted = true;
+    water.enabled = inView;
+  });
+
   let time = 0;
   /** 고리마다 네 값(x, z, 사라진 정도, 퍼지는 거리)입니다. */
   const rings = new Float32Array(RING_COUNT * 4);
@@ -267,8 +288,17 @@ export const createRiver = (
   material.setParameter('uWader', [0, 0, 0]);
 
   return {
+    bounds,
+    /** 물길 전체가 사라질 때만 그리기를 멈추고, 지난 발걸음의 물결이 다시 나타나지 않게 비웁니다. */
+    setVisible: (visible: boolean) => {
+      if (inView === visible) return;
+      inView = visible;
+      if (renderStarted) water.enabled = visible;
+      if (!visible) rings.fill(0);
+    },
     /** 지난 시간만큼 물을 흘립니다. */
     flow: (delta: number) => {
+      if (!inView) return;
       time = (time + delta * FLOW_SPEED * 2) % LOOP_SECONDS;
       material.setParameter('uTime', time);
       for (let index = 2; index < rings.length; index += 4)
@@ -277,11 +307,14 @@ export const createRiver = (
     },
     /** 발을 디딘 자리에서 고리를 퍼뜨립니다. `size`는 퍼지는 거리(m)입니다. */
     ring: ({ x, z }: Spot, size: number) => {
+      if (!inView) return;
       rings.set([x, z, 0, size], nextRing * 4);
       nextRing = (nextRing + 1) % RING_COUNT;
     },
     /** 물에 선 사람의 다리에 거품을 두릅니다. */
-    surround: ({ x, z }: Spot, wade: number) => material.setParameter('uWader', [x, z, wade]),
+    surround: ({ x, z }: Spot, wade: number) => {
+      if (inView) material.setParameter('uWader', [x, z, wade]);
+    },
     water,
   };
 };

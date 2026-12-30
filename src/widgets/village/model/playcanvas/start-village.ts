@@ -12,6 +12,7 @@ import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { createVillage } from '@/widgets/village/model/playcanvas/create-village';
 import { loadVillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
 import { createObservatory } from '@/widgets/village/model/playcanvas/observatory';
+import { createVillageView } from '@/widgets/village/model/playcanvas/village-view';
 import { findArrivalSpot, type VillageArrival } from '@/widgets/village/model/village-arrival';
 import {
   createFollowCamera,
@@ -116,7 +117,8 @@ export const startVillage = async ({
     viewChanged = true;
   });
   const updateClock = createOfficeClock(app.root);
-  const updateObservatory = createObservatory(app.root);
+  const observatory = createObservatory(app.root);
+  const updateVisibility = createVillageView(bird, observatory, river);
   const walker = createVillageWalker(left?.walker);
   const start = { x: walker.x, z: walker.z };
   let entrance = left?.entrance ?? null;
@@ -177,15 +179,16 @@ export const startVillage = async ({
     const { bleed, isPaused, isReducedMotion } = getProps();
     // 방명록이 열린 동안에도 기기를 돌리거나 브라우저 막대 높이가 바뀌면 한 번만 다시 그립니다.
     if (camera.camera && framedBleed !== bleed) {
-      // 렌더 단계까지 기다리면 파랑새의 시야 판정에 회전 전 화면 비율이 쓰입니다.
+      // 렌더 단계까지 기다리면 시야 판정에 회전 전 화면 비율이 쓰입니다.
       app.updateCanvasSize();
       const { clientHeight, clientWidth } = canvas;
       const visibleHeight = Math.max(1, clientHeight - bleed * 2);
       const fov = clientWidth > visibleHeight ? FOV.landscape : FOV.portrait;
       camera.camera.fov = widenFov(fov, clientHeight / visibleHeight);
-      // 일시 정지 중에는 아래의 카메라 이동을 건너뛰므로 새 시야와 그림자만 맞춥니다.
+      // 일시 정지 중에는 아래의 카메라 이동을 건너뛰므로 고정된 카메라로 배경만 맞춥니다.
       if (isPaused) {
-        bird?.updateView(camera.camera.camera);
+        updateVisibility(camera.camera.camera);
+        river.surround(walker, walker.wade);
         sun.light!.shadowUpdateMode = SHADOWUPDATE_THISFRAME;
       }
       framedBleed = bleed;
@@ -209,7 +212,6 @@ export const startVillage = async ({
     lastReduced = isReducedMotion;
     if (!updateView && !changedMotion && !clockChanged && isReducedMotion) return;
 
-    updateObservatory(delta, isReducedMotion);
     if (updateView) {
       lookWithKeys(follow, look, delta);
       stepInVillage(
@@ -222,7 +224,7 @@ export const startVillage = async ({
       viewChanged = !isSettled;
       camera.setPosition(x, y, z);
       camera.setEulerAngles((-pitch * 180) / Math.PI, (follow.yaw * 180) / Math.PI, 0);
-      bird?.updateView(camera.camera!.camera);
+      updateVisibility(camera.camera!.camera);
       sky.setPosition(x, y, z);
       shadeFeet(walker);
       river.surround(walker, walker.wade);
@@ -230,6 +232,7 @@ export const startVillage = async ({
       // 손으로 둘러본 뒤 자동 회전이 다시 시작될 때까지의 시간은 쉬는 중에도 흐릅니다.
       follow.idle += delta;
     }
+    observatory?.update(delta, isReducedMotion);
     bird?.update(delta, isReducedMotion, time === 'evening', sound.birdLevel);
     figure.pose(walker, delta, isReducedMotion);
     if (!isReducedMotion) river.flow(delta);
