@@ -104,7 +104,7 @@ export const startVillage = async ({
   followSceneQuality(app, canvas, signal, () => {
     framedBleed = undefined;
   });
-  const { camera, figure, river, shadeFeet, sky, sun } = await createVillage(
+  const { camera, figure, river, shadeFeet, sky, sun, updateBird } = await createVillage(
     app,
     VILLAGE_MOODS[time],
     loadingDetail,
@@ -203,6 +203,13 @@ export const startVillage = async ({
     if (!updateView && !changedMotion && !clockChanged && isReducedMotion) return;
 
     updateObservatory(delta, isReducedMotion);
+    const evening = time === 'evening';
+    updateBird?.(
+      delta,
+      isReducedMotion,
+      evening,
+      isReducedMotion || evening ? null : sound.birdLevel(),
+    );
     if (updateView) {
       lookWithKeys(follow, look, delta);
       stepInVillage(

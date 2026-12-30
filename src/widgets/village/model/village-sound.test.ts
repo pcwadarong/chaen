@@ -6,9 +6,10 @@ import { createVillageSound, creekLoudness, findClip } from '@/widgets/village/m
 
 const started: { offset: number }[] = [];
 const contexts: FakeContext[] = [];
+const samples = new Float32Array(10_000);
 
 class FakeNode {
-  buffer = { duration: 10 };
+  buffer = { duration: 10, getChannelData: () => samples, sampleRate: 1000 };
   gain = { setTargetAtTime: vi.fn() };
   connect = (next: unknown) => next;
   start = (_when: number, offset: number) => started.push({ offset });
@@ -42,6 +43,7 @@ describe('createVillageSound', () => {
     vi.useFakeTimers();
     started.length = 0;
     contexts.length = 0;
+    samples.fill(0);
     fetchFile.mockReset().mockResolvedValue({ arrayBuffer: async () => null, ok: true });
     vi.stubGlobal('fetch', fetchFile);
     vi.stubGlobal('AudioContext', FakeContext);
@@ -110,6 +112,42 @@ describe('createVillageSound', () => {
     sound.setTime('morning');
     await settle();
     expect(files()).toContain('birds');
+  });
+
+  it('재생 중인 새소리만 반복 구간과 실제 시작 시각에 맞춰 0~1의 크기를 알려야 한다', async () => {
+    const sound = createVillageSound();
+    sound.setPresent(true);
+    expect(sound.birdLevel()).toBeNull();
+    sound.setOn(true);
+    expect(sound.birdLevel()).toBeNull();
+    const context = contexts[0];
+    context.currentTime = 5;
+    samples.fill(0.0005, 150, 250).fill(0.008, 650, 750).fill(0.03, 1150, 1250);
+    await settle();
+
+    expect(sound.birdLevel()).toBe(0);
+    context.currentTime = 5.5;
+    const medium = sound.birdLevel();
+    expect(medium).toBeGreaterThan(0);
+    expect(medium).toBeLessThan(1);
+    context.currentTime = 6;
+    expect(sound.birdLevel()).toBe(1);
+    context.currentTime = 5.5 + 9.6;
+    expect(sound.birdLevel()).toBe(medium);
+
+    sound.setPresent(false);
+    expect(sound.birdLevel()).toBeNull();
+    sound.setPresent(true);
+    context.state = 'suspended';
+    expect(sound.birdLevel()).toBeNull();
+    sound.setTime('evening');
+    await settle();
+    expect(sound.birdLevel()).toBeNull();
+    sound.setTime('morning');
+    await settle();
+    expect(sound.birdLevel()).toBe(0);
+    sound.setOn(false);
+    expect(sound.birdLevel()).toBeNull();
   });
 
   it('파일을 못 받았으면, 다시 켤 때 새로 받아야 한다', async () => {

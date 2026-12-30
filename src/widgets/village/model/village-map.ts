@@ -33,6 +33,9 @@ export const VILLAGE_SPAWN: Spot = { x: 0, z: 9 };
 /** 걸어 다닐 수 있는 둥근 땅입니다. 바깥은 언덕과 나무로 보이기만 합니다. */
 export const VILLAGE_BOUNDS = { radius: 25, x: 1, z: -1 } as const;
 
+/** 방명록 원점에서 파랑새가 앉는 왼쪽 용마루까지의 거리와 높이(m), 새 전체의 배율입니다. */
+export const BOARD_PERCH = { x: -1.04, y: 3.08, scale: 0.55 } as const;
+
 /** 아틀리에의 문, 지붕, 벽은 외관과 같은 비율로 줄입니다. */
 const STUDIO_SCALE = 0.9;
 

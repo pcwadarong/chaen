@@ -11,6 +11,7 @@ import { CLOSE_CROWN, DISTANT_CROWN } from '@/widgets/village/model/playcanvas/t
 import { heightAt } from '@/widgets/village/model/village-ground';
 import { placeLeaves } from '@/widgets/village/model/village-leaves';
 import {
+  BOARD_PERCH,
   LAMP_HEIGHT,
   type Tree,
   VILLAGE_BOUNDS,
@@ -143,41 +144,23 @@ const buildLab: Builder = (put, glow) => {
   for (const x of [0.61, 2.75]) glow(ball(0.17), { at: [x, 1.9, 2.41], color: LIT });
 };
 
-/** 방명록의 편지에 그린 병아리를 게시판 왼쪽 용마루에 앉힙니다. */
-const addBoardBird = (put: Put) => {
-  const x = -1.04;
-  const yellow = '#ffcf4e';
-  const orange = '#ed8735';
-  put(ball(1, 14), { at: [x, 3.34, 0], scale: [0.32, 0.29, 0.29], color: yellow });
-  put(ball(1, 14), { at: [x, 3.59, 0.055], scale: [0.31, 0.28, 0.29], color: yellow });
-  put(ball(1), { at: [x, 3.31, 0.15], scale: [0.245, 0.21, 0.165], color: '#ffe999' });
+/** 지붕 위의 두 발은 움직이지 않아 고정 소품과 함께 그립니다. */
+const addBoardFeet = (put: Put) => {
+  const { x, y, scale } = BOARD_PERCH;
   for (const side of [-1, 1]) {
-    put(ball(1, 8), {
-      at: [x + side * 0.13, 3.11, 0.12],
-      scale: [0.085, 0.048, 0.12],
-      color: orange,
-    });
-    put(ball(1), {
-      at: [x + side * 0.29, 3.36, 0],
-      scale: [0.09, 0.14, 0.18],
-      color: '#ffbb39',
-      turn: [-28, 0, side * 18],
-    });
-    put(ball(0.036, 8), { at: [x + side * 0.124, 3.63, 0.318], color: '#472f20' });
-    put(ball(1, 8), {
-      at: [x + side * 0.188, 3.555, 0.283],
-      scale: [0.055, 0.028, 0.023],
-      color: '#ff946c',
-      turn: [0, side * 36, 0],
-    });
-    put(ball(1, 8), {
-      at: [x + side * 0.046, 3.88, -0.018],
-      scale: [0.044, 0.091, 0.04],
-      color: yellow,
-      turn: [-25, 0, -side * 35],
-    });
+    for (const toe of [-1, 0, 1]) {
+      put(ball(1, 4), {
+        at: [
+          x + scale * (0.055 + side * 0.053 + toe * 0.01),
+          y + scale * 0.035,
+          -(side * 0.094 + toe * 0.027) * scale,
+        ],
+        scale: [0.025 * scale, 0.041 * scale, (toe === 0 ? 0.094 : 0.085) * scale],
+        turn: [6, 66 + side * 9 + toe * 4, 0],
+        color: '#ef9f42',
+      });
+    }
   }
-  put(ball(1), { at: [x, 3.56, 0.345], scale: [0.082, 0.047, 0.085], color: orange });
 };
 
 const buildBoard: Builder = put => {
@@ -487,7 +470,7 @@ export const addVillageBuildings = (
 
   VILLAGE_PLACES.forEach(({ id, x, z, scale }) => {
     if (placed.has(id)) {
-      if (id === 'board') addBoardBird(putAt(solid, x, z));
+      if (id === 'board') addBoardFeet(putAt(solid, x, z));
       return;
     }
     const glow = putAt(light, x, z, scale);
