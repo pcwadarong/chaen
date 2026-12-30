@@ -26,7 +26,7 @@ const OUTPUTS = {
   lobby: 'v6',
   photo_decor: 'v7',
   photo_room: 'v9',
-  village_gallery: 'v2',
+  village_gallery: 'v7',
   village_workshops: 'v2',
 };
 
@@ -57,8 +57,8 @@ const TARGETS = {
     wood__tex: 2320,
   },
 };
-/** 앱이 그림을 입히는 메시다. 나머지는 UV를 쓰지 않는다. */
-const TEXTURED = /__(cloth|tex|dtex)$|^snap__|_figure$|_screen/;
+/** 코르크 결이 든 게시판과 앱이 그림을 입히는 메시만 UV를 남긴다. */
+const TEXTURED = /^board$|__(cloth|tex|dtex)$|^snap__|_figure$|_screen/;
 /** 모델 크기에 견준 오차의 상한이다. 목표 수에 못 미쳐도 모양이 이보다 달라지면 멈춘다. */
 const MAX_ERROR = 0.004;
 /** 줄일 때 지킬 속성과 무게다. 색이 다른 부품이 섞이지 않게 색을 가장 무겁게 본다. */

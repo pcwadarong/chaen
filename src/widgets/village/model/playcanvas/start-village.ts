@@ -1,4 +1,4 @@
-import { SHADOWUPDATE_THISFRAME } from 'playcanvas';
+import { SHADOWUPDATE_THISFRAME, TextureHandler } from 'playcanvas';
 
 import type { DayTime } from '@/entities/scene/model/day-time';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
@@ -94,6 +94,8 @@ export const startVillage = async ({
 }: StartVillageParams) => {
   const loadingDetail = loadDetail(signal);
   const app = await createRoomApp(canvas, signal);
+  // 코르크 무늬가 외관 GLB에 포함되어 있어 마을에만 이미지 로더를 등록합니다.
+  app.loader.addHandler('texture', new TextureHandler(app));
   const loadingExterior = loadVillageExterior(app, signal);
 
   let viewChanged = true;
@@ -102,7 +104,7 @@ export const startVillage = async ({
   followSceneQuality(app, canvas, signal, () => {
     framedBleed = undefined;
   });
-  const { camera, figure, river, shadeFeet, sky, sun } = await createVillage(
+  const { bird, camera, figure, river, shadeFeet, sky, sun } = await createVillage(
     app,
     VILLAGE_MOODS[time],
     loadingDetail,
@@ -175,10 +177,17 @@ export const startVillage = async ({
     const { bleed, isPaused, isReducedMotion } = getProps();
     // 방명록이 열린 동안에도 기기를 돌리거나 브라우저 막대 높이가 바뀌면 한 번만 다시 그립니다.
     if (camera.camera && framedBleed !== bleed) {
+      // 렌더 단계까지 기다리면 파랑새의 시야 판정에 회전 전 화면 비율이 쓰입니다.
+      app.updateCanvasSize();
       const { clientHeight, clientWidth } = canvas;
       const visibleHeight = Math.max(1, clientHeight - bleed * 2);
       const fov = clientWidth > visibleHeight ? FOV.landscape : FOV.portrait;
       camera.camera.fov = widenFov(fov, clientHeight / visibleHeight);
+      // 일시 정지 중에는 아래의 카메라 이동을 건너뛰므로 새 시야와 그림자만 맞춥니다.
+      if (isPaused) {
+        bird?.updateView(camera.camera.camera);
+        sun.light!.shadowUpdateMode = SHADOWUPDATE_THISFRAME;
+      }
       framedBleed = bleed;
       viewChanged = true;
       app.renderNextFrame = true;
@@ -213,6 +222,7 @@ export const startVillage = async ({
       viewChanged = !isSettled;
       camera.setPosition(x, y, z);
       camera.setEulerAngles((-pitch * 180) / Math.PI, (follow.yaw * 180) / Math.PI, 0);
+      bird?.updateView(camera.camera!.camera);
       sky.setPosition(x, y, z);
       shadeFeet(walker);
       river.surround(walker, walker.wade);
@@ -220,6 +230,7 @@ export const startVillage = async ({
       // 손으로 둘러본 뒤 자동 회전이 다시 시작될 때까지의 시간은 쉬는 중에도 흐릅니다.
       follow.idle += delta;
     }
+    bird?.update(delta, isReducedMotion, time === 'evening', sound.birdLevel);
     figure.pose(walker, delta, isReducedMotion);
     if (!isReducedMotion) river.flow(delta);
     // 이동·시점 변경은 즉시 반영합니다. 정지 중 물결은 그림자를 드리우지 않습니다.

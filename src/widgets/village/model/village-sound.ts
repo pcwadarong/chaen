@@ -18,6 +18,8 @@ type ClipName = (typeof CLIPS)[number]['name'];
 
 /** 이어 도는 소리의 앞뒤에 더 둔 시간(초)입니다. 빌드 스크립트의 `MARGIN`과 같아야 합니다. */
 const LOOP_MARGIN = 0.2;
+/** village_birds.v1에서 바탕 소리를 넘는 지점과 큰 울음의 상위 5% 부근을 잰 실효값입니다. */
+const BIRD_RMS = { quiet: 0.001, loud: 0.015 } as const;
 /** 같은 소리가 되풀이되는 티가 나지 않게 흔드는 폭입니다. 높이는 반음, 크기는 dB입니다. */
 const VARY = { pitch: 0.6, volume: 1 } as const;
 /** 뛰거나 내려앉을 때 더하는 크기(dB)입니다. */
@@ -54,7 +56,7 @@ type Player = {
   /** 받지 못한 파일이 있는지입니다. 다음에 켤 때 처음부터 다시 만듭니다. */
   hasFailed: boolean;
   /** 새나 귀뚜라미입니다. 때가 바뀌면 바꿔 끼웁니다. */
-  life: { source: AudioBufferSourceNode | null; url: string } | null;
+  life: { source: AudioBufferSourceNode | null; startedAt: number; url: string } | null;
   master: GainNode;
 };
 
@@ -95,11 +97,12 @@ export const createVillageSound = () => {
   const tuneLife = (current: Player) => {
     if (current.life?.url === lifeUrl) return;
     current.life?.source?.stop();
-    const life: NonNullable<Player['life']> = { source: null, url: lifeUrl };
+    const life: NonNullable<Player['life']> = { source: null, startedAt: 0, url: lifeUrl };
     current.life = life;
     loop(current.context, life.url, current.master).then(
       source => {
         life.source = source;
+        life.startedAt = current.context.currentTime;
         // 받는 사이에 때가 바뀌었으면 틀지 않습니다.
         if (current.life !== life) source.stop();
       },
@@ -173,6 +176,26 @@ export const createVillageSound = () => {
   };
 
   return {
+    /**
+     * 새소리가 재생 중이면 부리를 벌릴 정도(0~1), 들리지 않는 상태면 null을 돌려줍니다.
+     * 앞뒤 여유를 뺀 반복 위치에서 직전 40ms를 네 샘플마다 한 번씩 읽어 짧은 울음을 구분합니다.
+     */
+    birdLevel: (): number | null => {
+      if (!isOn || !isPresent || player?.context.state !== 'running') return null;
+      const { context, life } = player;
+      if (life?.url !== BIRDS_URL || !life.source?.buffer) return null;
+
+      const { buffer, loopEnd, loopStart } = life.source;
+      const time = loopStart + ((context.currentTime - life.startedAt) % (loopEnd - loopStart));
+      const samples = buffer.getChannelData(0);
+      const end = Math.round(time * buffer.sampleRate);
+      const count = Math.round((0.04 * buffer.sampleRate) / 4);
+      let energy = 0;
+      for (let i = end - count * 4; i < end; i += 4) energy += samples[i] * samples[i];
+      const rms = Math.sqrt(energy / count);
+      return Math.min(1, Math.max(0, (rms - BIRD_RMS.quiet) / (BIRD_RMS.loud - BIRD_RMS.quiet)));
+    },
+
     /** 켜져 있는지입니다. 다른 페이지에 다녀와도 그대로입니다. */
     isOn: () => isOn,
 
