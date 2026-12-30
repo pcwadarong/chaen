@@ -1,29 +1,24 @@
-import { readGalleryStateForAdmin } from '@/entities/gallery/api/gallery-store';
-import { listPhotoFiles } from '@/entities/hero-photo/api/list-photo-files';
+import { redirect } from 'react-router';
+
+import { getAdminGalleryData } from '@/features/manage-gallery/api/get-admin-gallery-data';
 import { requireAdmin } from '@/shared/lib/auth/require-admin';
 import { AdminGalleryPage } from '@/views/admin-gallery';
 
+import { keepOnSearchChange } from '../should-revalidate';
+
 import type { Route } from './+types/admin-gallery';
 
-/**
- * 관리자 갤러리입니다.
- * 입장권 서명 키는 브라우저로 내려보내지 않습니다.
- */
-export const loader = async () => {
+/** 관리자 갤러리입니다. 작품과 사진만 다룹니다. */
+export const loader = async ({ request }: Route.LoaderArgs) => {
   await requireAdmin();
 
-  const [{ tickets, ...state }, photos] = await Promise.all([
-    readGalleryStateForAdmin(),
-    // 사진 목록을 읽지 못해도 코드와 그림은 관리할 수 있어야 합니다.
-    listPhotoFiles().catch(() => null),
-  ]);
+  // 코드는 권한 화면으로 옮겼습니다. 저장해 둔 예전 주소도 같은 자리로 보냅니다.
+  if (new URL(request.url).searchParams.get('view') === 'codes') throw redirect('/admin/access');
 
-  return {
-    initialNow: Date.now(),
-    initialPhotos: photos,
-    initialState: { ...state, tickets: tickets.map(ticket => ({ ...ticket, passSecret: '' })) },
-  };
+  return getAdminGalleryData();
 };
+
+export const shouldRevalidate = keepOnSearchChange;
 
 const AdminGalleryRoute = ({ loaderData }: Route.ComponentProps) => (
   <AdminGalleryPage {...loaderData} />

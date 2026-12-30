@@ -1,5 +1,6 @@
 export { type DropZone, DropZones } from '@/widgets/admin-gallery/ui/drop-zones';
 export type { ExpiryValue } from '@/widgets/admin-gallery/ui/expiry-field';
+export { HallAccess, type HallMode } from '@/widgets/admin-gallery/ui/hall-access';
 export { ReviveModal } from '@/widgets/admin-gallery/ui/revive-modal';
 export { SendModal } from '@/widgets/admin-gallery/ui/send-modal';
 export { TicketArchive } from '@/widgets/admin-gallery/ui/ticket-archive';

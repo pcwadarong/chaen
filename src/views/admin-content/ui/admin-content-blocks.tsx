@@ -12,6 +12,7 @@ import {
   AdminRow,
   adminRowLinkClass,
 } from '@/shared/ui/admin-list/admin-list';
+import { AdminTabs } from '@/shared/ui/admin-tabs/admin-tabs';
 import { AppLink } from '@/shared/ui/app-link/app-link';
 import { IconButton, IconLink } from '@/shared/ui/icon-button/icon-button';
 import {
@@ -25,7 +26,8 @@ import {
 } from '@/shared/ui/icons/app-icons';
 import { LinkPendingIcon } from '@/shared/ui/link-pending/link-pending';
 import { LockSwitch } from '@/shared/ui/lock-switch/lock-switch';
-import { Segmented } from '@/shared/ui/segmented/segmented';
+import { MenuItem, menuPanelClass } from '@/shared/ui/menu-item/menu-item';
+import { Popover } from '@/shared/ui/popover/popover';
 import { buildArticlePath, buildProjectPath } from '@/views/admin-content/model/build-public-path';
 import type {
   ContentTab,
@@ -44,6 +46,7 @@ type HeaderActionProps = {
 
 type ContentTabsProps = {
   activeTab: ContentTab;
+  draftCount: number;
   onChange: (tab: ContentTab) => void;
 };
 
@@ -122,6 +125,42 @@ export const AdminContentHeaderAction = ({
     );
   }
 
+  if (activeTab === 'drafts') {
+    return (
+      <Popover
+        panelClassName={menuPanelClass}
+        panelLabel="새로 쓸 글"
+        triggerAriaLabel="새로 쓰기"
+        triggerClassName={actionButtonClass({ tone: 'primary' })}
+        triggerContent={
+          <>
+            <PlusIcon {...iconProps} />
+            새로 쓰기
+          </>
+        }
+      >
+        {({ closePopover }) => (
+          <>
+            <MenuItem
+              href="/admin/articles/new"
+              icon={<ContentIcon {...iconProps} />}
+              onClick={() => closePopover({ restoreFocus: false })}
+            >
+              글
+            </MenuItem>
+            <MenuItem
+              href="/admin/projects/new"
+              icon={<ProjectIcon {...iconProps} />}
+              onClick={() => closePopover({ restoreFocus: false })}
+            >
+              프로젝트
+            </MenuItem>
+          </>
+        )}
+      </Popover>
+    );
+  }
+
   const newContentHref = activeTab === 'projects' ? '/admin/projects/new' : '/admin/articles/new';
 
   return (
@@ -133,7 +172,7 @@ export const AdminContentHeaderAction = ({
         <LinkPendingIcon href={newContentHref}>
           <PlusIcon {...iconProps} />
         </LinkPendingIcon>
-        {activeTab === 'projects' ? '새 프로젝트' : '새 아티클'}
+        {activeTab === 'projects' ? '새 프로젝트' : '새 글'}
       </AppLink>
     </>
   );
@@ -142,13 +181,14 @@ export const AdminContentHeaderAction = ({
 /**
  * 관리자 콘텐츠 탭 스위처를 렌더링합니다.
  */
-export const AdminContentTabs = ({ activeTab, onChange }: ContentTabsProps) => (
-  <Segmented
+export const AdminContentTabs = ({ activeTab, draftCount, onChange }: ContentTabsProps) => (
+  <AdminTabs
     label="콘텐츠 유형"
     onChange={onChange}
     options={[
-      { label: 'Projects', value: 'projects' },
-      { label: 'Articles', value: 'articles' },
+      { label: '글', value: 'articles' },
+      { label: '프로젝트', value: 'projects' },
+      { count: draftCount || undefined, label: '임시저장', value: 'drafts' },
     ]}
     value={activeTab}
   />

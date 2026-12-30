@@ -12,9 +12,11 @@ import type {
 
 type UseAdminContentPageStateParams = Pick<
   AdminContentPageProps,
+  | 'activeTab'
   | 'articles'
   | 'onSaveProjectOrder'
   | 'onToggleArticleVisibility'
+  | 'onTabChange'
   | 'onToggleProjectVisibility'
   | 'projects'
 >;
@@ -72,13 +74,14 @@ const sortByIds = (projects: readonly AdminProjectListItem[], ids: readonly stri
  * 관리자 콘텐츠 화면의 탭, 프로젝트 정렬, 공개 상태 변경을 한 곳에서 관리합니다.
  */
 export const useAdminContentPageState = ({
+  activeTab,
   articles,
   onSaveProjectOrder,
+  onTabChange,
   onToggleArticleVisibility,
   onToggleProjectVisibility,
   projects,
 }: UseAdminContentPageStateParams) => {
-  const [activeTab, setActiveTab] = React.useState<ContentTab>('projects');
   const [articleItems, setArticleItems] = React.useState(articles);
   const [articlePendingId, setArticlePendingId] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -134,9 +137,9 @@ export const useAdminContentPageState = ({
       }
 
       handleCancelOrdering();
-      setActiveTab(tab);
+      onTabChange(tab);
     },
-    [activeTab, handleCancelOrdering, hasOrderChanges, isSavingOrder],
+    [activeTab, handleCancelOrdering, hasOrderChanges, isSavingOrder, onTabChange],
   );
 
   /**
@@ -270,7 +273,6 @@ export const useAdminContentPageState = ({
   );
 
   return {
-    activeTab,
     articleItems,
     articlePendingId,
     dismissError,

@@ -1,4 +1,4 @@
-export type AdminConsoleSection = 'content' | 'dashboard' | 'drafts' | 'gallery' | 'resume';
+export type AdminConsoleSection = 'access' | 'content' | 'dashboard' | 'gallery' | 'resume';
 
 type AdminConsoleNavigationItem = {
   href: string;
@@ -14,7 +14,7 @@ export const adminConsoleNavigationItems: AdminConsoleNavigationItem[] = [
   { href: '/admin/content', label: 'Content', section: 'content' },
   { href: '/admin/gallery', label: 'Gallery', section: 'gallery' },
   { href: '/admin/resume', label: 'Resume', section: 'resume' },
-  { href: '/admin/drafts', label: 'Drafts', section: 'drafts' },
+  { href: '/admin/access', label: 'Access', section: 'access' },
 ];
 
 /** 글과 프로젝트를 고치는 화면은 사이드바에 없고, 목록이 있는 콘텐츠에 속합니다. */

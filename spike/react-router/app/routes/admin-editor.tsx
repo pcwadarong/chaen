@@ -89,7 +89,7 @@ const AdminEditorRoute = ({ loaderData }: Route.ComponentProps) => {
   return (
     <EditorPage
       availableTags={availableTags}
-      backHref={buildAdminSubPath('/content')}
+      backHref={buildAdminSubPath(contentType === 'project' ? '/content?tab=projects' : '/content')}
       hideAppFrameFooter
       onDraftSave={handleDraftSave}
       onPublishSubmit={handlePublishSubmit}

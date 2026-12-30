@@ -28,19 +28,35 @@
 
 ## 부품
 
-| 쓸 때            | 부품                                                  |
-| ---------------- | ----------------------------------------------------- |
-| 화면의 틀        | `admin-console-layout.tsx`의 `AdminConsoleFrame`      |
-| 화면 하나        | `AdminConsolePage` (제목이 없으면 폭을 다 씀)         |
-| 한 줄 목록       | `AdminList`, `AdminRow`, `adminRowLinkClass`          |
-| 이름이 있는 버튼 | `ActionButton`, 링크와 팝오버에는 `actionButtonClass` |
-| 아이콘만 있는 것 | `IconButton`, 링크면 `IconLink`                       |
-| 더보기 메뉴      | `RowMenu`                                             |
-| 공개·열림        | `LockSwitch`                                          |
-| 몇 가지 중 하나  | `Segmented`                                           |
-| 누른 링크의 표시 | `LinkPendingIcon`, `LinkPendingMark`                  |
+| 쓸 때            | 부품                                                    |
+| ---------------- | ------------------------------------------------------- |
+| 화면의 틀        | `admin-console-layout.tsx`의 `AdminConsoleFrame`        |
+| 화면 하나        | `AdminConsolePage` (제목이 없으면 폭을 다 씀)           |
+| 한 줄 목록       | `AdminList`, `AdminRow`, `adminRowLinkClass`            |
+| 이름이 있는 버튼 | `ActionButton`, 링크와 팝오버에는 `actionButtonClass`   |
+| 아이콘만 있는 것 | `IconButton`, 링크면 `IconLink`                         |
+| 더보기 메뉴      | `RowMenu`                                               |
+| 공개·열림        | `LockSwitch`                                            |
+| 목록을 바꾸는 탭 | `AdminTabs` (글자만)                                    |
+| 설정 중 하나     | `Segmented`, 가끔 바꾸는 것은 펼치는 메뉴(`HallAccess`) |
+| 누른 링크의 표시 | `LinkPendingIcon`, `LinkPendingMark`                    |
 
 > **함정:** 권한 확인(`requireAdmin`)을 레이아웃 라우트의 `loader`에만 두지 않는다. 화면의 `loader`는 레이아웃과 동시에 실행되어, 확인이 끝나기 전에 데이터를 읽는다. **각 화면의 `loader`에 둔다.**
+
+## 메뉴
+
+| 메뉴      | 두는 것                                                         |
+| --------- | --------------------------------------------------------------- |
+| Dashboard | 유입과 이어서 할 일                                             |
+| Content   | 글, 프로젝트, 둘의 임시저장                                     |
+| Gallery   | 작품과 사진, 관을 볼 수 있는 사람                               |
+| Resume    | 이력서 내용과 임시저장, PDF                                     |
+| Access    | 받는 사람마다 만드는 코드. 볼 수 있는 것이 늘어도 여기서 정한다 |
+
+- 새 관리 기능은 메뉴를 늘리기 전에 이 다섯 곳 중 하나에 넣을 수 있는지 본다
+- 한 화면에 탭과 설정이 같이 있으면 모양을 다르게 둔다. 둘 다 알약이면 무엇이 목록이고 무엇이 설정인지 구분되지 않는다
+
+> **함정:** 탭을 주소에 남길 때 `window.history.pushState`를 직접 부르지 않는다. 라우터가 몰라서 주소만 바뀌고 화면은 새로고침할 때까지 그대로다. `useNavigate`로 바꾸고, 다시 받을 필요가 없으면 라우트에 `keepOnSearchChange`를 붙인다.
 
 ## 이동
 

@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React, { type AnchorHTMLAttributes, type ReactNode } from 'react';
 
 import { RouterTestWrapper } from '@/shared/lib/test/render-with-router';
-import { EditorDraftsPage } from '@/views/editor-drafts/ui/editor-drafts-page';
+import { ToastViewport } from '@/shared/ui/toast/toast';
+import { type DeleteDraft, DraftList, useDraftList } from '@/widgets/admin-drafts';
 
 import '@testing-library/jest-dom/vitest';
 
@@ -18,7 +19,33 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 
-describe('EditorDraftsPage', () => {
+/**
+ * 화면처럼 목록과 알림을 함께 그립니다.
+ */
+const Drafts = ({
+  items,
+  onDeleteDraft,
+}: {
+  items: Parameters<typeof useDraftList>[0];
+  onDeleteDraft?: DeleteDraft;
+}) => {
+  // 화면이 받는 목록은 다시 그려도 같은 배열입니다.
+  const [initialItems] = React.useState(items);
+  const drafts = useDraftList(initialItems, onDeleteDraft);
+
+  return (
+    <>
+      <DraftList
+        items={drafts.draftItems}
+        onDelete={drafts.deleteDraft}
+        pendingDraftId={drafts.pendingDraftId}
+      />
+      <ToastViewport items={drafts.toastItems} onClose={drafts.closeToast} />
+    </>
+  );
+};
+
+describe('DraftList', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'ResizeObserver',
@@ -45,7 +72,7 @@ describe('EditorDraftsPage', () => {
 
   it('resume draft가 있을 때, 제목은 resume 전용 편집 화면으로 연결되어야 한다', () => {
     render(
-      <EditorDraftsPage
+      <Drafts
         items={[
           {
             contentId: null,
@@ -67,7 +94,7 @@ describe('EditorDraftsPage', () => {
 
   it('발행된 글을 고치는 draft에만, 새 글과 구분되도록 수정 중 표시가 붙어야 한다', () => {
     render(
-      <EditorDraftsPage
+      <Drafts
         items={[
           {
             contentId: 'article-1',
@@ -94,28 +121,13 @@ describe('EditorDraftsPage', () => {
     expect(newRow).not.toHaveTextContent('수정 중');
   });
 
-  it('관리자 drafts 화면에서 새로 쓰기를 열면, 아티클과 프로젝트 작성 화면으로 연결되어야 한다', () => {
-    render(<EditorDraftsPage items={[]} />, { wrapper: RouterTestWrapper });
-
-    fireEvent.click(screen.getByRole('button', { name: '새로 쓰기' }));
-
-    expect(screen.getByRole('link', { name: '아티클' })).toHaveAttribute(
-      'href',
-      '/admin/articles/new',
-    );
-    expect(screen.getByRole('link', { name: '프로젝트' })).toHaveAttribute(
-      'href',
-      '/admin/projects/new',
-    );
-  });
-
   it('삭제를 확인하면 server action을 호출하고 현재 목록에서 제거한다', async () => {
     const onDeleteDraft = vi.fn().mockResolvedValue(undefined);
 
     vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     render(
-      <EditorDraftsPage
+      <Drafts
         items={[
           {
             contentId: null,
@@ -155,7 +167,7 @@ describe('EditorDraftsPage', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     render(
-      <EditorDraftsPage
+      <Drafts
         items={[
           {
             contentId: null,
@@ -189,7 +201,7 @@ describe('EditorDraftsPage', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     render(
-      <EditorDraftsPage
+      <Drafts
         items={[
           {
             contentId: null,

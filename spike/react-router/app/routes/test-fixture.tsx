@@ -1,6 +1,7 @@
 import { data, type LoaderFunctionArgs, useLoaderData } from 'react-router';
 
 import ActionPopoverTestPage from '../test-fixtures/action-popover';
+import AdminConsoleTestPage from '../test-fixtures/admin-console';
 import DetailArchiveTestPage from '../test-fixtures/detail-archive';
 import GalleryCatalogTestPage from '../test-fixtures/gallery-catalog';
 import GalleryLobbyTestPage from '../test-fixtures/gallery-lobby';
@@ -28,6 +29,7 @@ import VillageTestPage from '../test-fixtures/village';
  */
 const FIXTURES = {
   'action-popover': ActionPopoverTestPage,
+  'admin-console': AdminConsoleTestPage,
   guestbook: GuestbookTestPage,
   'detail-archive': DetailArchiveTestPage,
   office: OfficeTestPage,

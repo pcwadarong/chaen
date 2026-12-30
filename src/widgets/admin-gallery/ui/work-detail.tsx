@@ -29,7 +29,6 @@ type WorkDetailProps = {
   onClose: () => void;
   onDelete: () => void;
   onEdit: (text: GalleryArtworkText) => void;
-  onHomeChange: (onHome: boolean) => void;
   onLockChange: (isLocked: boolean) => void;
   onMove: (hallId: GalleryHallId) => void;
   onNavigate: ((offset: -1 | 1) => void) | null;
@@ -77,7 +76,6 @@ export const WorkDetail = ({
   onClose,
   onDelete,
   onEdit,
-  onHomeChange,
   onLockChange,
   onMove,
   onNavigate,
@@ -171,21 +169,6 @@ export const WorkDetail = ({
             </IconButton>
           </span>
         </div>
-        {work.isPublicFile ? (
-          <div className={fieldClass}>
-            <span className={fieldLabelClass}>메인 화면</span>
-            <Segmented
-              isFull
-              label="메인 화면"
-              onChange={value => onHomeChange(value === 'on')}
-              options={[
-                { label: '걸어두기', value: 'on' },
-                { label: '내리기', value: 'off' },
-              ]}
-              value={work.onHome ? 'on' : 'off'}
-            />
-          </div>
-        ) : null}
         {hallId === 'photo' ? (
           <div className={fieldClass}>
             <span className={fieldLabelClass}>볼 수 있는 사람</span>

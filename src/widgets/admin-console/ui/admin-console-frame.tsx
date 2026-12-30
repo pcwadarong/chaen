@@ -22,8 +22,8 @@ import {
   type AppIconComponent,
   ContentIcon,
   DashboardIcon,
-  DraftIcon,
   GalleryIcon,
+  LockIcon,
   ProfileIcon,
 } from '@/shared/ui/icons/app-icons';
 import { LinkPendingMark } from '@/shared/ui/link-pending/link-pending';
@@ -40,9 +40,9 @@ type AdminConsoleFrameProps = {
 };
 
 const SECTION_ICONS: Record<AdminConsoleSection, AppIconComponent> = {
+  access: LockIcon,
   content: ContentIcon,
   dashboard: DashboardIcon,
-  drafts: DraftIcon,
   gallery: GalleryIcon,
   resume: ProfileIcon,
 };

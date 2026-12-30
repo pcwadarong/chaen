@@ -172,7 +172,7 @@ describe('AdminAnalyticsPage', () => {
     );
     expect(screen.getByRole('link', { name: '편집자 코드' })).toHaveAttribute(
       'href',
-      '/admin/gallery?view=codes',
+      '/admin/access',
     );
   });
 

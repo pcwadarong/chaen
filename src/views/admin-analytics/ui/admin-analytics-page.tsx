@@ -210,7 +210,7 @@ export const AdminAnalyticsPage = ({
             {expiringTickets.map(ticket => (
               <li className={rowClass} key={ticket.id}>
                 <LockIcon aria-hidden className={rowIconClass} color="current" />
-                <AppLink className={adminRowLinkClass} href="/admin/gallery?view=codes">
+                <AppLink className={adminRowLinkClass} href="/admin/access">
                   {ticket.label} 코드
                 </AppLink>
                 <span className={cx(valueClass, soonClass)}>

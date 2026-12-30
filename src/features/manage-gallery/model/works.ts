@@ -35,6 +35,7 @@ export type GalleryWork = GalleryArtworkText & {
   id: string;
   /** 공개 저장소에 있는 사진입니다. 작품 파일은 모두 비공개라, 코드로만 보는 사진은 작품입니다. */
   isPublicFile: boolean;
+  /** 예전 홈에 걸던 표시입니다. 지금은 쓰지 않지만, 저장된 값을 바꾸지 않도록 그대로 돌려보냅니다. */
   onHome: boolean;
   /** 걸린 자리입니다. 벽에 걸지 않았거나 자리가 없는 관이면 `null`입니다. */
   slotId: string | null;
