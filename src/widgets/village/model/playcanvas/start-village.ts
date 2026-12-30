@@ -104,7 +104,7 @@ export const startVillage = async ({
   followSceneQuality(app, canvas, signal, () => {
     framedBleed = undefined;
   });
-  const { camera, figure, river, shadeFeet, sky, sun, updateBird } = await createVillage(
+  const { bird, camera, figure, river, shadeFeet, sky, sun } = await createVillage(
     app,
     VILLAGE_MOODS[time],
     loadingDetail,
@@ -203,13 +203,6 @@ export const startVillage = async ({
     if (!updateView && !changedMotion && !clockChanged && isReducedMotion) return;
 
     updateObservatory(delta, isReducedMotion);
-    const evening = time === 'evening';
-    updateBird?.(
-      delta,
-      isReducedMotion,
-      evening,
-      isReducedMotion || evening ? null : sound.birdLevel(),
-    );
     if (updateView) {
       lookWithKeys(follow, look, delta);
       stepInVillage(
@@ -222,6 +215,7 @@ export const startVillage = async ({
       viewChanged = !isSettled;
       camera.setPosition(x, y, z);
       camera.setEulerAngles((-pitch * 180) / Math.PI, (follow.yaw * 180) / Math.PI, 0);
+      bird?.updateView(camera.camera!.camera);
       sky.setPosition(x, y, z);
       shadeFeet(walker);
       river.surround(walker, walker.wade);
@@ -229,6 +223,7 @@ export const startVillage = async ({
       // 손으로 둘러본 뒤 자동 회전이 다시 시작될 때까지의 시간은 쉬는 중에도 흐릅니다.
       follow.idle += delta;
     }
+    bird?.update(delta, isReducedMotion, time === 'evening', sound.birdLevel);
     figure.pose(walker, delta, isReducedMotion);
     if (!isReducedMotion) river.flow(delta);
     // 이동·시점 변경은 즉시 반영합니다. 정지 중 물결은 그림자를 드리우지 않습니다.

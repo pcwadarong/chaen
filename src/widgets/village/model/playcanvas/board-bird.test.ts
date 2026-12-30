@@ -1,10 +1,69 @@
 /* @vitest-environment node */
 
-import { describe, expect, it } from 'vitest';
+import {
+  AppBase,
+  AppOptions,
+  CameraComponentSystem,
+  Entity,
+  LAYERID_WORLD,
+  NullGraphicsDevice,
+  RenderComponentSystem,
+  StandardMaterial,
+} from 'playcanvas';
+import { describe, expect, it, vi } from 'vitest';
 
-import { boardBirdPose } from '@/widgets/village/model/playcanvas/board-bird';
+import { boardBirdPose, createBoardBird } from '@/widgets/village/model/playcanvas/board-bird';
 
 describe('방명록 지붕의 파랑새', () => {
+  it('화면 밖에서는 새와 그림자, 음량 분석이 멈추고 다시 보이는 첫 프레임에 현재 울음을 따라야 한다', () => {
+    const canvas = { width: 640, height: 480 } as HTMLCanvasElement;
+    const app = new AppBase(canvas);
+    const options = new AppOptions();
+    options.graphicsDevice = new NullGraphicsDevice(canvas);
+    options.componentSystems = [CameraComponentSystem, RenderComponentSystem];
+    app.init(options);
+    const paint = new StandardMaterial();
+    try {
+      const view = new Entity('camera', app);
+      app.root.addChild(view);
+      view.addComponent('camera');
+      const camera = view.camera!.camera;
+      const bird = createBoardBird(app, paint);
+      const world = app.scene.layers.getLayerById(LAYERID_WORLD)!;
+      const body = app.root.findByName('board-bird')!;
+      const beak = body.findByName('bird-beak')!;
+      const { x, y, z } = body.getPosition();
+      const level = vi.fn(() => 0);
+      view.setPosition(x, y, z + 5);
+      bird.updateView(camera);
+      bird.update(0.01, false, false, level);
+      expect(level).toHaveBeenCalledOnce();
+      const rest = body.getLocalRotation().clone();
+
+      view.setEulerAngles(0, 180, 0);
+      bird.updateView(camera);
+      level.mockReturnValue(1);
+      for (let i = 0; i < 120; i++) bird.update(1 / 60, false, false, level);
+      expect(body.enabled).toBe(false);
+      expect(beak.enabled).toBe(false);
+      expect(world.shadowCasters.some(mesh => mesh.node === body)).toBe(false);
+      expect(body.getLocalRotation()).toEqual(rest);
+      expect(level).toHaveBeenCalledOnce();
+
+      view.setEulerAngles(0, 0, 0);
+      bird.updateView(camera);
+      bird.update(0.01, false, false, level);
+      expect(beak.enabled).toBe(true);
+      expect(world.shadowCasters.some(mesh => mesh.node === body)).toBe(true);
+      expect(beak.getLocalEulerAngles().x).toBeCloseTo(boardBirdPose(0.02, 1, false).beak);
+      expect(body.getLocalEulerAngles().y).toBeCloseTo(boardBirdPose(0.02, 1, false).yaw);
+      expect(level).toHaveBeenCalledTimes(2);
+    } finally {
+      app.destroy();
+      paint.destroy();
+    }
+  });
+
   it('새소리가 들릴 때만 부리를 벌리고 고개를 들어야 한다', () => {
     const silent = boardBirdPose(1, 0, false);
     const song = boardBirdPose(1, 1, false);

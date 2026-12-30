@@ -1,4 +1,11 @@
-import { type AppBase, Entity, type Material, MeshInstance } from 'playcanvas';
+import {
+  type AppBase,
+  BoundingSphere,
+  type Camera,
+  Entity,
+  type Material,
+  MeshInstance,
+} from 'playcanvas';
 
 import {
   ball,
@@ -231,15 +238,34 @@ export const createBoardBird = (app: AppBase, material: Material) => {
     false,
   );
   beak.setLocalPosition(0, 0.537, 0.304);
+  const { scale } = BOARD_PERCH;
+  // 몸통의 원점은 발밑입니다. 몸 한가운데에서 가장 먼 꼬리깃까지 포함합니다.
+  const bounds = new BoundingSphere(body.getPosition().clone(), 0.7 * scale);
+  bounds.center.y += 0.35 * scale;
+  /** 카메라 이동 직후에 시야를 갱신해 이전 프레임의 위치로 판정하지 않습니다. 화면 밖이면 그림자와 자식 부품도 함께 끕니다. */
+  const updateView = (camera: Camera) => {
+    camera.updateFrustum();
+    body.enabled = camera.frustum.containsSphere(bounds) !== 0;
+  };
+
   let seconds = 0;
-  /** 마을이 보이는 동안의 시간만 더합니다. 탭 복귀 시에는 한 번에 따라잡지 않습니다. */
-  return (delta: number, reduced: boolean, evening: boolean, level: number | null) => {
+  let inReducedPose = false;
+  /** 보이는 동안만 시간을 쌓고, 다시 보이는 순간에는 지금 재생 중인 새소리를 읽습니다. */
+  const update = (
+    delta: number,
+    reduced: boolean,
+    evening: boolean,
+    readLevel: () => number | null,
+  ) => {
+    if (!body.enabled || (reduced && inReducedPose)) return;
+    inReducedPose = reduced;
     seconds = reduced ? 0 : seconds + Math.min(0.1, delta);
-    const pose = boardBirdPose(seconds, level, evening, reduced);
-    const { scale } = BOARD_PERCH;
+    const pose = boardBirdPose(seconds, reduced || evening ? null : readLevel(), evening, reduced);
     body.setLocalScale(scale, scale * pose.breath, scale);
     body.setLocalEulerAngles(pose.pitch, pose.yaw, pose.roll);
     eyes.setLocalScale(1, pose.eyes, 1);
     beak.setLocalEulerAngles(pose.beak, 0, 0);
   };
+
+  return { update, updateView };
 };

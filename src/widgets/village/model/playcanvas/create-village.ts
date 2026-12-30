@@ -237,7 +237,7 @@ export const createVillage = async (
 
   return {
     // 대체 게시판은 지붕 모양이 달라 양발이 떠 보입니다.
-    updateBird: exterior.placed.has('board') ? createBoardBird(app, painted) : null,
+    bird: exterior.placed.has('board') ? createBoardBird(app, painted) : null,
     camera,
     figure,
     river,
