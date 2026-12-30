@@ -126,12 +126,15 @@ export const AdminGalleryPage = ({
     targetHallId: WorkHallId,
     change: (placement: GalleryPlacement) => GalleryPlacement,
   ) =>
-    run('place', latest =>
-      savePlacement({
-        hallId: targetHallId,
-        placement: change(toPlacement(createWorks(latest, gallery.getPhotoFiles()), targetHallId)),
-      }),
-    );
+    run('place', latest => {
+      const save = (files: PhotoFileItem[]) =>
+        savePlacement({
+          hallId: targetHallId,
+          placement: change(toPlacement(createWorks(latest, files), targetHallId)),
+        });
+
+      return targetHallId === 'photo' ? gallery.saveWithPhotos(save) : save(photoFiles);
+    });
   const upload = useWorkUpload({
     ...gallery,
     place: (targetHallId, added, slotIds) =>

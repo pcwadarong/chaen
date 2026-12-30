@@ -3,7 +3,10 @@ import { vi } from 'vitest';
 
 import { createEmptyGalleryState } from '@/entities/gallery/lib/create-empty-gallery-state';
 import { updateArtworks } from '@/features/manage-gallery/api/manage-gallery-actions';
-import type { RunGalleryAction } from '@/features/manage-gallery/model/use-admin-gallery';
+import type {
+  AdminGallery,
+  RunGalleryAction,
+} from '@/features/manage-gallery/model/use-admin-gallery';
 import { useWorkDrafts } from '@/features/manage-gallery/model/use-work-drafts';
 import type { GalleryWork } from '@/features/manage-gallery/model/works';
 
@@ -24,6 +27,8 @@ const work: GalleryWork = {
   thumbSrc: '',
 };
 
+const saveWithPhotos: AdminGallery['saveWithPhotos'] = save => save([]);
+
 /** 저장 결과를 테스트가 정하는 저장 함수로 훅을 띄웁니다. */
 const setup = (save: () => Promise<boolean>) => {
   const run = vi.fn<RunGalleryAction>(async (_key, action) => {
@@ -32,7 +37,7 @@ const setup = (save: () => Promise<boolean>) => {
     return save();
   });
 
-  return renderHook(() => useWorkDrafts([work], { photoFiles: [], run }));
+  return renderHook(() => useWorkDrafts([work], { run, saveWithPhotos }));
 };
 
 describe('useWorkDrafts', () => {

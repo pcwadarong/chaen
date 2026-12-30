@@ -11,7 +11,7 @@ vi.mock('@/features/manage-gallery/api/manage-gallery-actions', () => ({ loadPho
 const initial = createEmptyGalleryState();
 const saved = {
   ...initial,
-  halls: { ...initial.halls, commission: { ...initial.halls.commission, enabled: true } },
+  halls: { ...initial.halls, commission: { enabled: false } },
 };
 
 /** 원할 때 끝낼 수 있는 저장입니다. */
@@ -62,27 +62,89 @@ describe('useAdminGallery', () => {
 });
 
 describe('다른 탭이 저장하면', () => {
-  it('그 결과와 새 사진 목록을 받은 뒤에 이어 저장해야 한다', async () => {
-    const photo = { filePath: 'new.jpg' } as PhotoFileItem;
-    let finishLoad = () => {};
-    vi.mocked(loadPhotos).mockReturnValue(
-      new Promise(resolve => {
-        finishLoad = () => resolve({ data: [photo], errorMessage: null, ok: true });
-      }),
+  const [oldPhoto, newPhoto] = ['old.jpg', 'new.jpg'].map(
+    filePath => ({ filePath }) as PhotoFileItem,
+  );
+  const succeed = <T>(data: T) => ({ data, errorMessage: null, ok: true as const });
+  const fail = { data: null, errorMessage: '실패', ok: false as const };
+  let otherTab: BroadcastChannel;
+
+  beforeEach(() => {
+    vi.mocked(loadPhotos).mockReset();
+    otherTab = new BroadcastChannel('gallery-state');
+  });
+
+  afterEach(() => otherTab.close());
+
+  /** 요청마다 원하는 때에 답할 수 있게 사진 목록을 읽습니다. */
+  const holdLoads = () => {
+    const answers: ((photos: PhotoFileItem[]) => void)[] = [];
+    vi.mocked(loadPhotos).mockImplementation(
+      () => new Promise(resolve => answers.push(photos => resolve(succeed(photos)))),
     );
+
+    return answers;
+  };
+
+  it('그 설정과 새 사진 목록을 받은 뒤에 사진 목록을 저장해야 한다', async () => {
+    const answers = holdLoads();
     const { result } = renderGallery();
-    const otherTab = new BroadcastChannel('gallery-state');
-    const save = vi.fn(async () => ({ data: saved, errorMessage: null, ok: true as const }));
+    const save = vi.fn(async () => succeed(saved));
+    const action = vi.fn(() => result.current.saveWithPhotos(save));
 
     otherTab.postMessage(saved);
-    await waitFor(() => expect(result.current.state).toEqual(saved));
-    await act(async () => void result.current.run('place', save));
+    await waitFor(() => expect(result.current.state.halls.commission.enabled).toBe(false));
+    await act(async () => void result.current.run('place', action));
+    expect(action).toHaveBeenCalledWith(saved);
     expect(save).not.toHaveBeenCalled();
 
-    await act(async () => finishLoad());
-    expect(save).toHaveBeenCalledWith(saved);
-    expect(result.current.getPhotoFiles()).toEqual([photo]);
-    otherTab.close();
+    await act(async () => answers[0]([newPhoto]));
+    expect(save).toHaveBeenCalledWith([newPhoto]);
+  });
+
+  it('먼저 보낸 사진 요청이 늦게 도착하면, 새 목록을 옛 목록으로 되돌리지 않아야 한다', async () => {
+    const answers = holdLoads();
+    const { result } = renderGallery();
+
+    otherTab.postMessage(saved);
+    otherTab.postMessage(saved);
+    await waitFor(() => expect(answers).toHaveLength(2));
+    await act(async () => answers[1]([oldPhoto, newPhoto]));
+    await act(async () => answers[0]([oldPhoto]));
+
+    expect(result.current.photoFiles).toEqual([oldPhoto, newPhoto]);
+  });
+
+  it('사진 목록을 끝내 못 받으면, 사진 목록은 저장하지 않고 알리되 다른 설정은 저장해야 한다', async () => {
+    vi.mocked(loadPhotos).mockResolvedValue(fail);
+    const { result } = renderGallery();
+    const savePhotoList = vi.fn(async () => succeed(saved));
+    const saveOther = vi.fn(async () => succeed(saved));
+
+    otherTab.postMessage(saved);
+    await waitFor(() => expect(loadPhotos).toHaveBeenCalled());
+    await act(() =>
+      result.current.run('place', () => result.current.saveWithPhotos(savePhotoList)),
+    );
+    expect(savePhotoList).not.toHaveBeenCalled();
+    expect(result.current.notice?.tone).toBe('error');
+
+    await act(() => result.current.run('hall', saveOther));
+    expect(saveOther).toHaveBeenCalled();
+  });
+
+  it('사진 목록을 못 받았다가 다시 받으면, 새 목록으로 저장해야 한다', async () => {
+    vi.mocked(loadPhotos)
+      .mockResolvedValueOnce(fail)
+      .mockResolvedValue(succeed([newPhoto]));
+    const { result } = renderGallery();
+    const save = vi.fn(async () => succeed(saved));
+
+    otherTab.postMessage(saved);
+    await waitFor(() => expect(loadPhotos).toHaveBeenCalled());
+    await act(() => result.current.run('place', () => result.current.saveWithPhotos(save)));
+
+    expect(save).toHaveBeenCalledWith([newPhoto]);
   });
 });
 

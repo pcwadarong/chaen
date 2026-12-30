@@ -19,7 +19,7 @@ const AUTOSAVE_MS = 800;
  */
 export const useWorkDrafts = (
   works: readonly GalleryWork[],
-  { photoFiles, run }: Pick<AdminGallery, 'photoFiles' | 'run'>,
+  { run, saveWithPhotos }: Pick<AdminGallery, 'run' | 'saveWithPhotos'>,
 ) => {
   const [drafts, setDrafts] = useState<Drafts>({});
   const [isSaving, setIsSaving] = useState(false);
@@ -27,12 +27,10 @@ export const useWorkDrafts = (
   const draftsRef = useRef(drafts);
   const inFlightRef = useRef<Promise<boolean> | null>(null);
   const worksRef = useRef(works);
-  const photoFilesRef = useRef(photoFiles);
 
   useEffect(() => {
     worksRef.current = works;
-    photoFilesRef.current = photoFiles;
-  }, [photoFiles, works]);
+  }, [works]);
 
   /**
    * 고친 내용을 바꾸고, 저장에서 바로 읽을 수 있게 최신 값을 들고 있습니다.
@@ -60,7 +58,7 @@ export const useWorkDrafts = (
       // 앞선 저장이 순서나 메인 여부를 바꿨을 수 있어, 저장 직전의 상태에서 사진 목록을 다시 만듭니다.
       !hasPhotos ||
         run('autosave', (state: GalleryState) =>
-          savePhotos(toPhotos(createWorks(state, photoFilesRef.current), sent)),
+          saveWithPhotos(photoFiles => savePhotos(toPhotos(createWorks(state, photoFiles), sent))),
         ),
     ]);
 
@@ -76,7 +74,7 @@ export const useWorkDrafts = (
     setIsSaving(false);
 
     return isSaved;
-  }, [commit, run]);
+  }, [commit, run, saveWithPhotos]);
 
   /**
    * 저장을 시작하거나, 이미 저장하는 중이면 그 결과를 기다립니다.
