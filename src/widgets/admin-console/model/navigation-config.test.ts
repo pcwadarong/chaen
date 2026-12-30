@@ -10,7 +10,7 @@ describe('resolveAdminSection', () => {
     ['/admin/projects/new', 'content'],
     ['/admin/gallery', 'gallery'],
     ['/admin/resume/edit', 'resume'],
-    ['/admin/drafts', 'drafts'],
+    ['/admin/access', 'access'],
     ['/admin/contents', 'dashboard'],
   ])('주소가 %s일 때, 켜지는 사이드바 항목은 %s이어야 한다', (pathname, section) => {
     expect(resolveAdminSection(pathname)).toBe(section);

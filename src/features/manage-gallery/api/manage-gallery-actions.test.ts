@@ -86,7 +86,7 @@ describe('manage-gallery-actions', () => {
 
   it.each([
     ['createTicket', createTicket, settings],
-    ['updateTicket', updateTicket, { id: ID, settings }],
+    ['updateTicket', updateTicket, { id: ID, patch: settings }],
     ['reissueTicket', reissueTicket, { id: ID }],
     ['deleteTicket', deleteTicket, { id: ID }],
     ['setHallEnabled', setHallEnabled, { enabled: true, hallId: 'commission' }],
@@ -377,6 +377,14 @@ describe('manage-gallery-actions', () => {
 
     expect(result.ok).toBe(false);
     expect(state.tickets).toEqual([]);
+  });
+
+  it('코드에서 바꾼 값만 보내면, 만료 시간과 사용 여부 같은 나머지는 그대로여야 한다', async () => {
+    await createTicket({ ...settings, enabled: false, expiresTime: '18:00' });
+    const [ticket] = state.tickets;
+
+    expect((await updateTicket({ id: ticket?.id, patch: { label: '새 이름' } })).ok).toBe(true);
+    expect(state.tickets).toEqual([{ ...ticket, label: '새 이름' }]);
   });
 
   it('코드를 재발급하면, 코드와 서명 키가 모두 바뀌어야 한다', async () => {

@@ -23,3 +23,14 @@ export const keepWhileReading = ({
 
   return isReadingOnly ? false : defaultShouldRevalidate;
 };
+
+/** 관리자 화면의 탭처럼, 이미 받은 데이터로 바꿀 수 있어 검색어만 바뀌면 다시 받지 않습니다. */
+export const keepOnSearchChange = ({
+  currentUrl,
+  defaultShouldRevalidate,
+  formMethod,
+  nextUrl,
+}: ShouldRevalidateFunctionArgs) =>
+  !formMethod && currentUrl.pathname === nextUrl.pathname && currentUrl.search !== nextUrl.search
+    ? false
+    : defaultShouldRevalidate;

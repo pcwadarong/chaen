@@ -18,10 +18,11 @@ export default [
     layout('routes/admin-console-layout.tsx', [
       index('routes/admin-home.tsx'),
       route('content', 'routes/admin-content.tsx'),
-      route('drafts', 'routes/admin-drafts.tsx'),
       route('resume', 'routes/admin-resume.tsx'),
       route('gallery', 'routes/admin-gallery.tsx'),
+      route('access', 'routes/admin-access.tsx'),
     ]),
+    route('drafts', 'routes/admin-drafts.ts'),
     route('photo', 'routes/admin-photo.ts'),
     route('analytics', 'routes/admin-analytics.ts'),
     route('login', 'routes/admin-login.tsx'),

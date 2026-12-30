@@ -10,6 +10,7 @@ import {
   isShownHall,
 } from '@/entities/gallery/model/halls';
 import type { GalleryState, GalleryTicketSettings } from '@/entities/gallery/model/schema';
+import { pickTicketChanges } from '@/features/manage-gallery/model/patch-ticket';
 import { type GalleryWork, WORK_HALL_LABELS } from '@/features/manage-gallery/model/works';
 import { Button } from '@/shared/ui/button/button';
 import { CheckIcon } from '@/shared/ui/icons/app-icons';
@@ -26,7 +27,8 @@ type TicketModalProps = {
   isNew: boolean;
   isPending: boolean;
   onClose: () => void;
-  onSubmit: (settings: GalleryTicketSettings) => void;
+  /** 새 코드는 `settings`를, 고친 코드는 바꾼 항목만 담은 `changes`를 씁니다. */
+  onSubmit: (settings: GalleryTicketSettings, changes: Partial<GalleryTicketSettings>) => void;
   state: GalleryState;
   works: readonly GalleryWork[];
 };
@@ -35,7 +37,7 @@ type TicketModalProps = {
  * 새 코드를 만들거나 코드의 범위와 기한을 고치는 창입니다.
  */
 export const TicketModal = ({
-  initialSettings,
+  initialSettings: latestSettings,
   isNew,
   isPending,
   onClose,
@@ -43,24 +45,23 @@ export const TicketModal = ({
   state,
   works,
 }: TicketModalProps) => {
+  // 창을 연 뒤 다른 저장으로 설정이 바뀌어도, 직접 고친 항목만 가려내도록 연 순간의 값을 씁니다.
+  const [initialSettings] = useState(() => ({
+    ...latestSettings,
+    grants: latestSettings.grants.filter(({ artworkIds }) => artworkIds?.length !== 0),
+  }));
   const [label, setLabel] = useState(initialSettings.label);
   const [expiry, setExpiry] = useState<ExpiryValue>(() => ({
     expiresOn: initialSettings.expiresOn,
     expiresTime: initialSettings.expiresTime,
   }));
-  const [grants, setGrants] = useState(() =>
-    initialSettings.grants.filter(({ artworkIds }) => artworkIds?.length !== 0),
-  );
+  const [grants, setGrants] = useState(initialSettings.grants);
   const labelRef = useRef<HTMLInputElement | null>(null);
   const workCount = listGrantedWorks(grants, works).length;
   // 갤러리에서 뺀 관의 허용은 저장 데이터에 남기되, 화면에 없으니 고른 것으로 치지 않습니다.
   const hasShownGrant = grants.some(({ hallId }) => isShownHall(hallId));
-  const isDirty =
-    label !== initialSettings.label ||
-    expiry.expiresOn !== initialSettings.expiresOn ||
-    expiry.expiresTime !== initialSettings.expiresTime ||
-    JSON.stringify(grants) !==
-      JSON.stringify(initialSettings.grants.filter(({ artworkIds }) => artworkIds?.length !== 0));
+  const changes = pickTicketChanges(initialSettings, { ...expiry, grants, label });
+  const isDirty = Object.keys(changes).length > 0;
 
   /**
    * 한 관의 범위를 바꿉니다. `undefined`는 닫힘, `null`은 관 전체입니다.
@@ -84,7 +85,8 @@ export const TicketModal = ({
    */
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!isPending) onSubmit({ enabled: initialSettings.enabled, ...expiry, grants, label });
+    if (isPending) return;
+    onSubmit({ enabled: initialSettings.enabled, ...expiry, grants, label }, changes);
   };
 
   return (

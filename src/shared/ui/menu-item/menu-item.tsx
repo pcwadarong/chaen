@@ -11,6 +11,8 @@ type MenuItemProps = {
   icon?: ReactNode;
   isDanger?: boolean;
   isDisabled?: boolean;
+  /** 여럿 중 하나를 고르는 메뉴에서만 넘깁니다. */
+  isSelected?: boolean;
   onClick: () => void;
 };
 
@@ -23,6 +25,7 @@ export const MenuItem = ({
   icon,
   isDanger = false,
   isDisabled,
+  isSelected,
   onClick,
 }: MenuItemProps) =>
   href ? (
@@ -32,6 +35,7 @@ export const MenuItem = ({
     </AppLink>
   ) : (
     <button
+      aria-pressed={isSelected}
       className={itemClass({ isDanger })}
       disabled={isDisabled}
       onClick={onClick}

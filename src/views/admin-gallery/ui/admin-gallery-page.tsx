@@ -12,36 +12,25 @@ import React, {
 import { css } from 'styled-system/css';
 
 import { isPlacedHall, placeWork, unplaceWork } from '@/entities/gallery/lib/placement';
-import { isTicketExpired } from '@/entities/gallery/lib/ticket-expiry';
 import { HALL_SLOT_IDS } from '@/entities/gallery/model/hall-walls';
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
-import type {
-  GalleryPlacement,
-  GalleryState,
-  GalleryTicket,
-  GalleryTicketSettings,
-} from '@/entities/gallery/model/schema';
+import type { GalleryPlacement, GalleryState } from '@/entities/gallery/model/schema';
 import { buildUnlockedPhotoPath } from '@/entities/hero-photo/lib/build-unlocked-photo-path';
 import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
 import {
-  createTicket,
   deleteArtworks,
   deletePhotos,
-  deleteTicket,
   lockPhoto,
   moveArtworks,
-  reissueTicket,
   reorderArtworks,
-  savePhotos,
   savePlacement,
   setHallEnabled,
   setPhotoHall,
   unlockPhoto,
-  updateTicket,
 } from '@/features/manage-gallery/api/manage-gallery-actions';
+import { patchTicket } from '@/features/manage-gallery/model/patch-ticket';
 import { prepareLockedPhoto } from '@/features/manage-gallery/model/prepare-locked-photo';
 import { setWorkAccess } from '@/features/manage-gallery/model/ticket-access';
-import { getKoreanDate } from '@/features/manage-gallery/model/ticket-status';
 import { useAdminGallery } from '@/features/manage-gallery/model/use-admin-gallery';
 import { useWorkDrafts } from '@/features/manage-gallery/model/use-work-drafts';
 import { type UploadPlace, useWorkUpload } from '@/features/manage-gallery/model/use-work-upload';
@@ -49,7 +38,6 @@ import {
   createWorks,
   type GalleryWork,
   getWorkLabel,
-  toPhotos,
   toPlacement,
   WORK_HALL_IDS,
   WORK_HALL_LABELS,
@@ -63,18 +51,14 @@ import {
   CloseIcon,
   EyeIcon,
   FolderMoveIcon,
-  HomeIcon,
   LockIcon,
-  PlusIcon,
   SelectIcon,
   TrashIcon,
   UploadIcon,
 } from '@/shared/ui/icons/app-icons';
-import { LockSwitch } from '@/shared/ui/lock-switch/lock-switch';
 import { MenuItem, menuPanelClass } from '@/shared/ui/menu-item/menu-item';
 import { Popover } from '@/shared/ui/popover/popover';
 import { RowMenu, type RowMenuItem } from '@/shared/ui/row-menu/row-menu';
-import { Segmented } from '@/shared/ui/segmented/segmented';
 import { ToastViewport } from '@/shared/ui/toast/toast';
 import { useDraftLeaveGuard } from '@/views/admin-gallery/model/use-draft-leave-guard';
 import { useGalleryLocation } from '@/views/admin-gallery/model/use-gallery-location';
@@ -82,12 +66,8 @@ import { AdminConsolePage } from '@/widgets/admin-console';
 import {
   type DropZone,
   DropZones,
-  type ExpiryValue,
-  ReviveModal,
-  SendModal,
-  TicketArchive,
-  TicketModal,
-  TicketTable,
+  HallAccess,
+  type HallMode,
   UploadQueue,
   WallBoard,
   WorkDetail,
@@ -104,20 +84,11 @@ type AdminGalleryPageProps = {
   initialState: GalleryState;
 };
 
-type PhotoHallMode = 'closed' | 'code' | 'everyone';
-
-const PHOTO_HALL_MODES: readonly { label: string; value: PhotoHallMode }[] = [
-  { label: '닫힘', value: 'closed' },
-  { label: '코드로만', value: 'code' },
-  { label: '상시 개방', value: 'everyone' },
-];
-const PHOTO_HALL_NOTICES: Record<PhotoHallMode, string> = {
-  closed: '사진관을 닫았어요',
-  code: '코드가 있는 사람만 들어올 수 있어요',
-  everyone: '누구나 들어올 수 있어요',
+const HALL_MODE_NOTICES: Record<HallMode, string> = {
+  closed: '이제 아무도 볼 수 없어요',
+  code: '이제 코드를 받은 사람만 볼 수 있어요',
+  everyone: '이제 누구나 볼 수 있어요',
 };
-const DEFAULT_VALID_DAYS = 30;
-const NEW_TICKET_ID = 'new';
 /** 사진만 두 곳에 올릴 수 있습니다. 잠글 사진을 공개 저장소에 먼저 올리지 않게 합니다. */
 const UPLOAD_ZONES: readonly DropZone[] = WORK_HALL_IDS.flatMap(hallId => [
   { label: WORK_HALL_LABELS[hallId], place: { hallId, isPublicFile: hallId === 'photo' } },
@@ -127,7 +98,7 @@ const UPLOAD_ZONES: readonly DropZone[] = WORK_HALL_IDS.flatMap(hallId => [
 ]);
 
 /**
- * 작품과 사진, 입장 코드를 한자리에서 관리하는 페이지입니다.
+ * 작품과 사진을 관리하는 페이지입니다. 입장 코드는 권한 화면에서 만듭니다.
  */
 export const AdminGalleryPage = ({
   initialNow,
@@ -137,7 +108,7 @@ export const AdminGalleryPage = ({
   const gallery = useAdminGallery(initialState, initialPhotos);
   const { arePhotosLoaded, notice, pendingKeys, photoFiles, run, setNotice, state } = gallery;
   const { closeWork, go, location, openWork } = useGalleryLocation();
-  const { hallId, view, workId } = location;
+  const { hallId, workId } = location;
   const savedWorks = useMemo(() => createWorks(state, photoFiles), [photoFiles, state]);
   const isHydrated = useIsHydrated();
   // 브라우저의 시계가 서버와 다르면 만료 여부가 갈려, 이어받는 동안은 서버의 시각으로 그립니다.
@@ -174,9 +145,6 @@ export const AdminGalleryPage = ({
   });
   useDraftLeaveGuard(drafts);
   const [selection, setSelection] = useState<GallerySelection | null>(null);
-  const [revivingTicketId, setRevivingTicketId] = useState<string | null>(null);
-  const [editingTicketId, setEditingTicketId] = useState<string | null>(null);
-  const [sendingTicketId, setSendingTicketId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   // 미리 정해둔 관이 남아 있으면 비공개 그림이 공개 저장소로 올라갈 수 있어, 쓰고 나면 비웁니다.
   const uploadPlaceRef = useRef<UploadPlace | null>(null);
@@ -185,15 +153,10 @@ export const AdminGalleryPage = ({
 
   const worksInView = hallId ? works.filter(work => work.hallId === hallId) : works;
   const openedIndex = worksInView.findIndex(({ id }) => id === workId);
-  const openedWork = view === 'works' ? (worksInView[openedIndex] ?? null) : null;
+  const openedWork = worksInView[openedIndex] ?? null;
   // 뒤로 가기로 다른 목록을 보게 되면, 화면에 없는 작품을 옮기거나 지우지 않도록 선택을 무시합니다.
-  const selectedIds =
-    selection && view === 'works' && selection.hallId === hallId ? selection.ids : null;
+  const selectedIds = selection && selection.hallId === hallId ? selection.ids : null;
   const selectedWorks = worksInView.filter(({ id }) => selectedIds?.has(id));
-  const managedHallId = hallId && hallId !== 'photo' ? hallId : null;
-  const sendingTicket = state.tickets.find(({ id }) => id === sendingTicketId);
-  const revivingTicket = state.tickets.find(({ id }) => id === revivingTicketId);
-  const editingTicket = state.tickets.find(({ id }) => id === editingTicketId);
   const openedId = openedWork?.id ?? null;
 
   useEffect(() => {
@@ -213,23 +176,7 @@ export const AdminGalleryPage = ({
     if (arePhotosLoaded && workId && !openedWork) go({ workId: null }, 'replace');
   }, [arePhotosLoaded, go, openedWork, workId]);
 
-  useEffect(() => setSelection(null), [hallId, view]);
-
-  /**
-   * 클립보드에 복사하고 결과를 알립니다.
-   */
-  const copy = async (text: string): Promise<boolean> => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setNotice('복사했어요');
-
-      return true;
-    } catch {
-      setNotice('복사하지 못했어요. 글자를 직접 선택해 복사해주세요', 'error');
-
-      return false;
-    }
-  };
+  useEffect(() => setSelection(null), [hallId]);
 
   /**
    * 목록의 위치를 기억하고 작품을 엽니다.
@@ -257,29 +204,16 @@ export const AdminGalleryPage = ({
   };
 
   /**
-   * 사진관을 누구에게 열지 바꿉니다.
+   * 관을 누구에게 열지 바꿉니다. 코드 없이 열 수 있는 관은 사진관뿐입니다.
    */
-  const openPhotoHall = (mode: PhotoHallMode) =>
+  const openHall = (targetHallId: WorkHallId, mode: HallMode) =>
     run(
       'hall',
-      () => setPhotoHall({ enabled: mode !== 'closed', isPublic: mode === 'everyone' }),
-      PHOTO_HALL_NOTICES[mode],
-    );
-
-  /**
-   * 사진의 메인 여부를 바꿉니다. 저장 직전의 상태에서 목록을 다시 만들어 앞선 저장을 되돌리지 않습니다.
-   */
-  const setOnHome = (ids: string[], onHome: boolean) =>
-    run(
-      'photo-home',
-      latest =>
-        savePhotos(
-          toPhotos(
-            createWorks(latest, photoFiles),
-            Object.fromEntries(ids.map(id => [id, { onHome }])),
-          ),
-        ),
-      onHome ? '메인에 걸었어요' : '메인에서 내렸어요',
+      () =>
+        targetHallId === 'photo'
+          ? setPhotoHall({ enabled: mode !== 'closed', isPublic: mode === 'everyone' })
+          : setHallEnabled({ enabled: mode !== 'closed', hallId: targetHallId }),
+      HALL_MODE_NOTICES[mode],
     );
 
   /**
@@ -289,9 +223,8 @@ export const AdminGalleryPage = ({
     const moved = targets.filter(work => work.hallId === 'photo' && work.isPublicFile === isLocked);
     if (moved.length === 0) return;
 
-    const isOnHome = moved.some(({ onHome }) => onHome);
     const question = isLocked
-      ? `${moved.length === 1 ? '이 사진을' : `${moved.length}장을`} 코드로만 볼 수 있게 할까요?${isOnHome ? ' 메인에서도 내려가요.' : ''} 공개했던 동안 저장된 복사본은 한동안 보일 수 있어요.`
+      ? `${moved.length === 1 ? '이 사진을' : `${moved.length}장을`} 코드로만 볼 수 있게 할까요? 공개했던 동안 저장된 복사본은 한동안 보일 수 있어요.`
       : `${moved.length === 1 ? '이 사진을' : `${moved.length}장을`} 누구나 볼 수 있게 할까요?`;
     if (!window.confirm(question)) return;
     // 옮기면 id가 바뀌므로, 고치던 글을 먼저 저장합니다.
@@ -382,10 +315,9 @@ export const AdminGalleryPage = ({
   const remove = async (targets: readonly GalleryWork[]) => {
     const name =
       targets.length === 1 ? `"${getWorkLabel(works, targets[0])}"` : `${targets.length}점`;
-    const isOnHome = targets.some(({ onHome }) => onHome);
     if (
       !window.confirm(
-        `${name}${targets.length === 1 ? '을(를)' : '을'} 삭제할까요? 되돌릴 수 없어요.${isOnHome ? ' 메인에서도 사라져요.' : ''}`,
+        `${name}${targets.length === 1 ? '을(를)' : '을'} 삭제할까요? 되돌릴 수 없어요.`,
       )
     ) {
       return;
@@ -435,78 +367,6 @@ export const AdminGalleryPage = ({
   };
 
   /**
-   * 코드 설정만 바꿉니다. 저장 직전의 최신 설정에서 시작합니다.
-   */
-  const patchTicket = (
-    key: string,
-    id: string,
-    getPatch: (ticket: GalleryTicket) => Partial<GalleryTicketSettings>,
-    successMessage?: string,
-  ) =>
-    run(
-      key,
-      latest => {
-        const ticket = latest.tickets.find(candidate => candidate.id === id);
-        if (!ticket) return Promise.reject(new Error('[gallery] 코드를 찾지 못했습니다.'));
-
-        const { enabled, expiresOn, expiresTime, grants, label } = ticket;
-
-        return updateTicket({
-          id,
-          settings: { enabled, expiresOn, expiresTime, grants, label, ...getPatch(ticket) },
-        });
-      },
-      successMessage,
-    );
-
-  /**
-   * 새 코드를 만들면 바로 보내기로 이어가고, 고치면 창을 닫습니다.
-   */
-  const submitTicket = async (settings: GalleryTicketSettings) => {
-    if (editingTicket) {
-      const { id } = editingTicket;
-      const isSaved = await patchTicket('ticket-form', id, () => settings, '저장했어요');
-      if (isSaved) setEditingTicketId(null);
-
-      return;
-    }
-
-    let createdId: string | null = null;
-    const isCreated = await run('ticket-form', async () => {
-      const result = await createTicket(settings);
-      createdId = result.data?.tickets[0]?.id ?? null;
-
-      return result;
-    });
-    if (!isCreated) return;
-
-    setEditingTicketId(null);
-    setSendingTicketId(createdId);
-  };
-
-  /**
-   * 되돌릴 수 없으므로 물어본 뒤 코드를 지웁니다.
-   */
-  const confirmDeleteTicket = ({ id, label }: GalleryTicket) => {
-    if (window.confirm(`"${label}" 코드를 삭제할까요? 들어와 있던 사람도 나가게 돼요.`)) {
-      void run(`ticket:${id}`, () => deleteTicket({ id }), '코드를 삭제했어요');
-    }
-  };
-
-  /**
-   * 기한이 지난 코드를 다시 쓸 수 있게 합니다. 꺼둔 채 만료된 코드도 켭니다.
-   */
-  const revive = async (id: string, expiry: ExpiryValue) => {
-    const isRevived = await patchTicket(
-      `revive:${id}`,
-      id,
-      () => ({ ...expiry, enabled: true }),
-      '코드를 되살렸어요',
-    );
-    if (isRevived) setRevivingTicketId(null);
-  };
-
-  /**
    * 작품 하나에서 할 수 있는 일입니다.
    */
   const getMenuActions = (work: GalleryWork): RowMenuItem[] => [
@@ -514,19 +374,13 @@ export const AdminGalleryPage = ({
       ? [
           {
             icon: <LockIcon aria-hidden color="current" />,
-            label: work.isPublicFile ? '코드로만 보기' : '누구나 보기',
+            label: work.isPublicFile ? '이 사진은 코드로만' : '이 사진도 누구나',
             onSelect: () => void setLocked([work], work.isPublicFile),
           },
         ]
       : []),
     ...(work.isPublicFile
-      ? [
-          {
-            icon: <HomeIcon aria-hidden color="current" />,
-            label: work.onHome ? '메인에서 내리기' : '메인에 걸기',
-            onSelect: () => void setOnHome([work.id], !work.onHome),
-          },
-        ]
+      ? []
       : WORK_HALL_IDS.filter(id => id !== work.hallId).map(id => ({
           icon: <FolderMoveIcon aria-hidden color="current" />,
           label: `${WORK_HALL_LABELS[id]}로 옮기기`,
@@ -567,33 +421,9 @@ export const AdminGalleryPage = ({
   const uploadZones = UPLOAD_ZONES.filter(({ place }) => !hallId || place.hallId === hallId);
 
   let action: ReactNode = null;
-  if (view === 'codes') {
-    action = (
-      <ActionButton
-        icon={<PlusIcon aria-hidden color="current" />}
-        onClick={() => setEditingTicketId(NEW_TICKET_ID)}
-        tone="primary"
-      >
-        새 코드
-      </ActionButton>
-    );
-  } else if (selectedIds) {
+  if (selectedIds) {
     action = (
       <>
-        {isPhotoSelection ? (
-          <ActionButton
-            icon={<HomeIcon aria-hidden color="current" />}
-            onClick={() => {
-              void setOnHome(
-                selectedWorks.map(({ id }) => id),
-                !selectedWorks.every(({ onHome }) => onHome),
-              );
-              setSelection(null);
-            }}
-          >
-            {selectedWorks.every(({ onHome }) => onHome) ? '메인에서 내리기' : '메인에 걸기'}
-          </ActionButton>
-        ) : null}
         {isPhotoSelection || isLockedSelection ? (
           <ActionButton
             disabled={pendingKeys.includes('photo-lock')}
@@ -725,16 +555,13 @@ export const AdminGalleryPage = ({
             label={getWorkLabel(works, openedWork)}
             onAccessChange={(ticketId, isOpen) => {
               const { hallId: workHallId, id } = openedWork;
-              void patchTicket(`access:${ticketId}:${id}`, ticketId, ({ grants }) => ({
+              void patchTicket(run, `access:${ticketId}:${id}`, ticketId, ({ grants }) => ({
                 grants: setWorkAccess(grants, workHallId, id, isOpen),
               }));
             }}
             onClose={close}
             onDelete={() => void remove([openedWork])}
             onEdit={text => drafts.edit(openedWork.id, text)}
-            onHomeChange={onHome => {
-              if (onHome !== openedWork.onHome) void setOnHome([openedWork.id], onHome);
-            }}
             onLockChange={isLocked => void setLocked([openedWork], isLocked)}
             onMove={id => void move([openedWork], id)}
             onNavigate={navigate}
@@ -747,141 +574,73 @@ export const AdminGalleryPage = ({
         ) : (
           <>
             <div className={barClass}>
-              <Segmented
-                label="갤러리 메뉴"
+              <WorksBar
+                countByHall={countByHall(works)}
+                hallId={hallId}
                 onChange={next => {
                   setSelection(null);
-                  go({ view: next });
+                  go({ hallId: next });
                 }}
-                options={[
-                  { label: 'Works', value: 'works' },
-                  { label: 'Codes', value: 'codes' },
-                ]}
-                value={view}
               />
-              {view === 'works' ? (
-                <>
-                  <WorksBar
-                    countByHall={countByHall(works)}
-                    hallId={hallId}
-                    onChange={next => {
-                      setSelection(null);
-                      go({ hallId: next });
-                    }}
-                  />
-                  {hallId === 'photo' ? (
-                    <span className={hallSwitchClass}>
-                      <Segmented
-                        label="사진관을 볼 수 있는 사람"
-                        onChange={value => {
-                          if (!pendingKeys.includes('hall')) void openPhotoHall(value);
-                        }}
-                        options={PHOTO_HALL_MODES}
-                        value={getPhotoHallMode(state)}
-                      />
-                    </span>
-                  ) : null}
-                  {managedHallId ? (
-                    <span className={hallSwitchClass}>
-                      <LockSwitch
-                        disabled={pendingKeys.includes('hall')}
-                        isOpen={state.halls[managedHallId].enabled}
-                        label={`${WORK_HALL_LABELS[managedHallId]} 관 열기`}
-                        onChange={enabled =>
-                          void run(
-                            'hall',
-                            () => setHallEnabled({ enabled, hallId: managedHallId }),
-                            `${WORK_HALL_LABELS[managedHallId]} 관을 ${enabled ? '열었어요' : '닫았어요'}`,
-                          )
-                        }
-                      />
-                    </span>
-                  ) : null}
-                </>
+              {hallId ? (
+                <HallAccess
+                  hallLabel={WORK_HALL_LABELS[hallId]}
+                  isPending={pendingKeys.includes('hall')}
+                  modes={hallId === 'photo' ? ['everyone', 'code', 'closed'] : ['code', 'closed']}
+                  onChange={mode => void openHall(hallId, mode)}
+                  value={getHallMode(state, hallId)}
+                />
               ) : null}
             </div>
-            {view === 'codes' ? (
-              <>
-                <TicketTable
-                  now={now}
-                  onCopy={code => void copy(code)}
-                  onDelete={confirmDeleteTicket}
-                  onEdit={setEditingTicketId}
-                  onEnabledChange={(id, enabled) =>
-                    void patchTicket(`ticket:${id}`, id, () => ({ enabled }))
+            <DropZones
+              onFiles={upload.add}
+              zones={hallId && isPlacedHall(hallId) && !selectedIds ? [] : uploadZones}
+            >
+              <UploadQueue
+                onDismissFailed={upload.dismissFailed}
+                onRetryFailed={upload.retryFailed}
+                queue={upload.queue}
+              />
+              {hallId && isPlacedHall(hallId) && !selectedIds ? (
+                <WallBoard
+                  getMenuActions={getMenuActions}
+                  hallId={hallId}
+                  // 관을 바꾸면 고르던 작품과 끌던 상태를 버립니다. 남으면 다른 관의 작품을 걸게 됩니다.
+                  key={hallId}
+                  onChooseFiles={slotId => chooseFiles(getBoardPlace(hallId, slotId))}
+                  onFiles={(files, slotId) => upload.add(files, getBoardPlace(hallId, slotId))}
+                  onOpen={open}
+                  onPlace={(workId, slotId) =>
+                    void changePlacement(hallId, placement => placeWork(placement, workId, slotId))
                   }
-                  onReissue={async id => {
-                    if (!window.confirm('이전 코드로 들어온 사람도 모두 나가게 돼요. 바꿀까요?'))
-                      return;
-
-                    const isDone = await run(`reissue:${id}`, () => reissueTicket({ id }));
-                    if (isDone) setSendingTicketId(id);
-                  }}
-                  onSend={setSendingTicketId}
-                  pendingKeys={pendingKeys}
-                  tickets={state.tickets.filter(ticket => !isTicketExpired(ticket, now))}
+                  onSelect={toggleSelect}
+                  onUnplace={workId =>
+                    void changePlacement(hallId, placement => unplaceWork(placement, workId))
+                  }
+                  uploadHint={
+                    hallId === 'photo'
+                      ? state.halls.photo.isPublic
+                        ? '지금 올리면 누구나 볼 수 있어요'
+                        : '지금 올리면 코드로만 볼 수 있어요'
+                      : null
+                  }
+                  works={worksInView}
+                />
+              ) : worksInView.length === 0 ? (
+                <p className={emptyClass}>그림을 여기로 끌어다 놓으면 올라가요</p>
+              ) : (
+                <WorkGrid
+                  getMenuActions={getMenuActions}
+                  hallId={hallId}
+                  onOpen={open}
+                  onReorder={(id, ids) => void reorder(id, ids)}
+                  onToggleSelect={toggleSelect}
+                  selectedIds={selectedIds}
                   works={works}
+                  worksInView={worksInView}
                 />
-                <TicketArchive
-                  now={now}
-                  onDelete={confirmDeleteTicket}
-                  onRevive={setRevivingTicketId}
-                  tickets={state.tickets.filter(ticket => isTicketExpired(ticket, now))}
-                />
-              </>
-            ) : (
-              <DropZones
-                onFiles={upload.add}
-                zones={hallId && isPlacedHall(hallId) && !selectedIds ? [] : uploadZones}
-              >
-                <UploadQueue
-                  onDismissFailed={upload.dismissFailed}
-                  onRetryFailed={upload.retryFailed}
-                  queue={upload.queue}
-                />
-                {hallId && isPlacedHall(hallId) && !selectedIds ? (
-                  <WallBoard
-                    getMenuActions={getMenuActions}
-                    hallId={hallId}
-                    // 관을 바꾸면 고르던 작품과 끌던 상태를 버립니다. 남으면 다른 관의 작품을 걸게 됩니다.
-                    key={hallId}
-                    onChooseFiles={slotId => chooseFiles(getBoardPlace(hallId, slotId))}
-                    onFiles={(files, slotId) => upload.add(files, getBoardPlace(hallId, slotId))}
-                    onOpen={open}
-                    onPlace={(workId, slotId) =>
-                      void changePlacement(hallId, placement =>
-                        placeWork(placement, workId, slotId),
-                      )
-                    }
-                    onSelect={toggleSelect}
-                    onUnplace={workId =>
-                      void changePlacement(hallId, placement => unplaceWork(placement, workId))
-                    }
-                    uploadHint={
-                      hallId === 'photo'
-                        ? state.halls.photo.isPublic
-                          ? '지금 올리면 누구나 볼 수 있어요'
-                          : '지금 올리면 코드로만 볼 수 있어요'
-                        : null
-                    }
-                    works={worksInView}
-                  />
-                ) : worksInView.length === 0 ? (
-                  <p className={emptyClass}>그림을 여기로 끌어다 놓으면 올라가요</p>
-                ) : (
-                  <WorkGrid
-                    getMenuActions={getMenuActions}
-                    hallId={hallId}
-                    onOpen={open}
-                    onReorder={(id, ids) => void reorder(id, ids)}
-                    onToggleSelect={toggleSelect}
-                    selectedIds={selectedIds}
-                    works={works}
-                    worksInView={worksInView}
-                  />
-                )}
-              </DropZones>
-            )}
+              )}
+            </DropZones>
           </>
         )}
       </div>
@@ -902,43 +661,6 @@ export const AdminGalleryPage = ({
         tabIndex={-1}
         type="file"
       />
-      {editingTicketId === NEW_TICKET_ID || editingTicket ? (
-        <TicketModal
-          initialSettings={
-            editingTicket ?? {
-              enabled: true,
-              expiresOn: getKoreanDate(DEFAULT_VALID_DAYS),
-              expiresTime: null,
-              grants: [],
-              label: '',
-            }
-          }
-          isNew={!editingTicket}
-          isPending={pendingKeys.includes('ticket-form')}
-          key={editingTicketId}
-          onClose={() => setEditingTicketId(null)}
-          onSubmit={settings => void submitTicket(settings)}
-          state={state}
-          works={works}
-        />
-      ) : null}
-      {revivingTicket ? (
-        <ReviveModal
-          isPending={pendingKeys.includes(`revive:${revivingTicket.id}`)}
-          key={revivingTicket.id}
-          onClose={() => setRevivingTicketId(null)}
-          onSubmit={expiry => void revive(revivingTicket.id, expiry)}
-          ticket={revivingTicket}
-        />
-      ) : null}
-      {sendingTicket ? (
-        <SendModal
-          key={sendingTicket.code}
-          onClose={() => setSendingTicketId(null)}
-          onCopy={copy}
-          ticket={sendingTicket}
-        />
-      ) : null}
       <ToastViewport
         closeLabel="알림 닫기"
         items={
@@ -996,12 +718,12 @@ const countByHall = (works: readonly GalleryWork[]): Record<WorkHallId, number> 
 const isPhotoWork = ({ hallId }: GalleryWork) => hallId === 'photo';
 
 /**
- * 저장된 설정에서 사진관을 여는 방식을 읽습니다.
+ * 저장된 설정에서 관을 누구에게 여는지 읽습니다.
  */
-const getPhotoHallMode = ({ halls: { photo } }: GalleryState): PhotoHallMode => {
-  if (!photo.enabled) return 'closed';
+const getHallMode = ({ halls }: GalleryState, hallId: WorkHallId): HallMode => {
+  if (!halls[hallId].enabled) return 'closed';
 
-  return photo.isPublic ? 'everyone' : 'code';
+  return hallId === 'photo' && halls.photo.isPublic ? 'everyone' : 'code';
 };
 
 const contentClass = css({ display: 'grid', gap: '6', minWidth: '0' });
@@ -1014,8 +736,6 @@ const barClass = css({
   minWidth: '0',
   _tabletDown: { flexWrap: 'wrap' },
 });
-
-const hallSwitchClass = css({ ml: 'auto' });
 
 const emptyClass = css({
   display: 'grid',
