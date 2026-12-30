@@ -4,7 +4,9 @@ import {
   Color,
   Entity,
   type Material,
+  OrientedBox,
   Quat,
+  type Ray,
   StandardMaterial,
   Vec3,
 } from 'playcanvas';
@@ -436,6 +438,13 @@ const printer = (
   output.add(panel(...SHEET, 0.009, 0.008), { color: PAPER });
   output.add(panel(...SHEET, 0.009), { color: PAPER, turn: [0, 180, 0] });
   const paper = mountPart(app, parent, 'printout', output.build(app.graphicsDevice), material);
+  const front = 0.0085;
+  const bounds = new OrientedBox(undefined, new Vec3(SHEET[0] / 2, SHEET[1] / 2, front));
+  /** 종이를 들어 올리는 중에도 현재 위치와 기울기를 따라 인쇄면 안쪽을 구분합니다. */
+  const isOnPaper = (ray: Ray) => {
+    bounds.worldTransform = paper.getWorldTransform();
+    return bounds.intersectsRay(ray);
+  };
   const angle = 15;
   const flat = new Quat().setFromEulerAngles(angle - 90, 0, 0);
   const tray = new Vec3();
@@ -476,10 +485,10 @@ const printer = (
   /** 처음 출력할 때 글을 한 번 인쇄합니다. */
   const write = (note: OfficeNote, requestRender: () => void) => {
     if (brighten) return;
-    brighten = printNote(app, paper, SHEET, { color: PAPER, front: 0.0085 }, note, requestRender);
+    brighten = printNote(app, paper, SHEET, { color: PAPER, front }, note, requestRender);
     brighten(trayLight);
   };
-  return { hold, update, write };
+  return { hold, isOnPaper, update, write };
 };
 
 /** 책상 패드, 바인더와 문구류, 게임기와 프린터를 가구의 고정 메시에 이어 붙입니다. */

@@ -72,3 +72,25 @@ describe('DetailPageShell', () => {
     expect(html).not.toContain('비어있음');
   });
 });
+
+it('읽기 창처럼 아카이브를 주지 않으면 페이지와 같은 상세 본문만 남고 스크롤은 창이 맡아야 한다', async () => {
+  const element = (
+    <DetailPageShell
+      emptyArchiveText="없음"
+      guestbookCtaText="방명록"
+      heroDescription="소개"
+      metaBar={<span>작업 기간</span>}
+      sidebarLabel="목록"
+      title="작업실"
+    >
+      <p>기록</p>
+    </DetailPageShell>
+  );
+  const html = await new Response(await renderToReadableStream(element)).text();
+  expect(html).toContain('<article');
+  expect(html).toContain('소개');
+  expect(html).toContain('작업 기간');
+  expect(html).toContain('기록');
+  expect(html).not.toMatch(/<main|<aside|data-scroll-region/);
+  expect(html).toContain('target="_blank"');
+});

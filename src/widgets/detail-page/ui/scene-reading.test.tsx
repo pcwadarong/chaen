@@ -1,11 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React, { useContext } from 'react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { ReaderTarget } from '@/entities/scene/model/reader-target';
-import { SceneReading } from '@/features/read-in-scene/ui/scene-reading';
 import { createQueryClientWrapper } from '@/shared/lib/test/render-with-query-client';
+import { AppLink } from '@/shared/ui/app-link/app-link';
 import { BodyHtmlContext } from '@/shared/ui/markdown/body-html';
+import { SceneReading } from '@/widgets/detail-page/ui/scene-reading';
 
 vi.mock('use-intl', () => ({
   useLocale: () => 'ko',
@@ -21,20 +23,40 @@ vi.mock('@/shared/ui/markdown/markdown-renderer', () => ({
 /** 지정한 글을 읽는 창을 엽니다. */
 const openReader = (target: ReaderTarget | null) => {
   const reader = { back: vi.fn(), close: vi.fn(), open: vi.fn(), target };
-  const onArticleShown = vi.fn();
-  render(
-    <SceneReading
-      onArticleShown={onArticleShown}
-      reader={reader}
-      resume={<h1>전체 경력</h1>}
-      resumeEnd={<a href="https://chaen.work/ko?at=lab">연구실</a>}
-    />,
-    { wrapper: createQueryClientWrapper() },
-  );
-  return { ...reader, onArticleShown };
+
+  render(<SceneReading reader={reader} resume={<h1>전체 경력</h1>} />, {
+    wrapper: createQueryClientWrapper(),
+  });
+  return reader;
 };
 const morning = { kind: 'articles', slug: 'morning' } as const;
-const document = { date: '2026-06-04', html: '<p>본문</p>', id: '1', title: '아침의 관측소' };
+const document = {
+  kind: 'articles',
+  item: {
+    publish_at: '2026-06-04',
+    id: '1',
+    slug: 'morning',
+    title: '아침의 관측소',
+    description: '별을 셉니다.',
+    tags: ['star'],
+    view_count: 12,
+  },
+  html: '<p>본문</p>',
+  tagLabels: ['별'],
+  relatedArticles: [],
+};
+vi.mock('@/i18n/navigation', () => ({ Link: 'a' }));
+vi.mock('@/widgets/article-comments', () => ({
+  ArticleCommentsSection: () => <section aria-label="댓글" />,
+}));
+vi.mock('@/widgets/detail-page/ui/admin-detail-actions-gate', () => ({
+  AdminDetailActionsGate: () => null,
+}));
+vi.mock('@/features/manage-article/api/delete-article', () => ({ deleteArticleAction: vi.fn() }));
+vi.mock('@/features/track-article-view/api/increment-article-view-count-action', () => ({
+  incrementArticleViewCountAction: vi.fn(async () => ({ ok: true, data: { viewCount: 13 } })),
+}));
+vi.mock('@/shared/providers', () => ({ useAuth: () => ({ isAdmin: false, isReady: true }) }));
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -43,16 +65,20 @@ it('읽을 것이 없으면 창을 띄우지 않아야 한다', () => {
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-it('글을 열면 그 언어의 제목, 날짜, 본문을 보여 주고 읽은 글로 한 번 알려야 한다', async () => {
+it('글을 열면 그 언어의 상세 정보와 댓글을 표시하고 왼쪽 목록 없이 조회수를 반영해야 한다', async () => {
   const read = vi.fn().mockResolvedValue(Response.json(document));
   vi.stubGlobal('fetch', read);
-  const { onArticleShown } = openReader(morning);
+  openReader(morning);
   expect(screen.getByRole('status').textContent).toBe('readerLoading');
   expect(await screen.findByRole('heading', { name: '아침의 관측소' })).toBeTruthy();
   expect(screen.getByText('2026-06-04')).toBeTruthy();
   expect(screen.getByText('본문')).toBeTruthy();
-  expect(read.mock.calls[0][0]).toBe('/api/reader?kind=articles&locale=ko&slug=morning');
-  expect(onArticleShown).toHaveBeenCalledExactlyOnceWith('1');
+  expect(read.mock.calls[0][0]).toBe('/api/reader?kind=articles&locale=ko&slug=morning&v=2');
+  expect(screen.getByText('별을 셉니다.')).toBeTruthy();
+  expect(screen.getByRole('link', { name: '#별' })).toBeTruthy();
+  expect(screen.getByRole('region', { name: '댓글' })).toBeTruthy();
+  expect(screen.queryByRole('complementary')).toBeNull();
+  expect(await screen.findByText('13')).toBeTruthy();
 });
 
 it('본문의 사이트 안 글은 같은 창에서, 바깥 링크는 새 탭에서 열려야 한다', async () => {
@@ -76,6 +102,29 @@ it('본문의 사이트 안 글은 같은 창에서, 바깥 링크는 새 탭에
   fireEvent.click(outside);
   expect(outside.getAttribute('target')).toBe('_blank');
   expect(outside.getAttribute('rel')).toContain('noopener');
+});
+
+it('읽기 창의 수정 링크는 현재 탭을 이동시키지 않고 브라우저가 새 탭에서 열어야 한다', () => {
+  const reader = {
+    back: vi.fn(),
+    close: vi.fn(),
+    open: vi.fn(),
+    target: { kind: 'resume' } as const,
+  };
+  render(
+    <MemoryRouter>
+      <SceneReading
+        reader={reader}
+        resume={<AppLink href="/admin/articles/1/edit">수정</AppLink>}
+      />
+    </MemoryRouter>,
+  );
+  const edit = screen.getByRole('link', { name: '수정' });
+  // 라우터가 현재 탭으로 이동하면 브라우저의 기본 링크 동작이 취소됩니다.
+  expect(fireEvent.click(edit)).toBe(true);
+  expect(edit.getAttribute('target')).toBe('_blank');
+  expect(edit.getAttribute('rel')).toContain('noopener');
+  expect(reader.open).not.toHaveBeenCalled();
 });
 
 it('링크를 건 사진을 누르면 다른 글로 옮기지 않고 사진이 처리하게 두어야 한다', async () => {
@@ -110,7 +159,7 @@ it('잠깐 실패하면 다시 시도할 수 있고, 없는 글이면 다시 시
   expect(screen.queryByRole('button', { name: 'readerRetry' })).toBeNull();
 });
 
-it('이력서는 따로 요청하지 않고 보여 주고, 끝의 링크는 새 탭이 아니라 그대로 이동해야 한다', () => {
+it('이력서는 원문 외에 별도 링크나 요청을 추가하지 않아야 한다', () => {
   const read = vi.fn();
   vi.stubGlobal('fetch', read);
   const { close } = openReader({ kind: 'resume' });
@@ -120,9 +169,7 @@ it('이력서는 따로 요청하지 않고 보여 주고, 끝의 링크는 새 
       .contains(screen.getByText('전체 경력')),
   ).toBe(true);
   expect(read).not.toHaveBeenCalled();
-  const lab = screen.getByRole('link', { name: '연구실' });
-  fireEvent.click(lab);
-  expect(lab.getAttribute('target')).toBeNull();
+  expect(screen.queryByRole('link')).toBeNull();
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(close).toHaveBeenCalledOnce();
 });

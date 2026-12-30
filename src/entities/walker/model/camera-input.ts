@@ -1,6 +1,3 @@
-/** 이 거리(CSS 픽셀) 안에서 손을 떼면 소품이나 작품을 누른 것으로 봅니다. */
-export const TAP_DISTANCE = 6;
-
 /** 마을과 실내에서 키를 1초 동안 누를 때의 회전각(라디안)과 줌 배율의 자연로그입니다. */
 export const KEY_TURN_SPEED = 1.9;
 export const KEY_ZOOM_SPEED = 1.1;

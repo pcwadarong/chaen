@@ -14,7 +14,6 @@ import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { useSceneExit } from '@/entities/scene/lib/use-scene-exit';
 import { useSceneReader } from '@/entities/scene/lib/use-scene-reader';
 import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
-import { buildVillageHref } from '@/entities/scene/model/site-menu';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneAction, SceneFoot } from '@/entities/scene/ui/scene-foot';
@@ -27,14 +26,12 @@ import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { RoomButtons } from '@/entities/walker/ui/room-buttons';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
-import { SceneReading } from '@/features/read-in-scene/ui/scene-reading';
-import { useCountArticleView } from '@/features/track-article-view/model/use-count-article-view';
-import { Link } from '@/i18n/navigation';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import { clientOnly } from '@/shared/lib/react/client-only';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
+import { SceneReading } from '@/widgets/detail-page/ui/scene-reading';
 import { type OfficeStation, PRINT_MS, type PrinterState } from '@/widgets/office/model/office';
 import { createPrinterSound } from '@/widgets/office/model/printer-sound';
 
@@ -68,7 +65,6 @@ export const Office = ({ fallback, ...props }: Props) => {
 const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
   const t = useTranslations('Office');
   const locale = useLocale();
-  const project = useTranslations('Project');
   const scene = useTranslations('Scene');
   const [isLeaving, leave] = useSceneExit('/');
   const [input] = useState(createWalkInput);
@@ -82,7 +78,6 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
   const isPrinter = print !== 'idle';
   const reader = useSceneReader({ hasResume: true });
   const { open: read } = reader;
-  const countView = useCountArticleView();
   const station: OfficeStation | null = reader.target ? 'resume' : isPrinter ? 'printer' : null;
   const [near, setNear] = useState<OfficeStation | null>(null);
   const note = {
@@ -254,25 +249,7 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
         </div>
       )}
       {ready && !isCovered && !isLeaving && <WalkStick onMove={input.setStick} />}
-      <SceneReading
-        onArticleShown={countView}
-        reader={reader}
-        resume={resume}
-        resumeEnd={
-          <Link
-            className={css({
-              display: 'inline-block',
-              mt: '6',
-              textDecoration: 'underline',
-              textUnderlineOffset: '[.26em]',
-            })}
-            href={buildVillageHref('lab')}
-            prefetch={false}
-          >
-            {project('viewProject')}
-          </Link>
-        }
-      />
+      <SceneReading reader={reader} resume={resume} />
     </>
   );
 };

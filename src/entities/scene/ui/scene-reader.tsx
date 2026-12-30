@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { css } from 'styled-system/css';
 import { useLocale, useTranslations } from 'use-intl';
 
+import { useBackdropDismiss } from '@/shared/lib/react/use-backdrop-dismiss';
 import { useBodyScrollLock } from '@/shared/lib/react/use-body-scroll-lock';
 import { useDialogFocusManagement } from '@/shared/lib/react/use-dialog-focus-management';
 import { Button } from '@/shared/ui/button/button';
@@ -19,6 +20,8 @@ type SceneReaderProps = {
   onBack: () => void;
   /** 창을 닫고 3D로 돌아갑니다. */
   onClose: () => void;
+  /** 원문 링크가 페이지를 바꾸기 전에 같은 창에서 읽을 수 있는지 확인합니다. */
+  onContentClickCapture: React.MouseEventHandler<HTMLDivElement>;
   /** 창의 이름입니다. */
   title: string;
 };
@@ -27,12 +30,20 @@ type SceneReaderProps = {
  * 3D를 떠나지 않고 글을 읽는 자리입니다. 넓은 화면에서는 장면 위의 창이고,
  * 휴대폰에서는 세로로 들든 가로로 들든 화면을 꽉 채우고 왼쪽 위에 돌아가는 화살표를 둔 한 페이지로 보입니다.
  */
-export const SceneReader = ({ children, contentKey, onBack, onClose, title }: SceneReaderProps) => {
+export const SceneReader = ({
+  children,
+  contentKey,
+  onBack,
+  onClose,
+  onContentClickCapture,
+  title,
+}: SceneReaderProps) => {
   const t = useTranslations('Scene');
   const locale = useLocale();
   const frame = useRef<HTMLElement>(null);
   const content = useRef<HTMLDivElement>(null);
   useBodyScrollLock(true);
+  const backdrop = useBackdropDismiss(onClose);
   useDialogFocusManagement({
     containerRef: frame,
     initialFocusRef: content,
@@ -42,7 +53,8 @@ export const SceneReader = ({ children, contentKey, onBack, onClose, title }: Sc
   // 주소가 바뀌어 열리는 창이라 위의 effect보다 먼저 뒤의 버튼이 `inert`로 초점을 잃습니다. 그 전에 기억합니다.
   const opener = useRef<Element | null>(null);
   useLayoutEffect(() => {
-    opener.current = document.activeElement;
+    // 효과가 다시 실행되어도 이미 비활성화된 바깥의 body로 덮어쓰지 않습니다.
+    opener.current ??= document.activeElement;
   }, []);
   useEffect(
     () => () => {
@@ -61,13 +73,7 @@ export const SceneReader = ({ children, contentKey, onBack, onClose, title }: Sc
   }, [contentKey]);
 
   return createPortal(
-    <div
-      className={backdropClass}
-      lang={locale}
-      onClick={event => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
+    <div className={backdropClass} lang={locale} {...backdrop}>
       <section
         aria-label={title}
         aria-modal="true"
@@ -91,7 +97,14 @@ export const SceneReader = ({ children, contentKey, onBack, onClose, title }: Sc
           <span className={titleClass}>{title}</span>
           <XButton ariaLabel={t('readerClose')} className={closeClass} onClick={onClose} />
         </header>
-        <div aria-label={title} className={contentClass} ref={content} role="region" tabIndex={0}>
+        <div
+          aria-label={title}
+          className={contentClass}
+          ref={content}
+          onClickCapture={onContentClickCapture}
+          role="region"
+          tabIndex={0}
+        >
           {children}
         </div>
       </section>
@@ -116,7 +129,6 @@ const frameClass = css({
   display: 'flex',
   flexDirection: 'column',
   width: 'full',
-  maxWidth: '[72rem]',
   height: 'full',
   minHeight: '0',
   maxHeight: '[100dvh]',
@@ -125,7 +137,8 @@ const frameClass = css({
   overflow: 'hidden',
   boxShadow: '[0 1rem 4rem rgb(0 0 0 / .24)]',
   '@media (min-width: 48rem) and (min-height: 30rem)': {
-    maxHeight: '[94dvh]',
+    maxWidth: '[52rem]',
+    maxHeight: '[88dvh]',
     borderRadius: '2xl',
   },
 });

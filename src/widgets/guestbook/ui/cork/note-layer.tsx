@@ -6,6 +6,7 @@ import { useTranslations } from 'use-intl';
 
 import { NotePaper } from '@/entities/guestbook/ui/note-paper';
 import { SceneBackCorner } from '@/entities/scene/ui/scene-back-button';
+import { useBackdropDismiss } from '@/shared/lib/react/use-backdrop-dismiss';
 import { useDialogFocusManagement } from '@/shared/lib/react/use-dialog-focus-management';
 
 type NoteLayerProps = {
@@ -29,6 +30,7 @@ export const NoteLayer = ({
 }: NoteLayerProps) => {
   const t = useTranslations('Guest');
   const frame = useRef<HTMLDivElement>(null);
+  const backdrop = useBackdropDismiss(onClose);
   useDialogFocusManagement({
     containerRef: frame,
     initialFocusRef,
@@ -42,9 +44,7 @@ export const NoteLayer = ({
       aria-modal="true"
       className={layerClass}
       data-open={isOpen}
-      onClick={event => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+      {...backdrop}
       ref={frame}
       role="dialog"
       tabIndex={-1}

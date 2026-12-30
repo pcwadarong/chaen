@@ -18,7 +18,11 @@ import { createBulbMaterial, createRoomLamps } from '@/entities/walker/model/pla
 import { createRoomSurface } from '@/entities/walker/model/playcanvas/room-surface';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
-import { LAB_ENTRY, resolveLabView } from '@/widgets/project-lab/model/lab-camera';
+import {
+  LAB_ENTRY,
+  resolveLabView,
+  stepMonitorFocus,
+} from '@/widgets/project-lab/model/lab-camera';
 import { labChange, type LabScene } from '@/widgets/project-lab/model/lab-frame';
 import {
   DESK,
@@ -34,6 +38,7 @@ import { isOnDesk, type LabTarget, pickLab } from '@/widgets/project-lab/model/p
 import { createLabRoom, LAB_LAMPS } from '@/widgets/project-lab/model/playcanvas/lab-room';
 
 export type LabProps = LabScene & {
+  openLabel: string;
   input: WalkInputSource;
   paused: boolean;
   /** 설정을 연 동안에는 걷지 않되, 고른 화질이 바로 보이게 계속 그립니다. */
@@ -41,7 +46,7 @@ export type LabProps = LabScene & {
   onReady: (actions: RoomActions) => void;
   onNearby: (station: Station | null) => void;
   onPick: (target: LabTarget) => void;
-  /** 책상을 보는 동안 책상 밖의 빈 곳을 누르면 부릅니다. */
+  /** 모니터나 책상 바깥을 누르면 한 단계 물러납니다. */
   onLeave: () => void;
   /** 문간으로 걸어 나가면 부릅니다. */
   onExit: () => void;
@@ -128,6 +133,7 @@ export const startLab = async (
   let nearby: Station | null = null;
   let hasLeft = false;
   let loadedId: string | undefined;
+  let monitorFocus = 0;
   let movingDisk = false;
   let refreshScene = true;
   let refreshPaper = false;
@@ -153,7 +159,7 @@ export const startLab = async (
     onPick: target => getProps().onPick(target),
     onMiss: ray => {
       const { atDesk, onLeave } = getProps();
-      if (atDesk && !isOnDesk(ray)) onLeave();
+      if (atDesk && !isOnDesk(ray, loadedId !== undefined)) onLeave();
     },
   });
   followSceneQuality(app, canvas, signal, () => {
@@ -179,7 +185,11 @@ export const startLab = async (
     const dt = Math.min(0.05, elapsed);
     const { atDesk, disks, selected, reduced, bleed } = props;
     const change = labChange(last, props);
-    const updateDrive = movingDisk || last?.disks !== disks || last?.selected !== selected;
+    const updateDrive =
+      movingDisk ||
+      last?.disks !== disks ||
+      last?.selected !== selected ||
+      last?.openLabel !== props.openLabel;
     last = props;
     const walking = !atDesk && !props.reading;
     const stick = input.readMove();
@@ -195,7 +205,17 @@ export const startLab = async (
       step ||
       movingDisk ||
       bookMotion === 'lift';
-    if (!updateShadow && !refreshPaper && change === 'idle' && bookMotion === 'idle') return;
+    // 화면으로 다가가는 동안에는 시점만 바뀌어 이전 그림자를 그대로 씁니다.
+    const movingToScreen = monitorFocus !== Number(atDesk && loadedId !== undefined);
+    if (
+      !updateShadow &&
+      !movingToScreen &&
+      !updateDrive &&
+      !refreshPaper &&
+      change === 'idle' &&
+      bookMotion === 'idle'
+    )
+      return;
     if (updateShadow) sun.light!.shadowUpdateMode = SHADOWUPDATE_THISFRAME;
     const updateFigure = walking && (step || refreshScene || change === 'scene');
     refreshScene = false;
@@ -223,7 +243,13 @@ export const startLab = async (
     figure.root.enabled = controls.look.focus < 0.28;
     if (change === 'scene') room.aim(props.aim.yaw, props.aim.pitch);
     if (updateDrive) {
-      const { loaded: current, moving } = desk.update(dt, disks, selected, reduced);
+      const { loaded: current, moving } = desk.update(
+        dt,
+        disks,
+        selected,
+        reduced,
+        props.openLabel,
+      );
       movingDisk = moving;
       // 동작 줄이기에서는 새 묶음의 같은 칸이 한 프레임 안에 바로 읽힐 수 있습니다.
       const currentId = disks[current]?.id;
@@ -233,7 +259,14 @@ export const startLab = async (
       }
     }
     const h = Math.max(1, canvas.clientHeight - 2 * bleed);
-    const view = resolveLabView(walker, canvas.clientWidth / h, controls.look, controls.look.focus);
+    monitorFocus = stepMonitorFocus(monitorFocus, atDesk && loadedId !== undefined, dt, reduced);
+    const view = resolveLabView(
+      walker,
+      canvas.clientWidth / h,
+      controls.look,
+      controls.look.focus,
+      monitorFocus,
+    );
     if (!atDesk) walkYaw = view.yaw;
     lens.fov = widenFov(view.fov, canvas.clientHeight / h);
     const r = view.distance * Math.cos(view.pitch);

@@ -2,6 +2,8 @@ import React, { type ReactNode } from 'react';
 import { css } from 'styled-system/css';
 
 type PageShellProps = {
+  /** 읽기 창 안에서는 두 번째 main 대신 같은 여백의 article을 사용합니다. */
+  as?: 'main' | 'article';
   children: ReactNode;
   hideAppFrameFooter?: boolean;
 };
@@ -23,13 +25,17 @@ type PageSectionProps = {
 /**
  * 페이지 전반의 여백과 세로 리듬을 맞추는 공통 셸입니다. 폭을 막지 않고 화면을 끝까지 씁니다.
  */
-export const PageShell = ({ children, hideAppFrameFooter = false }: PageShellProps) => (
-  <main
+export const PageShell = ({
+  as: Element = 'main',
+  children,
+  hideAppFrameFooter = false,
+}: PageShellProps) => (
+  <Element
     data-hide-app-frame-footer={hideAppFrameFooter ? 'true' : undefined}
     className={pageShellClass}
   >
     {children}
-  </main>
+  </Element>
 );
 
 /**
@@ -103,13 +109,15 @@ const pageHeaderHeadlineRowClass = css({
 });
 
 const pageHeaderTitleClass = css({
-  flex: '[1 1 18rem]',
+  flex: '[1 1 auto]',
   fontSize: '32',
   lineHeight: 'none',
   letterSpacing: '[-0.04em]',
 });
 
 const pageHeaderActionWrapClass = css({
+  // 제목 아래로 줄이 바뀌어도 버튼 오른쪽을 기준으로 열리는 다운로드 목록이 화면 안에 남습니다.
+  marginInlineStart: 'auto',
   flex: '[0 0 auto]',
   display: 'inline-flex',
   alignItems: 'center',

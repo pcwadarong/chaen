@@ -1,12 +1,16 @@
-import { formatProjectPeriod } from '@/entities/project/model/format-project-period';
 import type { ReaderDocument } from '@/features/read-in-scene/model/use-reader-document';
 import { messagesByLocale } from '@/i18n/messages';
 import { isValidLocale } from '@/i18n/routing';
-import { resolvePublicContentPublishedAt } from '@/shared/lib/content/public-content';
-import { formatYearMonthDay } from '@/shared/lib/date/format-year-month-day';
 import { createApiErrorResponse } from '@/shared/lib/http/api-response';
-import { getArticleDetailShellData } from '@/views/articles/model/get-article-detail-page-data';
-import { getProjectDetailShellData } from '@/views/project/model/get-project-detail-page-data';
+import {
+  getArticleDetailRelatedArticlesData,
+  getArticleDetailShellData,
+  getArticleTagLabels,
+} from '@/views/articles/model/get-article-detail-page-data';
+import {
+  getProjectDetailArchivePageData,
+  getProjectDetailShellData,
+} from '@/views/project/model/get-project-detail-page-data';
 
 import { getBodyHtml } from '../stored-body.server';
 
@@ -14,7 +18,7 @@ import type { Route } from './+types/api-reader';
 
 const CACHE_CONTROL = 'public, s-maxage=60, stale-while-revalidate=300';
 
-/** 3D 위의 창에서 읽을 제목, 날짜, 본문만 보냅니다. 공개된 글만 나가는 조건은 글 화면과 같습니다. */
+/** 원문 페이지와 같은 공개 자료로 상세 본문을 만들고, 왼쪽 목록에만 쓰는 자료는 보내지 않습니다. */
 export const loader = async ({ request }: Route.LoaderArgs) => {
   const query = new URL(request.url).searchParams;
   const kind = query.get('kind');
@@ -26,30 +30,45 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
 
   try {
     const copy = messagesByLocale[locale];
-    const isArticle = kind === 'articles';
-    const { item } = isArticle
-      ? await getArticleDetailShellData({ articleSlug: slug, locale })
-      : await getProjectDetailShellData({ locale, projectSlug: slug });
-    if (!item?.publish_at) return createApiErrorResponse('Not found', 404);
-
-    const document: ReaderDocument = {
-      date:
-        'period_start' in item
-          ? formatProjectPeriod(item, locale, copy.ProjectDetail.ongoing)
-          : formatYearMonthDay(resolvePublicContentPublishedAt(item)),
-      html: await getBodyHtml({
-        emptyText: (isArticle ? copy.ArticleDetail : copy.ProjectDetail).emptyContent,
+    let document: ReaderDocument;
+    if (kind === 'articles') {
+      const { item, resolvedLocale } = await getArticleDetailShellData({
+        articleSlug: slug,
         locale,
-        markdown: item.content,
-      }),
-      id: item.id,
-      title: item.title,
-    };
-
+      });
+      if (!item?.publish_at) return createApiErrorResponse('Not found', 404);
+      const [html, tagLabels, relatedArticles] = await Promise.all([
+        getBodyHtml({ emptyText: copy.ArticleDetail.emptyContent, locale, markdown: item.content }),
+        getArticleTagLabels({ item, locale }),
+        getArticleDetailRelatedArticlesData({
+          articleId: item.id,
+          locale: resolvedLocale ?? locale,
+        }),
+      ]);
+      document = { kind, html, item: { ...item, content: null }, tagLabels, relatedArticles };
+    } else {
+      const { item, resolvedLocale } = await getProjectDetailShellData({
+        projectSlug: slug,
+        locale,
+      });
+      if (!item?.publish_at) return createApiErrorResponse('Not found', 404);
+      const [html, archive] = await Promise.all([
+        getBodyHtml({ emptyText: copy.ProjectDetail.emptyContent, locale, markdown: item.content }),
+        getProjectDetailArchivePageData({ item, locale: resolvedLocale ?? locale }),
+      ]);
+      // 하단 이전·다음 링크에 쓸 세 항목만 남깁니다.
+      const index = archive.items.findIndex(entry => entry.id === item.id);
+      const items = index < 0 ? [] : archive.items.slice(Math.max(0, index - 1), index + 2);
+      document = {
+        kind,
+        html,
+        item: { ...item, content: null },
+        archivePage: { items, nextCursor: null },
+      };
+    }
     return Response.json(document, { headers: { 'Cache-Control': CACHE_CONTROL } });
   } catch (error) {
     console.error('[reader] 본문을 읽지 못했습니다.', error);
-
     return createApiErrorResponse('Failed to load the document', 500);
   }
 };

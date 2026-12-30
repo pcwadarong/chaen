@@ -8,6 +8,7 @@ import { CorkBoard, CorkMessage } from '@/entities/guestbook/ui/cork-board';
 import { SceneBackCorner } from '@/entities/scene/ui/scene-back-button';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { Link } from '@/i18n/navigation';
+import { useBackdropDismiss } from '@/shared/lib/react/use-backdrop-dismiss';
 import { useBodyScrollLock } from '@/shared/lib/react/use-body-scroll-lock';
 import { useDialogFocusManagement } from '@/shared/lib/react/use-dialog-focus-management';
 
@@ -18,6 +19,7 @@ export const VillageGuestbookDialog = ({
 }: PropsWithChildren<{ onClose: () => void }>) => {
   const t = useTranslations('Guest');
   const frame = useRef<HTMLElement>(null);
+  const backdrop = useBackdropDismiss(onClose);
   useDialogFocusManagement({ containerRef: frame, isEnabled: true, onEscape: onClose });
   useBodyScrollLock(true);
 
@@ -26,9 +28,7 @@ export const VillageGuestbookDialog = ({
       aria-label={t('villageTitle')}
       aria-modal="true"
       className={viewerClass}
-      onClick={event => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+      {...backdrop}
       ref={frame}
       role="dialog"
       tabIndex={-1}

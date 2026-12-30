@@ -4,7 +4,7 @@ import type { PdfFileContent } from '@/entities/pdf-file/model/types';
 import { MarkdownRenderer } from '@/shared/ui/markdown/markdown-renderer';
 import { DeferredPdfDownloadPopover } from '@/shared/ui/pdf-download-popover/deferred-pdf-download-popover';
 import { ResumeMode } from '@/views/resume/ui/resume-mode';
-import { PageHeader, PageSection, PageShell } from '@/widgets/page-shell/ui/page-shell';
+import { PageHeader, PageSection } from '@/widgets/page-shell/ui/page-shell';
 
 export type ResumePageProps = {
   content: PdfFileContent;
@@ -12,13 +12,8 @@ export type ResumePageProps = {
   unavailableLabel: string;
 };
 
-/** 같은 마크다운 본문을 사무실과 일반 페이지에서 공유하고 다운로드는 일반 페이지에서만 제공합니다. */
+/** 제목과 다운로드, 원문을 한 번 구성하고 화면에 따라 바깥 틀만 바꿉니다. */
 export const ResumePage = ({ content, downloadLabel, unavailableLabel }: ResumePageProps) => {
-  const body = (
-    <PageSection>
-      <MarkdownRenderer locale={content.locale} markdown={content.body} />
-    </PageSection>
-  );
   const download = (
     <DeferredPdfDownloadPopover
       kind="resume"
@@ -27,18 +22,12 @@ export const ResumePage = ({ content, downloadLabel, unavailableLabel }: ResumeP
       unavailableLabel={unavailableLabel}
     />
   );
-  const page = (
-    <PageShell>
+  return (
+    <ResumeMode>
       <PageHeader action={download} description={content.description} title={content.title} />
-      {body}
-    </PageShell>
+      <PageSection>
+        <MarkdownRenderer locale={content.locale} markdown={content.body} />
+      </PageSection>
+    </ResumeMode>
   );
-  const document = (
-    <>
-      <PageHeader description={content.description} title={content.title} />
-      {body}
-    </>
-  );
-
-  return <ResumeMode resume={document}>{page}</ResumeMode>;
 };

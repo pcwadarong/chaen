@@ -1,8 +1,8 @@
 // @vitest-environment node
 
-import { resolveProjectExternalLinkItems } from '@/views/project/model/project-detail-page';
+import { resolveProjectExternalLinkItems } from '@/entities/project/model/project-external-links';
 
-describe('project-detail-page helpers', () => {
+describe('resolveProjectExternalLinkItems', () => {
   it('프로젝트 외부 링크 라벨은 locale과 무관하게 영문으로 만든다', () => {
     expect(
       resolveProjectExternalLinkItems({

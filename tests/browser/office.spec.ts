@@ -94,17 +94,14 @@ test('이력서 끝까지 키보드로 읽고 Escape로 닫으면 이력서 버�
 }) => {
   const { trigger, panel } = await openStation(page, '이력서');
   const title = panel.getByRole('heading', { name: '이력서', level: 1 });
-  const project = panel.getByRole('link', { name: '프로젝트 보기' });
-  // 이력서를 다 읽고 누르면 3D를 떠나지 않고 연구실 앞에 섭니다.
-  await expect(project).toHaveAttribute('href', '/ko?at=lab');
+  const last = panel.getByRole('heading', { name: '작업 기록 20' });
+  await expect(panel.getByRole('link', { name: '프로젝트 보기' })).toHaveCount(0);
   await expect(title).toBeInViewport();
-  await expect(project).not.toBeInViewport();
+  await expect(last).not.toBeInViewport();
   await expect(panel.locator(':focus')).toHaveCount(1);
   await page.keyboard.press('End');
-  await expect(project).toBeInViewport();
+  await expect(last).toBeInViewport();
   await expect(title).not.toBeInViewport();
-  await page.keyboard.press('Tab');
-  await expect(project).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(panel.getByRole('button', { name: '닫기' })).toBeFocused();
   await page.keyboard.press('Escape');
@@ -179,7 +176,7 @@ test.describe('세로로 든 사무실', () => {
     hasTouch: true,
     contextOptions: { reducedMotion: 'reduce' },
   });
-  test('책상 위 이력서를 터치하면 열리고, 게임기는 아무 창도 열지 않으며, 프린터를 누르면 나온 쪽지는 화면을 눌러 내려놓아야 한다', async ({
+  test('이력서와 게임기를 터치했을 때 이력서만 열리고, 출력한 쪽지는 종이 바깥을 눌렀을 때만 닫혀야 한다', async ({
     page,
   }) => {
     await visitOffice(page);
@@ -203,6 +200,9 @@ test.describe('세로로 든 사무실', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.touchscreen.tap(335, 382);
     const note = page.getByRole('status').filter({ hasText: '박채원' });
+    await expect(note).toHaveCount(1);
+    await settle();
+    await page.touchscreen.tap(195, 422);
     await expect(note).toHaveCount(1);
     await page.touchscreen.tap(195, 700);
     await expect(note).toHaveCount(0);

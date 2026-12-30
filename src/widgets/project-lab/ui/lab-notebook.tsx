@@ -16,6 +16,7 @@ import { resolvePublicContentPathSegment } from '@/shared/lib/content/public-con
 import { formatYearMonthDay } from '@/shared/lib/date/format-year-month-day';
 import { isPlainClick } from '@/shared/lib/dom/is-plain-click';
 import { articles } from '@/shared/lib/query/query-keys';
+import { useBackdropDismiss } from '@/shared/lib/react/use-backdrop-dismiss';
 import { normalizeImageUrl } from '@/shared/lib/url/normalize-image-url';
 import { createImageViewerUrl } from '@/shared/ui/image-viewer/model/create-image-viewer-url';
 import {
@@ -32,6 +33,9 @@ import { LabViewer } from '@/widgets/project-lab/ui/lab-viewer';
 const pageLayout = (columns: number) => {
   const unit = `min(${(200 * NOTEBOOK.widthRatio) / (NOTEBOOK.coverWidth * columns)}vw, ${(100 * NOTEBOOK.heightRatio) / NOTEBOOK.coverHeight}dvh)`;
   return {
+    '--cover-width': `calc(${unit} * ${NOTEBOOK.coverWidth})`,
+    '--cover-height': `calc(${unit} * ${NOTEBOOK.coverHeight})`,
+    '--spine': columns === 1 ? '100%' : '50%',
     width: `calc(${unit} * ${columns * NOTEBOOK.pageWidth})`,
     height: `calc(${unit} * ${NOTEBOOK.pageHeight})`,
     top: `${100 * (0.5 - NOTEBOOK.liftRatio)}%`,
@@ -164,6 +168,7 @@ export const LabNotebook = ({
   useEffect(() => sound.close, [sound]);
   const panel = useRef<HTMLElement>(null);
   const book = useRef<HTMLDivElement>(null);
+  const backdrop = useBackdropDismiss(onClose);
   const swiped = useRef(false);
   const gesture = useRef<{ x: number; y: number; id: number } | null>(null);
   // 글 번호를 기억해 화면을 돌려도 읽던 글이 펼침면 안에 남습니다.
@@ -285,6 +290,7 @@ export const LabNotebook = ({
   return (
     <LabViewer title={t('notesTitle')} className={viewer} onClose={onClose} onKeyDown={onKeyDown}>
       <div
+        {...backdrop}
         className={gestureArea}
         onClickCapture={event => {
           // 브라우저가 손을 뗀 뒤 합성한 클릭만 막고 키보드나 보조기기의 클릭은 유지합니다.
@@ -364,6 +370,8 @@ const viewer = css({
 const gestureArea = css({
   position: 'absolute',
   inset: '0',
+  // 한 쪽만 읽을 때 화면 밖으로 이어진 표지가 가로 스크롤을 만들지 않게 합니다.
+  overflow: 'clip',
   touchAction: 'pan-y',
   cursor: 'grab',
   _active: { cursor: 'grabbing' },
@@ -384,6 +392,16 @@ const surface = css({
   left: '[50%]',
   transform: '[translate(-50%,-50%)]',
   display: 'grid',
+  // 링크보다 넓은 표지까지 책으로 봅니다. 한 쪽만 읽을 때는 책등이 오른쪽 끝입니다.
+  _before: {
+    content: '""',
+    position: 'absolute',
+    left: '[var(--spine)]',
+    top: '[50%]',
+    transform: '[translate(-50%,-50%)]',
+    width: '[var(--cover-width)]',
+    height: '[var(--cover-height)]',
+  },
 });
 const paper = css({ position: 'relative' });
 const rows = css({

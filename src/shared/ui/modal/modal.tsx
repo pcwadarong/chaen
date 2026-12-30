@@ -4,6 +4,7 @@ import React, { type ReactNode, type RefObject, useEffect, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import { css, cx } from 'styled-system/css';
 
+import { useBackdropDismiss } from '@/shared/lib/react/use-backdrop-dismiss';
 import { useBodyScrollLock } from '@/shared/lib/react/use-body-scroll-lock';
 import { useDialogFocusManagement } from '@/shared/lib/react/use-dialog-focus-management';
 import { XButton } from '@/shared/ui/x-button/x-button';
@@ -47,6 +48,7 @@ export const Modal = ({
   }, []);
 
   useBodyScrollLock(isOpen && isMounted);
+  const backdrop = useBackdropDismiss(onClose);
   useDialogFocusManagement({
     containerRef: frameRef,
     initialFocusRef,
@@ -58,9 +60,7 @@ export const Modal = ({
 
   return createPortal(
     <div
-      onClick={event => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+      {...backdrop}
       className={cx(
         backdropClass,
         isFullScreenOnMobile && fullScreenBackdropClass,

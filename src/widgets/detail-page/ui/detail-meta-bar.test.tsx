@@ -159,4 +159,28 @@ describe('DetailMetaBar', () => {
       expect(trackViewActionMock).not.toHaveBeenCalled();
     });
   });
+
+  it('창을 닫은 뒤 조회수 요청이 실패하면 같은 글을 다시 열 때 조회수를 집계해야 한다', async () => {
+    const props = {
+      copyFailedText: '복사 실패',
+      copiedText: '복사됨',
+      locale: 'ko',
+      primaryMetaText: '2026-06-04',
+      shareText: '공유하기',
+      trackViewAction: trackViewActionMock,
+      trackViewStorageKey: 'article:retry',
+      viewCount: 12,
+      viewCountLabel: '조회수',
+    };
+    trackViewActionMock
+      .mockResolvedValueOnce({ ok: false })
+      .mockResolvedValueOnce({ ok: true, data: { viewCount: 13 } });
+    render(<DetailMetaBar {...props} />).unmount();
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem('detail-view-tracked:article:retry')).toBeNull(),
+    );
+    render(<DetailMetaBar {...props} />);
+    expect(await screen.findByText('13')).toBeTruthy();
+    expect(trackViewActionMock).toHaveBeenCalledTimes(2);
+  });
 });

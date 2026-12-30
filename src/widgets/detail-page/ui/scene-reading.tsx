@@ -1,6 +1,6 @@
 'use client';
 
-import React, { type MouseEvent, type ReactNode, useEffect } from 'react';
+import React, { lazy, type MouseEvent, type ReactNode, Suspense, useMemo } from 'react';
 import { css } from 'styled-system/css';
 import { useLocale, useTranslations } from 'use-intl';
 
@@ -15,23 +15,29 @@ import {
   ReaderDocumentMissingError,
   useReaderDocument,
 } from '@/features/read-in-scene/model/use-reader-document';
+import type { AppLocale } from '@/i18n/routing';
 import { isPlainClick } from '@/shared/lib/dom/is-plain-click';
 import { Button } from '@/shared/ui/button/button';
 import { BodyHtmlContext } from '@/shared/ui/markdown/body-html';
 import { MarkdownRenderer } from '@/shared/ui/markdown/markdown-renderer';
+import { PageShell } from '@/widgets/page-shell/ui/page-shell';
+
+// 읽을 때만 해당 상세 화면을 불러옵니다. 사무실과 연구실 입장 시 댓글·공유 코드를 받지 않습니다.
+const ArticleDetail = lazy(async () => ({
+  default: (await import('@/widgets/detail-page/ui/article-detail')).ArticleDetail,
+}));
+const ProjectDetail = lazy(async () => ({
+  default: (await import('@/widgets/detail-page/ui/project-detail')).ProjectDetail,
+}));
 
 type SceneReadingProps = {
-  /** 글이 화면에 나오면 그 글의 id로 부릅니다. 같은 값을 주는 함수여야 합니다. */
-  onArticleShown?: (articleId: string) => void;
   reader: ReturnType<typeof useSceneReader>;
   /** 사무실에서만 넘기는 이력서입니다. */
   resume?: ReactNode;
-  /** 이력서 끝에 놓는 것입니다. 본문 밖이라 링크를 누르면 그대로 이동합니다. */
-  resumeEnd?: ReactNode;
 };
 
 /** 3D의 어느 방에서든 이력서, 프로젝트, 글을 같은 창에서 읽습니다. 방을 떠나지 않습니다. */
-export const SceneReading = ({ onArticleShown, reader, resume, resumeEnd }: SceneReadingProps) => {
+export const SceneReading = ({ reader, resume }: SceneReadingProps) => {
   const t = useTranslations('Scene');
   const { back, close, open, target } = reader;
   if (!target) return null;
@@ -57,6 +63,8 @@ export const SceneReading = ({ onArticleShown, reader, resume, resumeEnd }: Scen
       event.stopPropagation();
       open(next);
     } else {
+      // AppLink의 라우터가 현재 탭을 바꾸지 않도록 전파만 막고 새 탭 열기는 브라우저에 맡깁니다.
+      event.stopPropagation();
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
     }
@@ -67,44 +75,53 @@ export const SceneReading = ({ onArticleShown, reader, resume, resumeEnd }: Scen
       contentKey={key}
       onBack={back}
       onClose={close}
+      onContentClickCapture={follow}
       title={t(`readerNames.${target.kind}`)}
     >
-      <article className={pageClass}>
-        <div onClickCapture={follow}>
-          {target.kind === 'resume' ? (
-            resume
-          ) : (
-            <Document key={key} onArticleShown={onArticleShown} target={target} />
-          )}
-        </div>
-        {target.kind === 'resume' && resumeEnd}
-      </article>
+      {target.kind === 'resume' ? (
+        <PageShell as="article">{resume}</PageShell>
+      ) : (
+        <Document key={key} target={target} />
+      )}
     </SceneReader>
   );
 };
 
-/** 제목과 날짜, 본문만 보여 줍니다. 댓글과 관련 글은 글 화면에만 있습니다. */
-const Document = ({
-  onArticleShown,
-  target,
-}: Pick<SceneReadingProps, 'onArticleShown'> & {
-  target: Exclude<ReaderTarget, { kind: 'resume' }>;
-}) => {
+/** 원문과 같은 상세 컴포넌트에 본문을 넘깁니다. 창 안에는 왼쪽 아카이브를 그리지 않습니다. */
+const Document = ({ target }: { target: Exclude<ReaderTarget, { kind: 'resume' }> }) => {
   const t = useTranslations('Scene');
-  const locale = useLocale();
+  const locale = useLocale() as AppLocale;
   const { data, error, isFetching, refetch } = useReaderDocument(target);
-  const articleId = target.kind === 'articles' ? data?.id : undefined;
-  useEffect(() => {
-    if (articleId) onArticleShown?.(articleId);
-  }, [articleId, onArticleShown]);
-
+  // 페이지는 하단 자료를 스트리밍하고, 읽기 API는 같은 자료를 본문과 함께 반환합니다.
+  const detail = useMemo(() => {
+    if (!data) return null;
+    return data.kind === 'articles' ? (
+      <ArticleDetail
+        item={data.item}
+        locale={locale}
+        tagLabels={data.tagLabels}
+        relatedArticles={Promise.resolve(data.relatedArticles)}
+      >
+        <MarkdownRenderer locale={locale} markdown={null} />
+      </ArticleDetail>
+    ) : (
+      <ProjectDetail
+        item={data.item}
+        locale={locale}
+        initialArchivePagePromise={Promise.resolve(data.archivePage)}
+      />
+    );
+  }, [data, locale]);
+  const loading = (
+    <p className={noticeClass} role="status">
+      {t('readerLoading')}
+    </p>
+  );
   if (!data) {
     const isMissing = error instanceof ReaderDocumentMissingError;
 
     return isFetching ? (
-      <p className={noticeClass} role="status">
-        {t('readerLoading')}
-      </p>
+      loading
     ) : (
       <div className={noticeClass} role="alert">
         <p>{t(isMissing ? 'readerMissing' : 'readerError')}</p>
@@ -118,40 +135,11 @@ const Document = ({
   }
 
   return (
-    <>
-      <header className={headingClass}>
-        <h1 className={titleClass}>{data.title}</h1>
-        {data.date && <p className={dateClass}>{data.date}</p>}
-      </header>
-      <BodyHtmlContext value={{ html: data.html, id: data.id }}>
-        <MarkdownRenderer locale={locale} markdown={null} />
-      </BodyHtmlContext>
-    </>
+    <Suspense fallback={loading}>
+      <BodyHtmlContext value={{ html: data.html, id: data.item.id }}>{detail}</BodyHtmlContext>
+    </Suspense>
   );
 };
-
-const pageClass = css({
-  mx: 'auto',
-  maxWidth: 'contentCompact',
-  pl: '[max(var(--spacing-4), env(safe-area-inset-left))]',
-  pr: '[max(var(--spacing-4), env(safe-area-inset-right))]',
-  pt: '8',
-  pb: '[max(var(--spacing-16), env(safe-area-inset-bottom))]',
-});
-
-const headingClass = css({ display: 'grid', gap: '3', pb: '8' });
-
-const titleClass = css({
-  fontSize: { base: '2xl', md: '4xl' },
-  fontWeight: 'bold',
-  lineHeight: 'tight',
-  letterSpacing: '[-0.02em]',
-  textWrap: 'balance',
-  wordBreak: 'keep-all',
-  '&:lang(ja)': { wordBreak: 'normal' },
-});
-
-const dateClass = css({ color: 'muted', fontSize: 'sm' });
 
 const noticeClass = css({
   display: 'grid',
