@@ -1,6 +1,6 @@
 /* @vitest-environment node */
 
-import { type Node, NodeIO } from '@gltf-transform/core';
+import { getBounds, type Node, NodeIO } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { type AppBase, type Entity, GraphNode } from 'playcanvas';
@@ -13,7 +13,7 @@ import { VILLAGE_PLACES } from '@/widgets/village/model/village-map';
 vi.mock('@/shared/lib/playcanvas/load-model', () => ({ loadModel: vi.fn() }));
 
 const app = {} as AppBase;
-const gallery = '/models/village_gallery.v2.glb';
+const gallery = '/models/village_gallery.v7.glb';
 const workshops = '/models/village_workshops.v2.glb';
 
 /** Meshopt가 위치와 배율을 저장한 건물들을 한 파일로 묶습니다. */
@@ -28,24 +28,58 @@ const createModel = (...ids: string[]) => {
   return root as Entity;
 };
 
-/** 배포할 압축 모델에서 벽등과 시계 바늘을 구성하는 노드를 읽습니다. */
-const readWorkshopNodes = async () => {
+/** 배포할 압축 외관 파일을 풀어 마을이 이름으로 찾는 노드를 읽습니다. */
+const readExteriorNodes = async (path: string) => {
   await MeshoptDecoder.ready;
   const document = await new NodeIO()
     .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
     .registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
-    .read(`public${workshops}`);
+    .read(`public${path}`);
   return document.getRoot().listNodes();
 };
 
 describe('마을 외관', () => {
+  it('갤러리와 함께 압축한 게시판은 바닥에 닿고 지붕이 마을의 충돌 범위 안에 있어야 한다', async () => {
+    const nodes = await readExteriorNodes(gallery);
+    assert.exists(nodes.find(node => node.getName() === 'gallery')?.getMesh());
+    const board = nodes.find(node => node.getName() === 'board');
+    assert.exists(board);
+    const place = VILLAGE_PLACES.find(({ id }) => id === 'board');
+    assert.exists(place);
+    const { min, max } = getBounds(board);
+    expect(min[1]).toBeCloseTo(0, 2);
+    expect(max[1]).toBeCloseTo(place.height, 1);
+    expect(Math.max(-min[0], max[0])).toBeLessThanOrEqual(place.roof.halfX);
+    expect(Math.max(-min[2], max[2])).toBeLessThanOrEqual(place.roof.halfZ);
+  });
+
+  it('게시판을 압축해도 코르크 결을 그릴 내장 이미지와 가로·세로 좌표가 남아야 한다', async () => {
+    const nodes = await readExteriorNodes(gallery);
+    const board = nodes.find(node => node.getName() === 'board')?.getMesh();
+    const surface = board?.listPrimitives()[0];
+    const uv = surface?.getAttribute('TEXCOORD_0');
+    assert.exists(uv);
+    expect(uv.getCount()).toBe(surface?.getAttribute('POSITION')?.getCount());
+    const [minU, minV] = uv.getMinNormalized([]);
+    const [maxU, maxV] = uv.getMaxNormalized([]);
+    expect(maxU).toBeGreaterThan(minU);
+    expect(maxV).toBeGreaterThan(minV);
+
+    const material = surface?.getMaterial();
+    const texture = material?.getBaseColorTexture();
+    assert.exists(texture);
+    expect(material?.getBaseColorTextureInfo()?.getTexCoord()).toBe(0);
+    expect(texture.getURI()).toBe('');
+    expect(texture.getImage()?.byteLength).toBeGreaterThan(0);
+  });
+
   it.each([
     { place: '아틀리에', shell: 'studio' },
     { place: '사무실', shell: 'office-shell' },
   ])(
     '압축한 $place 외관에는 벽등의 전구, 빛이 번지는 벽, 빛이 닿지 않는 곳의 세기가 남아야 한다',
     async ({ shell }) => {
-      const nodes = await readWorkshopNodes();
+      const nodes = await readExteriorNodes(workshops);
       const exterior = nodes.find(node => node.getName() === shell);
       const primitives = exterior?.getMesh()?.listPrimitives();
       assert.exists(primitives);
@@ -63,7 +97,7 @@ describe('마을 외관', () => {
   );
 
   it('압축한 사무실에는 시침과 분침을 따로 돌릴 수 있도록 각 회전축에 바늘이 남아야 한다', async () => {
-    const nodes = await readWorkshopNodes();
+    const nodes = await readExteriorNodes(workshops);
     const office = nodes.find(node => node.getName() === 'office');
     assert.exists(office);
     for (const name of ['office-hour', 'office-minute']) {

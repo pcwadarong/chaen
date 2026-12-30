@@ -1,4 +1,4 @@
-import { SHADOWUPDATE_THISFRAME } from 'playcanvas';
+import { SHADOWUPDATE_THISFRAME, TextureHandler } from 'playcanvas';
 
 import type { DayTime } from '@/entities/scene/model/day-time';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
@@ -94,6 +94,8 @@ export const startVillage = async ({
 }: StartVillageParams) => {
   const loadingDetail = loadDetail(signal);
   const app = await createRoomApp(canvas, signal);
+  // 코르크 무늬가 외관 GLB에 포함되어 있어 마을에만 이미지 로더를 등록합니다.
+  app.loader.addHandler('texture', new TextureHandler(app));
   const loadingExterior = loadVillageExterior(app, signal);
 
   let viewChanged = true;
