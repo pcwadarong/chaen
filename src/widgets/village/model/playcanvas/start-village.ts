@@ -177,6 +177,8 @@ export const startVillage = async ({
     const { bleed, isPaused, isReducedMotion } = getProps();
     // 방명록이 열린 동안에도 기기를 돌리거나 브라우저 막대 높이가 바뀌면 한 번만 다시 그립니다.
     if (camera.camera && framedBleed !== bleed) {
+      // 렌더 단계까지 기다리면 파랑새의 시야 판정에 회전 전 화면 비율이 쓰입니다.
+      app.updateCanvasSize();
       const { clientHeight, clientWidth } = canvas;
       const visibleHeight = Math.max(1, clientHeight - bleed * 2);
       const fov = clientWidth > visibleHeight ? FOV.landscape : FOV.portrait;
