@@ -383,7 +383,10 @@ export const updatePhotos = async (input: unknown): GalleryActionResult =>
           ...photo,
           ...textByPath.get(photo.filePath),
         })),
-        ...state.photos.filter(({ filePath }) => !filePaths.has(filePath)),
+        // 비공개로 옮기는 중인 사진은 파일이 먼저 사라집니다. 그 글도 바꿔야 옮긴 뒤에 남습니다.
+        ...state.photos
+          .filter(({ filePath }) => !filePaths.has(filePath))
+          .map(photo => ({ ...photo, ...textByPath.get(photo.filePath) })),
       ],
     }));
   });

@@ -344,6 +344,15 @@ describe('manage-gallery-actions', () => {
     ]);
   });
 
+  it('비공개로 옮기는 중이라 파일이 먼저 사라진 사진도, 고친 설명을 저장해야 한다', async () => {
+    const text = { description: '', period: '', title: '새 이름', translations: {} };
+    vi.mocked(listPhotoFiles).mockResolvedValueOnce([]);
+    state.photos = [{ ...text, filePath: 'a.jpg', onHome: true, title: '옛 이름' }];
+    await updatePhotos([{ filePath: 'a.jpg', text }]);
+
+    expect(state.photos).toEqual([{ ...text, filePath: 'a.jpg', onHome: true }]);
+  });
+
   describe('화면이 본 뒤로 다른 화면이 저장했으면', () => {
     const ticket = { ...settings, code: 'ABCDE-12345', expiresTime: null, id: ID };
 

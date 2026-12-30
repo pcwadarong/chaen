@@ -43,6 +43,9 @@ const STALE_MESSAGE = '다른 화면에서 바뀐 내용이 있어요';
 const STALE_DESCRIPTION =
   '방금 바꾼 것은 저장하지 않았어요. 최신 내용을 불러온 뒤 다시 바꿔주세요.';
 const LOAD_FAILED_MESSAGE = '최신 내용을 불러오지 못했어요';
+const PHOTOS_LOAD_FAILED_MESSAGE = '사진 목록을 불러오지 못했어요';
+/** 최신 내용을 불러오는 동안 `pendingKeys`에 담기는 이름입니다. */
+export const LOAD_LATEST_KEY = 'latest';
 const SUCCESS_NOTICE_MS = 2600;
 
 /**
@@ -67,6 +70,8 @@ export const useAdminGallery = (
   const [arePhotosLoaded, setArePhotosLoaded] = useState(initialPhotos !== null);
   const [pendingKeys, setPendingKeys] = useState<readonly string[]>([]);
   const [notice, setNoticeState] = useState<GalleryNotice | null>(null);
+  /** 최신 내용을 불러온 횟수입니다. 열어 둔 창이 불러온 때를 알아챕니다. */
+  const [loadCount, setLoadCount] = useState(0);
   const stateRef = useRef(initialState);
   /** 방금 올린 사진까지 담긴 목록입니다. 화면이 다시 그려지기 전에 이어서 저장할 때 씁니다. */
   const photoFilesRef = useRef(initialPhotos ?? []);
@@ -80,6 +85,24 @@ export const useAdminGallery = (
       message ? { ...extra, id: String(noticeCountRef.current), message, tone } : null,
     );
   }, []);
+
+  const addPendingKey = useCallback(
+    (key: string) => setPendingKeys(previous => [...previous, key]),
+    [],
+  );
+
+  /**
+   * 같은 이름의 저장이 여러 개면 하나만 끝난 것으로 봅니다.
+   */
+  const removePendingKey = useCallback(
+    (key: string) =>
+      setPendingKeys(previous => {
+        const index = previous.indexOf(key);
+
+        return previous.filter((_, candidateIndex) => candidateIndex !== index);
+      }),
+    [],
+  );
 
   /**
    * 화면의 설정을 바꾸고, 저장에서 바로 읽을 수 있게 최신 값을 들고 있습니다.
@@ -133,19 +156,26 @@ export const useAdminGallery = (
    */
   const loadLatest = useCallback(() => {
     setNotice('');
+    addPendingKey(LOAD_LATEST_KEY);
 
     return enqueueGallerySave(async () => {
-      const [result] = await Promise.all([loadGalleryState().catch(() => null), refreshPhotos()]);
+      const [result, arePhotosFresh] = await Promise.all([
+        loadGalleryState().catch(() => null),
+        refreshPhotos(),
+      ]);
       if (result?.data) {
         commit(result.data);
-        setNotice('최신 내용을 불러왔어요');
-      } else {
-        setNotice(LOAD_FAILED_MESSAGE, 'error', {
+        setLoadCount(count => count + 1);
+      }
+      if (result?.data && arePhotosFresh) setNotice('최신 내용을 불러왔어요');
+      else {
+        setNotice(result?.data ? PHOTOS_LOAD_FAILED_MESSAGE : LOAD_FAILED_MESSAGE, 'error', {
           action: { label: '다시 불러오기', onSelect: () => void loadLatest() },
         });
       }
+      removePendingKey(LOAD_LATEST_KEY);
     });
-  }, [commit, refreshPhotos, setNotice]);
+  }, [addPendingKey, commit, refreshPhotos, removePendingKey, setNotice]);
 
   useEffect(
     () => subscribeGalleryState(saved => commit(adoptState(stateRef.current, saved))),
@@ -185,23 +215,20 @@ export const useAdminGallery = (
           setNotice(REQUEST_FAILED_MESSAGE, 'error');
           return false;
         } finally {
-          setPendingKeys(previous => {
-            const index = previous.indexOf(key);
-
-            return previous.filter((_, candidateIndex) => candidateIndex !== index);
-          });
+          removePendingKey(key);
         }
       };
 
-      setPendingKeys(previous => [...previous, key]);
+      addPendingKey(key);
 
       return enqueueGallerySave(execute);
     },
-    [loadLatest, setNotice],
+    [addPendingKey, loadLatest, removePendingKey, setNotice],
   );
 
   return {
     arePhotosLoaded,
+    loadCount,
     notice,
     pendingKeys,
     photoFiles,

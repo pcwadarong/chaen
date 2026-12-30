@@ -25,8 +25,12 @@ import { WorkImage } from '@/widgets/admin-gallery/ui/work-image';
 
 type TicketModalProps = {
   initialSettings: GalleryTicketSettings;
+  /** 불러오는 동안 저장하면, 옛 목록에서 고른 작품이 최신 설정을 덮습니다. */
+  isLoadingLatest: boolean;
   isNew: boolean;
   isPending: boolean;
+  /** 최신 내용을 불러온 횟수입니다. */
+  loadCount: number;
   /** 저장하지 못했을 때의 안내입니다. 화면의 알림은 이 창에 가려집니다. */
   notice: GalleryNotice | null;
   onClose: () => void;
@@ -41,8 +45,10 @@ type TicketModalProps = {
  */
 export const TicketModal = ({
   initialSettings: latestSettings,
+  isLoadingLatest,
   isNew,
   isPending,
+  loadCount,
   notice,
   onClose,
   onSubmit,
@@ -50,16 +56,26 @@ export const TicketModal = ({
   works,
 }: TicketModalProps) => {
   // 창을 연 뒤 다른 저장으로 설정이 바뀌어도, 직접 고친 항목만 가려내도록 연 순간의 값을 씁니다.
-  const [initialSettings] = useState(() => ({
+  const latestGrants = latestSettings.grants.filter(({ artworkIds }) => artworkIds?.length !== 0);
+  const [initialSettings, setInitialSettings] = useState({
     ...latestSettings,
-    grants: latestSettings.grants.filter(({ artworkIds }) => artworkIds?.length !== 0),
-  }));
+    grants: latestGrants,
+  });
   const [label, setLabel] = useState(initialSettings.label);
   const [expiry, setExpiry] = useState<ExpiryValue>(() => ({
     expiresOn: initialSettings.expiresOn,
     expiresTime: initialSettings.expiresTime,
   }));
   const [grants, setGrants] = useState(initialSettings.grants);
+  const [appliedLoadCount, setAppliedLoadCount] = useState(loadCount);
+  // 관리자가 최신 내용을 불러왔을 때만 작품 목록을 바꿉니다. 적던 이름과 기한은 남깁니다.
+  if (appliedLoadCount !== loadCount) {
+    setAppliedLoadCount(loadCount);
+    if (JSON.stringify(latestGrants) !== JSON.stringify(initialSettings.grants)) {
+      setInitialSettings({ ...initialSettings, grants: latestGrants });
+      setGrants(latestGrants);
+    }
+  }
   const labelRef = useRef<HTMLInputElement | null>(null);
   const workCount = listGrantedWorks(grants, works).length;
   // 갤러리에서 뺀 관의 허용은 저장 데이터에 남기되, 화면에 없으니 고른 것으로 치지 않습니다.
@@ -89,7 +105,7 @@ export const TicketModal = ({
    */
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (isPending) return;
+    if (isPending || isLoadingLatest) return;
     onSubmit({ enabled: initialSettings.enabled, ...expiry, grants, label }, changes);
   };
 
@@ -140,18 +156,20 @@ export const TicketModal = ({
               {!hasShownGrant ? <p className={hintClass}>볼 수 있는 작품을 골라주세요</p> : null}
               <Button
                 className={submitButtonClass}
-                disabled={isPending || !hasShownGrant || isTicketExpired(expiry)}
+                disabled={isPending || isLoadingLatest || !hasShownGrant || isTicketExpired(expiry)}
                 tone="primary"
                 type="submit"
                 variant="solid"
               >
                 {isPending
                   ? '저장하는 중'
-                  : isNew
-                    ? workCount > 0
-                      ? `${workCount}점이 보이는 코드 만들기`
-                      : '코드 만들기'
-                    : '저장'}
+                  : isLoadingLatest
+                    ? '불러오는 중'
+                    : isNew
+                      ? workCount > 0
+                        ? `${workCount}점이 보이는 코드 만들기`
+                        : '코드 만들기'
+                      : '저장'}
               </Button>
             </div>
           </div>

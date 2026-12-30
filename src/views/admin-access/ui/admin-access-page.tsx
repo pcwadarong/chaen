@@ -15,7 +15,10 @@ import {
 } from '@/features/manage-gallery/api/manage-gallery-actions';
 import { patchTicket } from '@/features/manage-gallery/model/patch-ticket';
 import { getKoreanDate } from '@/features/manage-gallery/model/ticket-status';
-import { useAdminGallery } from '@/features/manage-gallery/model/use-admin-gallery';
+import {
+  LOAD_LATEST_KEY,
+  useAdminGallery,
+} from '@/features/manage-gallery/model/use-admin-gallery';
 import { createWorks } from '@/features/manage-gallery/model/works';
 import { useIsHydrated } from '@/shared/lib/react/use-is-hydrated';
 import { ActionButton } from '@/shared/ui/action-button/action-button';
@@ -49,7 +52,7 @@ export const AdminAccessPage = ({
   initialPhotos,
   initialState,
 }: AdminAccessPageProps) => {
-  const { notice, pendingKeys, photoFiles, run, setNotice, state } = useAdminGallery(
+  const { loadCount, notice, pendingKeys, photoFiles, run, setNotice, state } = useAdminGallery(
     initialState,
     initialPhotos,
   );
@@ -189,8 +192,9 @@ export const AdminAccessPage = ({
           }
           isNew={!editingTicket}
           isPending={pendingKeys.includes('ticket-form')}
-          // 볼 수 있는 작품이 다른 화면에서 바뀌었으면, 최신 목록에서 다시 고르게 합니다.
-          key={`${editingTicketId}:${JSON.stringify(editingTicket?.grants)}`}
+          isLoadingLatest={pendingKeys.includes(LOAD_LATEST_KEY)}
+          key={editingTicketId}
+          loadCount={loadCount}
           notice={notice?.tone === 'success' ? null : notice}
           onClose={() => setEditingTicketId(null)}
           onSubmit={(settings, changes) => void submitTicket(settings, changes)}

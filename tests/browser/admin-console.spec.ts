@@ -69,6 +69,8 @@ const TICKET = {
   passSecret: '',
 };
 
+const LOAD_DELAY_MS = 800;
+
 /** 화면을 연 뒤 다른 화면이 코드의 볼 수 있는 작품을 바꾼 서버입니다. 옛 번호의 목록 저장은 막습니다. */
 const serveChangedGallery = async (page: Page) => {
   let state = {
@@ -95,6 +97,8 @@ const serveChangedGallery = async (page: Page) => {
       return;
     }
 
+    // 불러오는 동안의 화면을 볼 수 있게 늦게 답합니다.
+    if (name === 'loadGalleryState') await new Promise(done => setTimeout(done, LOAD_DELAY_MS));
     const input = args[0]?.value;
     const isList = name === 'savePlacement' || input?.patch?.grants;
     if (isList && input.revision !== state.revision) {
@@ -114,7 +118,7 @@ const serveChangedGallery = async (page: Page) => {
   });
 };
 
-test('다른 화면이 먼저 바꾼 코드를 고치면, 창 안에서 묻고 최신 목록에서 다시 고르게 해야 한다', async ({
+test('다른 화면이 먼저 바꾼 코드를 고치면, 창 안에서 묻고 적던 이름은 남긴 채 최신 목록에서 다시 고르게 해야 한다', async ({
   page,
 }) => {
   await serveChangedGallery(page);
@@ -124,15 +128,18 @@ test('다른 화면이 먼저 바꾼 코드를 고치면, 창 안에서 묻고 �
   const photoSwitch = dialog.getByRole('switch', { name: 'Photography 열기' });
   const illustrationSwitch = dialog.getByRole('switch', { name: 'Illustration 열기' });
 
+  await dialog.getByLabel('받는 사람').fill('B 회사');
   await photoSwitch.click();
   await dialog.getByRole('button', { exact: true, name: '저장' }).click();
   await expect(dialog.getByRole('alert')).toContainText('다른 화면에서 바뀐 내용이 있어요');
   await expect(illustrationSwitch).not.toBeChecked();
 
   await dialog.getByRole('button', { name: '최신 내용 불러오기' }).click();
+  await expect(dialog.getByRole('button', { name: '불러오는 중' })).toBeDisabled();
   await expect(illustrationSwitch).toBeChecked();
   await expect(photoSwitch).not.toBeChecked();
   await expect(dialog.getByLabel('받는 사람')).toBeFocused();
+  await expect(dialog.getByLabel('받는 사람')).toHaveValue('B 회사');
 
   await photoSwitch.click();
   await dialog.getByRole('button', { exact: true, name: '저장' }).click();
@@ -162,4 +169,27 @@ test('다른 화면이 바꾼 뒤 사진 자리를 옮기면, 최신 내용을 �
   await expect(load).toBeInViewport({ ratio: 1 });
   await load.click();
   await expect(page.getByText('최신 내용을 불러왔어요')).toBeVisible();
+});
+
+test('코드를 끄는 저장이 끝나기 전에 연 창은, 다른 화면의 변경이 도착해도 적던 이름을 남겨야 한다', async ({
+  page,
+}) => {
+  await serveChangedGallery(page);
+  let finish = () => {};
+  const held = new Promise<void>(resolve => (finish = resolve));
+  await page.route('**/_action', async route => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto(`${GALLERY}?screen=access`);
+  await page.getByRole('switch').first().click();
+  await page.getByRole('button', { exact: true, name: 'A 회사' }).click();
+  const label = page.getByLabel('받는 사람');
+  await label.fill('B 회사');
+
+  const saved = page.waitForResponse('**/_action');
+  finish();
+  await saved;
+  await expect(page.getByRole('switch', { includeHidden: true }).first()).toBeEnabled();
+  await expect(label).toHaveValue('B 회사');
 });

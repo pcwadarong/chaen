@@ -121,6 +121,21 @@ describe('다른 화면이 먼저 저장했으면', () => {
     expect(result.current.state).toBe(latest);
   });
 
+  it('설정만 받고 사진 목록을 못 받으면, 성공으로 알리지 않고 다시 불러올 수 있어야 한다', async () => {
+    vi.mocked(loadPhotos).mockRejectedValueOnce(new Error('offline'));
+    const { result } = renderGallery();
+    await act(async () => void (await result.current.run('place', saveStale)));
+    await act(async () => result.current.notice?.action?.onSelect());
+
+    expect(result.current.notice).toMatchObject({
+      message: expect.stringContaining('사진 목록'),
+      tone: 'error',
+    });
+    await act(async () => result.current.notice?.action?.onSelect());
+    expect(result.current.photoFiles).toEqual([photo]);
+    expect(result.current.notice?.tone).toBe('success');
+  });
+
   it('합쳐서 저장됐어도, 불러오기 전에는 옛 번호로 저장을 시도해야 한다', async () => {
     const { result } = renderGallery();
     await act(async () => void (await result.current.run('hall', async () => succeed(latest))));
