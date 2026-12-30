@@ -1,11 +1,4 @@
-import {
-  type AppBase,
-  BoundingSphere,
-  type Camera,
-  Entity,
-  type Material,
-  MeshInstance,
-} from 'playcanvas';
+import { type AppBase, BoundingSphere, Entity, type Material, MeshInstance } from 'playcanvas';
 
 import {
   ball,
@@ -242,10 +235,9 @@ export const createBoardBird = (app: AppBase, material: Material) => {
   // 몸통의 원점은 발밑입니다. 몸 한가운데에서 가장 먼 꼬리깃까지 포함합니다.
   const bounds = new BoundingSphere(body.getPosition().clone(), 0.7 * scale);
   bounds.center.y += 0.35 * scale;
-  /** 카메라 이동 직후에 시야를 갱신해 이전 프레임의 위치로 판정하지 않습니다. 화면 밖이면 그림자와 자식 부품도 함께 끕니다. */
-  const updateView = (camera: Camera) => {
-    camera.updateFrustum();
-    body.enabled = camera.frustum.containsSphere(bounds) !== 0;
+  /** 시야에서 벗어나면 몸통과 자식 부품, 그림자를 함께 끕니다. */
+  const setVisible = (visible: boolean) => {
+    body.enabled = visible;
   };
 
   /** 일시 정지 중에 처음 화면에 들어와도 평소와 같은 크기와 방향이 되도록 생성할 때 기본 자세를 잡습니다. */
@@ -272,5 +264,5 @@ export const createBoardBird = (app: AppBase, material: Material) => {
     applyPose(boardBirdPose(seconds, reduced || evening ? null : readLevel(), evening, reduced));
   };
 
-  return { update, updateView };
+  return { bounds, setVisible, update };
 };

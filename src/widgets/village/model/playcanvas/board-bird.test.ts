@@ -13,6 +13,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { boardBirdPose, createBoardBird } from '@/widgets/village/model/playcanvas/board-bird';
+import { createVillageView } from '@/widgets/village/model/playcanvas/village-view';
 import { BOARD_PERCH } from '@/widgets/village/model/village-map';
 
 describe('방명록 지붕의 파랑새', () => {
@@ -30,6 +31,7 @@ describe('방명록 지붕의 파랑새', () => {
       view.addComponent('camera');
       const camera = view.camera!.camera;
       const bird = createBoardBird(app, paint);
+      const updateView = createVillageView(bird);
       const world = app.scene.layers.getLayerById(LAYERID_WORLD)!;
       const body = app.root.findByName('board-bird')!;
       const beak = body.findByName('bird-beak')!;
@@ -38,10 +40,10 @@ describe('방명록 지붕의 파랑새', () => {
       view.setPosition(x, y, z + 5);
       // 설정을 연 채 화면을 돌리면 동작을 재생하기 전에 새가 처음 보일 수 있습니다.
       view.setEulerAngles(0, 180, 0);
-      bird.updateView(camera);
+      updateView(camera);
       bird.update(0.01, false, false, level);
       view.setEulerAngles(0, 0, 0);
-      bird.updateView(camera);
+      updateView(camera);
       expect(body.enabled).toBe(true);
       expect(body.getLocalScale().x).toBeCloseTo(BOARD_PERCH.scale);
       expect(body.getLocalEulerAngles().y).toBeCloseTo(boardBirdPose(0, 0, false).yaw);
@@ -52,7 +54,7 @@ describe('방명록 지붕의 파랑새', () => {
       const rest = body.getLocalRotation().clone();
 
       view.setEulerAngles(0, 180, 0);
-      bird.updateView(camera);
+      updateView(camera);
       level.mockReturnValue(1);
       for (let i = 0; i < 120; i++) bird.update(1 / 60, false, false, level);
       expect(body.enabled).toBe(false);
@@ -62,7 +64,7 @@ describe('방명록 지붕의 파랑새', () => {
       expect(level).toHaveBeenCalledOnce();
 
       view.setEulerAngles(0, 0, 0);
-      bird.updateView(camera);
+      updateView(camera);
       bird.update(0.01, false, false, level);
       expect(beak.enabled).toBe(true);
       expect(world.shadowCasters.some(mesh => mesh.node === body)).toBe(true);
