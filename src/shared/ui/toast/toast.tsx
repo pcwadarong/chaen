@@ -74,7 +74,9 @@ type ToastProps = {
  */
 const Toast = ({ closeLabel, item, onClose }: ToastProps) => {
   const { action, description, id, message, tone } = item;
-  const [isHeld, setIsHeld] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const isHeld = isFocused || isHovered;
   const onCloseRef = useRef(onClose);
 
   useEffect(() => {
@@ -92,10 +94,10 @@ const Toast = ({ closeLabel, item, onClose }: ToastProps) => {
   return (
     <div
       className={toastClass}
-      onBlur={() => setIsHeld(false)}
-      onFocus={() => setIsHeld(true)}
-      onMouseEnter={() => setIsHeld(true)}
-      onMouseLeave={() => setIsHeld(false)}
+      onBlur={() => setIsFocused(false)}
+      onFocus={() => setIsFocused(true)}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
       role={tone === 'error' ? 'alert' : 'status'}
     >
       <span aria-hidden className={iconClass({ tone })}>

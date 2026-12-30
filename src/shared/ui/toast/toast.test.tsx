@@ -103,6 +103,29 @@ describe('ToastViewport', () => {
     expect(onClose).toHaveBeenCalledWith('1');
   });
 
+  it('닫기 버튼에 초점이 있으면, 마우스가 벗어나도 닫히지 않아야 한다', () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    render(
+      <ToastViewport
+        closeLabel="닫기"
+        items={[{ id: '1', message: '저장했어요', tone: 'success' }]}
+        onClose={onClose}
+      />,
+    );
+    const button = screen.getByRole('button', { name: '닫기' });
+
+    act(() => button.focus());
+    fireEvent.mouseEnter(screen.getByRole('status'));
+    fireEvent.mouseLeave(screen.getByRole('status'));
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => button.blur());
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(onClose).toHaveBeenCalledWith('1');
+  });
+
   it('알림을 띄우는 곳이 둘이면, 겹치지 않게 한자리에 모여야 한다', () => {
     const onClose = () => undefined;
     render(
