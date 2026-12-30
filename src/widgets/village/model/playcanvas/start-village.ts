@@ -183,6 +183,11 @@ export const startVillage = async ({
       const visibleHeight = Math.max(1, clientHeight - bleed * 2);
       const fov = clientWidth > visibleHeight ? FOV.landscape : FOV.portrait;
       camera.camera.fov = widenFov(fov, clientHeight / visibleHeight);
+      // 일시 정지 중에는 아래의 카메라 이동을 건너뛰므로 새 시야와 그림자만 맞춥니다.
+      if (isPaused) {
+        bird?.updateView(camera.camera.camera);
+        sun.light!.shadowUpdateMode = SHADOWUPDATE_THISFRAME;
+      }
       framedBleed = bleed;
       viewChanged = true;
       app.renderNextFrame = true;
