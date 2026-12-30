@@ -1,11 +1,13 @@
 // @vitest-environment node
+import { getGalleryCatalogPageData } from '@/views/gallery/model/get-gallery-page-data';
+
 import { routeArgs } from '../test/route-args';
 
 import { loader } from './gallery-hall';
 
 vi.mock('@/views/gallery/model/get-gallery-metadata', () => ({ getGalleryMetadata: vi.fn() }));
 vi.mock('@/views/gallery/model/get-gallery-page-data', () => ({
-  getGalleryCatalogPageData: vi.fn(async () => ({ hasOpenHall: false, kinds: [] })),
+  getGalleryCatalogPageData: vi.fn(),
   getGalleryHallPageData: vi.fn(),
   getGalleryLobbyPageData: vi.fn(),
 }));
@@ -32,9 +34,18 @@ describe('갤러리 관 주소', () => {
   });
 
   it('글로 열었다면, 로비의 관 이름 대신 볼 수 있는 작품만 내려보내야 한다', async () => {
+    const catalog = {
+      hasOpenHall: true,
+      kinds: [{ hallId: 'commission' as const, items: [], name: 'Commercial' }],
+    };
+    vi.mocked(getGalleryCatalogPageData).mockResolvedValue(catalog);
     const page = await load('/ko/gallery/commercial?reading=1');
 
-    expect(page).toMatchObject({ catalog: { initialHallId: 'commission' }, kind: 'catalog' });
+    expect(getGalleryCatalogPageData).toHaveBeenCalledWith('ko');
+    expect(page).toMatchObject({
+      catalog: { ...catalog, initialHallId: 'commission' },
+      kind: 'catalog',
+    });
     expect(page).not.toHaveProperty('lobby');
   });
 

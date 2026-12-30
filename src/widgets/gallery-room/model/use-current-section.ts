@@ -22,7 +22,7 @@ const findScroller = (element: Element) => {
  * 스크롤하다 차례가 온 묶음을 따라갑니다.
  *
  * @param count 묶음 수입니다.
- * @returns 보고 있는 묶음의 순번, 묶음마다 붙일 ref, 묶음으로 가는 함수입니다.
+ * @returns 보고 있는 묶음의 순번, 묶음마다 붙일 ref, 묶음으로 가는 함수와 보여주기만 하는 함수입니다.
  */
 export const useCurrentSection = (count: number) => {
   const sectionsRef = useRef<(HTMLElement | null)[]>([]);
@@ -72,19 +72,26 @@ export const useCurrentSection = (count: number) => {
     };
   }, [count]);
 
-  /** 묶음의 처음으로 갑니다. 키보드로 눌렀으면 이어서 그 묶음의 작품으로 넘어갑니다. */
-  const goTo = useCallback((index: number, behavior: ScrollBehavior) => {
+  /** 묶음의 처음을 보여줍니다. 초점은 옮기지 않아, 막 열린 페이지에 초점 테두리가 생기지 않습니다. */
+  const showFrom = useCallback((index: number, behavior: ScrollBehavior = 'instant') => {
     const section = sectionsRef.current[index];
     if (!section) return;
 
     isHeldRef.current = true;
     setCurrent(index);
-    section.focus({ preventScroll: true });
     section.scrollIntoView({ behavior, block: 'start' });
   }, []);
+  /** 묶음의 처음으로 갑니다. 초점도 옮겨, 키보드로 눌렀으면 이어서 그 묶음의 작품으로 넘어갑니다. */
+  const goTo = useCallback(
+    (index: number, behavior: ScrollBehavior) => {
+      sectionsRef.current[index]?.focus({ preventScroll: true });
+      showFrom(index, behavior);
+    },
+    [showFrom],
+  );
   const register = useCallback((index: number, element: HTMLElement | null) => {
     sectionsRef.current[index] = element;
   }, []);
 
-  return { current, goTo, register };
+  return { current, goTo, register, showFrom };
 };

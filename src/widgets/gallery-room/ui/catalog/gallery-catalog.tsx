@@ -40,9 +40,11 @@ const buildLayoutStyles = (items: readonly GalleryRoomItem[]) => {
 
   return {
     list: Object.fromEntries(
-      layouts.flatMap(({ bottom, count }) => [
-        [`--h${count}`, round(bottom.height)],
-        [`--g${count}`, bottom.gaps],
+      layouts.map(({ bottoms, count }) => [
+        `--h${count}`,
+        `max(${bottoms
+          .map(({ gaps, height }) => `${round(height)} * var(--column) + ${gaps} * var(--gap)`)
+          .join(', ')})`,
       ]),
     ) as CSSProperties,
     tiles: items.map(
@@ -116,7 +118,7 @@ const KindSection = ({ kind: { items, name }, offset, onOpen, sectionRef }: Kind
 export const GalleryCatalog = ({ initialHallId, kinds }: GalleryCatalogProps) => {
   const t = useTranslations('Gallery');
   const reducedMotion = usePrefersReducedMotion();
-  const { current, goTo, register } = useCurrentSection(kinds.length);
+  const { current, goTo, register, showFrom } = useCurrentSection(kinds.length);
   const [opened, setOpened] = useState<{ index: number; rect: FrameRect } | null>(null);
   const codeInputRef = useRef<HTMLInputElement>(null);
   const [isTicketOpen, setIsTicketOpen] = useState(false);
@@ -124,8 +126,8 @@ export const GalleryCatalog = ({ initialHallId, kinds }: GalleryCatalogProps) =>
   const initialIndex = kinds.findIndex(({ hallId }) => hallId === initialHallId);
 
   useEffect(() => {
-    if (initialIndex > 0) goTo(initialIndex, 'instant');
-  }, [goTo, initialIndex]);
+    if (initialIndex > 0) showFrom(initialIndex);
+  }, [initialIndex, showFrom]);
 
   return (
     <div className={catalogClass}>
@@ -279,7 +281,7 @@ const sectionsClass = css({
 const sectionClass = css({
   containerType: 'inline-size',
   scrollMarginTop: '[calc(var(--global-nav-height, 5.5rem) + 4rem)]',
-  outline: '[none]',
+  _focusVisible: { outline: '[2px solid var(--colors-primary)]', outlineOffset: '[4px]' },
   _desktopUp: { scrollMarginTop: '[calc(var(--global-nav-height, 5.5rem) + 0.75rem)]' },
 });
 
@@ -288,11 +290,10 @@ const listClass = css({
   '--n': '2',
   '--column': '[calc((100cqw - (var(--n) - 1) * var(--gap)) / var(--n))]',
   '--height': 'var(--h2)',
-  '--gaps': 'var(--g2)',
   position: 'relative',
-  height: '[calc(var(--height) * var(--column) + var(--gaps) * var(--gap))]',
-  _tabletUp: { '--gap': '0.75rem', '--n': '3', '--height': 'var(--h3)', '--gaps': 'var(--g3)' },
-  _desktopUp: { '--n': '4', '--height': 'var(--h4)', '--gaps': 'var(--g4)' },
+  height: '[var(--height)]',
+  _tabletUp: { '--gap': '0.75rem', '--n': '3', '--height': 'var(--h3)' },
+  _desktopUp: { '--n': '4', '--height': 'var(--h4)' },
 });
 
 /* 스크롤해 들어온 작품이 살짝 떠오릅니다. 지원하지 않는 브라우저에서는 그대로 보입니다. */

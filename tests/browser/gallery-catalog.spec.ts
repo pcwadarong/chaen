@@ -67,6 +67,11 @@ for (const [name, viewport, columns] of [
         const above = boxes.slice(0, index).filter(({ left }) => left === box.left);
         for (const { bottom } of above) expect(box.top).toBeGreaterThanOrEqual(bottom);
       }
+      const listHeight = await page
+        .getByRole('region', { name: 'Photo' })
+        .locator('ul')
+        .evaluate(list => list.getBoundingClientRect().height);
+      expect(Math.abs(listHeight - Math.max(...boxes.map(({ bottom }) => bottom)))).toBeLessThan(2);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       ).toBeLessThanOrEqual(0);
@@ -84,6 +89,22 @@ test('작품을 누르면 크게 열리고, 닫으면 누른 작품으로 초점
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(tile).toBeFocused();
+});
+
+test('키보드로 종류 이름을 누르면, 옮겨 간 묶음에 초점 테두리가 보여야 한다', async ({ page }) => {
+  await page.goto(PATH);
+  await expect(currentKind(page)).toHaveText('Photo');
+  const section = page.getByRole('region', { name: 'Illust' });
+
+  await page.getByRole('button', { exact: true, name: 'Illust' }).click();
+  await expect(section).toBeFocused();
+  await expect(section).toHaveCSS('outline-style', 'none');
+
+  await page.getByRole('button', { exact: true, name: 'Photo' }).focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(section).toBeFocused();
+  await expect(section).toHaveCSS('outline-style', 'solid');
 });
 
 test('한 종류만 볼 수 있으면, 다른 종류의 이름이 없어야 한다', async ({ page }) => {
@@ -105,6 +126,7 @@ test('전시실에서 넘어오면, 그 종류의 작품부터 보여야 한다'
 
   await expect(currentKind(page)).toHaveText('Illust');
   await expect(page.getByRole('button', { exact: true, name: 'Illust 1' })).toBeInViewport();
+  await expect(page.getByRole('region', { name: 'Illust' })).not.toBeFocused();
 });
 
 test('코드 입력을 누르면, 코드를 넣는 창이 열려야 한다', async ({ page }) => {
