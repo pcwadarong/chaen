@@ -94,17 +94,14 @@ test('이력서 끝까지 키보드로 읽고 Escape로 닫으면 이력서 버�
 }) => {
   const { trigger, panel } = await openStation(page, '이력서');
   const title = panel.getByRole('heading', { name: '이력서', level: 1 });
-  const project = panel.getByRole('link', { name: '프로젝트 보기' });
-  // 이력서를 다 읽고 누르면 3D를 떠나지 않고 연구실 앞에 섭니다.
-  await expect(project).toHaveAttribute('href', '/ko?at=lab');
+  const last = panel.getByRole('heading', { name: '작업 기록 20' });
+  await expect(panel.getByRole('link', { name: '프로젝트 보기' })).toHaveCount(0);
   await expect(title).toBeInViewport();
-  await expect(project).not.toBeInViewport();
+  await expect(last).not.toBeInViewport();
   await expect(panel.locator(':focus')).toHaveCount(1);
   await page.keyboard.press('End');
-  await expect(project).toBeInViewport();
+  await expect(last).toBeInViewport();
   await expect(title).not.toBeInViewport();
-  await page.keyboard.press('Tab');
-  await expect(project).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(panel.getByRole('button', { name: '닫기' })).toBeFocused();
   await page.keyboard.press('Escape');

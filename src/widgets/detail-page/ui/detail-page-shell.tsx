@@ -58,12 +58,14 @@ type DetailPageHeroHomeLinkProps = {
 };
 
 type DetailPageBodyProps = {
+  inDialog: boolean;
   bottomContent?: ReactNode;
   contentNode: ReactNode;
   guestbookCtaText: string;
 };
 
 type DetailPageGuestbookCtaProps = {
+  inDialog: boolean;
   text: string;
 };
 
@@ -173,9 +175,14 @@ const DetailPageHero = ({
 /**
  * 방명록 CTA를 렌더링합니다.
  */
-const DetailPageGuestbookCta = ({ text }: DetailPageGuestbookCtaProps) => (
+const DetailPageGuestbookCta = ({ text, inDialog }: DetailPageGuestbookCtaProps) => (
   <div className={detailPageGuestbookCtaWrapClass}>
-    <Link className={cx(detailPageGuestbookCtaClass, 'group')} href="/guest">
+    <Link
+      className={cx(detailPageGuestbookCtaClass, 'group')}
+      href="/guest"
+      target={inDialog ? '_blank' : undefined}
+      rel={inDialog ? 'noopener noreferrer' : undefined}
+    >
       <span>{text}</span>
       <span
         aria-hidden
@@ -191,10 +198,15 @@ const DetailPageGuestbookCta = ({ text }: DetailPageGuestbookCtaProps) => (
 /**
  * 디테일 페이지 본문, CTA, 하단 섹션을 묶어 렌더링합니다.
  */
-const DetailPageBody = ({ bottomContent, contentNode, guestbookCtaText }: DetailPageBodyProps) => (
+const DetailPageBody = ({
+  bottomContent,
+  contentNode,
+  guestbookCtaText,
+  inDialog,
+}: DetailPageBodyProps) => (
   <div className={detailPageBodyClass}>
     <section className={detailPageContentSectionClass}>{contentNode}</section>
-    <DetailPageGuestbookCta text={guestbookCtaText} />
+    <DetailPageGuestbookCta text={guestbookCtaText} inDialog={inDialog} />
     {bottomContent ? (
       <section className={detailPageBottomSectionClass}>{bottomContent}</section>
     ) : null}
@@ -221,7 +233,7 @@ export const DetailPageShell = ({
   locale,
   metaBar,
   sidebarContent,
-  sidebarItems = [],
+  sidebarItems,
   sidebarLabel,
   tagContent,
   title,
@@ -233,6 +245,36 @@ export const DetailPageShell = ({
       children
     );
 
+  // 창에서는 SceneReader가 스크롤과 초점을 맡습니다. 본문 안에 페이지나 별도의 스크롤을 만들지 않습니다.
+  const inDialog = sidebarContent == null && sidebarItems == null;
+  const detail = (
+    <article
+      className={inDialog ? dialogArticleClass : detailPageContentClass}
+      data-primary-scroll-region={inDialog ? undefined : 'true'}
+      data-scroll-region={inDialog ? undefined : 'true'}
+    >
+      <DetailPageHero
+        description={heroDescription}
+        homeHref={heroHomeHref}
+        homeLabel={heroHomeLabel}
+        locale={locale}
+        tagContent={tagContent}
+        titleSlot={heroTitleSlot}
+        topSlot={heroTopSlot}
+        title={title}
+        titleAccessory={heroTitleAccessory}
+      />
+      <div className={detailPageMetaBarSectionClass}>{metaBar}</div>
+      <DetailPageBody
+        inDialog={inDialog}
+        bottomContent={bottomContent}
+        contentNode={contentNode}
+        guestbookCtaText={guestbookCtaText}
+      />
+    </article>
+  );
+  if (inDialog) return detail;
+
   return (
     <main
       className={detailPageShellClass}
@@ -242,32 +284,10 @@ export const DetailPageShell = ({
       <DetailPageSidebar
         content={sidebarContent}
         emptyArchiveText={emptyArchiveText}
-        items={sidebarItems}
+        items={sidebarItems ?? []}
         label={sidebarLabel}
       />
-      <article
-        className={detailPageContentClass}
-        data-primary-scroll-region="true"
-        data-scroll-region="true"
-      >
-        <DetailPageHero
-          description={heroDescription}
-          homeHref={heroHomeHref}
-          homeLabel={heroHomeLabel}
-          locale={locale}
-          tagContent={tagContent}
-          titleSlot={heroTitleSlot}
-          topSlot={heroTopSlot}
-          title={title}
-          titleAccessory={heroTitleAccessory}
-        />
-        <div className={detailPageMetaBarSectionClass}>{metaBar}</div>
-        <DetailPageBody
-          bottomContent={bottomContent}
-          contentNode={contentNode}
-          guestbookCtaText={guestbookCtaText}
-        />
-      </article>
+      {detail}
     </main>
   );
 };
@@ -293,6 +313,13 @@ const detailPageSidebarClass = css({
     height: 'full',
     borderRight: '[1px solid var(--colors-border)]',
   },
+});
+
+const dialogArticleClass = css({
+  minWidth: '0',
+  pt: '10',
+  pl: '[env(safe-area-inset-left)]',
+  pr: '[env(safe-area-inset-right)]',
 });
 
 const detailPageContentClass = css({

@@ -31,8 +31,6 @@ import { RoomButtons } from '@/entities/walker/ui/room-buttons';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { useBrowseProjects } from '@/features/browse-projects/model/use-browse-projects';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
-import { SceneReading } from '@/features/read-in-scene/ui/scene-reading';
-import { useCountArticleView } from '@/features/track-article-view/model/use-count-article-view';
 import { Link } from '@/i18n/navigation';
 import { resolvePublicContentPathSegment } from '@/shared/lib/content/public-content';
 import { isPlainClick } from '@/shared/lib/dom/is-plain-click';
@@ -40,6 +38,7 @@ import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import { clientOnly } from '@/shared/lib/react/client-only';
+import { SceneReading } from '@/widgets/detail-page/ui/scene-reading';
 import type { Station } from '@/widgets/project-lab/model/lab-walk';
 import type { NotebookPage } from '@/widgets/project-lab/model/notebook-page';
 import type { LabTarget } from '@/widgets/project-lab/model/playcanvas/lab-pick';
@@ -86,7 +85,6 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
     project = useTranslations('Project');
   const reader = useSceneReader();
   const { open: read } = reader;
-  const countView = useCountArticleView();
   const [isLeaving, leave] = useSceneExit('/');
   const { items, loadMore, hasMore, isLoadingMore, errorMessage } = useBrowseProjects({
     initialItems: initial.initialItems,
@@ -411,7 +409,7 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
           onRead={article => read({ kind: 'articles', slug: article })}
         />
       )}
-      <SceneReading onArticleShown={countView} reader={reader} />
+      <SceneReading reader={reader} />
     </>
   );
 };

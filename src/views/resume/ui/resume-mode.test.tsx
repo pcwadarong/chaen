@@ -19,10 +19,8 @@ vi.mock('@/widgets/office', () => ({
 }));
 
 const page = (
-  <ResumeMode resume={<article>공개 경력</article>}>
-    <main>
-      공개 경력<button>다운로드</button>
-    </main>
+  <ResumeMode>
+    공개 경력<button>다운로드</button>
   </ResumeMode>
 );
 
@@ -42,11 +40,11 @@ it('사무실을 불러오는 동안은 이력서 본문과 다운로드 UI가 �
   expect(html).not.toContain('바깥 대기 화면');
 });
 
-it('사무실에서는 프린터에 다운로드를 맡기고 WebGL 미지원 환경에서는 원래 이력서로 이어져야 한다', async () => {
+it('사무실과 WebGL 미지원 환경 모두 같은 이력서 본문과 다운로드를 제공해야 한다', async () => {
   query.set('office', '1');
   const office = await new Response(await renderToReadableStream(page)).text();
   expect(office).toContain('공개 경력');
-  expect(office).not.toContain('다운로드');
+  expect(office).toContain('다운로드');
   query.set('noWebgl', '1');
   const fallback = await new Response(await renderToReadableStream(page)).text();
   expect(fallback).toContain('공개 경력');

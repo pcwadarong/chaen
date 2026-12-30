@@ -76,6 +76,7 @@ const DetailMetaBarBase = ({
 
     let isMounted = true;
 
+    /** 창을 먼저 닫아도 탭의 조회수 처리 기록은 완료하거나 지워 다음 방문이 막히지 않게 합니다. */
     const trackViewCount = async () => {
       try {
         const result = await trackViewAction();
@@ -85,8 +86,7 @@ const DetailMetaBarBase = ({
           );
         }
 
-        if (!isMounted) return;
-        setCurrentViewCount(Number(result.data.viewCount ?? viewCount));
+        if (isMounted) setCurrentViewCount(Number(result.data.viewCount ?? viewCount));
 
         if (storageKey) {
           try {
@@ -96,9 +96,10 @@ const DetailMetaBarBase = ({
           }
         }
       } catch {
-        if (!isMounted) return;
-        setCurrentViewCount(viewCount);
-        hasTrackedViewRef.current = false;
+        if (isMounted) {
+          setCurrentViewCount(viewCount);
+          hasTrackedViewRef.current = false;
+        }
 
         if (storageKey) {
           try {

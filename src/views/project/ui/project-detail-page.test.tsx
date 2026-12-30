@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { renderToReadableStream } from 'react-dom/server';
 import { vi } from 'vitest';
@@ -58,17 +59,21 @@ vi.mock('@/shared/ui/markdown/markdown-renderer', () => ({
 }));
 
 /**
- * 서버 컴포넌트를 HTML 문자열로 변환합니다.
+ * 아카이브를 포함한 페이지와 연구실에서 쓰는 본문을 같은 프로젝트로 서버 렌더링합니다.
  */
 const renderServerHtml = async ({
   item,
   locale = 'en',
+  inScene = false,
 }: {
   item?: Project;
   locale?: 'en' | 'ko';
+  inScene?: boolean;
 } = {}) => {
-  const { ProjectDetailPage } = await import('@/views/project/ui/project-detail-page');
-  const element = ProjectDetailPage({
+  const Detail = inScene
+    ? (await import('@/widgets/detail-page/ui/project-detail')).ProjectDetail
+    : (await import('@/views/project/ui/project-detail-page')).ProjectDetailPage;
+  const props = {
     initialArchivePagePromise: Promise.resolve({
       items: [
         {
@@ -111,8 +116,12 @@ const renderServerHtml = async ({
       website_url: 'https://project-1.example.com',
     },
     locale,
-  });
-  const stream = await renderToReadableStream(element);
+  };
+  const stream = await renderToReadableStream(
+    <QueryClientProvider client={new QueryClient()}>
+      <Detail {...props} />
+    </QueryClientProvider>,
+  );
 
   return new Response(stream).text();
 };
@@ -126,6 +135,18 @@ describe('ProjectDetailPage', () => {
 
   afterEach(() => {
     process.env.NEXT_PUBLIC_SITE_URL = originalSiteUrl;
+  });
+
+  it('연구실에서 읽을 때는 목록 링크와 구조화 데이터 없이 본문, 외부 링크, 방명록, 이웃 프로젝트가 남아야 한다', async () => {
+    const html = await renderServerHtml({ inScene: true });
+
+    expect(html).not.toContain('href="/project"');
+    expect(html).not.toContain('application/ld+json');
+    expect(html).toContain('# hello');
+    expect(html).toContain('href="https://github.com/example/project-1"');
+    expect(html).toContain('href="/guest"');
+    expect(html).toContain('href="/project/project-0-slug"');
+    expect(html).toContain('href="/project/project-2-slug"');
   });
 
   it('프로젝트 메타 바에는 기간만 노출하고 스크린리더용 라벨은 함께 제공한다', async () => {

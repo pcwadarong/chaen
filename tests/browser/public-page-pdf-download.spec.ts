@@ -53,6 +53,9 @@ test('이력서 공개 페이지가 로드되면, header는 PDF 다운로드 액
     'href',
     '/api/pdf/file/resume-ko?source=resume-page',
   );
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('dialog', { name: '다운로드' })).toBeInViewport({ ratio: 1 });
 });
 
 /** 사이트가 곧 포트폴리오라 프로젝트 화면은 PDF를 따로 주지 않습니다. */
