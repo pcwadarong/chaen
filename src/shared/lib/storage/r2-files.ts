@@ -18,12 +18,12 @@ export type FilesBucket = {
     objects: FilesObject[];
     truncated: boolean;
   }>;
-  /** 같은 키가 있으면 덮어씁니다. */
+  /** 같은 키가 있으면 덮어씁니다. `onlyIf` 조건에 맞지 않으면 저장하지 않고 `null`을 돌려줍니다. */
   put: (
     key: string,
     value: ArrayBuffer | Blob | ReadableStream | string,
-    options?: { httpMetadata?: { contentType?: string } },
-  ) => Promise<unknown>;
+    options?: { httpMetadata?: { contentType?: string }; onlyIf?: Headers },
+  ) => Promise<FilesObject | null>;
 };
 
 export type FilesObject = {

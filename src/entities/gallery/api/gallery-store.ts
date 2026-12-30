@@ -11,13 +11,20 @@ import {
   type GalleryUploadTarget,
 } from '@/entities/gallery/model/schema';
 import { runAfterResponse } from '@/shared/lib/http/run-after-response';
-import { resolveFileLocation } from '@/shared/lib/storage/r2-files';
+import { type FilesObject, resolveFileLocation } from '@/shared/lib/storage/r2-files';
 
 import 'server-only';
 
 const STATE_DIRECTORY = 'state';
 const ARTWORK_DIRECTORY = 'artworks';
 const STATE_HISTORY_LIMIT = 5;
+/**
+ * 방금 만든 상태 파일은 개수를 넘어도 이 시간 동안 남깁니다.
+ * 느린 저장이 노리던 이름이 그사이 지워지면, 옛 자리에 저장하고도 성공한 것으로 보입니다.
+ */
+const STATE_KEEP_MS = 10 * 60 * 1000;
+const STATE_KEY_DIGITS = 15;
+const MAX_SAVE_ATTEMPTS = 5;
 const THUMBNAIL_TYPE = 'image/webp';
 
 /**
@@ -39,21 +46,36 @@ const UPLOADABLE_ARTWORK_PATH =
 export const isUploadableArtworkPath = (path: string) => UPLOADABLE_ARTWORK_PATH.test(path);
 
 /**
- * 방문자가 보는 상태 파일의 R2 키를 최신 순으로 읽습니다.
- * 파일 이름이 저장 시각(앞을 0으로 채운 숫자)으로 시작해, 이름 역순이 곧 최신 순입니다.
+ * 방문자가 보는 상태 파일을 최신 순으로 찾습니다.
+ * 파일 이름이 앞을 0으로 채운 숫자로 시작하고 저장할 때마다 커져, 이름 역순이 곧 최신 순입니다.
  */
-const listPublishedStateKeys = async (): Promise<string[]> => {
+const listStateFiles = async (): Promise<FilesObject[]> => {
   const { bucket, key: prefix } = resolveFileLocation(GALLERY_BUCKET, `${STATE_DIRECTORY}/`);
-  const keys: string[] = [];
+  const files: FilesObject[] = [];
   let cursor: string | undefined;
 
   do {
     const page = await bucket.list({ cursor, prefix });
-    keys.push(...page.objects.map(({ key }) => key).filter(key => key.endsWith('.json')));
+    files.push(...page.objects.filter(({ key }) => key.endsWith('.json')));
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
 
-  return keys.sort().reverse();
+  return files.sort((left, right) => (left.key < right.key ? 1 : -1));
+};
+
+/**
+ * 다음에 저장할 상태 파일의 이름을 정합니다.
+ * 같은 상태를 읽은 저장끼리 같은 이름을 노려야, 먼저 저장한 쪽만 성공합니다.
+ *
+ * @param latest 지금 최신 파일입니다. 저장한 적이 없으면 없습니다.
+ */
+const buildNextStatePath = (latest: FilesObject | undefined): string => {
+  const order = latest ? Number(latest.key.match(/\/(\d+)[^/]*$/)?.[1]) : 0;
+  if (!Number.isSafeInteger(order)) {
+    throw new Error(`[gallery] 상태 파일의 순서를 알 수 없습니다: ${latest?.key}`);
+  }
+
+  return `${STATE_DIRECTORY}/${String(order + 1).padStart(STATE_KEY_DIGITS, '0')}.json`;
 };
 
 /**
@@ -74,25 +96,30 @@ const readStateFile = async (key: string): Promise<GalleryState> => {
  * 기억한 내용을 버리고 새로 읽습니다(`loadStateOnce`).
  */
 export const readGalleryStateForAdmin = async (): Promise<GalleryState> => {
-  const [latestKey] = await listPublishedStateKeys();
+  const [latest] = await listStateFiles();
 
-  return latestKey ? readStateFile(latestKey) : createEmptyGalleryState();
+  return latest ? readStateFile(latest.key) : createEmptyGalleryState();
 };
 
-/** 상태 파일은 저장할 때마다 이름이 새로 생기고 내용이 바뀌지 않아, 이름이 같으면 다시 받지 않습니다. */
-let lastState: { key: string; state: GalleryState } | null = null;
+/**
+ * 상태 파일은 저장할 때마다 이름이 새로 생기고 내용이 바뀌지 않아, 같은 파일이면 다시 받지 않습니다.
+ * 최신 파일을 손으로 지우면 다음 저장이 그 이름을 다시 쓰므로, 올린 시각까지 비교합니다.
+ */
+let lastState: { key: string; state: GalleryState; uploadedAt: number } | null = null;
 
 /**
  * 최신 파일의 이름은 요청마다 확인하고, 이미 읽은 파일의 내용만 다시 씁니다.
  * 이름을 매번 확인하므로 코드를 막거나 관을 닫으면 다음 요청부터 바로 적용됩니다.
  */
 const loadStateOnce = async (): Promise<GalleryState> => {
-  const [key] = await listPublishedStateKeys();
-  if (!key) return createEmptyGalleryState();
-  if (lastState?.key === key) return lastState.state;
+  const [latest] = await listStateFiles();
+  if (!latest) return createEmptyGalleryState();
+  const { key } = latest;
+  const uploadedAt = latest.uploaded.getTime();
+  if (lastState?.key === key && lastState.uploadedAt === uploadedAt) return lastState.state;
 
   const state = await readStateFile(key);
-  lastState = { key, state };
+  lastState = { key, state, uploadedAt };
 
   return state;
 };
@@ -113,37 +140,70 @@ export const readGalleryState = cache(async (): Promise<GalleryState | null> => 
 /**
  * 최신 상태를 읽어 바꾼 뒤 새 파일로 저장합니다.
  * 읽기에 실패하면 저장하지 않습니다. 빈 상태로 덮어쓰면 작품 목록이 모두 사라집니다.
+ *
+ * 그사이 다른 탭이나 기기가 먼저 저장했으면, 그 결과를 다시 읽어 변경을 얹습니다.
+ *
+ * @param update 상태를 바꾸는 함수입니다. 여러 번 불릴 수 있어, 파일을 옮기는 일은 밖에서 합니다.
+ * @returns 저장한 상태입니다.
  */
 export const updateGalleryState = async (
   update: (state: GalleryState) => GalleryState | Promise<GalleryState>,
 ): Promise<GalleryState> => {
-  const keys = await listPublishedStateKeys();
-  const [latestKey] = keys;
-  const nextState = galleryStateSchema.parse(
-    await update(latestKey ? await readStateFile(latestKey) : createEmptyGalleryState()),
-  );
-  const fileName = `${String(Date.now()).padStart(15, '0')}-${randomUUID()}.json`;
-  const { bucket, key } = resolveFileLocation(GALLERY_BUCKET, `${STATE_DIRECTORY}/${fileName}`);
+  for (let attempt = 0; attempt < MAX_SAVE_ATTEMPTS; attempt += 1) {
+    const files = await listStateFiles();
+    const [latest] = files;
+    const nextState = galleryStateSchema.parse(
+      await update(latest ? await readStateFile(latest.key) : createEmptyGalleryState()),
+    );
+
+    if (await createStateFile(buildNextStatePath(latest), nextState)) {
+      removeStaleStateFiles(files);
+
+      return nextState;
+    }
+  }
+
+  throw new Error('[gallery] 다른 저장과 계속 겹쳐 저장하지 못했습니다.');
+};
+
+/**
+ * 같은 이름의 파일이 없을 때만 상태를 저장합니다.
+ *
+ * @returns 저장했으면 true, 다른 저장이 먼저 만들었으면 false입니다.
+ */
+const createStateFile = async (path: string, state: GalleryState): Promise<boolean> => {
+  const { bucket, key } = resolveFileLocation(GALLERY_BUCKET, path);
 
   try {
-    await bucket.put(key, JSON.stringify(nextState), {
+    const saved = await bucket.put(key, JSON.stringify(state), {
       httpMetadata: { contentType: 'application/json' },
+      onlyIf: new Headers({ 'If-None-Match': '*' }),
     });
+
+    return saved !== null;
   } catch (error) {
     throw new Error(`[gallery] 상태 저장 실패: ${(error as Error).message}`, { cause: error });
   }
+};
 
-  // 정리는 저장 결과와 무관하므로 응답을 보낸 뒤에 합니다. 방금 만든 파일까지 더해 개수를 셉니다.
-  const staleKeys = keys.slice(STATE_HISTORY_LIMIT - 1);
-  if (staleKeys.length > 0) {
-    runAfterResponse(() =>
-      bucket
-        .delete(staleKeys)
-        .catch(error => console.warn('[gallery] 이전 상태 파일을 정리하지 못했습니다.', error)),
-    );
-  }
+/**
+ * 오래된 상태 파일을 지웁니다. 저장 결과와 무관하므로 응답을 보낸 뒤에 합니다.
+ *
+ * @param files 저장하기 전의 파일입니다. 방금 만든 파일까지 더해 개수를 셉니다.
+ */
+const removeStaleStateFiles = (files: readonly FilesObject[]) => {
+  const { bucket } = resolveFileLocation(GALLERY_BUCKET, STATE_DIRECTORY);
+  const staleKeys = files
+    .slice(STATE_HISTORY_LIMIT - 1)
+    .filter(({ uploaded }) => uploaded.getTime() < Date.now() - STATE_KEEP_MS)
+    .map(({ key }) => key);
+  if (staleKeys.length === 0) return;
 
-  return nextState;
+  runAfterResponse(() =>
+    bucket
+      .delete(staleKeys)
+      .catch(error => console.warn('[gallery] 이전 상태 파일을 정리하지 못했습니다.', error)),
+  );
 };
 
 /**

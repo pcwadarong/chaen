@@ -5,6 +5,7 @@ type StoredFile = { body: Uint8Array<ArrayBuffer>; contentType?: string; uploade
 
 /**
  * 테스트용 메모리 R2 버킷입니다. 코드가 쓰는 get, head, list, put, delete만 흉내 냅니다.
+ * put의 조건은 `If-None-Match: *`(없을 때만 만들기)만 압니다.
  * list는 실제 R2처럼 키 이름 순으로 돌려주고, `pageSize`보다 많으면 cursor로 나눕니다.
  *
  * @param files - 처음 넣어 둘 파일. 키 → 내용(문자열이면 UTF-8)
@@ -83,13 +84,15 @@ export const createTestFilesBucket = (
         typeof value === 'string'
           ? encoder.encode(value)
           : new Uint8Array(await new Response(value).arrayBuffer());
-      store.set(key, {
+      if (options?.onlyIf?.get('If-None-Match') === '*' && store.has(key)) return null;
+      const file = {
         body: bytes,
         contentType: options?.httpMetadata?.contentType,
         uploaded: new Date(),
-      });
+      };
+      store.set(key, file);
 
-      return null;
+      return toObject(key, file);
     },
   };
 

@@ -48,6 +48,54 @@ describe('updateGalleryState', () => {
     expect((await filesPublic.bucket.list({ prefix: '' })).objects).toEqual([]);
   });
 
+  it('두 저장이 같은 상태를 읽고 동시에 저장하면, 두 변경이 모두 남아야 한다', async () => {
+    const { updateGalleryState, readGalleryStateForAdmin } = await load({
+      'gallery/state/000001700000000-a.json': STATE_JSON,
+    });
+    const setHall = (hallId: 'commission' | 'illustration') =>
+      updateGalleryState(state => ({
+        ...state,
+        halls: { ...state.halls, [hallId]: { ...state.halls[hallId], enabled: false } },
+      }));
+
+    await Promise.all([setHall('commission'), setHall('illustration')]);
+
+    const { halls } = await readGalleryStateForAdmin();
+    expect([halls.commission.enabled, halls.illustration.enabled]).toEqual([false, false]);
+  });
+
+  it('저장한 적이 없을 때 동시에 저장해도, 두 변경이 모두 남아야 한다', async () => {
+    const { readGalleryStateForAdmin, updateGalleryState } = await load({});
+
+    await Promise.all(
+      (['commission', 'illustration'] as const).map(hallId =>
+        updateGalleryState(state => ({
+          ...state,
+          halls: { ...state.halls, [hallId]: { ...state.halls[hallId], enabled: false } },
+        })),
+      ),
+    );
+
+    const { halls } = await readGalleryStateForAdmin();
+    expect([halls.commission.enabled, halls.illustration.enabled]).toEqual([false, false]);
+  });
+
+  it('계속 다른 저장에 밀리면, 덮어쓰지 않고 실패해야 한다', async () => {
+    const { filesPrivate, updateGalleryState } = await load({});
+    vi.spyOn(filesPrivate.bucket, 'put').mockResolvedValue(null);
+
+    await expect(updateGalleryState(state => state)).rejects.toThrow();
+  });
+
+  it('방금 만든 파일은 다섯 개를 넘어도, 느린 저장과 겹치지 않게 남겨야 한다', async () => {
+    const { filesPrivate, updateGalleryState } = await load({});
+
+    for (let count = 0; count < 7; count += 1) await updateGalleryState(state => state);
+
+    expect(runAfterResponse).not.toHaveBeenCalled();
+    expect(await listStateKeys(filesPrivate)).toHaveLength(7);
+  });
+
   it.each([
     ['내용이 깨져 있으면', '{"version":1}'],
     ['JSON이 아니면', 'not json'],
@@ -199,6 +247,16 @@ describe('readGalleryState', () => {
     await read();
 
     expect(get).toHaveBeenLastCalledWith('gallery/state/2.json');
+  });
+
+  it('지운 파일의 이름을 다시 쓰면, 기억한 내용을 쓰지 않고 새로 받아야 한다', async () => {
+    const { filesPrivate, get, read } = await load({ 'gallery/state/1.json': STATE });
+
+    await read();
+    filesPrivate.put('gallery/state/1.json', STATE, undefined, new Date(1));
+    await read();
+
+    expect(get).toHaveBeenCalledTimes(2);
   });
 
   it('상태 파일이 여러 쪽에 걸쳐 있으면, 이름이 가장 뒤인 파일을 읽어야 한다', async () => {
