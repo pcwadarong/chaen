@@ -3,6 +3,7 @@ import { Links, Meta, Outlet, Scripts, ScrollRestoration, useParams } from 'reac
 
 import { QueryProvider } from '@/shared/providers/query-provider';
 
+import { assetRecoveryScript } from './asset-recovery';
 import { toMeta } from './seo';
 
 // chaeditor와 이 앱은 같은 이름의 토큰과 클래스를 써서, 앱의 값이 이기도록 이 순서로 불러옵니다.
@@ -23,6 +24,8 @@ export const Layout = ({ children }: { children: ReactNode }) => {
     <html lang={locale ?? 'ko'} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
+        {/* 아래 파일들보다 먼저 들어야 하므로 맨 앞에 둡니다. */}
+        <script dangerouslySetInnerHTML={{ __html: assetRecoveryScript }} />
         {/* 노치와 홈 인디케이터 영역까지 채우고, 가장자리는 각 요소가 env(safe-area-inset-*)로 비킵니다.
             cover가 없으면 inset 값이 모두 0이 됩니다. */}
         <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport" />

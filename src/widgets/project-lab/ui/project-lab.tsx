@@ -54,6 +54,8 @@ type Props = {
   initialItems: ProjectListItem[];
   sample?: ArticleListPage;
   fallback: ReactNode;
+  /** 글 화면으로 돌아갈 주소입니다. 기록에서 왔으면 기록입니다. */
+  readingHref?: string;
 };
 const PER_TRAY = 8;
 const STATIONS = ['scope', 'desk', 'notes'] as const satisfies readonly Station[];
@@ -231,7 +233,7 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
           <SceneBar
             back={atDesk ? { label: t('name'), onBack: back } : undefined}
             exit={{ href: '/', label: scene('leaveToVillage') }}
-            readingHref="/project"
+            readingHref={initial.readingHref ?? '/project'}
             settings={
               <SceneSettings canJump={false} onOpenChange={openSettings}>
                 <ScenePreferences />
