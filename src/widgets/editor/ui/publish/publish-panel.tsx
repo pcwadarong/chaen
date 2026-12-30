@@ -16,6 +16,7 @@ import { editor, type EditorSlugCheckType } from '@/shared/lib/query/query-keys'
 import { normalizeSlugInput } from '@/shared/lib/slug/slug';
 import { Button } from '@/shared/ui/button/button';
 import { SlideOver } from '@/shared/ui/slide-over/slide-over';
+import { ToastViewport } from '@/shared/ui/toast/toast';
 import { XButton } from '@/shared/ui/x-button/x-button';
 import type {
   PublishPanelProps,
@@ -129,12 +130,20 @@ export const PublishPanel = ({
   const [submitError, setSubmitError] = useState<string | null>(null);
   // 발행된 글은 발행하기 전에 바뀐 내용을 한 번 거칩니다.
   const [isReviewing, setIsReviewing] = useState(false);
+  // 닫은 뒤에 실패하면 패널 안의 문구가 보이지 않아, 우하단 알림으로 알립니다.
+  const [closedError, setClosedError] = useState<string | null>(null);
+  const isOpenRef = useRef(isOpen);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const hasInitializedWhileOpenRef = useRef(false);
   const verifiedSlugRef = useRef<string | null>(null);
   const pendingInitialSettingsRef = useRef<PublishSettings | null>(null);
   const openedAtRef = useRef<Date | null>(null);
   const isScheduleLocked = publicationState === 'published';
+
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+    if (isOpen) setClosedError(null);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -371,10 +380,15 @@ export const PublishPanel = ({
           }),
         );
       } catch {
-        setErrors(previous => ({
-          ...previous,
-          thumbnail: EDITOR_ERROR_MESSAGE.thumbnailUploadFailedWithRetry,
-        }));
+        const message = EDITOR_ERROR_MESSAGE.thumbnailUploadFailedWithRetry;
+        if (!isOpenRef.current) {
+          setClosedError(message);
+          return;
+        }
+
+        setErrors(previous => ({ ...previous, thumbnail: message }));
+        // 썸네일 칸은 설정 화면에만 있습니다.
+        setIsReviewing(false);
       } finally {
         setIsUploading(false);
         event.target.value = '';
@@ -415,6 +429,11 @@ export const PublishPanel = ({
       onClose();
     } catch (error) {
       const parsedError = parseEditorError(error, 'publishFailed');
+      if (!isOpenRef.current) {
+        setClosedError(parsedError.message);
+        return;
+      }
+
       const inlineField = resolveEditorPublishInlineErrorField(parsedError.code);
 
       if (inlineField) {
@@ -447,126 +466,135 @@ export const PublishPanel = ({
   }, [handleSubmit]);
 
   return (
-    <SlideOver
-      ariaLabelledBy="publish-panel-title"
-      className={panelClass({ isReviewing })}
-      isOpen={isOpen}
-      onClose={handleClose}
-    >
-      <div className={panelHeaderClass}>
-        <h2 className={panelTitleClass} id="publish-panel-title" ref={titleRef} tabIndex={-1}>
-          {isReviewing ? '바뀐 내용 확인' : '발행 설정'}
-        </h2>
-        <XButton ariaLabel="발행 설정 닫기" onClick={handleClose} />
-      </div>
-
-      {publishDiff ? (
-        <div className={panelBodyClass} key="review" onClick={event => event.stopPropagation()}>
-          <PublishDiffReview diff={publishDiff} />
-        </div>
-      ) : null}
-
-      <div
-        className={panelBodyClass}
-        hidden={isReviewing}
-        onClick={event => event.stopPropagation()}
+    <>
+      <SlideOver
+        ariaLabelledBy="publish-panel-title"
+        className={panelClass({ isReviewing })}
+        isOpen={isOpen}
+        onClose={handleClose}
       >
-        <section className={sectionClass}>
-          <PublishSlugInput
-            isPublished={isPublished}
-            onChange={handleSlugChange}
-            onCheckDuplicate={handleCheckDuplicate}
-            showEmptyError={errors.slug === EDITOR_ERROR_MESSAGE.missingSlug}
-            value={slug}
+        <div className={panelHeaderClass}>
+          <h2 className={panelTitleClass} id="publish-panel-title" ref={titleRef} tabIndex={-1}>
+            {isReviewing ? '바뀐 내용 확인' : '발행 설정'}
+          </h2>
+          <XButton ariaLabel="발행 설정 닫기" onClick={handleClose} />
+        </div>
+
+        {publishDiff ? (
+          <div className={panelBodyClass} key="review" onClick={event => event.stopPropagation()}>
+            <PublishDiffReview diff={publishDiff} />
+          </div>
+        ) : null}
+
+        <div
+          className={panelBodyClass}
+          hidden={isReviewing}
+          onClick={event => event.stopPropagation()}
+        >
+          <section className={sectionClass}>
+            <PublishSlugInput
+              isPublished={isPublished}
+              onChange={handleSlugChange}
+              onCheckDuplicate={handleCheckDuplicate}
+              showEmptyError={errors.slug === EDITOR_ERROR_MESSAGE.missingSlug}
+              value={slug}
+            />
+            {errors.slug ? (
+              <p className={errorTextClass} id="publish-panel-slug-error" role="alert">
+                {errors.slug}
+              </p>
+            ) : null}
+          </section>
+
+          <PublishVisibilitySection onChange={handleVisibilityChange} value={visibility} />
+
+          <PublishThumbnailSection
+            error={errors.thumbnail}
+            isUploading={isUploading}
+            onFileChange={handleFileChange}
+            onThumbnailUrlChange={handleThumbnailUrlChange}
+            thumbnailPreviewUrl={thumbnailPreviewUrl}
+            thumbnailUrl={thumbnailUrl}
           />
-          {errors.slug ? (
-            <p className={errorTextClass} id="publish-panel-slug-error" role="alert">
-              {errors.slug}
+
+          {contentType === 'project' ? (
+            <PublishProjectLinksSection
+              githubUrl={githubUrl}
+              githubUrlError={errors.githubUrl}
+              onGithubUrlChange={handleGithubUrlChange}
+              onWebsiteUrlChange={handleWebsiteUrlChange}
+              websiteUrl={websiteUrl}
+              websiteUrlError={errors.websiteUrl}
+            />
+          ) : null}
+
+          {showPublishCommentsSetting ? (
+            <section className={sectionClass}>
+              <label className={checkboxLabelClass}>
+                <input
+                  checked={allowComments}
+                  className={checkboxClass}
+                  onChange={event => handleAllowCommentsChange(event.target.checked)}
+                  type="checkbox"
+                />
+                댓글 허용
+              </label>
+            </section>
+          ) : null}
+
+          <PublishScheduleSection
+            dateInput={dateInput}
+            error={errors.publishAt}
+            isScheduleLocked={isScheduleLocked}
+            minDateInput={minDateInput}
+            minTimeInput={effectiveMinTimeInput}
+            onDateChange={handleDateInputChange}
+            onPublishModeChange={handlePublishModeChange}
+            onTimeChange={handleTimeInputChange}
+            publishMode={publishMode}
+            scheduledUtcIso={scheduledUtcIso}
+            timeInput={timeInput}
+          />
+
+          {errors.koTitle ? (
+            <p className={errorTextClass} role="alert">
+              {errors.koTitle}
             </p>
           ) : null}
-        </section>
+        </div>
 
-        <PublishVisibilitySection onChange={handleVisibilityChange} value={visibility} />
-
-        <PublishThumbnailSection
-          error={errors.thumbnail}
-          isUploading={isUploading}
-          onFileChange={handleFileChange}
-          onThumbnailUrlChange={handleThumbnailUrlChange}
-          thumbnailPreviewUrl={thumbnailPreviewUrl}
-          thumbnailUrl={thumbnailUrl}
-        />
-
-        {contentType === 'project' ? (
-          <PublishProjectLinksSection
-            githubUrl={githubUrl}
-            githubUrlError={errors.githubUrl}
-            onGithubUrlChange={handleGithubUrlChange}
-            onWebsiteUrlChange={handleWebsiteUrlChange}
-            websiteUrl={websiteUrl}
-            websiteUrlError={errors.websiteUrl}
-          />
-        ) : null}
-
-        {showPublishCommentsSetting ? (
-          <section className={sectionClass}>
-            <label className={checkboxLabelClass}>
-              <input
-                checked={allowComments}
-                className={checkboxClass}
-                onChange={event => handleAllowCommentsChange(event.target.checked)}
-                type="checkbox"
-              />
-              댓글 허용
-            </label>
-          </section>
-        ) : null}
-
-        <PublishScheduleSection
-          dateInput={dateInput}
-          error={errors.publishAt}
-          isScheduleLocked={isScheduleLocked}
-          minDateInput={minDateInput}
-          minTimeInput={effectiveMinTimeInput}
-          onDateChange={handleDateInputChange}
-          onPublishModeChange={handlePublishModeChange}
-          onTimeChange={handleTimeInputChange}
-          publishMode={publishMode}
-          scheduledUtcIso={scheduledUtcIso}
-          timeInput={timeInput}
-        />
-
-        {errors.koTitle ? (
-          <p className={errorTextClass} role="alert">
-            {errors.koTitle}
-          </p>
-        ) : null}
-      </div>
-
-      <div className={panelFooterClass}>
-        {/* 우하단 알림은 발행 버튼을 덮으므로, 실패는 버튼 바로 위에 적습니다. */}
-        {submitError ? (
-          <p className={cx(errorTextClass, submitErrorClass)} role="alert">
-            {submitError}
-          </p>
-        ) : null}
-        <Button onClick={isReviewing ? handleBackToSettings : handleClose} size="sm" tone="white">
-          {isReviewing ? '뒤로' : '취소'}
-        </Button>
-        <Button disabled={isSubmitting} onClick={handleSubmitClick} size="sm" tone="primary">
-          {isSubmitting ? (
-            <>
-              <span aria-hidden className={loadingSpinnerClass} />
-              발행 중...
-            </>
-          ) : isReviewing ? (
-            '이대로 발행'
-          ) : (
-            '발행하기'
-          )}
-        </Button>
-      </div>
-    </SlideOver>
+        <div className={panelFooterClass}>
+          {/* 우하단 알림은 발행 버튼을 덮으므로, 실패는 버튼 바로 위에 적습니다. */}
+          {submitError ? (
+            <p className={cx(errorTextClass, submitErrorClass)} role="alert">
+              {submitError}
+            </p>
+          ) : null}
+          <Button onClick={isReviewing ? handleBackToSettings : handleClose} size="sm" tone="white">
+            {isReviewing ? '뒤로' : '취소'}
+          </Button>
+          <Button disabled={isSubmitting} onClick={handleSubmitClick} size="sm" tone="primary">
+            {isSubmitting ? (
+              <>
+                <span aria-hidden className={loadingSpinnerClass} />
+                발행 중...
+              </>
+            ) : isReviewing ? (
+              '이대로 발행'
+            ) : (
+              '발행하기'
+            )}
+          </Button>
+        </div>
+      </SlideOver>
+      <ToastViewport
+        closeLabel="알림 닫기"
+        items={
+          closedError ? [{ id: 'publish-closed-error', message: closedError, tone: 'error' }] : []
+        }
+        onClose={() => setClosedError(null)}
+      />
+    </>
   );
 };
 
