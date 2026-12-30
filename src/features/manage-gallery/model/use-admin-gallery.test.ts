@@ -1,6 +1,8 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 
 import { createEmptyGalleryState } from '@/entities/gallery/lib/create-empty-gallery-state';
+import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
+import { loadPhotos } from '@/features/manage-gallery/api/manage-gallery-actions';
 import { readAfterGallerySaves } from '@/features/manage-gallery/model/gallery-save-queue';
 import { useAdminGallery } from '@/features/manage-gallery/model/use-admin-gallery';
 
@@ -56,6 +58,31 @@ describe('useAdminGallery', () => {
     await act(async () => first.finish());
 
     expect(second).toHaveBeenCalledWith(saved);
+  });
+});
+
+describe('다른 탭이 저장하면', () => {
+  it('그 결과와 새 사진 목록을 받은 뒤에 이어 저장해야 한다', async () => {
+    const photo = { filePath: 'new.jpg' } as PhotoFileItem;
+    let finishLoad = () => {};
+    vi.mocked(loadPhotos).mockReturnValue(
+      new Promise(resolve => {
+        finishLoad = () => resolve({ data: [photo], errorMessage: null, ok: true });
+      }),
+    );
+    const { result } = renderGallery();
+    const otherTab = new BroadcastChannel('gallery-state');
+    const save = vi.fn(async () => ({ data: saved, errorMessage: null, ok: true as const }));
+
+    otherTab.postMessage(saved);
+    await waitFor(() => expect(result.current.state).toEqual(saved));
+    await act(async () => void result.current.run('place', save));
+    expect(save).not.toHaveBeenCalled();
+
+    await act(async () => finishLoad());
+    expect(save).toHaveBeenCalledWith(saved);
+    expect(result.current.getPhotoFiles()).toEqual([photo]);
+    otherTab.close();
   });
 });
 

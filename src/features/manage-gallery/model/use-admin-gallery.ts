@@ -45,6 +45,8 @@ export const useAdminGallery = (
   const stateRef = useRef(initialState);
   /** 방금 올린 사진까지 담긴 목록입니다. 화면이 다시 그려지기 전에 이어서 저장할 때 씁니다. */
   const photoFilesRef = useRef(initialPhotos ?? []);
+  /** 다른 탭의 저장을 따라 사진 목록을 다시 받는 중이면, 다 받은 뒤에 저장합니다. */
+  const photoRefreshRef = useRef<Promise<unknown>>(Promise.resolve());
   const noticeCountRef = useRef(0);
 
   const setNotice: SetGalleryNotice = useCallback((message, tone = 'success') => {
@@ -52,13 +54,29 @@ export const useAdminGallery = (
     setNoticeState(message ? { id: noticeCountRef.current, message, tone } : null);
   }, []);
 
+  /**
+   * 저장소의 사진 목록을 다시 읽어 화면에 반영합니다.
+   */
+  const refreshPhotos = useCallback(async () => {
+    const result = await loadPhotos().catch(() => null);
+    if (!result?.data) return false;
+
+    photoFilesRef.current = result.data;
+    setPhotoFiles(result.data);
+    setArePhotosLoaded(true);
+
+    return true;
+  }, []);
+
   useEffect(
     () =>
-      subscribeGalleryState(nextState => {
+      subscribeGalleryState((nextState, isFromOtherTab) => {
         stateRef.current = nextState;
         setState(nextState);
+        // 다른 탭에서 올린 사진을 모르면, 이 탭이 자리를 저장할 때 그 사진이 빠집니다.
+        if (isFromOtherTab) photoRefreshRef.current = refreshPhotos();
       }),
-    [],
+    [refreshPhotos],
   );
 
   // 실패는 읽고 조치해야 하므로 남겨두고, 성공 알림만 저절로 사라집니다.
@@ -74,6 +92,7 @@ export const useAdminGallery = (
     (key, action, successMessage) => {
       const execute = async () => {
         try {
+          await photoRefreshRef.current;
           const result = await action(stateRef.current);
 
           if (result.data) {
@@ -103,20 +122,6 @@ export const useAdminGallery = (
     },
     [setNotice],
   );
-
-  /**
-   * 저장소의 사진 목록을 다시 읽어 화면에 반영합니다.
-   */
-  const refreshPhotos = useCallback(async () => {
-    const result = await loadPhotos().catch(() => null);
-    if (!result?.data) return false;
-
-    photoFilesRef.current = result.data;
-    setPhotoFiles(result.data);
-    setArePhotosLoaded(true);
-
-    return true;
-  }, []);
 
   const getPhotoFiles = useCallback(() => photoFilesRef.current, []);
 
