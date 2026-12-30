@@ -209,11 +209,7 @@ describe('useEditorSubmitActions', () => {
       await result.current.handlePublishAction();
     });
 
-    expect(pushToast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tone: 'error',
-      }),
-    );
+    expect(pushToast).toHaveBeenCalledWith(expect.any(String), 'error');
     expect(result.current.isPublishingDirectly).toBe(false);
   });
 
@@ -240,10 +236,6 @@ describe('useEditorSubmitActions', () => {
     });
 
     expect(onDraftSave).not.toHaveBeenCalled();
-    expect(pushToast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tone: 'error',
-      }),
-    );
+    expect(pushToast).toHaveBeenCalledWith(expect.any(String), 'error');
   });
 });

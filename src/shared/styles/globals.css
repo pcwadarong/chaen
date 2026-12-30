@@ -175,6 +175,14 @@ samp:lang(ja) {
   }
 }
 
+/* 우하단 알림이 뜨는 움직임입니다. */
+@keyframes toast-rise {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+
 @keyframes sky-twinkle {
   0%,
   100% {

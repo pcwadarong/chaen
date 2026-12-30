@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
 import { createEditorError, EDITOR_ERROR_MESSAGE } from '@/entities/editor/model/editor-error';
@@ -601,6 +601,30 @@ describe('PublishPanel', () => {
       expect(onSubmit).not.toHaveBeenCalled();
     });
 
+    it('업로드 중에 확인 화면으로 갔다가 썸네일이 실패하면, 설정 화면으로 돌아가 이유를 보여야 한다', async () => {
+      let fail: () => void = () => undefined;
+      vi.spyOn(global, 'fetch').mockImplementation(
+        () =>
+          new Promise<never>((_, reject) => {
+            fail = () => reject(new Error('upload'));
+          }),
+      );
+      renderPublishedPanel();
+      const submit = await screen.findByRole('button', { hidden: true, name: '발행하기' });
+
+      fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
+        target: { files: [new File(['a'], 'a.png', { type: 'image/png' })] },
+      });
+      await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+      fireEvent.click(submit);
+      await screen.findByRole('heading', { hidden: true, name: '바뀐 내용 확인' });
+      await act(async () => fail());
+
+      expect(
+        await screen.findByText(EDITOR_ERROR_MESSAGE.thumbnailUploadFailedWithRetry),
+      ).toBeVisible();
+    });
+
     it('확인 화면에서 발행하다 칸 오류가 나면 설정 화면으로 돌아가 오류를 보여야 한다', async () => {
       renderPublishedPanel(vi.fn().mockRejectedValue(createEditorError('duplicateSlug')));
 
@@ -626,7 +650,7 @@ describe('PublishPanel', () => {
     expect(screen.queryByText(EDITOR_ERROR_MESSAGE.publishFailed)).toBeNull();
   });
 
-  it('publish 중 일반 서버 오류가 오면 toast로 표시한다', async () => {
+  it('발행에 실패하면, 이유가 발행 버튼이 있는 패널 안에 보여야 한다', async () => {
     const onSubmit = vi.fn().mockRejectedValue(createEditorError('publishFailed'));
 
     mockSlugCheckResponse(false);
@@ -636,6 +660,54 @@ describe('PublishPanel', () => {
     await screen.findByText('사용 가능한 슬러그입니다.');
     fireEvent.click(screen.getByRole('button', { hidden: true, name: '발행하기' }));
 
-    expect(await screen.findByText(EDITOR_ERROR_MESSAGE.publishFailed)).toBeTruthy();
+    const error = await screen.findByText(EDITOR_ERROR_MESSAGE.publishFailed);
+    expect(screen.getByRole('dialog', { hidden: true }).contains(error)).toBe(true);
   });
+
+  it.each(['발행', '썸네일 업로드'] as const)(
+    '%s 중에 패널을 닫은 뒤 실패하면, 패널 밖의 알림으로 알려야 한다',
+    async kind => {
+      let fail: () => void = () => undefined;
+      const pending = () =>
+        new Promise<never>((_, reject) => {
+          fail = () => reject(createEditorError('publishFailed'));
+        });
+      const settings = { ...createDefaultPublishSettings({ contentType: 'article', slug: 'a' }) };
+      const Harness = () => {
+        const [isOpen, setIsOpen] = React.useState(true);
+
+        return (
+          <PublishPanel
+            contentType="article"
+            editorState={baseEditorState}
+            initialSettings={settings}
+            isOpen={isOpen}
+            isPublished
+            onClose={() => setIsOpen(false)}
+            onSubmit={pending}
+          />
+        );
+      };
+      if (kind === '썸네일 업로드') vi.spyOn(global, 'fetch').mockImplementation(pending);
+      render(<Harness />, { wrapper: createQueryClientWrapper() });
+
+      const submit = await screen.findByRole('button', { hidden: true, name: '발행하기' });
+      if (kind === '발행') fireEvent.click(submit);
+      else {
+        fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
+          target: { files: [new File(['a'], 'a.png', { type: 'image/png' })] },
+        });
+        await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+      }
+      fireEvent.click(screen.getByRole('button', { hidden: true, name: '취소' }));
+      await waitFor(() => expect(screen.queryByText('발행 설정')).toBeNull(), { timeout: 3000 });
+      await act(async () => fail());
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        kind === '발행'
+          ? EDITOR_ERROR_MESSAGE.publishFailed
+          : EDITOR_ERROR_MESSAGE.thumbnailUploadFailedWithRetry,
+      );
+    },
+  );
 });

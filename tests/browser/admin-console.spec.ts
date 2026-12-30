@@ -193,3 +193,22 @@ test('코드를 끄는 저장이 끝나기 전에 연 창은, 다른 화면의 �
   await expect(page.getByRole('switch', { includeHidden: true }).first()).toBeEnabled();
   await expect(label).toHaveValue('B 회사');
 });
+
+test('되살리기에 실패하면, 알림이 창에 가려지지 않고 창을 둔 채 닫을 수 있어야 한다', async ({
+  page,
+}) => {
+  await page.route('**/_action', route =>
+    route.fulfill({ json: { data: null, errorMessage: '저장하지 못했어요', ok: false } }),
+  );
+  await page.goto(`${GALLERY}?screen=access`);
+  await page.getByRole('button', { name: /^아카이브/ }).click();
+  await page.getByRole('button', { name: 'B 회사 되살리기' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { exact: true, name: '되살리기' }).click();
+
+  const toast = page.getByRole('alert').filter({ hasText: '저장하지 못했어요' });
+  // 창에 가려져 있으면 누를 수 없어 실패합니다.
+  await toast.getByRole('button', { name: '알림 닫기' }).click();
+  await expect(toast).toBeHidden();
+  await expect(dialog).toBeVisible();
+});

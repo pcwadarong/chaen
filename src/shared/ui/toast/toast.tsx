@@ -1,11 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { type ReactNode, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { css, cva, cx } from 'styled-system/css';
 
 import { Button } from '@/shared/ui/button/button';
-import { ReportIcon } from '@/shared/ui/icons/app-icons';
-import { XButton } from '@/shared/ui/x-button/x-button';
+import { iconButtonClass } from '@/shared/ui/icon-button/icon-button';
+import { CheckIcon, CloseIcon, ReportIcon } from '@/shared/ui/icons/app-icons';
 
 export type ToastItem = {
   /** 알림에서 바로 할 수 있는 일입니다. */
@@ -17,153 +18,174 @@ export type ToastItem = {
 };
 
 type ToastViewportProps = {
-  closeLabel?: string;
+  closeLabel: string;
   items: ToastItem[];
-  onClose?: (id: string) => void;
+  onClose: (id: string) => void;
+};
+
+/** 짧은 한 줄을 읽기에 넉넉한 시간입니다. */
+const SUCCESS_TOAST_MS = 3000;
+const TOAST_ROOT_ID = 'toast-root';
+
+/**
+ * 알림을 모두 모아 그리는 자리를 찾고, 없으면 만듭니다.
+ * 한 화면에 `ToastViewport`가 둘이어도 서로 겹치지 않고 쌓입니다.
+ */
+const getToastRoot = (): HTMLElement => {
+  const existing = document.getElementById(TOAST_ROOT_ID);
+  if (existing) return existing;
+
+  const root = document.createElement('div');
+  root.id = TOAST_ROOT_ID;
+  root.className = rootClass;
+  root.setAttribute('aria-live', 'polite');
+  document.body.append(root);
+
+  return root;
 };
 
 /**
- * 전역 상태 없이 페이지 단위에서 사용할 수 있는 간단한 토스트 뷰포트입니다.
+ * 우하단 알림입니다. 열려 있는 창보다 위에 그립니다.
+ * 성공은 잠시 뒤 저절로 닫고, 실패와 안내는 읽고 조치할 수 있게 직접 닫을 때까지 남깁니다.
  */
-export const ToastViewport = ({ closeLabel: _closeLabel, items, onClose }: ToastViewportProps) => (
-  <div aria-live="polite" className={viewportClass}>
-    {items.map(item => (
-      <div
-        className={toastRecipe({ tone: item.tone })}
-        key={item.id}
-        role={item.tone === 'error' ? 'alert' : 'status'}
-      >
-        <span aria-hidden className={cx(toneIconClass, toneIconRecipe({ tone: item.tone }))}>
-          <ReportIcon color="current" size="lg" />
-        </span>
-        <div className={contentClass}>
-          <p className={titleClass}>{item.message}</p>
-          {item.description ? <p className={descriptionClass}>{item.description}</p> : null}
-          {item.action ? (
-            <Button className={actionClass} onClick={item.action.onSelect} size="sm">
-              {item.action.label}
-            </Button>
-          ) : null}
-        </div>
-        {onClose ? (
-          <XButton ariaLabel={_closeLabel ?? 'Close'} onClick={() => onClose(item.id)} />
+export const ToastViewport = ({ closeLabel, items, onClose }: ToastViewportProps) => {
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+
+  useEffect(() => setRoot(getToastRoot()), []);
+
+  if (!root) return null;
+
+  return createPortal(
+    items.map(item => (
+      <Toast closeLabel={closeLabel} item={item} key={item.id} onClose={onClose} />
+    )),
+    root,
+  );
+};
+
+type ToastProps = {
+  closeLabel: string;
+  item: ToastItem;
+  onClose: (id: string) => void;
+};
+
+/**
+ * 알림 하나입니다. 읽거나 누르려고 가리키는 동안에는 닫지 않습니다.
+ */
+const Toast = ({ closeLabel, item, onClose }: ToastProps) => {
+  const { action, description, id, message, tone } = item;
+  const [isFocused, setIsFocused] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const isHeld = isFocused || isHovered;
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (tone !== 'success' || isHeld) return;
+
+    const timeoutId = window.setTimeout(() => onCloseRef.current(id), SUCCESS_TOAST_MS);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [id, isHeld, tone]);
+
+  return (
+    <div
+      className={toastClass}
+      onBlur={() => setIsFocused(false)}
+      onFocus={() => setIsFocused(true)}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      role={tone === 'error' ? 'alert' : 'status'}
+    >
+      <span aria-hidden className={iconClass({ tone })}>
+        {TONE_ICON[tone]}
+      </span>
+      <div className={contentClass}>
+        <p className={messageClass}>{message}</p>
+        {description ? <p className={descriptionClass}>{description}</p> : null}
+        {action ? (
+          <Button className={actionClass} onClick={action.onSelect} size="sm">
+            {action.label}
+          </Button>
         ) : null}
       </div>
-    ))}
-  </div>
-);
+      <button
+        aria-label={closeLabel}
+        className={cx(iconButtonClass({ size: 'sm', tone: 'ghost' }), closeClass)}
+        onClick={() => onClose(id)}
+        type="button"
+      >
+        <CloseIcon aria-hidden color="muted" />
+      </button>
+    </div>
+  );
+};
 
-const viewportClass = css({
+const TONE_ICON: Record<ToastItem['tone'], ReactNode> = {
+  error: <ReportIcon color="current" size="md" />,
+  info: <ReportIcon color="current" size="md" />,
+  success: <CheckIcon color="current" size="md" />,
+};
+
+const rootClass = css({
   position: 'fixed',
   right: '[max(var(--spacing-4), env(safe-area-inset-right))]',
   bottom: '[max(var(--spacing-4), env(safe-area-inset-bottom))]',
-  zIndex: '70',
+  // 가장 위에 뜨는 창(이미지 뷰어, 1300)에도 가려지지 않아야 합니다.
+  zIndex: '1400',
   display: 'grid',
-  gap: '3',
-  width: '[min(24rem, calc(100vw - 1.5rem))]',
-  _mobileLargeDown: {
-    right: '[max(var(--spacing-3), env(safe-area-inset-right))]',
-    bottom: '[max(var(--spacing-3), env(safe-area-inset-bottom))]',
-  },
+  justifyItems: 'end',
+  gap: '2',
+  width: '[min(24rem, calc(100vw - 2rem))]',
+  // 짧은 알림 옆의 빈 자리가 뒤의 버튼을 막지 않게 합니다.
+  pointerEvents: 'none',
 });
 
-const toastRecipe = cva({
-  base: {
-    display: 'flex',
-    gap: '2',
-    borderRadius: '2xl',
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    backgroundColor: 'surface',
-    color: 'text',
-    px: '4',
-    py: '4',
-    boxShadow: 'floating',
-  },
-  variants: {
-    tone: {
-      error: {
-        borderColor: {
-          base: 'red.200',
-          _dark: 'red.800',
-        },
-        backgroundColor: {
-          base: 'red.50',
-          _dark: 'gray.900',
-        },
-      },
-      info: {
-        borderColor: {
-          base: 'blue.100',
-          _dark: 'blue.800',
-        },
-        backgroundColor: {
-          base: 'blue.50',
-          _dark: 'gray.900',
-        },
-      },
-      success: {
-        borderColor: {
-          base: 'green.200',
-          _dark: 'green.800',
-        },
-        backgroundColor: {
-          base: 'green.50',
-          _dark: 'gray.900',
-        },
-      },
-    },
-  },
-});
-
-const toneIconClass = css({
+const toastClass = css({
   display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
+  alignItems: 'flex-start',
+  gap: '2',
+  maxWidth: 'full',
+  p: '2',
+  pl: '4',
+  borderWidth: '1px',
+  borderStyle: 'solid',
+  borderColor: { base: 'textSubtle', _dark: 'border' },
+  borderRadius: '2xl',
+  background: 'surface',
+  color: 'text',
+  boxShadow: 'floating',
+  pointerEvents: 'auto',
+  _mobileLargeDown: { width: 'full' },
+  _motionSafe: { animation: '[toast-rise 180ms ease-out]' },
 });
 
-const toneIconRecipe = cva({
+/** 닫기 버튼과 높이를 맞춰, 한 줄일 때 아이콘과 글과 버튼이 한 선에 놓입니다. */
+const iconClass = cva({
+  base: { flex: 'none', display: 'grid', placeItems: 'center', height: '8' },
   variants: {
     tone: {
-      error: {
-        color: 'error',
-      },
-      info: {
-        color: {
-          base: 'blue.400',
-          _dark: 'blue.300',
-        },
-      },
-      success: {
-        color: 'success',
-      },
+      error: { color: 'error' },
+      info: { color: 'primary' },
+      success: { color: 'success' },
     },
   },
 });
 
-const contentClass = css({
-  display: 'grid',
-  gap: '1',
-  alignItems: 'center',
-});
+const contentClass = css({ flex: '1', minWidth: '0', py: '1.5', fontSize: 'sm' });
 
-const actionClass = css({ justifySelf: 'start', mt: '2' });
-
-const titleClass = css({
-  fontSize: 'lg',
-  lineHeight: 'tight',
-  fontWeight: '[700]',
-  letterSpacing: '[-0.02em]',
-  color: 'text',
-});
+const messageClass = css({ fontWeight: 'medium', lineHeight: 'snug', wordBreak: 'keep-all' });
 
 const descriptionClass = css({
-  m: '0',
-  fontSize: 'sm',
+  mt: '1',
+  color: 'muted',
   lineHeight: 'relaxed',
-  letterSpacing: '[-0.01em]',
-  color: {
-    base: 'muted',
-    _dark: 'gray.300',
-  },
+  wordBreak: 'keep-all',
 });
+
+const actionClass = css({ mt: '3' });
+
+const closeClass = css({ ml: '1' });

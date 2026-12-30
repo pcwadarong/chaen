@@ -40,8 +40,14 @@
 | 목록을 바꾸는 탭 | `AdminTabs` (글자만)                                    |
 | 설정 중 하나     | `Segmented`, 가끔 바꾸는 것은 펼치는 메뉴(`HallAccess`) |
 | 누른 링크의 표시 | `LinkPendingIcon`, `LinkPendingMark`                    |
+| 결과 알림        | `useToasts` + `ToastViewport`                           |
 
 > **함정:** 권한 확인(`requireAdmin`)을 레이아웃 라우트의 `loader`에만 두지 않는다. 화면의 `loader`는 레이아웃과 동시에 실행되어, 확인이 끝나기 전에 데이터를 읽는다. **각 화면의 `loader`에 둔다.**
+
+알림은 우하단에 뜨고 창보다 위에 그려진다. 성공만 저절로 사라진다. 다음 둘은 알림 대신 창 안에 적는다.
+
+- 창이 열린 채 눌러야 하는 버튼이 있을 때. 창이 Tab을 가둬 키보드로 닿지 않는다(`TicketModal`)
+- 창의 주 버튼이 우하단에 있을 때. 알림이 그 버튼을 덮는다(`PublishPanel`)
 
 ## 메뉴
 

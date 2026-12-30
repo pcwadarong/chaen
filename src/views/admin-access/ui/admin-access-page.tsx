@@ -68,6 +68,9 @@ export const AdminAccessPage = ({
   const editingTicket = state.tickets.find(({ id }) => id === editingTicketId);
   const isEditing = editingTicketId === NEW_TICKET_ID || !!editingTicket;
 
+  // 창이 열려 있으면 Tab이 창 안에서만 돌아, 눌러야 하는 안내는 창 안에 보여줍니다.
+  const isShownInModal = isEditing && !!notice && notice.tone !== 'success';
+
   useEffect(() => {
     if (initialPhotos === null) setNotice('사진을 불러오지 못했어요. 새로고침해주세요', 'error');
   }, [initialPhotos, setNotice]);
@@ -195,7 +198,7 @@ export const AdminAccessPage = ({
           isLoadingLatest={pendingKeys.includes(LOAD_LATEST_KEY)}
           key={editingTicketId}
           loadCount={loadCount}
-          notice={notice?.tone === 'success' ? null : notice}
+          notice={isShownInModal ? notice : null}
           onClose={() => setEditingTicketId(null)}
           onSubmit={(settings, changes) => void submitTicket(settings, changes)}
           state={state}
@@ -221,8 +224,7 @@ export const AdminAccessPage = ({
       ) : null}
       <ToastViewport
         closeLabel="알림 닫기"
-        // 창이 알림을 가려, 고치는 동안의 안내는 창 안에 보여줍니다.
-        items={notice && !isEditing ? [notice] : []}
+        items={notice && !isShownInModal ? [notice] : []}
         onClose={() => setNotice('')}
       />
     </AdminConsolePage>

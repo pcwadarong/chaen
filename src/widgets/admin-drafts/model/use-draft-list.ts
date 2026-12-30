@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import type { EditorDraftSummary } from '@/entities/editor/api/editor.types';
 import { parseEditorError } from '@/entities/editor/model/editor-error';
-import type { ToastItem } from '@/shared/ui/toast/toast';
+import { useToasts } from '@/shared/ui/toast/use-toasts';
 
 export type DeleteDraft = (
   draftId: string,
@@ -16,23 +16,9 @@ export type DeleteDraft = (
 export const useDraftList = (items: EditorDraftSummary[], onDeleteDraft?: DeleteDraft) => {
   const [draftItems, setDraftItems] = useState(items);
   const [pendingDraftId, setPendingDraftId] = useState<string | null>(null);
-  const [toastItems, setToastItems] = useState<ToastItem[]>([]);
+  const { closeToast, pushToast, toasts: toastItems } = useToasts();
 
   useEffect(() => setDraftItems(items), [items]);
-
-  /**
-   * 삭제 결과 알림을 추가합니다.
-   */
-  const pushToast = useCallback((message: string, tone: ToastItem['tone']) => {
-    setToastItems(previous => [
-      ...previous,
-      { id: `draft-${Date.now()}-${Math.random().toString(36).slice(2)}`, message, tone },
-    ]);
-  }, []);
-
-  const closeToast = useCallback((id: string) => {
-    setToastItems(previous => previous.filter(item => item.id !== id));
-  }, []);
 
   /**
    * 물어본 뒤 임시저장을 지우고, 성공하면 목록에서도 뺍니다.

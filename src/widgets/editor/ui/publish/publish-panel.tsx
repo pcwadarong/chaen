@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { css, cva } from 'styled-system/css';
+import { css, cva, cx } from 'styled-system/css';
 
 import { uploadEditorImage } from '@/entities/editor/api/upload-editor-image';
 import { buildPublishDiff } from '@/entities/editor/model/build-publish-diff';
@@ -16,7 +16,7 @@ import { editor, type EditorSlugCheckType } from '@/shared/lib/query/query-keys'
 import { normalizeSlugInput } from '@/shared/lib/slug/slug';
 import { Button } from '@/shared/ui/button/button';
 import { SlideOver } from '@/shared/ui/slide-over/slide-over';
-import { type ToastItem, ToastViewport } from '@/shared/ui/toast/toast';
+import { ToastViewport } from '@/shared/ui/toast/toast';
 import { XButton } from '@/shared/ui/x-button/x-button';
 import type {
   PublishPanelProps,
@@ -127,15 +127,23 @@ export const PublishPanel = ({
   const [errors, setErrors] = useState<PublishErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [toastItems, setToastItems] = useState<ToastItem[]>([]);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   // 발행된 글은 발행하기 전에 바뀐 내용을 한 번 거칩니다.
   const [isReviewing, setIsReviewing] = useState(false);
+  // 닫은 뒤에 실패하면 패널 안의 문구가 보이지 않아, 우하단 알림으로 알립니다.
+  const [closedError, setClosedError] = useState<string | null>(null);
+  const isOpenRef = useRef(isOpen);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const hasInitializedWhileOpenRef = useRef(false);
   const verifiedSlugRef = useRef<string | null>(null);
   const pendingInitialSettingsRef = useRef<PublishSettings | null>(null);
   const openedAtRef = useRef<Date | null>(null);
   const isScheduleLocked = publicationState === 'published';
+
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+    if (isOpen) setClosedError(null);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -172,6 +180,7 @@ export const PublishPanel = ({
     setDateInput(nextFormState.dateInput);
     setTimeInput(nextFormState.timeInput);
     setErrors({});
+    setSubmitError(null);
   }, [contentType, editorState.slug, initialSettings, isOpen, isPublished]);
 
   useEffect(() => {
@@ -263,22 +272,6 @@ export const PublishPanel = ({
     onSettingsChange(currentSettings);
   }, [currentSettings, isOpen, onSettingsChange]);
 
-  /**
-   * 업로드/제출 실패 토스트를 추가합니다.
-   */
-  const pushToast = useCallback((message: string) => {
-    setToastItems(previous => [
-      ...previous,
-      {
-        id: `publish-panel-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        message,
-        tone: 'error',
-      },
-    ]);
-  }, []);
-  const closeToast = useCallback((id: string) => {
-    setToastItems(previous => previous.filter(item => item.id !== id));
-  }, []);
   const handleClose = useCallback(() => {
     onClose();
   }, [onClose]);
@@ -387,17 +380,21 @@ export const PublishPanel = ({
           }),
         );
       } catch {
-        setErrors(previous => ({
-          ...previous,
-          thumbnail: EDITOR_ERROR_MESSAGE.thumbnailUploadFailed,
-        }));
-        pushToast(EDITOR_ERROR_MESSAGE.thumbnailUploadFailedWithRetry);
+        const message = EDITOR_ERROR_MESSAGE.thumbnailUploadFailedWithRetry;
+        if (!isOpenRef.current) {
+          setClosedError(message);
+          return;
+        }
+
+        setErrors(previous => ({ ...previous, thumbnail: message }));
+        // 썸네일 칸은 설정 화면에만 있습니다.
+        setIsReviewing(false);
       } finally {
         setIsUploading(false);
         event.target.value = '';
       }
     },
-    [contentType, pushToast],
+    [contentType],
   );
 
   /**
@@ -412,6 +409,7 @@ export const PublishPanel = ({
     });
 
     setErrors(nextErrors);
+    setSubmitError(null);
 
     if (Object.keys(nextErrors).length > 0) {
       // 오류 문구는 설정 화면에 있어서, 확인 화면에 머물면 아무 반응이 없는 것처럼 보입니다.
@@ -431,6 +429,11 @@ export const PublishPanel = ({
       onClose();
     } catch (error) {
       const parsedError = parseEditorError(error, 'publishFailed');
+      if (!isOpenRef.current) {
+        setClosedError(parsedError.message);
+        return;
+      }
+
       const inlineField = resolveEditorPublishInlineErrorField(parsedError.code);
 
       if (inlineField) {
@@ -440,7 +443,7 @@ export const PublishPanel = ({
         }));
         setIsReviewing(false);
       } else {
-        pushToast(parsedError.message);
+        setSubmitError(parsedError.message);
       }
     } finally {
       setIsSubmitting(false);
@@ -453,7 +456,6 @@ export const PublishPanel = ({
     onClose,
     onSubmit,
     publishedSnapshot,
-    pushToast,
     slug,
   ]);
   const handleBackToSettings = useCallback(() => {
@@ -562,6 +564,12 @@ export const PublishPanel = ({
         </div>
 
         <div className={panelFooterClass}>
+          {/* 우하단 알림은 발행 버튼을 덮으므로, 실패는 버튼 바로 위에 적습니다. */}
+          {submitError ? (
+            <p className={cx(errorTextClass, submitErrorClass)} role="alert">
+              {submitError}
+            </p>
+          ) : null}
           <Button onClick={isReviewing ? handleBackToSettings : handleClose} size="sm" tone="white">
             {isReviewing ? '뒤로' : '취소'}
           </Button>
@@ -579,8 +587,13 @@ export const PublishPanel = ({
           </Button>
         </div>
       </SlideOver>
-
-      <ToastViewport items={toastItems} onClose={closeToast} />
+      <ToastViewport
+        closeLabel="알림 닫기"
+        items={
+          closedError ? [{ id: 'publish-closed-error', message: closedError, tone: 'error' }] : []
+        }
+        onClose={() => setClosedError(null)}
+      />
     </>
   );
 };
@@ -664,8 +677,11 @@ const errorTextClass = css({
   color: 'error',
 });
 
+const submitErrorClass = css({ flexBasis: 'full' });
+
 const panelFooterClass = css({
   display: 'flex',
+  flexWrap: 'wrap',
   justifyContent: 'space-between',
   gap: '3',
   pl: '5',
