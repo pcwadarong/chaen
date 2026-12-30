@@ -82,7 +82,8 @@ const PDF_ITEMS: ComponentProps<typeof AdminResumePage>['pdfUploadItems'] = [
 const TABS: readonly ContentTab[] = ['articles', 'projects', 'drafts'];
 
 /**
- * 로그인과 DB 없이 관리자 화면을 띄워 보는 화면입니다. `?screen=`으로 고르고, 저장은 되지 않습니다.
+ * 로그인과 DB 없이 관리자 화면을 띄워 보는 화면입니다. `?screen=`으로 고릅니다.
+ * 저장은 관리자로 로그인했을 때만 됩니다. 그때는 로컬 저장소의 갤러리 설정이 바뀝니다.
  */
 const AdminConsoleTestPage = () => {
   const [query, setQuery] = useSearchParams();

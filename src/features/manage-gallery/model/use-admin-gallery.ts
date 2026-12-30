@@ -5,6 +5,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GalleryState } from '@/entities/gallery/model/schema';
 import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
 import { loadPhotos } from '@/features/manage-gallery/api/manage-gallery-actions';
+import {
+  enqueueGallerySave,
+  publishGalleryState,
+  subscribeGalleryState,
+} from '@/features/manage-gallery/model/gallery-save-queue';
 import type { ActionResult } from '@/shared/lib/action/action-result';
 
 /** 저장 직전의 최신 상태를 받아, 앞선 저장이 바꾼 내용을 되돌리지 않게 합니다. */
@@ -40,13 +45,21 @@ export const useAdminGallery = (
   const stateRef = useRef(initialState);
   /** 방금 올린 사진까지 담긴 목록입니다. 화면이 다시 그려지기 전에 이어서 저장할 때 씁니다. */
   const photoFilesRef = useRef(initialPhotos ?? []);
-  const queueRef = useRef<Promise<unknown>>(Promise.resolve());
   const noticeCountRef = useRef(0);
 
   const setNotice: SetGalleryNotice = useCallback((message, tone = 'success') => {
     noticeCountRef.current += 1;
     setNoticeState(message ? { id: noticeCountRef.current, message, tone } : null);
   }, []);
+
+  useEffect(
+    () =>
+      subscribeGalleryState(nextState => {
+        stateRef.current = nextState;
+        setState(nextState);
+      }),
+    [],
+  );
 
   // 실패는 읽고 조치해야 하므로 남겨두고, 성공 알림만 저절로 사라집니다.
   useEffect(() => {
@@ -64,8 +77,9 @@ export const useAdminGallery = (
           const result = await action(stateRef.current);
 
           if (result.data) {
+            // 화면을 떠난 뒤에도 남은 저장이 이어지므로, 구독과 별개로 최신 값을 남깁니다.
             stateRef.current = result.data;
-            setState(result.data);
+            publishGalleryState(result.data);
           }
           if (!result.ok) setNotice(result.errorMessage ?? REQUEST_FAILED_MESSAGE, 'error');
           else if (successMessage) setNotice(successMessage);
@@ -84,10 +98,8 @@ export const useAdminGallery = (
       };
 
       setPendingKeys(previous => [...previous, key]);
-      const task = queueRef.current.then(execute);
-      queueRef.current = task;
 
-      return task;
+      return enqueueGallerySave(execute);
     },
     [setNotice],
   );

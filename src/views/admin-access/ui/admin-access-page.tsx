@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useEffect, useMemo, useState } from 'react';
 import { css } from 'styled-system/css';
 
@@ -89,10 +87,13 @@ export const AdminAccessPage = ({
   /**
    * 새 코드를 만들면 바로 보내기로 이어가고, 고치면 창을 닫습니다.
    */
-  const submitTicket = async (settings: GalleryTicketSettings) => {
+  const submitTicket = async (
+    settings: GalleryTicketSettings,
+    changes: Partial<GalleryTicketSettings>,
+  ) => {
     if (editingTicket) {
       const { id } = editingTicket;
-      const isSaved = await patchTicket(run, 'ticket-form', id, () => settings, '저장했어요');
+      const isSaved = await patchTicket(run, 'ticket-form', id, () => changes, '저장했어요');
       if (isSaved) setEditingTicketId(null);
 
       return;
@@ -189,7 +190,7 @@ export const AdminAccessPage = ({
           isPending={pendingKeys.includes('ticket-form')}
           key={editingTicketId}
           onClose={() => setEditingTicketId(null)}
-          onSubmit={settings => void submitTicket(settings)}
+          onSubmit={(settings, changes) => void submitTicket(settings, changes)}
           state={state}
           works={works}
         />

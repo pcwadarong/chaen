@@ -65,6 +65,13 @@ export const galleryTicketSettingsSchema = z.object({
   label: z.string().trim().min(1, '코드 이름을 입력해주세요.').max(60),
 });
 
+/**
+ * 코드에서 바꾼 값만 받습니다. `expiresTime`의 기본값을 벗기지 않으면, 보내지 않은 시간이 `null`로 저장됩니다.
+ */
+export const galleryTicketPatchSchema = galleryTicketSettingsSchema.partial().extend({
+  expiresTime: galleryTicketSettingsSchema.shape.expiresTime.unwrap().optional(),
+});
+
 const galleryTicketSchema = galleryTicketSettingsSchema.extend({
   code: z.string().min(10),
   id: z.uuid(),

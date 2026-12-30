@@ -22,6 +22,7 @@ import {
   galleryPlacementSchema,
   type GalleryState,
   type GalleryTicket,
+  galleryTicketPatchSchema,
   galleryTicketSettingsSchema,
   type GalleryUploadTarget,
 } from '@/entities/gallery/model/schema';
@@ -48,7 +49,7 @@ import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 const idSchema = z.object({ id: z.uuid() });
 const photoHallSchema = z.object({ enabled: z.boolean(), isPublic: z.boolean() });
 const hallSchema = z.object({ enabled: z.boolean(), hallId: z.enum(GALLERY_HALL_IDS) });
-const updateTicketSchema = z.object({ id: z.uuid(), settings: galleryTicketSettingsSchema });
+const updateTicketSchema = z.object({ id: z.uuid(), patch: galleryTicketPatchSchema });
 const uploadCountSchema = z.number().int().min(1).max(GALLERY_UPLOAD_LIMIT);
 const addArtworksSchema = z.object({
   hallId: z.enum(GALLERY_HALL_IDS),
@@ -178,9 +179,9 @@ export const createTicket = async (input: unknown): GalleryActionResult =>
     })),
   );
 
-/** 코드의 이름, 범위, 만료일, 사용 여부를 바꿉니다. 이미 들어온 방문자에게도 바로 적용됩니다. */
+/** 코드의 이름, 범위, 만료일, 사용 여부 중 받은 값만 바꿉니다. 이미 들어온 방문자에게도 바로 적용됩니다. */
 export const updateTicket = async (input: unknown): GalleryActionResult =>
-  runGalleryAction(updateTicketSchema, input, ({ id, settings }) => patchTicket(id, settings));
+  runGalleryAction(updateTicketSchema, input, ({ id, patch }) => patchTicket(id, patch));
 
 /** 코드를 새로 만들고, 이전 코드로 들어온 방문자를 모두 내보냅니다. */
 export const reissueTicket = async (input: unknown): GalleryActionResult =>

@@ -1,5 +1,3 @@
-'use client';
-
 import { useCallback, useEffect, useState } from 'react';
 
 import type { EditorDraftSummary } from '@/entities/editor/api/editor.types';
