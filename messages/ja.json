@@ -452,6 +452,7 @@
     "reading": "読み込み中…",
     "prev": "前のディスク",
     "next": "次のディスク",
+    "openDisk": "開く",
     "eject": "取り出す",
     "scopeView": "望遠鏡を見る",
     "deskView": "パソコンを見る",

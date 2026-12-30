@@ -452,6 +452,7 @@
     "reading": "Reading disk…",
     "prev": "Previous disks",
     "next": "Next disks",
+    "openDisk": "Open",
     "eject": "Eject",
     "scopeView": "Look through the telescope",
     "deskView": "Open the computer",

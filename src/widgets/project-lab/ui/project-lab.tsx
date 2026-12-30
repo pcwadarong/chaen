@@ -114,6 +114,8 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
   /** 책상에서 돌아올 때 초점이 갈 버튼입니다. 걷지 않고 연 사람에게도 있도록 숨은 목록의 것을 씁니다. */
   const computerButton = useRef<HTMLButtonElement>(null);
   const tray = useRef<HTMLDivElement>(null);
+  const chooser = useRef<HTMLSelectElement>(null);
+  const monitor = useRef<HTMLAnchorElement>(null);
   const wasAtDesk = useRef(false);
   useEffect(() => {
     if (wasAtDesk.current === atDesk) return;
@@ -163,12 +165,15 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
     moreRequested.current = false;
     if (next) switchTray(offset + PER_TRAY);
   }, [isLoadingMore, next, offset, switchTray, errorMessage]);
+  /** 빈 곳, 화살표와 Escape는 모두 모니터에서 꽂이로, 꽂이에서 방으로 한 단계만 돌아갑니다. */
   const back = useCallback(() => {
     moreRequested.current = false;
     input.release();
-    setDesk(false);
-    select(-1);
-  }, [input]);
+    if (selected >= 0) {
+      select(-1);
+      tray.current?.focus({ preventScroll: true });
+    } else setDesk(false);
+  }, [input, selected]);
   const pick = useCallback(
     (target: LabTarget) => {
       if (paused) return;
@@ -176,14 +181,28 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
         if (disks[target]) select(prev => (prev === target ? -1 : target));
       } else if (target === 'eject') select(-1);
       else if (target === 'open') {
-        if (slug) read({ kind: 'project', slug });
+        if (slug) {
+          monitor.current?.focus({ preventScroll: true });
+          read({ kind: 'project', slug });
+        } else if (selected < 0 && disks.length) {
+          if (disks.length === 1) select(0);
+          else {
+            const menu = chooser.current;
+            menu?.focus({ preventScroll: true });
+            try {
+              menu?.showPicker?.();
+            } catch {
+              // 포함된 페이지에서 브라우저가 선택 창을 막아도 목록의 키보드 초점은 유지합니다.
+            }
+          }
+        }
       } else {
         input.release();
         if (target === 'desk') setDesk(true);
         else setOverlay(target);
       }
     },
-    [disks, input, paused, read, slug],
+    [disks, input, paused, read, selected, slug],
   );
   // 그린 뒤에 들으면, 느린 기기에서는 버튼이 보여도 잠깐 키를 놓칩니다.
   useLayoutEffect(() => {
@@ -201,20 +220,19 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
         return;
       if (e.key === 'Enter' && e.target instanceof Element && e.target.closest('button,a')) return;
       if (atDesk) {
-        if (e.key === 'Escape') {
-          if (selected >= 0) select(-1);
-          else back();
-        } else if (/^[1-8]$/.test(e.key)) pick(Number(e.key) - 1);
+        if (e.key === 'Escape') back();
+        else if (/^[1-8]$/.test(e.key)) pick(Number(e.key) - 1);
         else if (e.key === 'Enter' && slug) pick('open');
       } else if (near && (e.code === 'KeyE' || e.key === 'Enter')) pick(near);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [atDesk, back, isSettingsOpen, near, paused, pick, ready, selected, slug]);
+  }, [atDesk, back, isSettingsOpen, near, paused, pick, ready, slug]);
   return (
     <>
       <LabCanvas
         {...{ input, atDesk, bleed, reduced, disks, selected, aim, onReady }}
+        openLabel={t('openDisk')}
         page={page}
         {...{ isSettingsOpen }}
         paused={paused || isLeaving}
@@ -231,7 +249,9 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
       {!isLeaving && (
         <div className={overlayClass} inert={paused}>
           <SceneBar
-            back={atDesk ? { label: t('name'), onBack: back } : undefined}
+            back={
+              atDesk ? { label: selected >= 0 ? t('eject') : t('name'), onBack: back } : undefined
+            }
             exit={{ href: '/', label: scene('leaveToVillage') }}
             readingHref={initial.readingHref ?? '/project'}
             settings={
@@ -256,7 +276,14 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
                   <Link
                     aria-haspopup="dialog"
                     aria-label={`${current.title} ${project('viewProject')}`}
-                    className={openClass}
+                    ref={monitor}
+                    className={sceneTabItemClass}
+                    onKeyDown={event => {
+                      if (event.code === 'Space') {
+                        event.preventDefault();
+                        pick('open');
+                      }
+                    }}
                     href={`/project/${slug}`}
                     onClick={event => {
                       if (!isPlainClick(event)) return;
@@ -279,21 +306,22 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
                   )
                 )}
               </div>
-              <div className={cx(sceneGlassThemeClass, sceneGlassPillClass, tools)}>
-                {offset > 0 && (
-                  <button
-                    type="button"
-                    aria-label={t('prev')}
-                    className={toolButton}
-                    onClick={() => switchTray(offset - PER_TRAY)}
-                  >
-                    ‹
-                  </button>
-                )}
-                {!!disks.length && (
+              {selected < 0 && disks.length > 0 && (
+                <div className={cx(sceneGlassThemeClass, sceneGlassPillClass, tools)}>
+                  {offset > 0 && (
+                    <button
+                      type="button"
+                      aria-label={t('prev')}
+                      className={toolButton}
+                      onClick={() => switchTray(offset - PER_TRAY)}
+                    >
+                      ‹
+                    </button>
+                  )}
                   <label className={choose}>
                     {t('choose')} ⌄
                     <select
+                      ref={chooser}
                       aria-label={t('choose')}
                       className={selector}
                       value=""
@@ -312,34 +340,25 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
                       ))}
                     </select>
                   </label>
-                )}
-                {(next || hasMore) && (
-                  <button
-                    type="button"
-                    aria-label={!next && errorMessage ? t('notesRetry') : t('next')}
-                    disabled={isLoadingMore}
-                    className={toolButton}
-                    onClick={() => {
-                      if (next) switchTray(offset + PER_TRAY);
-                      else {
-                        moreRequested.current = disks.length === PER_TRAY;
-                        void loadMore();
-                      }
-                    }}
-                  >
-                    {isLoadingMore ? '…' : !next && errorMessage ? '↻' : '›'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={toolButton}
-                  aria-label={t('eject')}
-                  hidden={selected < 0}
-                  onClick={() => pick('eject')}
-                >
-                  ⏏
-                </button>
-              </div>
+                  {(next || hasMore) && (
+                    <button
+                      type="button"
+                      aria-label={!next && errorMessage ? t('notesRetry') : t('next')}
+                      disabled={isLoadingMore}
+                      className={toolButton}
+                      onClick={() => {
+                        if (next) switchTray(offset + PER_TRAY);
+                        else {
+                          moreRequested.current = disks.length === PER_TRAY;
+                          void loadMore();
+                        }
+                      }}
+                    >
+                      {isLoadingMore ? '…' : !next && errorMessage ? '↻' : '›'}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             <>
@@ -410,23 +429,6 @@ const overlayClass = css({
   inset: '0',
   pointerEvents: 'none',
   '&[inert]': { visibility: 'hidden' },
-});
-/* 다른 장면의 버튼과 같은 모양입니다. */
-const openClass = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  maxWidth: 'full',
-  minHeight: '12',
-  px: '5',
-  borderRadius: 'full',
-  border: '[1.5px solid rgb(255 255 255 / 0.28)]',
-  backgroundColor: '[rgb(38 38 43 / 0.94)]',
-  color: 'white',
-  fontWeight: 'semibold',
-  overflow: 'hidden',
-  pointerEvents: 'auto',
-  '@media (hover: hover)': { _hover: { backgroundColor: 'zinc.900' } },
-  _focusVisible: { outline: '[2px solid white]', outlineOffset: '[2px]' },
 });
 const tools = css({
   display: 'flex',

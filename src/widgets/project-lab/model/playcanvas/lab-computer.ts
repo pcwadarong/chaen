@@ -1,5 +1,6 @@
 import { type AppBase, Color, type Entity, type Material, StandardMaterial } from 'playcanvas';
 
+import { monitorThumbnailUrl } from '@/entities/project/lib/monitor-thumbnail';
 import type { ProjectListItem } from '@/entities/project/model/types';
 import {
   createDecal,
@@ -22,6 +23,7 @@ import {
   drawDiskLabel,
   drawMonitor,
 } from '@/widgets/project-lab/model/playcanvas/lab-art';
+import { createMonitorCovers } from '@/widgets/project-lab/model/playcanvas/monitor-cover';
 
 const IVORY = '#f3daaf';
 const EDGE = '#bf9464';
@@ -180,9 +182,16 @@ export const createLabComputer = (
   const disks: ReturnType<typeof createDisk>[] = [];
   const motion = createDiskMotion();
   let lamp = '';
+  let chosen: ProjectListItem | undefined;
+  let openLabel = '';
   let previousSlot = -2;
-  let previousTitle: string | undefined;
-  let previousDescription: string | null | undefined;
+  let previousItem: ProjectListItem | undefined;
+  const covers = createMonitorCovers(cover => {
+    if (!previousItem) return;
+    monitor.draw(c => drawMonitor(c, openLabel, false, cover));
+    app.renderNextFrame = true;
+  });
+  root.once('destroy', covers.dispose);
   let wasBusy = false;
   let pressed: boolean | undefined;
   /** 동작이 끝나기 전에는 새 프로젝트가 화면에 미리 나타나지 않습니다. */
@@ -191,6 +200,7 @@ export const createLabComputer = (
     items: readonly ProjectListItem[],
     selected: number,
     reducedMotion: boolean,
+    label: string,
   ) => {
     const { index, progress, loaded, loading, ejecting } = motion.step(
       dt,
@@ -222,19 +232,25 @@ export const createLabComputer = (
       led.emissive = new Color().fromString(lamp);
       led.update();
     }
+    // 삽입 동작 중에 이미지를 받아도 모니터에는 다 꽂힌 프로젝트만 표시합니다.
+    if (chosen !== items[selected]) {
+      chosen = items[selected];
+      covers.select(chosen ? monitorThumbnailUrl(chosen.thumbnail_url) : null);
+    }
     const item = items[loaded];
     const busy = loading && progress > 0.9;
     if (
       previousSlot !== loaded ||
-      previousTitle !== item?.title ||
-      previousDescription !== item?.description ||
-      wasBusy !== busy
+      previousItem !== item ||
+      wasBusy !== busy ||
+      openLabel !== label
     ) {
-      monitor.draw(c => drawMonitor(c, loaded, item, busy));
+      openLabel = label;
+      previousItem = item;
       previousSlot = loaded;
-      previousTitle = item?.title;
-      previousDescription = item?.description;
       wasBusy = busy;
+      const cover = item ? covers.current : null;
+      monitor.draw(c => drawMonitor(c, item && openLabel, busy, cover));
     }
     return { loaded, moving: loading || ejecting };
   };

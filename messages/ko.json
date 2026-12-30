@@ -452,6 +452,7 @@
     "reading": "디스켓 읽는 중…",
     "prev": "이전 디스켓 묶음",
     "next": "다음 디스켓 묶음",
+    "openDisk": "열기",
     "eject": "꺼내기",
     "scopeView": "망원경 보기",
     "deskView": "컴퓨터 보기",

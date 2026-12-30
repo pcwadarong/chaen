@@ -55,7 +55,7 @@ const LabFixture = () => {
           description: null,
           period_end: null,
           period_start: null,
-          thumbnail_url: null,
+          thumbnail_url: title === 'Studio' ? '/thumbnail.png' : null,
         }))}
         sample={{
           items: NOTES,

@@ -37,18 +37,18 @@ it('프로젝트가 늘 때만 필요한 만큼 디스켓과 라벨을 만들고
       description: null,
       thumbnail_url: null,
     }));
-    update(0, [], -1, false);
+    update(0, [], -1, false, '열기');
     expect(app.root.findByName('disk-0')?.name).toBeUndefined();
-    update(0, items.slice(0, 4), -1, false);
+    update(0, items.slice(0, 4), -1, false, '열기');
     expect(app.root.findByName('disk-3')?.findByName('label')).toBeTruthy();
     expect(app.root.findByName('disk-4')?.name).toBeUndefined();
-    expect(update(0, items, 7, true).loaded).toBe(7);
+    expect(update(0, items, 7, true, '열기').loaded).toBe(7);
     const eighth = app.root.findByName('disk-7');
     expect(eighth?.enabled).toBe(true);
-    update(0, items.slice(0, 1), -1, false);
+    update(0, items.slice(0, 1), -1, false, '열기');
     expect(eighth?.enabled).toBe(false);
-    expect(update(0.1, items, 7, false).moving).toBe(true);
-    expect(update(2, items, 7, false).loaded).toBe(7);
+    expect(update(0.1, items, 7, false, '열기').moving).toBe(true);
+    expect(update(2, items, 7, false, '열기').loaded).toBe(7);
     expect(app.root.findByName('disk-7')).toBe(eighth);
     expect(eighth?.enabled).toBe(true);
   } finally {

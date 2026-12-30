@@ -63,9 +63,14 @@ const pickDisk = (ray: Ray, count: number) => {
   }
 };
 
-/** 디스켓을 살짝 빗나가도 책상 위를 누른 경우엔 물러나지 않습니다. */
-export const isOnDesk = (ray: Ray) =>
-  stations.some(([target, box]) => target !== 'scope' && box.intersectsRay(ray));
+// 확대할 때는 넓은 책상 대신 모니터 테두리와 컴퓨터 본체만 보호합니다.
+const computer = atDesk(0, 2.24, -0.97, 3.82, 4.48, 2.56);
+
+/** 디스켓을 고를 때만 꽂이와 책상 전체를 눌러도 물러나지 않습니다. */
+export const isOnDesk = (ray: Ray, focused: boolean) =>
+  focused
+    ? computer.intersectsRay(ray)
+    : stations.some(([target, box]) => target !== 'scope' && box.intersectsRay(ray));
 
 /** 방을 둘러볼 때와 책상에 앉았을 때 고를 수 있는 대상을 구분합니다. */
 export const pickLab = (ray: Ray, atComputer: boolean, count: number) => {

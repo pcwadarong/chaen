@@ -1,9 +1,15 @@
 // @vitest-environment node
+import { Ray, Vec3 } from 'playcanvas';
 import { describe, expect, it } from 'vitest';
 
 import { DISK_RACK } from '@/widgets/project-lab/model/disk-motion';
-import { LAB_ENTRY, resolveLabView } from '@/widgets/project-lab/model/lab-camera';
+import {
+  LAB_ENTRY,
+  resolveLabView,
+  stepMonitorFocus,
+} from '@/widgets/project-lab/model/lab-camera';
 import { DESK, LAB_DOORWAY } from '@/widgets/project-lab/model/lab-walk';
+import { isOnDesk } from '@/widgets/project-lab/model/playcanvas/lab-pick';
 
 const entrance = { x: 0, y: 0, z: LAB_ENTRY.z };
 const look = { pitch: LAB_ENTRY.pitch, yaw: 0, zoom: 1 };
@@ -48,6 +54,49 @@ describe.each([16 / 9, 390 / 844])('연구실 화면 비율 %s', aspect => {
       expect(Math.abs(p.y)).toBeLessThan(0.77);
     }
   });
+  it('디스켓을 읽으면 브라운관이 중앙에서 커지고 테두리와 꺼내기 버튼도 보여야 한다', () => {
+    const v = resolveLabView(entrance, aspect, look, 1, 1);
+    /** 책상 좌표의 한 점을 실제 장면에 옮겨 화면에서의 위치를 구합니다. */
+    const point = (x: number, y: number, z: number) =>
+      project(v, aspect, DESK.x + x * DESK.scale, DESK.y + y * DESK.scale, DESK.z + z * DESK.scale);
+    const center = point(0, 3.19, 0.219);
+    expect(Math.abs(center.x)).toBeLessThan(0.02);
+    expect(Math.abs(center.y)).toBeLessThan(0.22);
+    const left = point(-1.56, 3.19, 0.219);
+    const right = point(1.56, 3.19, 0.219);
+    // 짧은 변의 60~70% 안에 화면을 담아 양쪽에 물러날 여백을 남깁니다.
+    const fraction = ((right.x - left.x) * Math.max(1, aspect)) / 2;
+    expect(fraction).toBeGreaterThan(0.6);
+    expect(fraction).toBeLessThan(0.7);
+    for (const x of [-1.88, 1.88]) {
+      const corner = point(x, 4.48, 0.13);
+      expect(Math.abs(corner.x)).toBeLessThan(0.95);
+      expect(corner.y).toBeLessThan(0.95);
+    }
+    expect(point(1.285, 0.725, 0.31).y).toBeGreaterThan(-1);
+  });
+  it('확대 중에는 모니터 테두리와 본체를 보호하고 본체 옆 빈 공간은 배경이어야 한다', () => {
+    const v = resolveLabView(entrance, aspect, look, 1, 1);
+    const r = v.distance * Math.cos(v.pitch);
+    const eye = new Vec3(
+      v.x + r * Math.sin(v.yaw),
+      v.y + v.distance * Math.sin(v.pitch),
+      v.z + r * Math.cos(v.yaw),
+    );
+    /** 모니터의 앞면을 기준으로 시점에서 책상을 향해 광선을 쏩니다. */
+    const ray = (x: number, y: number) => {
+      const point = new Vec3(
+        DESK.x + x * DESK.scale,
+        DESK.y + y * DESK.scale,
+        DESK.z + 0.13 * DESK.scale,
+      );
+      return new Ray(eye, point.sub(eye).normalize());
+    };
+    expect(isOnDesk(ray(1.8, 3.2), true)).toBe(true);
+    expect(isOnDesk(ray(0, 1), true)).toBe(true);
+    expect(isOnDesk(ray(2.03, 3), true)).toBe(false);
+    expect(isOnDesk(ray(2.03, 3), false)).toBe(true);
+  });
   it('앞쪽 벽에 서도 발이 화면 아래로 나가지 않아야 한다', () => {
     const walker = { x: 0, y: 0, z: 3.6 };
     const v = resolveLabView(walker, aspect, { ...look, pitch: 0.18 }, 0);
@@ -58,4 +107,20 @@ describe.each([16 / 9, 390 / 844])('연구실 화면 비율 %s', aspect => {
     expect(v.yaw).toBeCloseTo(0);
     expect(project(v, aspect, 0, 0, LAB_DOORWAY.to).y).toBeGreaterThan(-1);
   });
+});
+
+it('모니터에 다가가다 꺼내면 현재 위치에서 돌아서고 양 끝에서는 더 움직이지 않아야 한다', () => {
+  const halfway = stepMonitorFocus(0, true, 0.2, false);
+  expect(halfway).toBeGreaterThan(0);
+  expect(halfway).toBeLessThan(1);
+  expect(stepMonitorFocus(halfway, false, 0.1, false)).toBeLessThan(halfway);
+  expect(stepMonitorFocus(halfway, false, 1, false)).toBe(0);
+  expect(stepMonitorFocus(halfway, true, 1, false)).toBe(1);
+  expect(stepMonitorFocus(0, false, 0.1, false)).toBe(0);
+  expect(stepMonitorFocus(1, true, 0.1, false)).toBe(1);
+});
+
+it('동작 줄이기를 켜면 삽입과 꺼내기 모두 한 프레임에 목표 시점에 도착해야 한다', () => {
+  expect(stepMonitorFocus(0, true, 0, true)).toBe(1);
+  expect(stepMonitorFocus(1, false, 0, true)).toBe(0);
 });
