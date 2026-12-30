@@ -11,7 +11,6 @@ import {
   dragRadians,
   KEY_TURN_SPEED,
   KEY_ZOOM_SPEED,
-  TAP_DISTANCE,
   wheelFactor,
 } from '@/entities/walker/model/camera-input';
 import { isSteppingOut } from '@/entities/walker/model/doorway';
@@ -19,6 +18,7 @@ import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-ap
 import { type RoomProp, stepRoomProps } from '@/entities/walker/model/playcanvas/room-motion';
 import { createWalker } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
+import { TAP_DISTANCE } from '@/shared/lib/dom/tap';
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
 import type { DrawTexture } from '@/shared/lib/three/use-canvas-texture';
 import {

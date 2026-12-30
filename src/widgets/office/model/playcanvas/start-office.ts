@@ -67,7 +67,7 @@ export type OfficeProps = {
   onFirstStep: () => void;
   onNearby: (id: OfficeStation | null) => void;
   onPick: (id: OfficeStation) => void;
-  /** 들어 올린 종이를 보다가 장면을 누르면 부릅니다. */
+  /** 들어 올린 종이 바깥을 누르면 부릅니다. */
   onPutBack: () => void;
 };
 const interactive: [OfficeStation, BoundingBox][] = [
@@ -214,9 +214,9 @@ export const startOffice = async (
     pick: ray =>
       getProps().station ? undefined : interactive.find(([, box]) => box.intersectsRay(ray))?.[0],
     onPick: target => getProps().onPick(target),
-    onMiss: () => {
+    onMiss: ray => {
       const { station, print, onPutBack } = getProps();
-      if (station === 'printer' && print === 'ready') onPutBack();
+      if (station === 'printer' && print === 'ready' && !props.isOnPaper(ray)) onPutBack();
     },
   });
   followSceneQuality(app, canvas, signal, () => {

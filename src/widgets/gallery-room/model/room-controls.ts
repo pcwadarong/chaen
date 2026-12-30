@@ -4,12 +4,12 @@ import {
   dragRadians,
   KEY_TURN_SPEED,
   KEY_ZOOM_SPEED,
-  TAP_DISTANCE,
   wheelFactor,
   zoomKey,
 } from '@/entities/walker/model/camera-input';
 import type { Spot } from '@/entities/walker/model/walk';
 import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
+import { createTapTracker } from '@/shared/lib/dom/tap';
 import type { MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { createSwipeTracker } from '@/widgets/gallery-room/model/resolve-swipe-step';
 import { placeInSlot } from '@/widgets/gallery-room/model/room-frame-data';
@@ -156,7 +156,7 @@ export const createRoomControls = ({
   };
   const swipeTracker = createSwipeTracker();
   const pointers = new Map<string | number, { x: number; y: number }>();
-  let movedDistance = 0;
+  const tap = createTapTracker();
   let firstPinchMove = false;
   let lastWheelAt = -Infinity;
   /** 두 번째 손가락이 닿은 순간부터 간격 변화를 잽니다. */
@@ -401,7 +401,8 @@ export const createRoomControls = ({
     element.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     firstPinchMove = pointers.size === 2;
-    movedDistance = pointers.size === 1 ? 0 : Number.POSITIVE_INFINITY;
+    if (pointers.size === 1) tap.down(event);
+    else tap.cancel();
   };
 
   /** 한 손가락은 둘러보고, 두 손가락은 확대합니다. */
@@ -423,7 +424,7 @@ export const createRoomControls = ({
     const deltaX = event.clientX - last.x;
     const deltaY = event.clientY - last.y;
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    movedDistance += Math.abs(deltaX) + Math.abs(deltaY);
+    tap.move(event);
 
     if (pointers.size === 2) {
       const distance = measureGap();
@@ -431,7 +432,7 @@ export const createRoomControls = ({
         zoomBy(distance / pinchDistance, firstPinchMove);
         firstPinchMove = false;
       }
-    } else if (pointers.size === 1 && movedDistance > TAP_DISTANCE) {
+    } else if (pointers.size === 1 && !tap.pending) {
       if (getProps().isFigureFocused) lookAround(deltaX);
       else if (!isFocused()) look(deltaX, deltaY);
     }
@@ -453,7 +454,7 @@ export const createRoomControls = ({
       onToggleLamp,
     } = getProps();
     if (swipeStep && current in getProps().slots) return onMove(swipeStep);
-    if (movedDistance > TAP_DISTANCE) return;
+    if (!tap.up(event) || getProps().isPaused) return;
 
     const { index, isFigure, lamp, touch } = pick(event);
     if (touch) touch();
@@ -465,6 +466,7 @@ export const createRoomControls = ({
 
   /** 브라우저가 손짓을 가져가면 누르지 않은 것으로 봅니다. */
   const handleCancel = (event: PointerEvent) => {
+    tap.cancel();
     swipeTracker.cancel(event);
     if (pointers.delete(event.pointerId)) settleYaw();
   };

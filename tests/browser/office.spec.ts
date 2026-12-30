@@ -179,7 +179,7 @@ test.describe('세로로 든 사무실', () => {
     hasTouch: true,
     contextOptions: { reducedMotion: 'reduce' },
   });
-  test('책상 위 이력서를 터치하면 열리고, 게임기는 아무 창도 열지 않으며, 프린터를 누르면 나온 쪽지는 화면을 눌러 내려놓아야 한다', async ({
+  test('이력서와 게임기를 터치했을 때 이력서만 열리고, 출력한 쪽지는 종이 바깥을 눌렀을 때만 닫혀야 한다', async ({
     page,
   }) => {
     await visitOffice(page);
@@ -203,6 +203,9 @@ test.describe('세로로 든 사무실', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.touchscreen.tap(335, 382);
     const note = page.getByRole('status').filter({ hasText: '박채원' });
+    await expect(note).toHaveCount(1);
+    await settle();
+    await page.touchscreen.tap(195, 422);
     await expect(note).toHaveCount(1);
     await page.touchscreen.tap(195, 700);
     await expect(note).toHaveCount(0);

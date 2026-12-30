@@ -86,7 +86,13 @@ const setup = (
   /** 같은 높이에 놓은 두 손가락의 간격만 바꿉니다. */
   const touch = (type: string, pointerId: number, clientX: number) =>
     element.dispatchEvent(
-      new PointerEvent(type, { pointerId, clientX, clientY: 300, pointerType: 'touch' }),
+      new PointerEvent(type, {
+        isPrimary: pointerId === 1,
+        pointerId,
+        clientX,
+        clientY: 300,
+        pointerType: 'touch',
+      }),
     );
 
   return { controls, element, props, room, touch, walker };
@@ -102,7 +108,13 @@ const centerOf = (controls: ReturnType<typeof setup>['controls']) => {
 
 const fire = (element: HTMLElement, type: string, point: { clientX: number; clientY: number }) =>
   element.dispatchEvent(
-    new PointerEvent(type, { ...point, bubbles: true, pointerId: 1, pointerType: 'mouse' }),
+    new PointerEvent(type, {
+      isPrimary: true,
+      ...point,
+      bubbles: true,
+      pointerId: 1,
+      pointerType: 'mouse',
+    }),
   );
 
 describe('createRoomControls', () => {
