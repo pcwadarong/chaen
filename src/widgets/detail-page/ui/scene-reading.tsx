@@ -63,6 +63,8 @@ export const SceneReading = ({ reader, resume }: SceneReadingProps) => {
       event.stopPropagation();
       open(next);
     } else {
+      // AppLink의 라우터가 현재 탭을 바꾸지 않도록 전파만 막고 새 탭 열기는 브라우저에 맡깁니다.
+      event.stopPropagation();
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
     }

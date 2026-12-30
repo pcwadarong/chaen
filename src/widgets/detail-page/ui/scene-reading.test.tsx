@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React, { useContext } from 'react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { ReaderTarget } from '@/entities/scene/model/reader-target';
 import { createQueryClientWrapper } from '@/shared/lib/test/render-with-query-client';
+import { AppLink } from '@/shared/ui/app-link/app-link';
 import { BodyHtmlContext } from '@/shared/ui/markdown/body-html';
 import { SceneReading } from '@/widgets/detail-page/ui/scene-reading';
 
@@ -100,6 +102,29 @@ it('본문의 사이트 안 글은 같은 창에서, 바깥 링크는 새 탭에
   fireEvent.click(outside);
   expect(outside.getAttribute('target')).toBe('_blank');
   expect(outside.getAttribute('rel')).toContain('noopener');
+});
+
+it('읽기 창의 수정 링크는 현재 탭을 이동시키지 않고 브라우저가 새 탭에서 열어야 한다', () => {
+  const reader = {
+    back: vi.fn(),
+    close: vi.fn(),
+    open: vi.fn(),
+    target: { kind: 'resume' } as const,
+  };
+  render(
+    <MemoryRouter>
+      <SceneReading
+        reader={reader}
+        resume={<AppLink href="/admin/articles/1/edit">수정</AppLink>}
+      />
+    </MemoryRouter>,
+  );
+  const edit = screen.getByRole('link', { name: '수정' });
+  // 라우터가 현재 탭으로 이동하면 브라우저의 기본 링크 동작이 취소됩니다.
+  expect(fireEvent.click(edit)).toBe(true);
+  expect(edit.getAttribute('target')).toBe('_blank');
+  expect(edit.getAttribute('rel')).toContain('noopener');
+  expect(reader.open).not.toHaveBeenCalled();
 });
 
 it('링크를 건 사진을 누르면 다른 글로 옮기지 않고 사진이 처리하게 두어야 한다', async () => {
