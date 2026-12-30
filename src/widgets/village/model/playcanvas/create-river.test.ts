@@ -4,6 +4,7 @@ import {
   AppOptions,
   CameraComponentSystem,
   Entity,
+  LAYERID_WORLD,
   NullGraphicsDevice,
   RenderComponentSystem,
 } from 'playcanvas';
@@ -34,6 +35,17 @@ it('강의 일부만 보여도 흐르고 물길에서 벗어나면 멈추며, �
     view.setEulerAngles(-90, 0, 0);
     const updateView = createVillageView(river);
     const camera = view.camera!.camera;
+    // 물이 안 보이는 광장에서 시작해도 첫 렌더 전까지 수면 셰이더를 준비할 수 있어야 합니다.
+    const layer = app.scene.layers.getLayerById(LAYERID_WORLD)!;
+    const surface = river.water.render!.meshInstances[0];
+    view.setPosition(0, 5, 9);
+    updateView(camera);
+    river.flow(0.1);
+    expect(layer.meshInstances).toContain(surface);
+    expect(parameter('uTime')).toBe(0);
+    app.fire('prerender');
+    expect(layer.meshInstances).not.toContain(surface);
+
     // 좁은 시야로 각 굽이를 내려다보면 상류와 하류 끝까지 수면이 보여야 합니다.
     for (const { x, z } of RIVER_LINE) {
       view.setPosition(x, 5, z);
