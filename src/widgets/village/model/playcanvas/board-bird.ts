@@ -248,8 +248,17 @@ export const createBoardBird = (app: AppBase, material: Material) => {
     body.enabled = camera.frustum.containsSphere(bounds) !== 0;
   };
 
+  /** 일시 정지 중에 처음 화면에 들어와도 평소와 같은 크기와 방향이 되도록 생성할 때 기본 자세를 잡습니다. */
+  const applyPose = (pose: ReturnType<typeof boardBirdPose>) => {
+    body.setLocalScale(scale, scale * pose.breath, scale);
+    body.setLocalEulerAngles(pose.pitch, pose.yaw, pose.roll);
+    eyes.setLocalScale(1, pose.eyes, 1);
+    beak.setLocalEulerAngles(pose.beak, 0, 0);
+  };
+  applyPose(boardBirdPose(0, 0, false));
+
   let seconds = 0;
-  let inReducedPose = false;
+  let inReducedPose = true;
   /** 보이는 동안만 시간을 쌓고, 다시 보이는 순간에는 지금 재생 중인 새소리를 읽습니다. */
   const update = (
     delta: number,
@@ -260,11 +269,7 @@ export const createBoardBird = (app: AppBase, material: Material) => {
     if (!body.enabled || (reduced && inReducedPose)) return;
     inReducedPose = reduced;
     seconds = reduced ? 0 : seconds + Math.min(0.1, delta);
-    const pose = boardBirdPose(seconds, reduced || evening ? null : readLevel(), evening, reduced);
-    body.setLocalScale(scale, scale * pose.breath, scale);
-    body.setLocalEulerAngles(pose.pitch, pose.yaw, pose.roll);
-    eyes.setLocalScale(1, pose.eyes, 1);
-    beak.setLocalEulerAngles(pose.beak, 0, 0);
+    applyPose(boardBirdPose(seconds, reduced || evening ? null : readLevel(), evening, reduced));
   };
 
   return { update, updateView };

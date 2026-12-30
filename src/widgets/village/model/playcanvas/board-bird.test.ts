@@ -13,6 +13,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { boardBirdPose, createBoardBird } from '@/widgets/village/model/playcanvas/board-bird';
+import { BOARD_PERCH } from '@/widgets/village/model/village-map';
 
 describe('방명록 지붕의 파랑새', () => {
   it('화면 밖에서는 새와 그림자, 음량 분석이 멈추고 다시 보이는 첫 프레임에 현재 울음을 따라야 한다', () => {
@@ -35,7 +36,17 @@ describe('방명록 지붕의 파랑새', () => {
       const { x, y, z } = body.getPosition();
       const level = vi.fn(() => 0);
       view.setPosition(x, y, z + 5);
+      // 설정을 연 채 화면을 돌리면 동작을 재생하기 전에 새가 처음 보일 수 있습니다.
+      view.setEulerAngles(0, 180, 0);
       bird.updateView(camera);
+      bird.update(0.01, false, false, level);
+      view.setEulerAngles(0, 0, 0);
+      bird.updateView(camera);
+      expect(body.enabled).toBe(true);
+      expect(body.getLocalScale().x).toBeCloseTo(BOARD_PERCH.scale);
+      expect(body.getLocalEulerAngles().y).toBeCloseTo(boardBirdPose(0, 0, false).yaw);
+      expect(level).not.toHaveBeenCalled();
+
       bird.update(0.01, false, false, level);
       expect(level).toHaveBeenCalledOnce();
       const rest = body.getLocalRotation().clone();
