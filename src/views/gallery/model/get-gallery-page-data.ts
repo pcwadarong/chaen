@@ -2,10 +2,14 @@ import { getGalleryVisitor } from '@/entities/gallery/api/get-gallery-visitor';
 import {
   canViewArtwork,
   canViewPhoto,
+  type GalleryVisitor,
   getLobbyHallAccess,
   getOpenHallIds,
 } from '@/entities/gallery/lib/gallery-access';
-import { getGalleryHallName } from '@/entities/gallery/lib/get-gallery-hall-name';
+import {
+  getGalleryHallName,
+  getGalleryKindName,
+} from '@/entities/gallery/lib/get-gallery-hall-name';
 import { mergePhotos } from '@/entities/gallery/lib/merge-photos';
 import {
   arrangeByPlacement,
@@ -58,15 +62,15 @@ const listHallPhotos = async (state: GalleryState) => {
 };
 
 /**
- * 방문자가 볼 수 있는 작품만 골라 관 페이지 데이터를 만듭니다. 들어갈 수 없으면 `null`입니다.
+ * 방문자가 볼 수 있는 한 관의 작품을 걸린 순서대로 읽습니다. 들어갈 수 없으면 `null`입니다.
  *
  * 자리는 볼 수 없는 작품까지 모두 놓고 정합니다. 보이는 작품만으로 정하면 코드마다 자리가 달라집니다.
  */
-export const getGalleryHallPageData = async (
+const readHallItems = async (
+  visitor: GalleryVisitor,
   hallId: GalleryHallId,
   locale: string,
-): Promise<{ items: GalleryRoomItem[]; name: string } | null> => {
-  const visitor = await getGalleryVisitor();
+): Promise<GalleryRoomItem[] | null> => {
   const { state } = visitor;
 
   if (!state || !getOpenHallIds(visitor).includes(hallId)) return null;
@@ -97,17 +101,49 @@ export const getGalleryHallPageData = async (
         wallSrc: buildGalleryImageUrl(artwork.id, 'wall'),
       })),
   ]);
-  const name = getGalleryHallName(hallId, locale);
-  if (!isPlacedHall(hallId)) return { items: items.map(item => ({ ...item, slotId: null })), name };
+  if (!isPlacedHall(hallId)) return items.map(item => ({ ...item, slotId: null }));
 
   const workIds = [...photos.map(({ filePath }) => filePath), ...artworks.map(({ id }) => id)];
   const placement = resolvePlacement(state, hallId, workIds);
 
-  return {
-    items: arrangeByPlacement(items, hallId, placement, ({ id }) => id).map(({ slotId, work }) => ({
-      ...work,
-      slotId,
+  return arrangeByPlacement(items, hallId, placement, ({ id }) => id).map(({ slotId, work }) => ({
+    ...work,
+    slotId,
+  }));
+};
+
+/**
+ * 관 페이지 데이터를 만듭니다. 들어갈 수 없으면 `null`입니다.
+ */
+export const getGalleryHallPageData = async (
+  hallId: GalleryHallId,
+  locale: string,
+): Promise<{ items: GalleryRoomItem[]; name: string } | null> => {
+  const items = await readHallItems(await getGalleryVisitor(), hallId, locale);
+
+  return items && { items, name: getGalleryHallName(hallId, locale) };
+};
+
+/**
+ * 글로 보는 갤러리의 데이터를 만듭니다. 방문자가 볼 수 있는 작품을 종류 순서대로 담습니다.
+ * 볼 수 없는 종류는 이름도 내려보내지 않아, 다른 종류가 있다는 것이 드러나지 않습니다.
+ *
+ * @param locale 화면 언어입니다.
+ * @returns 작품이 있는 종류와, 열린 관이 하나라도 있는지입니다.
+ */
+export const getGalleryCatalogPageData = async (locale: string) => {
+  const visitor = await getGalleryVisitor();
+  const openHallIds = getOpenHallIds(visitor);
+  const kinds = await Promise.all(
+    openHallIds.map(async hallId => ({
+      hallId,
+      items: (await readHallItems(visitor, hallId, locale)) ?? [],
+      name: getGalleryKindName(hallId),
     })),
-    name,
+  );
+
+  return {
+    hasOpenHall: openHallIds.length > 0,
+    kinds: kinds.filter(({ items }) => items.length > 0),
   };
 };

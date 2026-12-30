@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useActionState, useId } from 'react';
+import React, { type RefObject, useActionState, useId } from 'react';
 import { css, cx } from 'styled-system/css';
 import { useLocale, useTranslations } from 'use-intl';
 
@@ -13,8 +13,12 @@ import { Input } from '@/shared/ui/input/input';
 
 type TicketFormProps = {
   className?: string;
+  /** 창을 열자마자 코드를 칠 수 있게, 여는 쪽이 초점을 줄 입력칸입니다. */
+  inputRef?: RefObject<HTMLInputElement | null>;
   /** 3D 장면 위에 뜬 창 안에서는 유리로 만든 티켓입니다. */
   isGlass?: boolean;
+  /** 글 화면에서 넣은 코드는 3D가 아니라 글 화면을 엽니다. */
+  isReading?: boolean;
   /** 코드가 맞아 이동하기 직전에, 갈 주소를 알립니다. */
   onEnter?: (path: string) => void;
 };
@@ -22,7 +26,13 @@ type TicketFormProps = {
 /**
  * 코드를 받는 매표소입니다.
  */
-export const TicketForm = ({ className, isGlass = false, onEnter }: TicketFormProps) => {
+export const TicketForm = ({
+  className,
+  inputRef,
+  isGlass = false,
+  isReading = false,
+  onEnter,
+}: TicketFormProps) => {
   const t = useTranslations('Gallery');
   const locale = useLocale();
   const inputId = useId();
@@ -36,7 +46,7 @@ export const TicketForm = ({ className, isGlass = false, onEnter }: TicketFormPr
     const entered = await enterGallery(previousResult, formData);
     if (entered.ok && entered.data) {
       onEnter?.(entered.data);
-      loadDocument(entered.data);
+      loadDocument(isReading ? `${entered.data}?reading=1` : entered.data);
     }
 
     return entered;
@@ -70,6 +80,7 @@ export const TicketForm = ({ className, isGlass = false, onEnter }: TicketFormPr
           maxLength={100}
           name="code"
           placeholder="XXXXX-XXXXX"
+          ref={inputRef}
           required
           spellCheck={false}
         />

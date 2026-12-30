@@ -167,6 +167,14 @@ samp:lang(ja) {
 }
 
 /* 연구실 망원경의 별과 별똥별입니다. */
+/* 글로 보는 갤러리에서, 스크롤해 들어온 작품이 떠오르는 움직임입니다. */
+@keyframes gallery-tile-rise {
+  from {
+    opacity: 0.2;
+    translate: 0 1.5rem;
+  }
+}
+
 @keyframes sky-twinkle {
   0%,
   100% {

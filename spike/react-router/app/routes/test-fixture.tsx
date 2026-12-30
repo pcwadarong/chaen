@@ -2,6 +2,7 @@ import { data, type LoaderFunctionArgs, useLoaderData } from 'react-router';
 
 import ActionPopoverTestPage from '../test-fixtures/action-popover';
 import DetailArchiveTestPage from '../test-fixtures/detail-archive';
+import GalleryCatalogTestPage from '../test-fixtures/gallery-catalog';
 import GalleryLobbyTestPage from '../test-fixtures/gallery-lobby';
 import GalleryRoomTestPage from '../test-fixtures/gallery-room';
 import GlobalNavScrollTestPage from '../test-fixtures/global-nav-scroll';
@@ -31,6 +32,7 @@ const FIXTURES = {
   'detail-archive': DetailArchiveTestPage,
   office: OfficeTestPage,
   'project-lab': ProjectLabTestPage,
+  'gallery-catalog': GalleryCatalogTestPage,
   'gallery-lobby': GalleryLobbyTestPage,
   'gallery-room': GalleryRoomTestPage,
   'global-nav-scroll': GlobalNavScrollTestPage,
