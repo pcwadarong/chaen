@@ -13,11 +13,11 @@ import {
   updateGalleryState,
 } from '@/entities/gallery/api/gallery-store';
 import { createGallerySecret, createTicketCode } from '@/entities/gallery/lib/gallery-secret';
+import { mergePhotos } from '@/entities/gallery/lib/merge-photos';
 import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
 import {
   GALLERY_UPLOAD_LIMIT,
   galleryArtworkTextSchema,
-  galleryPhotoSchema,
   type GalleryPlacement,
   galleryPlacementSchema,
   type GalleryState,
@@ -25,7 +25,9 @@ import {
   galleryTicketPatchSchema,
   galleryTicketSettingsSchema,
   type GalleryUploadTarget,
+  type SavedGalleryState,
 } from '@/entities/gallery/model/schema';
+import { GALLERY_STALE_CODE, GalleryStaleError } from '@/entities/gallery/model/stale-error';
 import { listPhotoFiles } from '@/entities/hero-photo/api/list-photo-files';
 import {
   createPhotoUploadTargets,
@@ -49,7 +51,13 @@ import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 const idSchema = z.object({ id: z.uuid() });
 const photoHallSchema = z.object({ enabled: z.boolean(), isPublic: z.boolean() });
 const hallSchema = z.object({ enabled: z.boolean(), hallId: z.enum(GALLERY_HALL_IDS) });
-const updateTicketSchema = z.object({ id: z.uuid(), patch: galleryTicketPatchSchema });
+/** 화면이 마지막으로 받은 설정의 번호입니다. 배포 전에 연 화면은 이 값을 보내지 않습니다. */
+const revisionSchema = z.number('화면을 새로고침한 뒤 다시 저장해주세요.').int().nonnegative();
+const updateTicketSchema = z.object({
+  id: z.uuid(),
+  patch: galleryTicketPatchSchema,
+  revision: revisionSchema,
+});
 const uploadCountSchema = z.number().int().min(1).max(GALLERY_UPLOAD_LIMIT);
 const addArtworksSchema = z.object({
   hallId: z.enum(GALLERY_HALL_IDS),
@@ -71,8 +79,10 @@ const updateArtworksSchema = z
 const artworkIdsSchema = z.object({ ids: z.array(z.uuid()).min(1) });
 const hallArtworksSchema = artworkIdsSchema.extend({ hallId: z.enum(GALLERY_HALL_IDS) });
 
-const MAX_PHOTOS = 1000;
 const photoPathSchema = z.string().min(1).max(300);
+const updatePhotosSchema = z
+  .array(z.object({ filePath: photoPathSchema, text: galleryArtworkTextSchema }))
+  .min(1);
 const photoPathsSchema = z.object({ filePaths: z.array(photoPathSchema).min(1) });
 /** 옮기면 이름이 바뀌므로, 열어 둔 화면이 따라갈 수 있게 새 이름을 브라우저가 정합니다. */
 const lockPhotoSchema = z.object({
@@ -86,9 +96,10 @@ const unlockPhotoSchema = z.object({ id: z.uuid(), placement: galleryPlacementSc
 const placementSchema = z.object({
   hallId: z.enum(['commission', 'illustration', 'photo']),
   placement: galleryPlacementSchema,
+  revision: revisionSchema,
 });
 
-type GalleryActionResult = Promise<ActionResult<GalleryState>>;
+type GalleryActionResult = Promise<ActionResult<SavedGalleryState>>;
 
 /** 관리자가 직접 손봐야 하는 실패입니다. 뭉뚱그린 문구 대신 이 문구를 그대로 보여줍니다. */
 class GalleryRecoveryError extends Error {}
@@ -112,6 +123,9 @@ const runAdminAction = async <TInput, TResult>(
     if (error instanceof AdminAuthorizationError) {
       return createActionFailure('관리자만 변경할 수 있습니다.');
     }
+    if (error instanceof GalleryStaleError) {
+      return createActionFailure('다른 화면에서 바뀐 내용이 있어요.', GALLERY_STALE_CODE);
+    }
     if (error instanceof GalleryRecoveryError) {
       console.error('[gallery] 관리자 확인이 필요한 실패', error);
       return createActionFailure(error.message);
@@ -123,29 +137,44 @@ const runAdminAction = async <TInput, TResult>(
 };
 
 /**
+ * 브라우저로 보내기 전에 입장권 서명 키를 뺍니다.
+ */
+const hidePassSecrets = (state: SavedGalleryState): SavedGalleryState => ({
+  ...state,
+  tickets: state.tickets.map(ticket => ({ ...ticket, passSecret: '' })),
+});
+
+/**
  * 상태를 바꾸고, 입장권 서명 키를 뺀 새 상태를 돌려줍니다.
  */
 const runGalleryAction = <T>(
   schema: z.ZodType<T>,
   input: unknown,
-  action: (data: T) => Promise<GalleryState>,
+  action: (data: T) => Promise<SavedGalleryState>,
 ): GalleryActionResult =>
   runAdminAction(schema, input, async data => {
-    const { tickets, ...state } = await action(data);
+    const state = await action(data);
     // 홈은 정적 페이지라 갤러리 상태로 고른 hero 사진이 빌드 때 값으로 남는다. 다시 만들게 해야 바뀐 사진이 보인다
     locales.forEach(locale => revalidatePath(buildLocalizedPathname({ locale })));
 
-    return { ...state, tickets: tickets.map(ticket => ({ ...ticket, passSecret: '' })) };
+    return hidePassSecrets(state);
   });
 
 /**
  * 코드 하나만 바꾼 새 상태를 저장합니다.
  */
-const patchTicket = (id: string, patch: Partial<GalleryTicket>): Promise<GalleryState> =>
-  updateGalleryState(state => ({
-    ...state,
-    tickets: state.tickets.map(ticket => (ticket.id === id ? { ...ticket, ...patch } : ticket)),
-  }));
+const patchTicket = (
+  id: string,
+  patch: Partial<GalleryTicket>,
+  expectedRevision?: number,
+): Promise<SavedGalleryState> =>
+  updateGalleryState(
+    state => ({
+      ...state,
+      tickets: state.tickets.map(ticket => (ticket.id === id ? { ...ticket, ...patch } : ticket)),
+    }),
+    expectedRevision,
+  );
 
 /** 관 전체를 켜거나 끕니다. 끄면 코드가 있는 방문자도 바로 볼 수 없습니다. */
 export const setHallEnabled = async (input: unknown): GalleryActionResult =>
@@ -179,9 +208,14 @@ export const createTicket = async (input: unknown): GalleryActionResult =>
     })),
   );
 
-/** 코드의 이름, 범위, 만료일, 사용 여부 중 받은 값만 바꿉니다. 이미 들어온 방문자에게도 바로 적용됩니다. */
+/**
+ * 코드의 이름, 범위, 만료일, 사용 여부 중 받은 값만 바꿉니다. 이미 들어온 방문자에게도 바로 적용됩니다.
+ * 범위는 목록을 통째로 바꾸므로, 화면이 최신 설정을 보고 있을 때만 저장합니다.
+ */
 export const updateTicket = async (input: unknown): GalleryActionResult =>
-  runGalleryAction(updateTicketSchema, input, ({ id, patch }) => patchTicket(id, patch));
+  runGalleryAction(updateTicketSchema, input, ({ id, patch, revision }) =>
+    patchTicket(id, patch, patch.grants && revision),
+  );
 
 /** 코드를 새로 만들고, 이전 코드로 들어온 방문자를 모두 내보냅니다. */
 export const reissueTicket = async (input: unknown): GalleryActionResult =>
@@ -333,20 +367,29 @@ export const deleteArtworks = async (input: unknown): GalleryActionResult =>
   });
 
 /**
- * 사진의 설명, 순서, 메인 여부를 통째로 저장합니다. 순서가 배열에 담겨 있어 나눠 저장하지 않습니다.
- * 다른 화면에서 그사이 저장한 사진은 요청에 없으므로 뒤에 그대로 둡니다.
+ * 여러 사진의 이름, 기간, 설명을 한 번에 바꿉니다.
+ * 설정에 없던 사진 하나만 적으면 그 사진이 맨 앞으로 옵니다. 저장소의 목록과 합쳐 순서를 모두 적습니다.
  */
-export const savePhotos = async (input: unknown): GalleryActionResult =>
-  runGalleryAction(z.array(galleryPhotoSchema).max(MAX_PHOTOS), input, photos =>
-    updateGalleryState(state => {
-      const filePaths = new Set(photos.map(({ filePath }) => filePath));
+export const updatePhotos = async (input: unknown): GalleryActionResult =>
+  runGalleryAction(updatePhotosSchema, input, async items => {
+    const files = (await listPhotoFiles()).map(({ filePath }) => ({ filePath }));
+    const filePaths = new Set(files.map(({ filePath }) => filePath));
+    const textByPath = new Map(items.map(({ filePath, text }) => [filePath, text]));
 
-      return {
-        ...state,
-        photos: [...photos, ...state.photos.filter(({ filePath }) => !filePaths.has(filePath))],
-      };
-    }),
-  );
+    return updateGalleryState(state => ({
+      ...state,
+      photos: [
+        ...mergePhotos(files, state.photos).map(photo => ({
+          ...photo,
+          ...textByPath.get(photo.filePath),
+        })),
+        // 비공개로 옮기는 중인 사진은 파일이 먼저 사라집니다. 그 글도 바꿔야 옮긴 뒤에 남습니다.
+        ...state.photos
+          .filter(({ filePath }) => !filePaths.has(filePath))
+          .map(photo => ({ ...photo, ...textByPath.get(photo.filePath) })),
+      ],
+    }));
+  });
 
 /** 올릴 사진마다 겹치지 않는 공개 저장소 이름을 만듭니다. */
 export const requestPhotoUploads = async (
@@ -358,6 +401,12 @@ export const requestPhotoUploads = async (
       id: slot.path,
       wall: slot,
     })),
+  );
+
+/** 다른 화면이 저장한 내용까지 담긴 최신 설정을 읽습니다. */
+export const loadGalleryState = async (): GalleryActionResult =>
+  runAdminAction(z.undefined(), undefined, async () =>
+    hidePassSecrets(await readGalleryStateForAdmin()),
   );
 
 /** 저장소의 사진 목록을 다시 읽습니다. */
@@ -379,13 +428,13 @@ export const deletePhotos = async (input: unknown): GalleryActionResult =>
     }));
   });
 
-/** 관의 자리에 걸린 작품을 통째로 저장합니다. */
+/** 관의 자리에 걸린 작품을 통째로 저장합니다. 화면이 최신 설정을 보고 있을 때만 저장합니다. */
 export const savePlacement = async (input: unknown): GalleryActionResult =>
-  runGalleryAction(placementSchema, input, ({ hallId, placement }) =>
-    updateGalleryState(state => ({
-      ...state,
-      placements: { ...state.placements, [hallId]: placement },
-    })),
+  runGalleryAction(placementSchema, input, ({ hallId, placement, revision }) =>
+    updateGalleryState(
+      state => ({ ...state, placements: { ...state.placements, [hallId]: placement } }),
+      revision,
+    ),
   );
 
 /**
@@ -529,8 +578,8 @@ export const unlockPhoto = async (input: unknown): GalleryActionResult =>
 const openPhotoFile = async (
   filePath: string,
   file: Blob,
-  save: () => Promise<GalleryState>,
-): Promise<GalleryState> => {
+  save: () => Promise<SavedGalleryState>,
+): Promise<SavedGalleryState> => {
   // 지난 시도에서 거두지 못한 파일이 같은 이름으로 남아 있을 수 있어 덮어씁니다.
   await uploadPhotoFile(filePath, new Blob([file], { type: 'image/jpeg' }));
 

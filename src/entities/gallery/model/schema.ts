@@ -117,6 +117,8 @@ export type GalleryTicketSettings = z.infer<typeof galleryTicketSettingsSchema>;
 export type GalleryTicket = z.infer<typeof galleryTicketSchema>;
 export type GalleryPlacement = z.infer<typeof galleryPlacementSchema>;
 export type GalleryState = z.infer<typeof galleryStateSchema>;
+/** 저장할 때마다 커지는 번호가 붙은 설정입니다. 그사이 다른 화면이 저장했는지 비교합니다. */
+export type SavedGalleryState = GalleryState & { revision: number };
 
 /** 방문자 브라우저로 내려가도 되는 작품 정보입니다. */
 export type GalleryRoomItem = Omit<GalleryArtworkText, 'translations'> & {

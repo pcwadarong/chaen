@@ -42,4 +42,18 @@ describe('ToastViewport', () => {
 
     expect(onClose).toHaveBeenCalledWith('toast-1');
   });
+
+  it('할 일이 있는 토스트면, 버튼을 눌러 바로 할 수 있어야 한다', () => {
+    const onSelect = vi.fn();
+    render(
+      <ToastViewport
+        items={[
+          { action: { label: '불러오기', onSelect }, id: '1', message: '바뀌었어요', tone: 'info' },
+        ]}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '불러오기' }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
 });

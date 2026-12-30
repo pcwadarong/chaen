@@ -2,17 +2,14 @@ import { act, renderHook } from '@testing-library/react';
 import { vi } from 'vitest';
 
 import { createEmptyGalleryState } from '@/entities/gallery/lib/create-empty-gallery-state';
-import { updateArtworks } from '@/features/manage-gallery/api/manage-gallery-actions';
-import type {
-  AdminGallery,
-  RunGalleryAction,
-} from '@/features/manage-gallery/model/use-admin-gallery';
+import { updateArtworks, updatePhotos } from '@/features/manage-gallery/api/manage-gallery-actions';
+import type { RunGalleryAction } from '@/features/manage-gallery/model/use-admin-gallery';
 import { useWorkDrafts } from '@/features/manage-gallery/model/use-work-drafts';
 import type { GalleryWork } from '@/features/manage-gallery/model/works';
 
 vi.mock('@/features/manage-gallery/api/manage-gallery-actions', () => ({
-  savePhotos: vi.fn(),
   updateArtworks: vi.fn(),
+  updatePhotos: vi.fn(),
 }));
 
 const createText = (title: string) => ({ description: '', period: '', title, translations: {} });
@@ -22,22 +19,19 @@ const work: GalleryWork = {
   hallId: 'illustration',
   id: 'a',
   isPublicFile: false,
-  onHome: false,
   slotId: null,
   thumbSrc: '',
 };
 
-const saveWithPhotos: AdminGallery['saveWithPhotos'] = save => save([]);
-
 /** 저장 결과를 테스트가 정하는 저장 함수로 훅을 띄웁니다. */
-const setup = (save: () => Promise<boolean>) => {
+const setup = (save: () => Promise<boolean>, works = [work]) => {
   const run = vi.fn<RunGalleryAction>(async (_key, action) => {
-    await action(createEmptyGalleryState());
+    await action({ ...createEmptyGalleryState(), revision: 0 });
 
     return save();
   });
 
-  return renderHook(() => useWorkDrafts([work], { run, saveWithPhotos }));
+  return renderHook(() => useWorkDrafts(works, { run }));
 };
 
 describe('useWorkDrafts', () => {
@@ -59,6 +53,16 @@ describe('useWorkDrafts', () => {
     expect(updateArtworks).toHaveBeenCalledTimes(1);
     expect(updateArtworks).toHaveBeenCalledWith([{ id: 'a', text: createText('가나') }]);
     expect(result.current.status).toBe('saved');
+  });
+
+  it('공개 사진의 글을 고치면, 고친 사진의 글만 보내야 한다', async () => {
+    const photos = ['a.jpg', 'b.jpg'].map(id => ({ ...work, id, isPublicFile: true }));
+    const { result } = setup(async () => true, photos);
+    act(() => result.current.edit('b.jpg', createText('가')));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    expect(updatePhotos).toHaveBeenCalledWith([{ filePath: 'b.jpg', text: createText('가') }]);
+    expect(updateArtworks).not.toHaveBeenCalled();
   });
 
   it('저장하는 동안 더 고치면, 끝난 뒤 그 내용을 다시 저장해야 한다', async () => {

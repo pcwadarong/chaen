@@ -3,9 +3,9 @@ import { css } from 'styled-system/css';
 
 import { isTicketExpired } from '@/entities/gallery/lib/ticket-expiry';
 import type {
-  GalleryState,
   GalleryTicket,
   GalleryTicketSettings,
+  SavedGalleryState,
 } from '@/entities/gallery/model/schema';
 import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
 import {
@@ -15,7 +15,10 @@ import {
 } from '@/features/manage-gallery/api/manage-gallery-actions';
 import { patchTicket } from '@/features/manage-gallery/model/patch-ticket';
 import { getKoreanDate } from '@/features/manage-gallery/model/ticket-status';
-import { useAdminGallery } from '@/features/manage-gallery/model/use-admin-gallery';
+import {
+  LOAD_LATEST_KEY,
+  useAdminGallery,
+} from '@/features/manage-gallery/model/use-admin-gallery';
 import { createWorks } from '@/features/manage-gallery/model/works';
 import { useIsHydrated } from '@/shared/lib/react/use-is-hydrated';
 import { ActionButton } from '@/shared/ui/action-button/action-button';
@@ -35,7 +38,7 @@ type AdminAccessPageProps = {
   /** 서버가 화면을 만든 시각입니다. */
   initialNow: number;
   initialPhotos: PhotoFileItem[] | null;
-  initialState: GalleryState;
+  initialState: SavedGalleryState;
 };
 
 const DEFAULT_VALID_DAYS = 30;
@@ -49,7 +52,7 @@ export const AdminAccessPage = ({
   initialPhotos,
   initialState,
 }: AdminAccessPageProps) => {
-  const { notice, pendingKeys, photoFiles, run, setNotice, state } = useAdminGallery(
+  const { loadCount, notice, pendingKeys, photoFiles, run, setNotice, state } = useAdminGallery(
     initialState,
     initialPhotos,
   );
@@ -63,6 +66,7 @@ export const AdminAccessPage = ({
   const sendingTicket = state.tickets.find(({ id }) => id === sendingTicketId);
   const revivingTicket = state.tickets.find(({ id }) => id === revivingTicketId);
   const editingTicket = state.tickets.find(({ id }) => id === editingTicketId);
+  const isEditing = editingTicketId === NEW_TICKET_ID || !!editingTicket;
 
   useEffect(() => {
     if (initialPhotos === null) setNotice('사진을 불러오지 못했어요. 새로고침해주세요', 'error');
@@ -175,7 +179,7 @@ export const AdminAccessPage = ({
           tickets={state.tickets.filter(ticket => isTicketExpired(ticket, now))}
         />
       </div>
-      {editingTicketId === NEW_TICKET_ID || editingTicket ? (
+      {isEditing ? (
         <TicketModal
           initialSettings={
             editingTicket ?? {
@@ -188,7 +192,10 @@ export const AdminAccessPage = ({
           }
           isNew={!editingTicket}
           isPending={pendingKeys.includes('ticket-form')}
+          isLoadingLatest={pendingKeys.includes(LOAD_LATEST_KEY)}
           key={editingTicketId}
+          loadCount={loadCount}
+          notice={notice?.tone === 'success' ? null : notice}
           onClose={() => setEditingTicketId(null)}
           onSubmit={(settings, changes) => void submitTicket(settings, changes)}
           state={state}
@@ -214,9 +221,8 @@ export const AdminAccessPage = ({
       ) : null}
       <ToastViewport
         closeLabel="알림 닫기"
-        items={
-          notice ? [{ id: String(notice.id), message: notice.message, tone: notice.tone }] : []
-        }
+        // 창이 알림을 가려, 고치는 동안의 안내는 창 안에 보여줍니다.
+        items={notice && !isEditing ? [notice] : []}
         onClose={() => setNotice('')}
       />
     </AdminConsolePage>

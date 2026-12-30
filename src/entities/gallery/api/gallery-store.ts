@@ -9,7 +9,9 @@ import {
   type GalleryState,
   galleryStateSchema,
   type GalleryUploadTarget,
+  type SavedGalleryState,
 } from '@/entities/gallery/model/schema';
+import { GalleryStaleError } from '@/entities/gallery/model/stale-error';
 import { runAfterResponse } from '@/shared/lib/http/run-after-response';
 import { type FilesObject, resolveFileLocation } from '@/shared/lib/storage/r2-files';
 
@@ -64,19 +66,25 @@ const listStateFiles = async (): Promise<FilesObject[]> => {
 };
 
 /**
- * 다음에 저장할 상태 파일의 이름을 정합니다.
- * 같은 상태를 읽은 저장끼리 같은 이름을 노려야, 먼저 저장한 쪽만 성공합니다.
+ * 상태 파일의 이름에서 저장한 순서를 읽습니다. 저장한 적이 없으면 0입니다.
  *
  * @param latest 지금 최신 파일입니다. 저장한 적이 없으면 없습니다.
  */
-const buildNextStatePath = (latest: FilesObject | undefined): string => {
-  const order = latest ? Number(latest.key.match(/\/(\d+)[^/]*$/)?.[1]) : 0;
-  if (!Number.isSafeInteger(order)) {
+const readRevision = (latest: FilesObject | undefined): number => {
+  const revision = latest ? Number(latest.key.match(/\/(\d+)[^/]*$/)?.[1]) : 0;
+  if (!Number.isSafeInteger(revision)) {
     throw new Error(`[gallery] 상태 파일의 순서를 알 수 없습니다: ${latest?.key}`);
   }
 
-  return `${STATE_DIRECTORY}/${String(order + 1).padStart(STATE_KEY_DIGITS, '0')}.json`;
+  return revision;
 };
+
+/**
+ * 저장할 상태 파일의 이름을 정합니다.
+ * 같은 상태를 읽은 저장끼리 같은 이름을 노려야, 먼저 저장한 쪽만 성공합니다.
+ */
+const buildStatePath = (revision: number) =>
+  `${STATE_DIRECTORY}/${String(revision).padStart(STATE_KEY_DIGITS, '0')}.json`;
 
 /**
  * 상태 파일 하나를 읽어 검증합니다. 목록에 있던 파일이 사라졌으면 예외입니다.
@@ -95,10 +103,11 @@ const readStateFile = async (key: string): Promise<GalleryState> => {
  * 한 파일을 덮어쓰지 않고 저장할 때마다 새 파일을 만드는 이유: 이름이 바뀌어야 방문자 요청이
  * 기억한 내용을 버리고 새로 읽습니다(`loadStateOnce`).
  */
-export const readGalleryStateForAdmin = async (): Promise<GalleryState> => {
+export const readGalleryStateForAdmin = async (): Promise<SavedGalleryState> => {
   const [latest] = await listStateFiles();
+  const state = latest ? await readStateFile(latest.key) : createEmptyGalleryState();
 
-  return latest ? readStateFile(latest.key) : createEmptyGalleryState();
+  return { ...state, revision: readRevision(latest) };
 };
 
 /**
@@ -144,22 +153,32 @@ export const readGalleryState = cache(async (): Promise<GalleryState | null> => 
  * 그사이 다른 탭이나 기기가 먼저 저장했으면, 그 결과를 다시 읽어 변경을 얹습니다.
  *
  * @param update 상태를 바꾸는 함수입니다. 여러 번 불릴 수 있어, 파일을 옮기는 일은 밖에서 합니다.
+ * @param expectedRevision 화면이 알고 있는 번호입니다. 목록을 통째로 바꾸는 저장에만 넘깁니다.
+ * 최신 번호와 다르면 저장하지 않고 `GalleryStaleError`를 던집니다.
  * @returns 저장한 상태입니다.
  */
 export const updateGalleryState = async (
   update: (state: GalleryState) => GalleryState | Promise<GalleryState>,
-): Promise<GalleryState> => {
+  expectedRevision?: number,
+): Promise<SavedGalleryState> => {
   for (let attempt = 0; attempt < MAX_SAVE_ATTEMPTS; attempt += 1) {
     const files = await listStateFiles();
     const [latest] = files;
+    const latestRevision = readRevision(latest);
+    if (expectedRevision !== undefined && expectedRevision !== latestRevision) {
+      throw new GalleryStaleError('[gallery] 다른 화면이 먼저 저장했습니다.');
+    }
+
     const nextState = galleryStateSchema.parse(
       await update(latest ? await readStateFile(latest.key) : createEmptyGalleryState()),
     );
 
-    if (await createStateFile(buildNextStatePath(latest), nextState)) {
+    const revision = latestRevision + 1;
+
+    if (await createStateFile(buildStatePath(revision), nextState)) {
       removeStaleStateFiles(files);
 
-      return nextState;
+      return { ...nextState, revision };
     }
   }
 

@@ -3,10 +3,13 @@
 import React from 'react';
 import { css, cva, cx } from 'styled-system/css';
 
+import { Button } from '@/shared/ui/button/button';
 import { ReportIcon } from '@/shared/ui/icons/app-icons';
 import { XButton } from '@/shared/ui/x-button/x-button';
 
 export type ToastItem = {
+  /** 알림에서 바로 할 수 있는 일입니다. */
+  action?: { label: string; onSelect: () => void };
   description?: string;
   id: string;
   message: string;
@@ -36,6 +39,11 @@ export const ToastViewport = ({ closeLabel: _closeLabel, items, onClose }: Toast
         <div className={contentClass}>
           <p className={titleClass}>{item.message}</p>
           {item.description ? <p className={descriptionClass}>{item.description}</p> : null}
+          {item.action ? (
+            <Button className={actionClass} onClick={item.action.onSelect} size="sm">
+              {item.action.label}
+            </Button>
+          ) : null}
         </div>
         {onClose ? (
           <XButton ariaLabel={_closeLabel ?? 'Close'} onClick={() => onClose(item.id)} />
@@ -52,7 +60,7 @@ const viewportClass = css({
   zIndex: '70',
   display: 'grid',
   gap: '3',
-  width: '[min(24rem,calc(100vw-1.5rem))]',
+  width: '[min(24rem, calc(100vw - 1.5rem))]',
   _mobileLargeDown: {
     right: '[max(var(--spacing-3), env(safe-area-inset-right))]',
     bottom: '[max(var(--spacing-3), env(safe-area-inset-bottom))]',
@@ -138,6 +146,8 @@ const contentClass = css({
   gap: '1',
   alignItems: 'center',
 });
+
+const actionClass = css({ justifySelf: 'start', mt: '2' });
 
 const titleClass = css({
   fontSize: 'lg',

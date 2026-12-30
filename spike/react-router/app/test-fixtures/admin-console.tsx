@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { useSearchParams } from 'react-router';
 
 import type { EditorDraftSummary } from '@/entities/editor/api/editor.types';
-import type { GalleryState } from '@/entities/gallery/model/schema';
+import type { SavedGalleryState } from '@/entities/gallery/model/schema';
 import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
 import { AdminAccessPage } from '@/views/admin-access';
 import { AdminContentPage } from '@/views/admin-content/ui/admin-content-page';
@@ -28,7 +28,8 @@ const PHOTOS: PhotoFileItem[] = Array.from({ length: 10 }, (_, index) => ({
   updatedAt: CREATED_AT,
 }));
 
-const STATE: GalleryState = {
+const STATE: SavedGalleryState = {
+  revision: 1,
   version: 1,
   artworks: [],
   halls: {
