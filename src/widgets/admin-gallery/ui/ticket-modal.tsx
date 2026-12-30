@@ -11,6 +11,7 @@ import {
 } from '@/entities/gallery/model/halls';
 import type { GalleryState, GalleryTicketSettings } from '@/entities/gallery/model/schema';
 import { pickTicketChanges } from '@/features/manage-gallery/model/patch-ticket';
+import type { GalleryNotice } from '@/features/manage-gallery/model/use-admin-gallery';
 import { type GalleryWork, WORK_HALL_LABELS } from '@/features/manage-gallery/model/works';
 import { Button } from '@/shared/ui/button/button';
 import { CheckIcon } from '@/shared/ui/icons/app-icons';
@@ -26,6 +27,8 @@ type TicketModalProps = {
   initialSettings: GalleryTicketSettings;
   isNew: boolean;
   isPending: boolean;
+  /** 저장하지 못했을 때의 안내입니다. 화면의 알림은 이 창에 가려집니다. */
+  notice: GalleryNotice | null;
   onClose: () => void;
   /** 새 코드는 `settings`를, 고친 코드는 바꾼 항목만 담은 `changes`를 씁니다. */
   onSubmit: (settings: GalleryTicketSettings, changes: Partial<GalleryTicketSettings>) => void;
@@ -40,6 +43,7 @@ export const TicketModal = ({
   initialSettings: latestSettings,
   isNew,
   isPending,
+  notice,
   onClose,
   onSubmit,
   state,
@@ -114,6 +118,25 @@ export const TicketModal = ({
             </label>
             <ExpiryField onChange={setExpiry} value={expiry} />
             <div className={submitClass}>
+              {notice ? (
+                <div className={noticeClass} role="alert">
+                  <b>{notice.message}</b>
+                  {notice.description ? <p>{notice.description}</p> : null}
+                  {notice.action ? (
+                    <Button
+                      onClick={() => {
+                        notice.action?.onSelect();
+                        // 누르면 버튼이 사라지므로, 초점을 창 안에 남깁니다.
+                        labelRef.current?.focus();
+                      }}
+                      size="sm"
+                      type="button"
+                    >
+                      {notice.action.label}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
               {!hasShownGrant ? <p className={hintClass}>볼 수 있는 작품을 골라주세요</p> : null}
               <Button
                 className={submitButtonClass}
@@ -265,6 +288,18 @@ const submitClass = css({
     background: 'surface',
     borderTop: '[1px solid var(--colors-border)]',
   },
+});
+
+const noticeClass = css({
+  display: 'grid',
+  justifyItems: 'start',
+  gap: '2',
+  p: '4',
+  borderRadius: '2xl',
+  background: 'surfaceMuted',
+  fontSize: 'sm',
+  lineHeight: 'relaxed',
+  '& b': { fontWeight: 'semibold' },
 });
 
 const submitButtonClass = css({ width: 'full', minHeight: '11' });

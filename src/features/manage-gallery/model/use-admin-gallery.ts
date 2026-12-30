@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { GalleryState } from '@/entities/gallery/model/schema';
+import type { SavedGalleryState } from '@/entities/gallery/model/schema';
+import { GALLERY_STALE_CODE } from '@/entities/gallery/model/stale-error';
 import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
-import { loadPhotos } from '@/features/manage-gallery/api/manage-gallery-actions';
+import { loadGalleryState, loadPhotos } from '@/features/manage-gallery/api/manage-gallery-actions';
 import {
   enqueueGallerySave,
   publishGalleryState,
@@ -13,7 +14,7 @@ import {
 import { type ActionResult, createActionFailure } from '@/shared/lib/action/action-result';
 
 /** 저장 직전의 최신 상태를 받아, 앞선 저장이 바꾼 내용을 되돌리지 않게 합니다. */
-export type GalleryAction = (state: GalleryState) => Promise<ActionResult<GalleryState>>;
+export type GalleryAction = (state: SavedGalleryState) => Promise<ActionResult<SavedGalleryState>>;
 
 /** 성공 문구가 없으면 조용히 저장합니다. */
 export type RunGalleryAction = (
@@ -22,20 +23,43 @@ export type RunGalleryAction = (
   successMessage?: string,
 ) => Promise<boolean>;
 
-export type GalleryNotice = { id: number; message: string; tone: 'error' | 'success' };
+export type GalleryNotice = {
+  action?: { label: string; onSelect: () => void };
+  description?: string;
+  id: string;
+  message: string;
+  tone: 'error' | 'info' | 'success';
+};
 
-export type SetGalleryNotice = (message: string, tone?: GalleryNotice['tone']) => void;
+export type SetGalleryNotice = (
+  message: string,
+  tone?: GalleryNotice['tone'],
+  extra?: Pick<GalleryNotice, 'action' | 'description'>,
+) => void;
 
 const REQUEST_FAILED_MESSAGE = '저장하지 못했어요. 잠시 후 다시 시도해주세요';
 const PHOTOS_FAILED_MESSAGE = '사진 목록을 불러오지 못해 저장하지 않았어요. 다시 시도해주세요';
+const STALE_MESSAGE = '다른 화면에서 바뀐 내용이 있어요';
+const STALE_DESCRIPTION =
+  '방금 바꾼 것은 저장하지 않았어요. 최신 내용을 불러온 뒤 다시 바꿔주세요.';
+const LOAD_FAILED_MESSAGE = '최신 내용을 불러오지 못했어요';
 const SUCCESS_NOTICE_MS = 2600;
 
 /**
+ * 화면이 들고 있을 설정을 정합니다.
+ *
+ * 번호가 하나보다 많이 커졌으면 그사이 다른 화면도 저장한 것입니다. 설정은 최신이어도 사진 목록과
+ * 관리자가 보고 정한 것은 옛것이라, 예전 번호를 남겨 다음에 목록을 저장할 때 서버가 막게 합니다.
+ */
+const adoptState = (current: SavedGalleryState, saved: SavedGalleryState): SavedGalleryState =>
+  saved.revision <= current.revision + 1 ? saved : { ...saved, revision: current.revision };
+
+/**
  * 관리자 변경을 요청한 순서대로 하나씩 저장합니다.
- * 설정은 한 파일로 저장되어, 동시에 저장하면 먼저 저장한 변경이 사라집니다.
+ * 다른 화면이 먼저 저장해 서버가 막으면, 최신 내용을 불러올지 묻습니다.
  */
 export const useAdminGallery = (
-  initialState: GalleryState,
+  initialState: SavedGalleryState,
   initialPhotos: PhotoFileItem[] | null,
 ) => {
   const [state, setState] = useState(initialState);
@@ -50,9 +74,19 @@ export const useAdminGallery = (
   const photoRefreshRef = useRef<Promise<boolean>>(Promise.resolve(initialPhotos !== null));
   const noticeCountRef = useRef(0);
 
-  const setNotice: SetGalleryNotice = useCallback((message, tone = 'success') => {
+  const setNotice: SetGalleryNotice = useCallback((message, tone = 'success', extra = {}) => {
     noticeCountRef.current += 1;
-    setNoticeState(message ? { id: noticeCountRef.current, message, tone } : null);
+    setNoticeState(
+      message ? { ...extra, id: String(noticeCountRef.current), message, tone } : null,
+    );
+  }, []);
+
+  /**
+   * 화면의 설정을 바꾸고, 저장에서 바로 읽을 수 있게 최신 값을 들고 있습니다.
+   */
+  const commit = useCallback((next: SavedGalleryState) => {
+    stateRef.current = next;
+    setState(next);
   }, []);
 
   /**
@@ -85,8 +119,8 @@ export const useAdminGallery = (
    */
   const saveWithPhotos = useCallback(
     async (
-      save: (photoFiles: PhotoFileItem[]) => Promise<ActionResult<GalleryState>>,
-    ): Promise<ActionResult<GalleryState>> => {
+      save: (photoFiles: PhotoFileItem[]) => Promise<ActionResult<SavedGalleryState>>,
+    ): Promise<ActionResult<SavedGalleryState>> => {
       const isFresh = (await photoRefreshRef.current) || (await refreshPhotos());
 
       return isFresh ? save(photoFilesRef.current) : createActionFailure(PHOTOS_FAILED_MESSAGE);
@@ -94,15 +128,28 @@ export const useAdminGallery = (
     [refreshPhotos],
   );
 
+  /**
+   * 설정과 사진 목록만 최신으로 바꿉니다. 페이지를 새로고침하지 않아 쓰던 글이 남습니다.
+   */
+  const loadLatest = useCallback(() => {
+    setNotice('');
+
+    return enqueueGallerySave(async () => {
+      const [result] = await Promise.all([loadGalleryState().catch(() => null), refreshPhotos()]);
+      if (result?.data) {
+        commit(result.data);
+        setNotice('최신 내용을 불러왔어요');
+      } else {
+        setNotice(LOAD_FAILED_MESSAGE, 'error', {
+          action: { label: '다시 불러오기', onSelect: () => void loadLatest() },
+        });
+      }
+    });
+  }, [commit, refreshPhotos, setNotice]);
+
   useEffect(
-    () =>
-      subscribeGalleryState((nextState, isFromOtherTab) => {
-        stateRef.current = nextState;
-        setState(nextState);
-        // 다른 탭에서 올린 사진을 모르면, 이 탭이 자리를 저장할 때 그 사진이 빠집니다.
-        if (isFromOtherTab) void refreshPhotos();
-      }),
-    [refreshPhotos],
+    () => subscribeGalleryState(saved => commit(adoptState(stateRef.current, saved))),
+    [commit],
   );
 
   // 실패는 읽고 조치해야 하므로 남겨두고, 성공 알림만 저절로 사라집니다.
@@ -122,10 +169,15 @@ export const useAdminGallery = (
 
           if (result.data) {
             // 화면을 떠난 뒤에도 남은 저장이 이어지므로, 구독과 별개로 최신 값을 남깁니다.
-            stateRef.current = result.data;
+            stateRef.current = adoptState(stateRef.current, result.data);
             publishGalleryState(result.data);
           }
-          if (!result.ok) setNotice(result.errorMessage ?? REQUEST_FAILED_MESSAGE, 'error');
+          if (result.errorCode === GALLERY_STALE_CODE) {
+            setNotice(STALE_MESSAGE, 'info', {
+              action: { label: '최신 내용 불러오기', onSelect: () => void loadLatest() },
+              description: STALE_DESCRIPTION,
+            });
+          } else if (!result.ok) setNotice(result.errorMessage ?? REQUEST_FAILED_MESSAGE, 'error');
           else if (successMessage) setNotice(successMessage);
 
           return result.ok;
@@ -145,7 +197,7 @@ export const useAdminGallery = (
 
       return enqueueGallerySave(execute);
     },
-    [setNotice],
+    [loadLatest, setNotice],
   );
 
   return {

@@ -14,7 +14,11 @@ import { css } from 'styled-system/css';
 import { isPlacedHall, placeWork, unplaceWork } from '@/entities/gallery/lib/placement';
 import { HALL_SLOT_IDS } from '@/entities/gallery/model/hall-walls';
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
-import type { GalleryPlacement, GalleryState } from '@/entities/gallery/model/schema';
+import type {
+  GalleryPlacement,
+  GalleryState,
+  SavedGalleryState,
+} from '@/entities/gallery/model/schema';
 import { buildUnlockedPhotoPath } from '@/entities/hero-photo/lib/build-unlocked-photo-path';
 import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
 import {
@@ -81,7 +85,7 @@ type AdminGalleryPageProps = {
   /** 서버가 화면을 만든 시각입니다. */
   initialNow: number;
   initialPhotos: PhotoFileItem[] | null;
-  initialState: GalleryState;
+  initialState: SavedGalleryState;
 };
 
 const HALL_MODE_NOTICES: Record<HallMode, string> = {
@@ -131,6 +135,7 @@ export const AdminGalleryPage = ({
         savePlacement({
           hallId: targetHallId,
           placement: change(toPlacement(createWorks(latest, files), targetHallId)),
+          revision: latest.revision,
         });
 
       return targetHallId === 'photo' ? gallery.saveWithPhotos(save) : save(photoFiles);
@@ -666,9 +671,7 @@ export const AdminGalleryPage = ({
       />
       <ToastViewport
         closeLabel="알림 닫기"
-        items={
-          notice ? [{ id: String(notice.id), message: notice.message, tone: notice.tone }] : []
-        }
+        items={notice ? [notice] : []}
         onClose={() => setNotice('')}
       />
     </AdminConsolePage>

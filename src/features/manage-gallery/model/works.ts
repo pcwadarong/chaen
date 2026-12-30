@@ -8,7 +8,6 @@ import { GALLERY_SHOWN_HALL_IDS, type GalleryHallId } from '@/entities/gallery/m
 import {
   buildGalleryImageUrl,
   type GalleryArtworkText,
-  type GalleryPhoto,
   type GalleryPlacement,
   type GalleryState,
 } from '@/entities/gallery/model/schema';
@@ -35,8 +34,6 @@ export type GalleryWork = GalleryArtworkText & {
   id: string;
   /** 공개 저장소에 있는 사진입니다. 작품 파일은 모두 비공개라, 코드로만 보는 사진은 작품입니다. */
   isPublicFile: boolean;
-  /** 예전 홈에 걸던 표시입니다. 지금은 쓰지 않지만, 저장된 값을 바꾸지 않도록 그대로 돌려보냅니다. */
-  onHome: boolean;
   /** 걸린 자리입니다. 벽에 걸지 않았거나 자리가 없는 관이면 `null`입니다. */
   slotId: string | null;
   thumbSrc: string;
@@ -47,13 +44,12 @@ export type GalleryWork = GalleryArtworkText & {
  */
 export const createWorks = (state: GalleryState, photoFiles: PhotoFileItem[]): GalleryWork[] => {
   const photos = mergePhotos(photoFiles, state.photos).map(
-    ({ description, filePath, onHome, period, publicUrl, title, translations }): GalleryWork => ({
+    ({ description, filePath, period, publicUrl, title, translations }): GalleryWork => ({
       description,
       fullSrc: buildPhotoImageUrl(publicUrl, 'full'),
       hallId: 'photo',
       id: filePath,
       isPublicFile: true,
-      onHome,
       period,
       slotId: null,
       thumbSrc: buildPhotoImageUrl(publicUrl, 'thumb'),
@@ -72,7 +68,6 @@ export const createWorks = (state: GalleryState, photoFiles: PhotoFileItem[]): G
           hallId,
           id,
           isPublicFile: false,
-          onHome: false,
           period,
           slotId: null,
           thumbSrc: buildGalleryImageUrl(id, 'wall'),
@@ -119,22 +114,6 @@ export const toWorkText = ({
   title,
   translations,
 }: GalleryArtworkText): GalleryArtworkText => ({ description, period, title, translations });
-
-/**
- * 화면의 사진 순서와 설명을 저장할 형태로 바꿉니다.
- */
-export const toPhotos = (
-  works: readonly GalleryWork[],
-  patchById: Readonly<Record<string, Partial<Omit<GalleryPhoto, 'filePath'>>>> = {},
-): GalleryPhoto[] =>
-  works
-    .filter(({ isPublicFile }) => isPublicFile)
-    .map(work => ({
-      ...toWorkText(work),
-      filePath: work.id,
-      onHome: work.onHome,
-      ...patchById[work.id],
-    }));
 
 /**
  * 화면의 작품에서 관의 자리를 다시 모읍니다.

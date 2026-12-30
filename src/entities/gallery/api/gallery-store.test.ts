@@ -80,6 +80,37 @@ describe('updateGalleryState', () => {
     expect([halls.commission.enabled, halls.illustration.enabled]).toEqual([false, false]);
   });
 
+  it('화면이 아는 번호가 최신이면 저장하고, 옛 번호면 덮어쓰지 않아야 한다', async () => {
+    const { filesPrivate, readGalleryStateForAdmin, updateGalleryState } = await load({
+      'gallery/state/000001700000000-a.json': STATE_JSON,
+    });
+    const { revision } = await readGalleryStateForAdmin();
+
+    const saved = await updateGalleryState(state => state, revision);
+    expect(saved.revision).toBe(revision + 1);
+    expect((await readGalleryStateForAdmin()).revision).toBe(saved.revision);
+
+    await expect(updateGalleryState(state => state, revision)).rejects.toMatchObject({
+      message: expect.stringContaining('다른 화면이 먼저'),
+    });
+    const keys = await listStateKeys(filesPrivate);
+    expect(keys).toHaveLength(2);
+    expect(new TextDecoder().decode(filesPrivate.read(keys[1])?.body)).not.toContain('revision');
+  });
+
+  it('번호를 확인한 직후 다른 저장이 끼어들면, 그 위에 다시 저장하지 않아야 한다', async () => {
+    const { filesPrivate, updateGalleryState } = await load({});
+
+    await expect(
+      updateGalleryState(state => {
+        filesPrivate.put('gallery/state/000000000000001.json', STATE_JSON);
+
+        return state;
+      }, 0),
+    ).rejects.toThrow('다른 화면이 먼저');
+    expect(await listStateKeys(filesPrivate)).toHaveLength(1);
+  });
+
   it('계속 다른 저장에 밀리면, 덮어쓰지 않고 실패해야 한다', async () => {
     const { filesPrivate, updateGalleryState } = await load({});
     vi.spyOn(filesPrivate.bucket, 'put').mockResolvedValue(null);
@@ -204,7 +235,7 @@ describe('readGalleryStateForAdmin', () => {
     const { readGalleryStateForAdmin } = await import('@/entities/gallery/api/gallery-store');
 
     setTestFilesBuckets();
-    expect(await readGalleryStateForAdmin()).toEqual(createEmptyGalleryState());
+    expect(await readGalleryStateForAdmin()).toEqual({ ...createEmptyGalleryState(), revision: 0 });
 
     setTestFilesBuckets({ private: { 'gallery/state/1.json': '{}' } });
     await expect(readGalleryStateForAdmin()).rejects.toThrow();

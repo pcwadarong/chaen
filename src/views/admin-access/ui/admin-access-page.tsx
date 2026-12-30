@@ -3,9 +3,9 @@ import { css } from 'styled-system/css';
 
 import { isTicketExpired } from '@/entities/gallery/lib/ticket-expiry';
 import type {
-  GalleryState,
   GalleryTicket,
   GalleryTicketSettings,
+  SavedGalleryState,
 } from '@/entities/gallery/model/schema';
 import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
 import {
@@ -35,7 +35,7 @@ type AdminAccessPageProps = {
   /** 서버가 화면을 만든 시각입니다. */
   initialNow: number;
   initialPhotos: PhotoFileItem[] | null;
-  initialState: GalleryState;
+  initialState: SavedGalleryState;
 };
 
 const DEFAULT_VALID_DAYS = 30;
@@ -63,6 +63,7 @@ export const AdminAccessPage = ({
   const sendingTicket = state.tickets.find(({ id }) => id === sendingTicketId);
   const revivingTicket = state.tickets.find(({ id }) => id === revivingTicketId);
   const editingTicket = state.tickets.find(({ id }) => id === editingTicketId);
+  const isEditing = editingTicketId === NEW_TICKET_ID || !!editingTicket;
 
   useEffect(() => {
     if (initialPhotos === null) setNotice('사진을 불러오지 못했어요. 새로고침해주세요', 'error');
@@ -175,7 +176,7 @@ export const AdminAccessPage = ({
           tickets={state.tickets.filter(ticket => isTicketExpired(ticket, now))}
         />
       </div>
-      {editingTicketId === NEW_TICKET_ID || editingTicket ? (
+      {isEditing ? (
         <TicketModal
           initialSettings={
             editingTicket ?? {
@@ -188,7 +189,9 @@ export const AdminAccessPage = ({
           }
           isNew={!editingTicket}
           isPending={pendingKeys.includes('ticket-form')}
-          key={editingTicketId}
+          // 볼 수 있는 작품이 다른 화면에서 바뀌었으면, 최신 목록에서 다시 고르게 합니다.
+          key={`${editingTicketId}:${JSON.stringify(editingTicket?.grants)}`}
+          notice={notice?.tone === 'success' ? null : notice}
           onClose={() => setEditingTicketId(null)}
           onSubmit={(settings, changes) => void submitTicket(settings, changes)}
           state={state}
@@ -214,9 +217,8 @@ export const AdminAccessPage = ({
       ) : null}
       <ToastViewport
         closeLabel="알림 닫기"
-        items={
-          notice ? [{ id: String(notice.id), message: notice.message, tone: notice.tone }] : []
-        }
+        // 창이 알림을 가려, 고치는 동안의 안내는 창 안에 보여줍니다.
+        items={notice && !isEditing ? [notice] : []}
         onClose={() => setNotice('')}
       />
     </AdminConsolePage>

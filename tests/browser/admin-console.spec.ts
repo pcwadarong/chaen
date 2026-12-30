@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 const GALLERY = '/ko/test/admin-console';
 
@@ -58,20 +58,19 @@ test('작품을 열었다가 닫으면 보던 관으로 돌아가야 한다', as
   await expect(page).toHaveURL(/hall=photo$/);
 });
 
-test('탭 두 개에서 동시에 저장하면, 차례로 저장하고 두 탭 모두 마지막 결과를 보여줘야 한다', async ({
-  context,
-  page,
-}) => {
-  const ticket = {
-    code: 'ABCDE-12345',
-    enabled: true,
-    expiresOn: '2027-01-11',
-    expiresTime: null,
-    grants: [{ artworkIds: null, hallId: 'commission' }],
-    id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
-    label: 'A 회사',
-    passSecret: '',
-  };
+const TICKET = {
+  code: 'ABCDE-12345',
+  enabled: true,
+  expiresOn: '2027-01-11',
+  expiresTime: null,
+  grants: [{ artworkIds: null, hallId: 'commission' }],
+  id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+  label: 'A 회사',
+  passSecret: '',
+};
+
+/** 화면을 연 뒤 다른 화면이 코드의 볼 수 있는 작품을 바꾼 서버입니다. 옛 번호의 목록 저장은 막습니다. */
+const serveChangedGallery = async (page: Page) => {
   let state = {
     artworks: [],
     halls: {
@@ -82,53 +81,85 @@ test('탭 두 개에서 동시에 저장하면, 차례로 저장하고 두 탭 �
     },
     photos: [],
     placements: {},
-    tickets: [ticket],
+    revision: 2,
+    tickets: [
+      { ...TICKET, grants: [...TICKET.grants, { artworkIds: null, hallId: 'illustration' }] },
+    ],
     version: 1,
   };
-  let savingCount = 0;
-  let maxSavingCount = 0;
 
-  await context.route('**/_action', async route => {
+  await page.route('**/_action', async route => {
     const { args, name } = route.request().postDataJSON();
     if (name === 'loadPhotos') {
       await route.fulfill({ json: { data: [], errorMessage: null, ok: true } });
       return;
     }
 
-    savingCount += 1;
-    maxSavingCount = Math.max(maxSavingCount, savingCount);
-    await new Promise(resolve => setTimeout(resolve, 300));
-    state =
-      name === 'updateTicket'
-        ? { ...state, tickets: [{ ...ticket, ...args[0].value.patch }] }
-        : { ...state, halls: { ...state.halls, photo: args[0].value } };
-    savingCount -= 1;
+    const input = args[0]?.value;
+    const isList = name === 'savePlacement' || input?.patch?.grants;
+    if (isList && input.revision !== state.revision) {
+      await route.fulfill({
+        json: { data: null, errorCode: 'GALLERY_STALE', errorMessage: '바뀌었어요', ok: false },
+      });
+      return;
+    }
+    if (name === 'updateTicket') {
+      state = {
+        ...state,
+        revision: state.revision + 1,
+        tickets: [{ ...state.tickets[0], ...input.patch }],
+      };
+    }
     await route.fulfill({ json: { data: state, errorMessage: null, ok: true } });
   });
+};
 
-  const access = await context.newPage();
+test('다른 화면이 먼저 바꾼 코드를 고치면, 창 안에서 묻고 최신 목록에서 다시 고르게 해야 한다', async ({
+  page,
+}) => {
+  await serveChangedGallery(page);
+  await page.goto(`${GALLERY}?screen=access`);
+  await page.getByRole('button', { exact: true, name: 'A 회사' }).click();
+  const dialog = page.getByRole('dialog');
+  const photoSwitch = dialog.getByRole('switch', { name: 'Photography 열기' });
+  const illustrationSwitch = dialog.getByRole('switch', { name: 'Illustration 열기' });
+
+  await photoSwitch.click();
+  await dialog.getByRole('button', { exact: true, name: '저장' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('다른 화면에서 바뀐 내용이 있어요');
+  await expect(illustrationSwitch).not.toBeChecked();
+
+  await dialog.getByRole('button', { name: '최신 내용 불러오기' }).click();
+  await expect(illustrationSwitch).toBeChecked();
+  await expect(photoSwitch).not.toBeChecked();
+  await expect(dialog.getByLabel('받는 사람')).toBeFocused();
+
+  await photoSwitch.click();
+  await dialog.getByRole('button', { exact: true, name: '저장' }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test('다른 화면이 바꾼 뒤에도 코드 이름은 묻지 않고 저장해야 한다', async ({ page }) => {
+  await serveChangedGallery(page);
+  await page.goto(`${GALLERY}?screen=access`);
+  await page.getByRole('button', { exact: true, name: 'A 회사' }).click();
+  await page.getByLabel('받는 사람').fill('B 회사');
+  await page.getByRole('dialog').getByRole('button', { exact: true, name: '저장' }).click();
+
+  await expect(page.getByRole('button', { exact: true, name: 'B 회사' })).toBeVisible();
+});
+
+test('다른 화면이 바꾼 뒤 사진 자리를 옮기면, 최신 내용을 불러올 버튼이 보여야 한다', async ({
+  page,
+}) => {
+  await serveChangedGallery(page);
   await page.goto(`${GALLERY}?hall=photo`);
-  await access.goto(`${GALLERY}?screen=access`);
+  await page.getByRole('button', { name: '자리 바꾸기' }).click();
+  await page.getByRole('button', { name: '왼쪽 벽 1, Photography 1 고르기' }).click();
+  await page.getByRole('button', { name: '벽에서 내리기' }).click();
 
-  await page.getByRole('button', { name: /^Photography 볼 수 있는 사람/ }).click();
-  await access.getByRole('button', { exact: true, name: 'A 회사' }).click();
-  await access.getByLabel('받는 사람').fill('B 회사');
-  await Promise.all([
-    page.getByRole('button', { exact: true, name: '아무도' }).click(),
-    access.getByRole('dialog').getByRole('button', { name: /저장/ }).click(),
-  ]);
-
-  await expect(access.getByRole('button', { exact: true, name: 'B 회사' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Photography 볼 수 있는 사람/ })).toHaveText(
-    '아무도',
-  );
-  expect(maxSavingCount).toBe(1);
-
-  await access.getByRole('button', { exact: true, name: 'B 회사' }).click();
-  await access.getByLabel('받는 사람').fill('C 회사');
-  await access.getByRole('dialog').getByRole('button', { name: /저장/ }).click();
-  await expect(access.getByRole('button', { exact: true, name: 'C 회사' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Photography 볼 수 있는 사람/ })).toHaveText(
-    '아무도',
-  );
+  const load = page.getByRole('button', { name: '최신 내용 불러오기' });
+  await expect(load).toBeInViewport({ ratio: 1 });
+  await load.click();
+  await expect(page.getByText('최신 내용을 불러왔어요')).toBeVisible();
 });

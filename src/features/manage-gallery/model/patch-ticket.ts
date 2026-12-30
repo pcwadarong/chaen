@@ -45,7 +45,7 @@ export const patchTicket = (
       const ticket = latest.tickets.find(candidate => candidate.id === id);
       if (!ticket) return Promise.reject(new Error('[gallery] 코드를 찾지 못했습니다.'));
 
-      return updateTicket({ id, patch: getPatch(ticket) });
+      return updateTicket({ id, patch: getPatch(ticket), revision: latest.revision });
     },
     successMessage,
   );

@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { GalleryArtworkText, GalleryState } from '@/entities/gallery/model/schema';
-import { savePhotos, updateArtworks } from '@/features/manage-gallery/api/manage-gallery-actions';
+import type { GalleryArtworkText } from '@/entities/gallery/model/schema';
+import { updateArtworks, updatePhotos } from '@/features/manage-gallery/api/manage-gallery-actions';
 import type { AdminGallery } from '@/features/manage-gallery/model/use-admin-gallery';
-import { createWorks, type GalleryWork, toPhotos } from '@/features/manage-gallery/model/works';
+import type { GalleryWork } from '@/features/manage-gallery/model/works';
 
 export type DraftStatus = 'dirty' | 'failed' | 'saved' | 'saving';
 
@@ -19,7 +19,7 @@ const AUTOSAVE_MS = 800;
  */
 export const useWorkDrafts = (
   works: readonly GalleryWork[],
-  { run, saveWithPhotos }: Pick<AdminGallery, 'run' | 'saveWithPhotos'>,
+  { run }: Pick<AdminGallery, 'run'>,
 ) => {
   const [drafts, setDrafts] = useState<Drafts>({});
   const [isSaving, setIsSaving] = useState(false);
@@ -51,14 +51,13 @@ export const useWorkDrafts = (
     const workById = new Map(worksRef.current.map(work => [work.id, work]));
     const sentWorks = Object.keys(sent).flatMap(id => workById.get(id) ?? []);
     const artworkIds = sentWorks.filter(work => !work.isPublicFile).map(({ id }) => id);
-    const hasPhotos = sentWorks.some(({ isPublicFile }) => isPublicFile);
+    const filePaths = sentWorks.filter(work => work.isPublicFile).map(({ id }) => id);
     const results = await Promise.all([
       artworkIds.length === 0 ||
         run('autosave', () => updateArtworks(artworkIds.map(id => ({ id, text: sent[id] })))),
-      // 앞선 저장이 순서나 메인 여부를 바꿨을 수 있어, 저장 직전의 상태에서 사진 목록을 다시 만듭니다.
-      !hasPhotos ||
-        run('autosave', (state: GalleryState) =>
-          saveWithPhotos(photoFiles => savePhotos(toPhotos(createWorks(state, photoFiles), sent))),
+      filePaths.length === 0 ||
+        run('autosave', () =>
+          updatePhotos(filePaths.map(filePath => ({ filePath, text: sent[filePath] }))),
         ),
     ]);
 
@@ -74,7 +73,7 @@ export const useWorkDrafts = (
     setIsSaving(false);
 
     return isSaved;
-  }, [commit, run, saveWithPhotos]);
+  }, [commit, run]);
 
   /**
    * 저장을 시작하거나, 이미 저장하는 중이면 그 결과를 기다립니다.
