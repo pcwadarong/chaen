@@ -180,6 +180,7 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
         onPutBack={close}
         onNearby={setNear}
         onFirstStep={dismissHint}
+        onCall={sound.call}
       />
       <div
         aria-hidden
