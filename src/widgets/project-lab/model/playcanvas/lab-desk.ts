@@ -8,7 +8,7 @@ import {
 } from '@/entities/walker/model/playcanvas/room-parts';
 import { lathe, rod } from '@/entities/walker/model/playcanvas/room-shapes';
 import { archOutline, ball, extrude, post } from '@/entities/walker/model/playcanvas/shape-batch';
-import { DESK, STOOL } from '@/widgets/project-lab/model/lab-walk';
+import { DESK, DESKTOP, STOOL } from '@/widgets/project-lab/model/lab-walk';
 import { createLabComputer } from '@/widgets/project-lab/model/playcanvas/lab-computer';
 
 const BRASS = { color: '#e9a440', finish: 'brass' } as const;
@@ -222,7 +222,7 @@ const addLamp = (app: AppBase, root: Entity, batch: DeskBatch, bulbs: Material) 
     finish: 'brass',
   });
 
-  const glass = deskBatch(DESK.scale);
+  const glass = deskBatch(DESKTOP.scale);
   glass.add(fillet([1.55, 0.21, 0.84], 0.1), {
     at: [3.76, 2.204, -1.67],
     color: '#ffecab',
@@ -272,11 +272,16 @@ export const createLabDesk = (app: AppBase, material: Material, bulbs: Material)
     rise / DESK.scale,
     1,
   );
-  const batch = deskBatch(DESK.scale);
-  addLamp(app, root, batch, bulbs);
+  const desktop = new Entity('desk-items', app);
+  const ratio = DESKTOP.scale / DESK.scale;
+  desktop.setLocalScale(ratio, ratio, ratio);
+  desktop.setLocalPosition(0, 0, (DESKTOP.z - DESK.z) / DESK.scale);
+  root.addChild(desktop);
+  const batch = deskBatch(DESKTOP.scale);
+  addLamp(app, desktop, batch, bulbs);
   addKeyboard(batch);
   addMouse(batch);
   addPencils(batch);
-  const update = createLabComputer(app, root, material, batch);
-  return { root, update };
+  const update = createLabComputer(app, desktop, material, batch);
+  return { root, desktop, update };
 };

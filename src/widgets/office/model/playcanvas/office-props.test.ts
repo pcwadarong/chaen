@@ -8,12 +8,13 @@ import {
   StandardMaterial,
   Vec3,
 } from 'playcanvas';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 
 import { deskBatch } from '@/entities/walker/model/playcanvas/room-parts';
 import { addOfficeProps } from '@/widgets/office/model/playcanvas/office-props';
 
-it('프린터가 출력하는 동안 용지는 배출구 앞으로 전진하고, 들었다 놓으면 배출구로, 새로 시작하면 원래 위치로 돌아와야 한다', () => {
+/** 실제 메시를 만들되 창이나 GPU가 필요 없는 방에서 위치를 확인하고 테스트가 끝나면 정리합니다. */
+const setupOffice = () => {
   const canvas = {} as HTMLCanvasElement;
   const app = new AppBase(canvas);
   const options = new AppOptions();
@@ -21,29 +22,60 @@ it('프린터가 출력하는 동안 용지는 배출구 앞으로 전진하고,
   options.componentSystems = [RenderComponentSystem];
   app.init(options);
   const paint = new StandardMaterial();
-  try {
-    const { hold, update } = addOfficeProps(app, app.root, deskBatch(), paint, paint);
-    const paper = app.root.findByName('printout')!;
-    const rest = paper.getPosition().clone();
-    expect(update(0, 'off')).toBe(false);
-    expect(update(0, 'green')).toBe(true);
-    expect(update(0.5, 'green')).toBe(true);
-    expect(update(0.5, 'green')).toBe(false);
-    const midway = paper.getPosition().clone();
-    update(1, 'green');
-    const printed = paper.getPosition().clone();
-    expect(midway.z).toBeGreaterThan(rest.z);
-    expect(printed.z).toBeGreaterThan(midway.z);
-    expect(printed.y).toBeLessThan(rest.y);
-    const eye = new Vec3(1, 2, 3);
-    hold(1, eye, new Quat());
-    expect(paper.getPosition()).toEqual(eye);
-    hold(0, eye, new Quat());
-    expect(paper.getPosition()).toEqual(printed);
-    update(0, 'off');
-    expect(paper.getPosition()).toEqual(rest);
-  } finally {
+  onTestFinished(() => {
     app.destroy();
     paint.destroy();
+  });
+  const batch = deskBatch();
+  const { update, hold } = addOfficeProps(app, app.root, batch, paint, paint);
+  return { app, batch, update, hold };
+};
+
+it('프린터가 출력하는 동안 용지는 배출구 앞으로 전진하고, 들었다 놓으면 배출구로, 새로 시작하면 원래 위치로 돌아와야 한다', () => {
+  const { app, hold, update } = setupOffice();
+  const paper = app.root.findByName('printout')!;
+  const rest = paper.getPosition().clone();
+  expect(update(0, 'off')).toBe(false);
+  expect(update(0, 'green')).toBe(true);
+  expect(update(0.5, 'green')).toBe(true);
+  expect(update(0.5, 'green')).toBe(false);
+  const midway = paper.getPosition().clone();
+  update(1, 'green');
+  const printed = paper.getPosition().clone();
+  expect(midway.z).toBeGreaterThan(rest.z);
+  expect(printed.z).toBeGreaterThan(midway.z);
+  expect(printed.y).toBeLessThan(rest.y);
+  const eye = new Vec3(1, 2, 3);
+  hold(1, eye, new Quat());
+  expect(paper.getPosition()).toEqual(eye);
+  hold(0, eye, new Quat());
+  expect(paper.getPosition()).toEqual(printed);
+  update(0, 'off');
+  expect(paper.getPosition()).toEqual(rest);
+});
+
+it('탁자 위 게임기와 스탠드는 캐릭터의 눈높이 근처에 놓이고 출력물은 그보다 아래에서 나와야 한다', () => {
+  const { app, batch, update } = setupOffice();
+  const mesh = batch.build(app.graphicsDevice);
+  const positions: number[] = [];
+  mesh.getPositions(positions);
+  let consoleTop = 0,
+    lampTop = 0,
+    bookTop = 0;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i],
+      y = positions[i + 1];
+    if (x < -1.7) consoleTop = Math.max(consoleTop, y);
+    else if (x < -0.74) lampTop = Math.max(lampTop, y);
+    else if (Math.abs(x) < 0.5) bookTop = Math.max(bookTop, y);
   }
+  mesh.destroy();
+  expect(consoleTop).toBeGreaterThan(1);
+  expect(consoleTop).toBeLessThan(1.2);
+  expect(lampTop).toBeGreaterThan(1.35);
+  expect(lampTop).toBeLessThan(1.52);
+  expect(bookTop).toBeGreaterThan(1.06);
+  expect(bookTop).toBeLessThan(1.23);
+  update(1, 'green');
+  expect(app.root.findByName('printout')!.getPosition().y).toBeLessThan(1.1);
 });

@@ -7,7 +7,7 @@ import { mountPart } from '@/entities/walker/model/playcanvas/room-parts';
 import { addRoomPlant } from '@/entities/walker/model/playcanvas/room-plant';
 import { polar } from '@/entities/walker/model/playcanvas/room-shapes';
 import { ball, createShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
-import { DESK } from '@/widgets/project-lab/model/lab-walk';
+import { DESKTOP } from '@/widgets/project-lab/model/lab-walk';
 import { addLabDome } from '@/widgets/project-lab/model/playcanvas/lab-dome';
 import { addLabFloor } from '@/widgets/project-lab/model/playcanvas/lab-floor';
 import { addLabGlobe } from '@/widgets/project-lab/model/playcanvas/lab-globe';
@@ -26,9 +26,17 @@ import {
 /** 스탠드, 벽등, 관측대 순서입니다. 광원, 전구, 터치 영역이 같은 좌표를 씁니다. */
 export const LAB_LAMPS: readonly RoomLamp[] = [
   {
-    at: [DESK.x + 3.76 * DESK.scale, DESK.y + 2.53 * DESK.scale, DESK.z - 1.69 * DESK.scale],
-    center: [DESK.x + 3.76 * DESK.scale, DESK.y + 1.58 * DESK.scale, DESK.z - 1.69 * DESK.scale],
-    half: [0.4, 0.56, 0.24],
+    at: [
+      DESKTOP.x + 3.76 * DESKTOP.scale,
+      DESKTOP.y + 2.53 * DESKTOP.scale,
+      DESKTOP.z - 1.69 * DESKTOP.scale,
+    ],
+    center: [
+      DESKTOP.x + 3.76 * DESKTOP.scale,
+      DESKTOP.y + 1.58 * DESKTOP.scale,
+      DESKTOP.z - 1.69 * DESKTOP.scale,
+    ],
+    half: [DESKTOP.scale, 1.4 * DESKTOP.scale, 0.6 * DESKTOP.scale],
   },
   ...WALL_LIGHTS.map((a): RoomLamp => ({ at: polar(5.61, a, 3.51), half: [0.28, 0.32, 0.28] })),
   ...PLATFORM_LIGHTS.map((at): RoomLamp => ({ at, half: [0.215, 0.235, 0.215] })),

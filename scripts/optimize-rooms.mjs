@@ -23,11 +23,11 @@ const OUTPUTS = {
   gallery_props: 'v3',
   illustration_decor: 'v5',
   illustration_room: 'v5',
-  lobby: 'v6',
+  lobby: 'v7',
   photo_decor: 'v7',
   photo_room: 'v9',
-  village_gallery: 'v7',
-  village_workshops: 'v2',
+  village_gallery: 'v8',
+  village_workshops: 'v3',
 };
 
 /**

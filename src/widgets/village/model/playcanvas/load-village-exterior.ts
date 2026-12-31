@@ -5,8 +5,8 @@ import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/vil
 
 /** 파일마다 노드 이름과 마을의 건물 ID가 같습니다. */
 const EXTERIORS: readonly { ids: VillagePlaceId[]; path: string }[] = [
-  { ids: ['gallery', 'board'], path: '/models/village_gallery.v7.glb' },
-  { ids: ['lab', 'studio', 'office'], path: '/models/village_workshops.v2.glb' },
+  { ids: ['gallery', 'board'], path: '/models/village_gallery.v8.glb' },
+  { ids: ['lab', 'studio', 'office'], path: '/models/village_workshops.v3.glb' },
 ];
 
 /**

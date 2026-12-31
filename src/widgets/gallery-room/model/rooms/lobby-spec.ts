@@ -98,7 +98,7 @@ export const LOBBY_SPEC = {
       tile: { color: false, path: '/textures/gallery_tile.v1.webp', repeat: 1 },
       weave: GALLERY_MAPS.weave,
     },
-    model: '/models/lobby.v6.glb',
+    model: '/models/lobby.v7.glb',
   },
   backdrop: {
     maps: WINDOW_VIEWS,

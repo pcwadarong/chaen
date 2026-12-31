@@ -1,5 +1,5 @@
 import type { Walker } from '@/entities/walker/model/walk';
-import { DESK, LAB_DOORWAY } from '@/widgets/project-lab/model/lab-walk';
+import { DESK, DESKTOP, LAB_DOORWAY } from '@/widgets/project-lab/model/lab-walk';
 
 export const LAB_ENTRY = { z: 1.58, pitch: 0.061 };
 type Look = { pitch: number; yaw: number; zoom: number };
@@ -31,25 +31,32 @@ export const resolveLabView = (
   // 세로 화면에선 입구 오른쪽에서 비스듬히 보아 경통과 컴퓨터를 한 화면에 넣습니다.
   // 문간으로 갈수록 정면으로 돌립니다. 비스듬한 채로 두면 뒤로 걸을 때 문간 옆으로 빗나갑니다.
   const portrait = unit((0.85 - aspect) / 0.39);
-  const distance = (10.95 + 1.84 * narrow + 3.05 * portrait) / look.zoom;
+  // 입구와 계단에서는 망원경 전체를 담고 책상으로 걸어갈 때만 작아지는 인물을 따라갑니다.
+  const toward = unit(
+    (LAB_ENTRY.z - walker.z) / (LAB_ENTRY.z - (DESK.z + 3.3 * DESK.scale + 0.72)),
+  );
+  const across = unit(1 + 5 * DESK.scale - Math.abs(walker.x - DESK.x));
+  const progress = toward * across;
+  const approach = progress * progress * (3 - 2 * progress) * (1 - follow);
+  const distance = ((10.95 + 1.84 * narrow + 3.05 * portrait) * (1 - 0.21 * approach)) / look.zoom;
   // 근접 시 가로 화면에는 브라운관부터 꺼내기 버튼까지, 세로 화면에는 본체 양쪽 여백까지 담습니다.
   const t = monitor * monitor * (3 - 2 * monitor);
   const deskHeight = mix(Math.max(7.94, 8.36 / aspect), Math.max(4.86, 4.58 / aspect), t);
-  const deskDistance = (DESK.scale * deskHeight) / (2 * Math.tan((33 * Math.PI) / 360));
+  const deskDistance = (DESKTOP.scale * deskHeight) / (2 * Math.tan((33 * Math.PI) / 360));
   return {
     x: mix(
       walker.x * mix(0.17 + 0.68 * narrow, 1, follow),
-      DESK.x - DESK.scale * 1.41 * (1 - t),
+      DESKTOP.x - DESKTOP.scale * 1.41 * (1 - t),
       desk,
     ),
     y: mix(
-      mix(2.51, 0.69, follow) + walker.y * 0.94,
-      DESK.y + DESK.scale * mix(1.95, 2.8, t),
+      mix(2.51, 0.69, follow) - 0.48 * approach + walker.y * 0.94,
+      DESKTOP.y + DESKTOP.scale * mix(1.95, 2.8, t),
       desk,
     ),
     z: mix(
       mix(-0.4 + walker.z * 0.24, walker.z, follow),
-      DESK.z + DESK.scale * mix(0.95, 0.219, t),
+      DESKTOP.z + DESKTOP.scale * mix(0.95, 0.219, t),
       desk,
     ),
     fov: mix(39 + narrow * 2, 33, desk),

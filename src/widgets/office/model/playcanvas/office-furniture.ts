@@ -3,6 +3,7 @@ import { addVolume, bookPose, bookPrint } from '@/entities/walker/model/playcanv
 import type { DeskBatch } from '@/entities/walker/model/playcanvas/room-parts';
 import { lathe, type Point, polar } from '@/entities/walker/model/playcanvas/room-shapes';
 import { ball, extrude } from '@/entities/walker/model/playcanvas/shape-batch';
+import { DRAWER_HEIGHT } from '@/widgets/office/model/office';
 
 const oak = '#af6033',
   honey = '#d58445',
@@ -11,31 +12,38 @@ const oak = '#af6033',
 /** 한 칸만 조금 빼서 위쪽에 든 색지와 속판이 보이게 합니다. 손잡이와 이름표는 앞판에 붙습니다. */
 const drawers = (batch: DeskBatch, drawer: DeskBatch) => {
   const { block } = batch;
-  block([2.42, 0.605, -1.47], [1.88, 1.12, 0.74], edge, 0.035, true);
-  for (const y of [0.065, 1.171])
-    block([2.42, y, -1.43], [1.94, 0.118, 0.88], y > 1 ? honey : oak, 0.034, true);
+  const row = (DRAWER_HEIGHT - 0.226) / 3;
+  block(
+    [2.42, DRAWER_HEIGHT / 2 - 0.01, -1.47],
+    [1.88, DRAWER_HEIGHT - 0.11, 0.74],
+    edge,
+    0.035,
+    true,
+  );
+  for (const y of [0.065, DRAWER_HEIGHT - 0.059])
+    block([2.42, y, -1.43], [1.94, 0.118, 0.88], y > 0.5 ? honey : oak, 0.034, true);
   for (let i = 0; i < 3; i++) {
     const x = 1.825 + i * 0.595;
     for (let j = 0; j < 3; j++) {
-      const y = 0.29 + 0.335 * j;
+      const y = 0.12 + row * (j + 0.5);
       const open = !i && j === 1;
       const { block, add } = open ? drawer : batch;
       const z = open ? -0.892 : -1.053;
       if (open) {
         for (const sign of [-1, 1])
-          block([x + sign * 0.253, y - 0.01, -1.017], [0.037, 0.245, 0.216], oak, 0.006, true);
+          block([x + sign * 0.253, y - 0.01, -1.017], [0.037, 0.19, 0.216], oak, 0.006, true);
         for (let k = 0; k < 4; k++)
           block(
             [x, y + 0.06 + k * 0.012, -0.955 - k * 0.036],
-            [0.431, 0.19, 0.025],
+            [0.431, 0.145, 0.025],
             ['#f0b951', '#fbe2aa', '#74a396', '#d56c40'][k],
             0.006,
           );
       }
-      block([x, y, z], [0.566, 0.311, 0.091], i === 1 ? '#b56332' : '#c5733c', 0.017, true);
-      add(bookPrint, { at: [x, y + 0.062, z + 0.048], scale: [0.261, 0.115, 1], color: '#9d592c' });
-      block([x, y + 0.071, z + 0.069], [0.251, 0.098, 0.022], gold, 0.007, 'brass');
-      add(bookPrint, { at: [x, y + 0.071, z + 0.082], scale: [0.198, 0.057, 1], color: '#ffe1a1' });
+      block([x, y, z], [0.566, row - 0.024, 0.091], i === 1 ? '#b56332' : '#c5733c', 0.017, true);
+      add(bookPrint, { at: [x, y + 0.047, z + 0.048], scale: [0.261, 0.115, 1], color: '#9d592c' });
+      block([x, y + 0.055, z + 0.069], [0.251, 0.098, 0.022], gold, 0.007, 'brass');
+      add(bookPrint, { at: [x, y + 0.055, z + 0.082], scale: [0.198, 0.057, 1], color: '#ffe1a1' });
       add(ball(0.051, 6), { at: [x, y - 0.052, z + 0.071], color: gold, finish: 'brass' });
     }
   }

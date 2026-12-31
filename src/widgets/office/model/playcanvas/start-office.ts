@@ -14,7 +14,6 @@ import { loadTextures } from '@/entities/scene/model/playcanvas/load-room-files'
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { isSteppingOut } from '@/entities/walker/model/doorway';
-import { DESK_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { bindLeafSway } from '@/entities/walker/model/playcanvas/leaf-sway';
@@ -39,6 +38,7 @@ import {
   OFFICE_ENTRY,
   OFFICE_GROUND,
   OFFICE_PACE,
+  OFFICE_PROPS,
   type OfficeStation,
   officeView,
   printerFrame,
@@ -70,9 +70,19 @@ export type OfficeProps = {
   /** 들어 올린 종이 바깥을 누르면 부릅니다. */
   onPutBack: () => void;
 };
+const { resume, printer } = OFFICE_PROPS;
 const interactive: [OfficeStation, BoundingBox][] = [
-  ['resume', new BoundingBox(new Vec3(0, DESK_HEIGHT + 0.19, 0), new Vec3(0.73, 0.216, 0.47))],
-  ['printer', new BoundingBox(new Vec3(2.42, 1.5, -1.36), new Vec3(0.49, 0.28, 0.5))],
+  [
+    'resume',
+    new BoundingBox(new Vec3(...resume.at(0, 0.2, 0)), new Vec3(...resume.size(0.73, 0.23, 0.47))),
+  ],
+  [
+    'printer',
+    new BoundingBox(
+      new Vec3(...printer.at(0, 0.27, 0.07)),
+      new Vec3(...printer.size(0.49, 0.28, 0.5)),
+    ),
+  ],
 ];
 
 /** 한 장면 안에서 걸을 때와 사무실 물건을 들여다볼 때의 시점을 이어 줍니다. 초당 위치 갱신은 React 밖에서 처리합니다. */

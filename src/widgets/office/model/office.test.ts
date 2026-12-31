@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 
 import { isSteppingOut } from '@/entities/walker/model/doorway';
+import { DESK_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { createWalker, stepWalker } from '@/entities/walker/model/walk';
 import {
   nearbyStation,
@@ -10,6 +11,7 @@ import {
   OFFICE_ENTRY,
   OFFICE_GROUND,
   OFFICE_PACE,
+  OFFICE_PROPS,
   officeView,
   printerFrame,
   stepLift,
@@ -81,7 +83,8 @@ it('양쪽 벽에 붙어 회전하거나 멀어져도 카메라가 벽을 넘어
 
 it('책상에 바짝 붙어 확대해도 바인더 뒤쪽 가장자리가 화면 상단 안에 남아야 한다', () => {
   const view = officeView({ x: 0, z: 0.89 }, 1.55, { yaw: 0, pitch: 0.211, zoom: 2.88 }, 0);
-  const elevation = Math.atan2(view.y - 1.26, view.z + 0.46);
+  const [, y, z] = OFFICE_PROPS.resume.at(0, 0.39, -0.466);
+  const elevation = Math.atan2(view.y - y, view.z - z);
   expect(view.pitch - elevation).toBeLessThan((view.fov * Math.PI) / 360);
 });
 
@@ -96,11 +99,12 @@ it.each([390 / 844, 844 / 390, 16 / 10])(
   '화면 비율이 %f여도 들어 올린 쪽지는 화면 안에 다 들어와야 한다',
   aspect => {
     const visible = 2 * Math.tan((33 * Math.PI) / 360) * noteDistance(aspect, 33);
-    expect(0.45 / visible).toBeLessThan(0.75);
-    expect(0.457 / (visible * aspect)).toBeLessThan(0.9);
+    expect((OFFICE_PROPS.printer.scale * 0.45) / visible).toBeLessThan(0.75);
+    expect((OFFICE_PROPS.printer.scale * 0.457) / (visible * aspect)).toBeLessThan(0.9);
     const close = officeView(OFFICE_ENTRY, aspect, { yaw: 0, pitch: 0.211, zoom: 1 }, 1);
     // 종이는 카메라와 프린터 사이에 있어야 합니다.
-    expect(noteDistance(aspect, 33)).toBeLessThan(Math.hypot(close.x - 2.42, close.z + 1.12) - 0.2);
+    const [x, , z] = OFFICE_PROPS.printer.at(0, 0, 0.31);
+    expect(noteDistance(aspect, 33)).toBeLessThan(Math.hypot(close.x - x, close.z - z) - 0.2);
   },
 );
 
@@ -113,3 +117,14 @@ it('쪽지는 다 나온 뒤 끝까지 올라왔다가 물러나면 내려가고
   expect(lift).toBe(0);
   expect(stepLift(0, true, 1 / 60, true)).toBe(1);
 });
+
+it.each([390 / 844, 16 / 9])(
+  '이력서 앞으로 다가가면 화면 비율 %f에서도 책과 캐릭터를 더 가까이 보여야 한다',
+  aspect => {
+    const look = { yaw: 0, pitch: 0.211, zoom: 1 };
+    const entry = officeView(OFFICE_ENTRY, aspect, look, 0);
+    const front = officeView({ x: 0, z: 0.9 }, aspect, look, 0);
+    const distance = (camera: typeof entry) => Math.hypot(camera.y - DESK_HEIGHT, camera.z);
+    expect(distance(front)).toBeLessThan(distance(entry) * 0.88);
+  },
+);

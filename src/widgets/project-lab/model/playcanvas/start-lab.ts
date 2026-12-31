@@ -139,7 +139,7 @@ export const startLab = async (
   let refreshPaper = false;
   let settleWalk = 0;
   let bookMotion: 'lift' | 'turn' | 'idle' = 'idle';
-  const book = createLabBook(app, desk.root, painted, () => {
+  const book = createLabBook(app, desk.desktop, painted, () => {
     refreshPaper = true;
   });
   let walkYaw = 0;

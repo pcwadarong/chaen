@@ -202,6 +202,13 @@ test.describe('세로로 든 터치 기기', () => {
     for (const [index, title] of names.entries()) {
       const x = index % 2 ? 128 : 73;
       const y = [409, 431, 455, 478][Math.floor(index / 2)];
+      // 선택 메뉴는 모니터에서 꽂이로 시점이 돌아오기 전에 나타납니다. 라벨을 다시 그린 뒤 누릅니다.
+      await page.evaluate(
+        () =>
+          new Promise<void>(resolve =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
       await page.touchscreen.tap(x, y);
       await expect(page.getByRole('link', { name: new RegExp(title) })).toBeVisible();
       await page.touchscreen.tap(70, 180);
