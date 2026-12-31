@@ -13,8 +13,8 @@ import { VILLAGE_PLACES } from '@/widgets/village/model/village-map';
 vi.mock('@/shared/lib/playcanvas/load-model', () => ({ loadModel: vi.fn() }));
 
 const app = {} as AppBase;
-const gallery = '/models/village_gallery.v7.glb';
-const workshops = '/models/village_workshops.v2.glb';
+const gallery = '/models/village_gallery.v8.glb';
+const workshops = '/models/village_workshops.v3.glb';
 
 /** Meshopt가 위치와 배율을 저장한 건물들을 한 파일로 묶습니다. */
 const createModel = (...ids: string[]) => {
@@ -39,6 +39,41 @@ const readExteriorNodes = async (path: string) => {
 };
 
 describe('마을 외관', () => {
+  // 한 메시로 합친 외관에서 손잡이가 문짝 앞으로 돌출한 부분만 잽니다. 아틀리에는 마을 배율을 반영합니다.
+  it.each([
+    { id: 'gallery', shell: 'gallery', path: gallery, x: -0.147, front: 3.72 },
+    { id: 'gallery', shell: 'gallery', path: gallery, x: 0.147, front: 3.72 },
+    { id: 'office', shell: 'office-shell', path: workshops, x: -0.5, front: 2.31 },
+    { id: 'studio', shell: 'studio', path: workshops, x: -0.306, front: 2.56 },
+    { id: 'lab', shell: 'lab-shell', path: workshops, x: 1.19, front: 2.51 },
+  ])(
+    '$id 문 앞에서 x=$x 손잡이는 캐릭터가 어깨 높이로 손을 뻗어 잡을 수 있어야 한다',
+    async ({ id, shell, path, x, front }) => {
+      const nodes = await readExteriorNodes(path);
+      const node = nodes.find(item => item.getName() === shell);
+      const position = node?.getMesh()?.listPrimitives()[0].getAttribute('POSITION');
+      assert.exists(node);
+      assert.exists(position);
+      const scale = VILLAGE_PLACES.find(place => place.id === id)?.scale ?? 1;
+      const m = node.getWorldMatrix();
+      const ys: number[] = [];
+      for (let i = 0; i < position.getCount(); i++) {
+        const [a, b, c] = position.getElement(i, [0, 0, 0]);
+        const [u, v, w] = [0, 1, 2].map(
+          k => scale * (m[k] * a + m[k + 4] * b + m[k + 8] * c + m[k + 12]),
+        );
+        if (Math.abs(u - x) < 0.09 && v > 0.4 && v < 1.8 && w > front) ys.push(v);
+      }
+      expect(ys.length).toBeGreaterThan(0);
+      const high = Math.max(...ys),
+        low = Math.min(...ys);
+      // 기본 리그의 위팔 관절은 마을에서 0.82m에 위치합니다.
+      expect(low).toBeLessThan(0.82);
+      expect(high).toBeGreaterThan(0.82);
+      expect(high - low).toBeLessThan(0.6);
+    },
+  );
+
   it('갤러리와 함께 압축한 게시판은 바닥에 닿고 지붕이 마을의 충돌 범위 안에 있어야 한다', async () => {
     const nodes = await readExteriorNodes(gallery);
     assert.exists(nodes.find(node => node.getName() === 'gallery')?.getMesh());

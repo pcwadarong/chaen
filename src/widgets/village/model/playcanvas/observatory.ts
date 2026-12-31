@@ -12,7 +12,7 @@ export const createObservatory = (root: GraphNode) => {
   const telescope = dome?.findByName('lab-telescope');
   if (!dome || !telescope) return null;
 
-  // village_workshops.v2.glb에서 돔 축보다 1.1m 위를 중심으로 반경 3m 안에 경통 끝까지 모든 회전 자세가 들어갑니다.
+  // 마을 연구실 외관에서 돔 축보다 1.1m 위를 중심으로 반경 3m 안에 경통 끝까지 모든 회전 자세가 들어갑니다.
   const bounds = new BoundingSphere(dome.getPosition(), 3);
   bounds.center.y += 1.1;
   let visible = true;

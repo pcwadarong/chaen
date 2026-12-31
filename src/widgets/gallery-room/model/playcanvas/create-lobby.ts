@@ -35,7 +35,7 @@ import { createRoomContact } from '@/widgets/gallery-room/model/playcanvas/room-
 import { createRoomReflection } from '@/widgets/gallery-room/model/playcanvas/room-reflection';
 import type { LinearColor, RoomMood, RoomTime } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
-import { ROOM_FIGURE_SCALE, ROOM_PACE } from '@/widgets/gallery-room/model/room-walk';
+import { ROOM_PACE } from '@/widgets/gallery-room/model/room-walk';
 
 /** 로비는 위아래를 어둠으로 덮지 않고 문간 옆만 자릅니다. 덮는 구간은 보이지 않는 먼 곳에 둡니다. */
 const NO_FADE = [100, 101, 100, 101];
@@ -185,7 +185,7 @@ export const createLobby = ({
     if (name === 'leaf') {
       material.cull = CULLFACE_NONE;
       material.twoSidedLighting = true;
-      // lobby.v6의 두 화분은 같은 메시입니다. 화분별 밑동을 등록해 누른 쪽만 흔듭니다.
+      // 로비의 두 화분은 같은 메시입니다. 화분별 밑동을 등록해 누른 쪽만 흔듭니다.
       props.push(
         ...bindLeafSway(material, [
           {
@@ -369,7 +369,6 @@ export const createLobby = ({
     render.castShadows = false;
     render.layers = [unreflected.id];
   });
-  figure.root.setLocalScale(ROOM_FIGURE_SCALE, ROOM_FIGURE_SCALE, ROOM_FIGURE_SCALE);
   root.addChild(figure.root);
   /** 그늘이 질 발밑입니다. */
   const feet = { x: 0, y: 0, z: 0 };

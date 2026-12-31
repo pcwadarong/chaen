@@ -3,7 +3,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { NodeIO } from '@gltf-transform/core';
+import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
+import { MeshoptDecoder } from 'meshoptimizer/decoder';
+import { Matrix4, Vector3 } from 'three';
+
 import { GALLERY_SHOWN_HALL_IDS } from '@/entities/gallery/model/halls';
+import { FIGURE } from '@/entities/walker/model/figure-dimensions';
 import {
   GALLERY_FINISHES,
   GALLERY_MAPS,
@@ -72,6 +78,40 @@ describe('로비', () => {
     ['chandelier__metal', 'focus_booth', 'glow_chandelier'].forEach(name =>
       expect(meshes.has(name), name).toBe(true),
     );
+  });
+
+  it('세 관의 문을 열거나 닫아도 양쪽 손잡이의 높이가 어깨 바로 위에 유지되어야 한다', async () => {
+    await MeshoptDecoder.ready;
+    const doc = await new NodeIO()
+      .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
+      .registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
+      .read(toPublicPath(LOBBY_SPEC.assets.model));
+    const nodes = doc.getRoot().listNodes();
+    for (const { hallId, label, pick } of LOBBY_SPEC.doors) {
+      for (const state of ['open', 'shut']) {
+        const name = 'door_' + state + '__metal_' + hallId;
+        const node = nodes.find(part => part.getName() === name);
+        const points = node?.getMesh()?.listPrimitives()[0].getAttribute('POSITION');
+        if (!node || !points) throw new Error(name + ' 금속 부품이 없습니다.');
+        const matrix = new Matrix4().fromArray(node.getWorldMatrix());
+        const point = new Vector3();
+        const heights: number[][] = [[], []];
+        // 문짝 안쪽 끝에 붙은 금속만 봅니다. 바닥의 보호판과 바깥쪽 경첩은 제외합니다.
+        for (let i = 0; i < points.getCount(); i++) {
+          point.fromArray(points.getElement(i, [0, 0, 0])).applyMatrix4(matrix);
+          const dx = point.x - label[0];
+          const y = point.y - pick.min[1];
+          const inner =
+            state === 'open' ? point.z < LOBBY_SPEC.bounds.back - 0.5 : Math.abs(dx) < 0.2;
+          if (inner && y > 0.25) heights[dx < 0 ? 0 : 1].push(y);
+        }
+        for (const side of heights) {
+          const mean = side.reduce((sum, h) => sum + h, 0) / side.length;
+          expect(mean, name).toBeGreaterThan(FIGURE.shoulder);
+          expect(mean, name).toBeLessThan(FIGURE.shoulder + 0.1);
+        }
+      }
+    }
   });
 
   it('모델의 칠마다 정한 값이 있어야 한다. 없으면 로비가 열리지 않는다', () => {
