@@ -145,6 +145,7 @@ export const closetModels = (look: Look) => [
 ];
 
 export const closetAssets = '/models/closet/v1';
+export const hairAssets = '/models/closet/v4';
 const storageKey = 'chaen.character.v1';
 const slots = Object.keys(choices) as (keyof Look)[];
 

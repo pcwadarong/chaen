@@ -117,7 +117,7 @@ it('상의와 하의의 피부를 나눌 때 모든 착장의 삼각형은 한�
   }
 });
 
-it('분리된 파일은 선택한 메시와 필요한 재질만 담고 원본 관절, 변형과 동작을 보존한다', async () => {
+it('파츠를 분리하면 필요한 메시와 재질만 남고 관절, 변형, 동작과 머릿결 UV가 유지된다', async () => {
   const source = (await readModel(await readFile(sourceModel))).getRoot();
   const [rig] = source.listSkins();
   const remaining = new Map(
@@ -136,7 +136,7 @@ it('분리된 파일은 선택한 메시와 필요한 재질만 담고 원본 �
     for (let i = start; i <= end; i++) ids.push(type + String(i).padStart(2, '0'));
   }
   for (const id of ids) {
-    const file = new URL(id + '.glb', baseModel);
+    const file = new URL((id.startsWith('H') ? '../v4/' : '') + id + '.glb', baseModel);
     const root = (await readModel(await readFile(file))).getRoot();
     const [skin] = root.listSkins();
     expect(
@@ -184,6 +184,13 @@ it('분리된 파일은 선택한 메시와 필요한 재질만 담고 원본 �
         const before = original.listPrimitives()[index];
         expect(part.listTargets(), name).toHaveLength(before.listTargets().length);
         expect(part.getMaterial().getName(), name).toBe(before.getMaterial().getName());
+        if (id.startsWith('H')) {
+          const uv = part.getAttribute('TEXCOORD_0').getArray();
+          const sourceUV = before.getAttribute('TEXCOORD_0').getArray();
+          expect(uv.length, name).toBe(sourceUV.length);
+          const mismatch = uv.findIndex((value, i) => value !== sourceUV[i]);
+          expect(mismatch, name).toBe(-1);
+        }
       }
       remaining.delete(name);
     }

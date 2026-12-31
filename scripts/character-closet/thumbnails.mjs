@@ -207,8 +207,9 @@ try {
   if (process.argv.includes('--all')) {
     await mkdir(folder + 'v1/thumbs', { recursive: true });
     await mkdir(folder + 'v2/thumbs', { recursive: true });
+    await mkdir(folder + 'v4/thumbs', { recursive: true });
     items.push(
-      ...ids('H', 19).map(id => ({ id, version: 'v2' })),
+      ...ids('H', 19).map(id => ({ id, version: 'v4' })),
       ...outfits
         .filter(outfit => !onePiece.includes(outfit))
         .map(outfit => ({ id: 'top', outfit, version: 'v2' })),

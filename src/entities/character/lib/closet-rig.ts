@@ -12,6 +12,7 @@ import {
   closetAssets,
   closetModels,
   defaultLook,
+  hairAssets,
   isOnePiece,
   type Look,
   parts,
@@ -155,7 +156,8 @@ export const createWardrobe = (sharedBones?: { pace: GaitPace; scale: number }) 
     const pending = cache.get(id);
     if (pending) return pending;
     const kind = id === '00' ? 'base' : /^[HGPT]/.test(id) ? 'accessory' : 'outfit';
-    const directory = kind === 'outfit' ? closetAssets : '/models/closet/v3';
+    const directory =
+      kind === 'outfit' ? closetAssets : id.startsWith('H') ? hairAssets : '/models/closet/v3';
     const url = directory + '/' + (kind === 'base' ? 'base' : id) + '.glb';
     const request = (kind === 'outfit' ? outfitLoader : loader)
       .loadAsync(url)
