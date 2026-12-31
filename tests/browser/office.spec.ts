@@ -85,6 +85,8 @@ test('책상 앞에서 설정을 열면 E가 차단되고, 닫은 뒤 E로 연 �
   await expect(settings).toBeFocused();
   await page.keyboard.press('e');
   await expect(page.getByRole('dialog', { name: '이력서' })).toBeVisible();
+  // 주소 전환 후 본문이 실제로 키보드 입력을 받는 시점에 닫습니다.
+  await expect(page.getByRole('region', { name: '이력서' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(action).toBeFocused();
 });
