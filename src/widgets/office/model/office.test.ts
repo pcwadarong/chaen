@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 
 import { isSteppingOut } from '@/entities/walker/model/doorway';
+import { DESK_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { createWalker, stepWalker } from '@/entities/walker/model/walk';
 import {
   nearbyStation,
@@ -116,3 +117,14 @@ it('쪽지는 다 나온 뒤 끝까지 올라왔다가 물러나면 내려가고
   expect(lift).toBe(0);
   expect(stepLift(0, true, 1 / 60, true)).toBe(1);
 });
+
+it.each([390 / 844, 16 / 9])(
+  '이력서 앞으로 다가가면 화면 비율 %f에서도 책과 캐릭터를 더 가까이 보여야 한다',
+  aspect => {
+    const look = { yaw: 0, pitch: 0.211, zoom: 1 };
+    const entry = officeView(OFFICE_ENTRY, aspect, look, 0);
+    const front = officeView({ x: 0, z: 0.9 }, aspect, look, 0);
+    const distance = (camera: typeof entry) => Math.hypot(camera.y - DESK_HEIGHT, camera.z);
+    expect(distance(front)).toBeLessThan(distance(entry) * 0.88);
+  },
+);

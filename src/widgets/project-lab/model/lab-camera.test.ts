@@ -39,6 +39,18 @@ describe.each([16 / 9, 390 / 844])('연구실 화면 비율 %s', aspect => {
     expect(Math.abs(lens.x)).toBeLessThan(0.97);
     expect(lens.y).toBeLessThan(0.88);
   });
+  it('책상까지 걸어가면 캐릭터가 입구보다 작아지지 않고 발과 컴퓨터가 함께 보여야 한다', () => {
+    const atDesk = { x: DESK.x, y: 0, z: -0.7 };
+    const first = resolveLabView(entrance, aspect, look, 0);
+    const near = resolveLabView(atDesk, aspect, look, 0);
+    const foot = project(near, aspect, atDesk.x, 0, atDesk.z);
+    const head = project(near, aspect, atDesk.x, 1.4, atDesk.z);
+    const startHeight =
+      project(first, aspect, 0, 1.4, entrance.z).y - project(first, aspect, 0, 0, entrance.z).y;
+    expect(head.y - foot.y).toBeGreaterThanOrEqual(startHeight);
+    expect(foot.y).toBeGreaterThan(-0.8);
+    expect(Math.abs(project(near, aspect, DESKTOP.x, DESKTOP.y, DESKTOP.z).x)).toBeLessThan(0.8);
+  });
   it('책상에서 꽂이에 담긴 여덟 장의 디스켓이 모두 화면 안에 보여야 한다', () => {
     const v = resolveLabView(entrance, aspect, look, 1);
     expect(DISK_RACK).toHaveLength(8);

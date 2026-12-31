@@ -103,22 +103,21 @@ export const officeView = (
     1,
   );
   const approach = clamp((OFFICE_ENTRY.z - walker.z) / 1.28, 0, 1);
+  // 이력서 앞에서는 책과 캐릭터를 가까이 담고 옆 탁자와 프린터로 갈 때는 다시 넓게 봅니다.
+  const center = clamp((1.78 - Math.abs(walker.x)) / 0.84, 0, 1);
+  const progress = approach * center;
+  const close = progress * progress * (3 - 2 * progress) * (1 - follow);
   const { printer } = OFFICE_PROPS;
   const [targetX, targetY, targetZ] = printer.at(0, 0.26, 0.066);
   const mix = (v: number, close: number) => v + (close - v) * focus;
   // 세로에서는 양쪽 물건이 보이도록 높은 곳에서 내려다보고, 확대하면 다시 사람을 따라갑니다.
   const wide = portrait * (1 - follow);
   const distance = mix(
-    (10.31 + wide * 3.31) / look.zoom,
+    ((10.31 + wide * 3.31) * (1 - 0.13 * close)) / look.zoom,
     printer.scale * Math.max(2.76, 2.05 / aspect),
   );
   const pitch = mix(
-    Math.min(
-      0.99,
-      look.pitch +
-        0.16 * wide +
-        approach * (0.09 + 0.465 * clamp((1.78 - Math.abs(walker.x)) / 0.84, 0, 1)),
-    ),
+    Math.min(0.99, look.pitch + 0.16 * wide + approach * (0.09 + 0.465 * center)),
     0.358,
   );
   const desired = mix(look.yaw, -0.146);
