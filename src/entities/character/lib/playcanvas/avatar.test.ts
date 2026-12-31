@@ -93,6 +93,7 @@ it('저장한 옷이 준비되면 장면과 보폭에 같은 배율을 적용하
 
 it('편집을 닫으면 저장한 옷만 다시 입히고 늦게 도착한 미리보기를 승인하지 않아야 한다', async () => {
   const { app, avatar, wardrobe } = setup();
+  vi.stubGlobal('window', { localStorage: { getItem: () => JSON.stringify(defaultLook) } });
   try {
     let finish!: () => void;
     const loading = new Promise<void>(resolve => {
@@ -113,6 +114,7 @@ it('편집을 닫으면 저장한 옷만 다시 입히고 늦게 도착한 미�
     await loading;
     expect(request.ready).not.toHaveBeenCalled();
   } finally {
+    vi.unstubAllGlobals();
     avatar.dispose();
     app.destroy();
   }

@@ -12,7 +12,7 @@ import {
   type ClosetMeshOptions,
   createClosetMesh,
 } from '@/entities/character/lib/playcanvas/closet-mesh';
-import { type Look, readLook } from '@/entities/character/model/closet';
+import { type Look, openLook } from '@/entities/character/model/closet';
 import type { LivePortrait } from '@/entities/scene/model/portrait';
 import type { Walker, WalkPace } from '@/entities/walker/model/walk';
 
@@ -73,7 +73,7 @@ export const createAvatar = (
     if (disposed) return;
     editing = false;
     request = undefined;
-    await apply(readLook());
+    await apply(openLook());
   };
 
   // 장면이 먼저 닫혀도 그래픽 장치가 살아 있는 동안 텍스처를 정리합니다.

@@ -163,11 +163,39 @@ export const saveLook = (look: Look, storage?: Pick<Storage, 'setItem'>) => {
   }
 };
 
+/** 처음 온 사람의 머리와 눈은 옷과 어울리기 쉬운 색에서만 고릅니다. 나머지 색은 꾸미기에서 고릅니다. */
+const firstColors = {
+  hairColor: ['natural', 'black', 'mocha', 'honey'],
+  eyeColor: ['natural', 'black', 'hazel'],
+} as const satisfies Partial<{ [K in keyof Look]: readonly Look[K][] }>;
+
+/** 저장소를 막은 브라우저에서도 장소를 옮길 때마다 모습이 바뀌지 않게 이번 방문 동안 기억합니다. */
+let visitorLook: Look | undefined;
+
+/**
+ * 장면과 편집기를 열 때 입을 모습입니다. 저장한 적이 없으면 무작위로 골라 저장합니다.
+ *
+ * @returns 저장한 모습이나, 이번에 처음 고른 모습입니다.
+ */
+export const openLook = (): Look => {
+  try {
+    if (window.localStorage.getItem(storageKey) !== null) return readLook();
+  } catch {
+    // 읽지 못하면 처음 온 사람으로 봅니다.
+  }
+  if (!visitorLook) {
+    visitorLook = {
+      ...randomLook(),
+      hairColor: pickOne(firstColors.hairColor),
+      eyeColor: pickOne(firstColors.eyeColor),
+    };
+    saveLook(visitorLook);
+  }
+  return visitorLook;
+};
+
+const pickOne = <T>(pool: readonly T[]) => pool[Math.floor(Math.random() * pool.length)];
+
 /** 서로 겹치는 모자와 머리핀은 같은 슬롯에서 한 가지만 고릅니다. */
 export const randomLook = (): Look =>
-  Object.fromEntries(
-    slots.map(slot => {
-      const pool = choices[slot];
-      return [slot, pool[Math.floor(Math.random() * pool.length)]];
-    }),
-  ) as Look;
+  Object.fromEntries(slots.map(slot => [slot, pickOne<string>(choices[slot])])) as Look;
