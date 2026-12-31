@@ -45,8 +45,8 @@ export type WalkGround = {
   waterDepthAt?: (x: number, z: number, y: number) => number;
 };
 
-/** 한 걸음 41cm, 분당 약 179보입니다. 작은 방에서는 캐릭터와 같은 배율로 줄입니다. */
-export const DEFAULT_WALK = { speed: 1.22, stride: 0.82 } as const;
+/** 한 걸음 43.75cm, 분당 약 181보입니다. 작은 방에서는 캐릭터와 같은 배율로 줄입니다. */
+export const DEFAULT_WALK = { speed: 1.32, stride: 0.875 } as const;
 
 /** 걸어서 오르내리는 턱의 높이(m)입니다. 이보다 높으면 뛰어올라야 합니다. */
 export const STEP_UP = 0.3;

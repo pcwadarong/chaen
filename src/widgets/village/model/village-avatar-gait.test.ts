@@ -215,3 +215,31 @@ it.each(['walk', 'jog', 'run'] as const)(
     mixer.dispose();
   },
 );
+
+it('걸을 때 골반과 어깨가 반대로 돌고, 지지발 위로 체중이 옮겨지면 어깨선이 기울어도 시선은 안정돼야 한다', async () => {
+  const { scene, animations } = await loadFigure();
+  fitGait(scene, animations, VILLAGE_PACE, AVATAR_SCALE);
+  const mixer = createClosetMixer(scene, animations);
+  /** 부모 관절의 회전을 포함한 위치로 좌우 관절을 잇는 선의 방향을 잽니다. */
+  const point = (name: string) => scene.getObjectByName(name)!.getWorldPosition(new Vector3());
+  const head = scene.getObjectByName('Head')!;
+  mixer.pose('walk', 0, 0);
+  const facing = head.getWorldQuaternion(head.quaternion.clone());
+  for (const side of [1, -1]) {
+    const contact = side === 1 ? 0 : 0.5;
+    mixer.pose('walk', contact, 0);
+    const hips = point('ThighL').sub(point('ThighR'));
+    const shoulders = point('UpperArmL').sub(point('UpperArmR'));
+    expect(side * hips.z).toBeGreaterThan(0);
+    expect(side * Math.atan2(shoulders.z, shoulders.x)).toBeLessThan((-6 * Math.PI) / 180);
+    mixer.pose('walk', contact + 0.25, 0);
+    const tilt = point('UpperArmL').sub(point('UpperArmR'));
+    const torso = point('Neck').sub(point('Hips'));
+    expect(side * Math.atan2(tilt.y, tilt.x)).toBeLessThan((-2 * Math.PI) / 180);
+    expect(Math.atan2(torso.z, torso.y)).toBeGreaterThan((1.5 * Math.PI) / 180);
+    expect(head.getWorldQuaternion(head.quaternion.clone()).angleTo(facing)).toBeLessThan(
+      (2 * Math.PI) / 180,
+    );
+  }
+  mixer.dispose();
+});

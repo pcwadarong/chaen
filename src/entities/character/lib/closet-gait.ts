@@ -1,6 +1,7 @@
 import {
   type AnimationClip,
   AnimationMixer,
+  Euler,
   type Group,
   MathUtils,
   type Object3D,
@@ -97,6 +98,46 @@ const solveLeg = (upper: Vector3, lower: Vector3, dz: number, dy: number, dx: nu
   };
 };
 
+/**
+ * 원본 골반과 발 궤적은 그대로 두고 허리부터 목까지 걷는 힘을 나눕니다.
+ * 각 값은 원본 대비 세계 좌표에서의 목표 회전입니다. 부모가 이미 만든 회전을 빼고
+ * 자식 본에 기록하므로 마지막 머리에는 원래 시선만 남습니다.
+ */
+const createWalkTorso = (scene: Group, times: Float32Array) => {
+  const bones = ['Spine', 'Chest', 'Neck', 'Head'].map(name => scene.getObjectByName(name)!);
+  const tracks = bones.map(
+    bone =>
+      new QuaternionKeyframeTrack(
+        bone.name + '.quaternion',
+        times,
+        new Float32Array(times.length * 4),
+      ),
+  );
+  /** 한 주기의 마지막 보간 키도 첫 디딤과 같은 시선으로 닫습니다. */
+  const sample = (i: number) => {
+    const cycle = ((i % SAMPLES) * 2 * Math.PI) / SAMPLES;
+    // 발을 디딘 직후 어깨가 가장 앞으로 나오고, 한 발로 지지할 때 어깨선이 기웁니다.
+    const twist = Math.cos(cycle - 0.1);
+    const shift = Math.sin(cycle - 0.12);
+    const lean = 2.8 + 0.45 * Math.sin(2 * cycle);
+    const targets = [
+      [lean * 0.75, 1.25 * twist, 2.5 * shift],
+      [lean, 3 * twist, -1.7 * shift],
+      [lean * 0.4, 1.1 * twist, 0],
+      [0, 0, 0],
+    ];
+    const parent = new Quaternion();
+    for (const [j, [x, y, z]] of targets.entries()) {
+      const target = new Quaternion().setFromEuler(
+        new Euler(MathUtils.degToRad(x), MathUtils.degToRad(y), MathUtils.degToRad(z)),
+      );
+      bend(bones[j], parent.invert().multiply(target)).toArray(tracks[j].values, i * 4);
+      parent.copy(target);
+    }
+  };
+  return { tracks, sample };
+};
+
 /** 원본 이동 클립을 읽을 때 한 번만 발 디딤을 다시 굽습니다. 매 프레임은 옷을 공유하는 기존 믹서만 평가합니다. */
 export const fitGait = (
   scene: Group,
@@ -127,6 +168,7 @@ export const fitGait = (
       { length: SAMPLES + 1 },
       (_, i) => (clip.duration * i) / SAMPLES,
     );
+    const torso = run ? undefined : createWalkTorso(scene, times);
     const sides = ['L', 'R'].map(side => {
       const [thigh, knee, shin, foot, hand, arm, forearm, toe] = [
         'Thigh',
@@ -159,6 +201,7 @@ export const fitGait = (
     for (let i = 0; i <= SAMPLES; i++) {
       action.time = times[i % SAMPLES];
       mixer.update(0);
+      torso?.sample(i);
       for (const [
         index,
         { thigh, knee, shin, foot, hand, arm, forearm, toe, tracks, forward },
@@ -215,6 +258,7 @@ export const fitGait = (
     action.stop();
     mixer.uncacheAction(clip);
     const replacements = sides.flatMap(leg => leg.tracks);
+    if (torso) replacements.push(...torso.tracks);
     clip.tracks = clip.tracks.map(t => replacements.find(r => r.name === t.name) ?? t);
     const root = clip.tracks.find(t => t.name === 'root.position')!;
     for (let i = 0; i < root.times.length; i++) {
