@@ -1,6 +1,9 @@
 import { SHADOWUPDATE_THISFRAME, TextureHandler } from 'playcanvas';
 
+import { createAvatar } from '@/entities/character/lib/playcanvas/avatar';
 import type { DayTime } from '@/entities/scene/model/day-time';
+import { createPortraitCamera } from '@/entities/scene/model/playcanvas/portrait-camera';
+import type { Portrait } from '@/entities/scene/model/portrait';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { listenLook } from '@/entities/walker/model/listen-look';
@@ -8,12 +11,14 @@ import { loadDetail } from '@/entities/walker/model/playcanvas/create-detail';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
 import { speedOf, toGround, type Walker } from '@/entities/walker/model/walk';
+import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { createVillage } from '@/widgets/village/model/playcanvas/create-village';
 import { loadVillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
 import { createObservatory } from '@/widgets/village/model/playcanvas/observatory';
 import { createVillageView } from '@/widgets/village/model/playcanvas/village-view';
 import { findArrivalSpot, type VillageArrival } from '@/widgets/village/model/village-arrival';
+import { type BenchAction, createBenchVisit } from '@/widgets/village/model/village-bench';
 import {
   createFollowCamera,
   dragCamera,
@@ -33,8 +38,6 @@ import {
   VILLAGE_PACE,
 } from '@/widgets/village/model/village-walk';
 
-/** 세로 화면은 좁아, 옆 건물이 보이도록 더 넓게 봅니다. */
-const FOV = { landscape: 46, portrait: 56 } as const;
 /** 물에서 한 걸음과 뛰어내린 때의 물결이 퍼지는 거리(m)입니다. */
 const RIPPLE = { landing: 1.5, step: 0.85 } as const;
 
@@ -50,6 +53,7 @@ let handled: VillageArrival | null = null;
 export type VillageProps = {
   /** 메뉴로 고른 자리입니다. 새 값이 오면 그 자리로 옮깁니다. */
   arrival: VillageArrival | null;
+  portrait?: Portrait;
   /** 막대 뒤로 위와 아래에 각각 더 그린 높이입니다. */
   bleed: number;
   /** 방명록이 열리면 현재 위치와 카메라를 유지합니다. */
@@ -62,8 +66,8 @@ type StartVillageParams = {
   getProps: () => VillageProps;
   input: WalkInputSource;
   isVisible: () => boolean;
-  /** 문 앞에 서거나 떠날 때 부릅니다. 떠나면 null입니다. */
-  onEntrance: (id: VillagePlaceId | null) => void;
+  /** 문이나 벤치 근처에서 할 수 있는 행동이 바뀌면 알립니다. */
+  onEntrance: (id: VillagePlaceId | BenchAction | null) => void;
   /** 처음 발을 뗐을 때 한 번 부릅니다. */
   onFirstStep: () => void;
   onReady: () => void;
@@ -100,18 +104,26 @@ export const startVillage = async ({
   const loadingExterior = loadVillageExterior(app, signal);
 
   let viewChanged = true;
+  let placed = false;
+  const avatar = createAvatar(app, VILLAGE_PACE);
+  // 앱이 그래픽 장치를 반납하기 전에 캐릭터의 메시와 텍스처를 정리합니다.
+  signal.addEventListener('abort', avatar.dispose, { once: true, capture: true });
+  // 마을부터 열었을 때는 늦게 도착한 착장으로 간이 모델을 교체할 프레임을 깨웁니다.
+  const loadingAvatar = Promise.race([
+    avatar.restore().then(() => {
+      viewChanged = true;
+    }),
+    new Promise<void>(resolve => setTimeout(resolve, 2000)),
+  ]);
   let framedBleed: number | undefined;
   // 캔버스 크기가 바뀌면 다음 프레임에 시야각도 맞춥니다.
   followSceneQuality(app, canvas, signal, () => {
     framedBleed = undefined;
   });
-  const { bird, camera, figure, river, shadeFeet, sky, sun } = await createVillage(
-    app,
-    VILLAGE_MOODS[time],
-    loadingDetail,
-    loadingExterior,
-    signal,
-  );
+  const [{ bird, camera, fallbackPose, river, shadeFeet, sky, sun }] = await Promise.all([
+    createVillage(app, VILLAGE_MOODS[time], loadingDetail, loadingExterior, signal),
+    loadingAvatar,
+  ]);
   signal.throwIfAborted();
   app.graphicsDevice.on('devicerestored', () => {
     viewChanged = true;
@@ -120,8 +132,11 @@ export const startVillage = async ({
   const observatory = createObservatory(app.root);
   const updateVisibility = createVillageView(bird, observatory, river);
   const walker = createVillageWalker(left?.walker);
+  const bench = createBenchVisit(walker);
+  const portraitCamera = createPortraitCamera(app, canvas, camera, walker, sky, avatar.root);
   const start = { x: walker.x, z: walker.z };
   let entrance = left?.entrance ?? null;
+  let action: VillagePlaceId | BenchAction | null = entrance;
   const follow = createFollowCamera(walker);
   const stopLook = listenLook(canvas, {
     onDrag: (deltaX, deltaY) => {
@@ -139,6 +154,7 @@ export const startVillage = async ({
   signal.addEventListener(
     'abort',
     () => {
+      bench.reset();
       // 한 번도 움직이지 않았으면 처음 온 사람으로 남깁니다.
       if (left || walker.x !== start.x || walker.z !== start.z) left = { entrance, walker };
       stopLook();
@@ -163,6 +179,7 @@ export const startVillage = async ({
     const { arrival } = getProps();
     if (!arrival || arrival === handled) return;
     handled = arrival;
+    bench.reset();
     viewChanged = true;
     Object.assign(walker, createVillageWalker(findArrivalSpot(arrival.stop)));
     Object.assign(follow, createFollowCamera(walker));
@@ -175,15 +192,30 @@ export const startVillage = async ({
     if (!isVisible()) return;
     const clockChanged = updateClock();
     arrive();
+    const { bleed, isPaused, isReducedMotion, portrait } = getProps();
+    if (portrait) bench.reset();
+    if (portraitCamera(portrait)) {
+      if (portrait?.live) {
+        fallbackPose(false, walker, delta, isReducedMotion);
+        avatar.preview(portrait.live, walker, camera, isReducedMotion);
+      }
+      if (app.renderNextFrame) {
+        updateVisibility(camera.camera!.camera);
+        shadeFeet(walker);
+        sun.light!.shadowUpdateMode = SHADOWUPDATE_THISFRAME;
+      }
+      viewChanged = true;
+      return;
+    }
 
-    const { bleed, isPaused, isReducedMotion } = getProps();
     // 방명록이 열린 동안에도 기기를 돌리거나 브라우저 막대 높이가 바뀌면 한 번만 다시 그립니다.
     if (camera.camera && framedBleed !== bleed) {
       // 렌더 단계까지 기다리면 시야 판정에 회전 전 화면 비율이 쓰입니다.
       app.updateCanvasSize();
       const { clientHeight, clientWidth } = canvas;
       const visibleHeight = Math.max(1, clientHeight - bleed * 2);
-      const fov = clientWidth > visibleHeight ? FOV.landscape : FOV.portrait;
+      const fov =
+        clientWidth >= visibleHeight ? WALK_CAMERA.fov.landscape : WALK_CAMERA.fov.portrait;
       camera.camera.fov = widenFov(fov, clientHeight / visibleHeight);
       // 일시 정지 중에는 아래의 카메라 이동을 건너뛰므로 고정된 카메라로 배경만 맞춥니다.
       if (isPaused) {
@@ -195,7 +227,7 @@ export const startVillage = async ({
       viewChanged = true;
       app.renderNextFrame = true;
     }
-    if (isPaused) {
+    if (isPaused && placed) {
       // 달리다가 방명록을 열어도 닫은 뒤에 관성으로 게시판을 지나치지 않게 합니다.
       walker.velocity.x = 0;
       walker.velocity.z = 0;
@@ -207,18 +239,22 @@ export const startVillage = async ({
     const jump = input.takeJump();
     const moving = stick.x !== 0 || stick.y !== 0 || jump;
     const updateView =
-      viewChanged || moving || rested < REST_AFTER || look.turn !== 0 || look.zoom !== 0;
+      viewChanged ||
+      bench.transitioning ||
+      moving ||
+      rested < REST_AFTER ||
+      look.turn !== 0 ||
+      look.zoom !== 0;
     const changedMotion = lastReduced !== isReducedMotion;
     lastReduced = isReducedMotion;
     if (!updateView && !changedMotion && !clockChanged && isReducedMotion) return;
 
     if (updateView) {
       lookWithKeys(follow, look, delta);
-      stepInVillage(
-        walker,
-        { isRunning: stick.isRunning, jump, move: toGround(follow.yaw, stick) },
-        delta,
-      );
+      const move = toGround(follow.yaw, stick);
+      if (!bench.step(move, jump, delta, isReducedMotion)) {
+        stepInVillage(walker, { isRunning: stick.isRunning, jump, move }, delta);
+      }
       rested = moving || !walker.isGrounded || speedOf(walker) > 0.01 ? 0 : rested + delta;
       const { pitch, x, y, z, isSettled } = stepCamera(follow, walker, delta, !isReducedMotion);
       viewChanged = !isSettled;
@@ -234,7 +270,9 @@ export const startVillage = async ({
     }
     observatory?.update(delta, isReducedMotion);
     bird?.update(delta, isReducedMotion, time === 'evening', sound.birdLevel);
-    figure.pose(walker, delta, isReducedMotion);
+    const ready = avatar.walk(walker, delta, isReducedMotion, bench.pose);
+    fallbackPose(!ready, walker, delta, isReducedMotion);
+    placed = true;
     if (!isReducedMotion) river.flow(delta);
     // 이동·시점 변경은 즉시 반영합니다. 정지 중 물결은 그림자를 드리우지 않습니다.
     shadowAge += delta;
@@ -250,16 +288,17 @@ export const startVillage = async ({
     if (isLanding || taken !== steps) {
       const footing = footingAt(walker);
       if (isLanding) sound.land(footing);
-      else sound.step(footing, speedOf(walker) > VILLAGE_PACE.walk.speed * 1.2);
+      else sound.step(footing, speedOf(walker) > VILLAGE_PACE.jog.speed * 1.2);
       sound.setCreekDistance(findRiver(walker).distance);
       if (walker.wade > 0 && !isReducedMotion)
         river.ring(walker, isLanding ? RIPPLE.landing : RIPPLE.step);
     }
     steps = taken;
-    const nextEntrance = findEntrance(walker, entrance);
-    if (nextEntrance !== entrance) {
-      entrance = nextEntrance;
-      onEntrance(entrance);
+    entrance = findEntrance(walker, entrance);
+    const nextAction = entrance ?? (ready ? bench.action() : null);
+    if (nextAction !== action) {
+      action = nextAction;
+      onEntrance(action);
     }
     if (!hasStepped && speedOf(walker) > 1) {
       hasStepped = true;

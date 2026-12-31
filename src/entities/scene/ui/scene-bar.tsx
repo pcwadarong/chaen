@@ -26,13 +26,21 @@ type SceneBarProps = {
  * 3D 화면의 위쪽입니다. 오른쪽에 메뉴, 보기 전환, 설정이 있습니다. 메뉴는 넓은 화면에서만 펼치고 좁으면 설정 창에 넣습니다.
  * 왼쪽은 전역 헤더의 로고 자리이고, 가까이 들여다볼 때는 물러나는 화살표가 대신합니다.
  */
-export const SceneBar = ({
+export const SceneBar = ({ readingHref, settings, ...navigation }: SceneBarProps) => (
+  <SceneNavigation {...navigation}>
+    <SceneMenu isSceneless={navigation.isSceneless ?? false} />
+    <SceneModeToggle href={readingHref} />
+    {settings}
+  </SceneNavigation>
+);
+
+/** 장면과 꾸미기에서 같은 위치에 뒤로 가기와 오른쪽 조작 버튼을 배치합니다. */
+export const SceneNavigation = ({
   back,
   exit,
   isSceneless = false,
-  readingHref,
-  settings,
-}: SceneBarProps) => {
+  children,
+}: Pick<SceneBarProps, 'back' | 'exit' | 'isSceneless'> & { children: ReactNode }) => {
   const t = useTranslations('Scene');
 
   return (
@@ -46,11 +54,7 @@ export const SceneBar = ({
             {exit.label}
           </Link>
         ) : null}
-        <div className={actionsClass}>
-          <SceneMenu isSceneless={isSceneless} />
-          <SceneModeToggle href={readingHref} />
-          {settings}
-        </div>
+        <div className={actionsClass}>{children}</div>
       </nav>
     </>
   );

@@ -41,7 +41,18 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 vi.mock('@/features/change-preferences/ui/scene-preferences', () => ({
-  ScenePreferences: () => null,
+  ScenePreferences: ({ onCustomize }: { onCustomize: () => void }) => (
+    <button onClick={onCustomize} type="button">
+      꾸미기
+    </button>
+  ),
+}));
+vi.mock('@/features/customize-character/ui/character-closet', () => ({
+  CharacterCloset: ({ onClose }: { onClose: () => void }) => (
+    <button onClick={onClose} type="button">
+      꾸미기 닫기
+    </button>
+  ),
 }));
 vi.mock('@/shared/lib/dom/use-scene-webgl-availability', () => ({
   useSceneWebglAvailability: () => true,
@@ -94,6 +105,20 @@ describe('LitGalleryRoom', () => {
   beforeEach(() => {
     canvasState.shouldFail = false;
     router.push.mockClear();
+  });
+
+  it('작품 앞에서 꾸미기를 열면 전시실 캐릭터를 편집하고 닫으면 같은 작품 앞으로 돌아와야 한다', async () => {
+    renderRoom();
+    React.act(() => canvas().onReady());
+    select(1);
+    fireEvent.click(screen.getByRole('button', { name: /설정/ }));
+    fireEvent.click(screen.getByRole('button', { name: '꾸미기' }));
+    expect(canvas().isPaused).toBe(true);
+    expect(canvas().portrait?.live).toBeDefined();
+    fireEvent.click(await screen.findByRole('button', { name: '꾸미기 닫기' }));
+    expect(canvas().portrait).toBeUndefined();
+    expect(canvas().isPaused).toBe(false);
+    expect(canvas().activeIndex).toBe(1);
   });
 
   it('멀리 있는 작품을 고르면, 감상 화면을 열지 않고 그 앞으로만 가야 한다', () => {

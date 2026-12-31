@@ -1,0 +1,156 @@
+// @vitest-environment node
+import { expect, it } from 'vitest';
+
+import {
+  defaultLook,
+  parts,
+  randomLook,
+  readLook,
+  saveLook,
+  wornBottom,
+} from '@/entities/character/model/closet';
+
+it('일부 값이 알 수 없는 파츠이면 해당 부분만 기본값을 사용한다', () => {
+  const value = JSON.stringify({
+    hair: 'H03',
+    outfit: '../a',
+    eyes: 'B01',
+    head: 'T05',
+    glasses: 'G03',
+    mouth: null,
+  });
+  expect(readLook({ getItem: () => value })).toEqual({
+    ...defaultLook,
+    hair: 'H03',
+    head: 'T05',
+    glasses: 'G03',
+  });
+});
+
+it('저장한 옷과 얼굴, 헤어, 장식은 다시 읽어도 같은 조합이다', () => {
+  const data = new Map<string, string>();
+  const look = {
+    ...defaultLook,
+    eyes: 'E06',
+    top: 'D2',
+    bottom: 'B3',
+    head: 'P01',
+    hair: 'H05',
+  } as const;
+  expect(
+    saveLook(look, {
+      setItem: (k, v) => {
+        data.set(k, v);
+      },
+    }),
+  ).toBe(true);
+  expect(readLook({ getItem: k => data.get(k) ?? null })).toEqual(look);
+});
+
+it('저장소 접근이 막히거나 값이 깨져도 기본 모습으로 열고 저장 실패를 알린다', () => {
+  expect(readLook({ getItem: () => '{' })).toEqual(defaultLook);
+  expect(
+    readLook({
+      getItem: () => {
+        throw Error();
+      },
+    }),
+  ).toEqual(defaultLook);
+  expect(
+    saveLook(defaultLook, {
+      setItem: () => {
+        throw Error();
+      },
+    }),
+  ).toBe(false);
+});
+
+it('랜덤 조합은 각 부위에서 사용할 수 있는 파츠를 하나씩 고른다', () => {
+  const look = randomLook();
+  for (const slot of Object.keys(parts) as (keyof typeof parts)[])
+    expect(parts[slot]).toContain(look[slot]);
+});
+
+it('기존 한 벌 저장값은 같은 상하의로 복원하고 새 파츠가 있으면 우선한다', () => {
+  const read = (outfit: string, top?: string) =>
+    readLook({ getItem: () => JSON.stringify({ outfit, top }) });
+  expect(read('A3')).toMatchObject({ top: 'A3', bottom: 'A3' });
+  expect(read('B1')).toMatchObject({ top: 'B1', bottom: '00' });
+  expect(read('A3', 'D4')).toMatchObject({ top: 'D4', bottom: 'A3' });
+});
+
+it('의상 목록마다 파츠가 한 번씩만 나오고 겨울 청바지를 합쳐도 상의와 신발은 모두 남는다', () => {
+  for (const ids of [parts.top, parts.bottom, parts.shoe])
+    expect(new Set<string>(ids).size).toBe(ids.length);
+  expect(new Set<string>(parts.top)).toEqual(new Set<string>(parts.shoe));
+  expect(parts.top).toContain('D2');
+  expect(parts.bottom).toContain('00');
+  expect(parts.bottom).not.toContain('D2');
+  expect(parts.bottom).toContain('S03');
+});
+
+it('겨울 청바지를 저장한 조합은 공용 청바지로 복원하고 당시 착용했던 신발을 유지한다', () => {
+  const read = (data: object) => readLook({ getItem: () => JSON.stringify(data) });
+  expect(read({ outfit: 'D2' })).toMatchObject({ top: 'D2', bottom: '00', shoe: 'D2' });
+  expect(read({ top: 'A1', bottom: 'D2' })).toMatchObject({ top: 'A1', bottom: '00', shoe: 'D2' });
+  expect(read({ top: 'D2', bottom: 'D2', shoe: 'A3' })).toMatchObject({
+    top: 'D2',
+    bottom: '00',
+    shoe: 'A3',
+  });
+  expect(read({ top: 'B1', bottom: 'D2' })).toMatchObject({ bottom: '00', shoe: 'B1' });
+  expect(read({ outfit: 'D2', bottom: 'A4' })).toMatchObject({ bottom: 'A4', shoe: 'A4' });
+});
+
+it('일체형을 입은 동안에는 하의를 가리고 상의를 바꾸면 고른 하의를 다시 입는다', () => {
+  for (const top of ['B1', 'C3', 'D3'] as const) {
+    const look = { ...defaultLook, top, bottom: 'B3' } as const;
+    expect(wornBottom(look)).toBe(top);
+    expect(wornBottom({ ...look, top: 'A1' })).toBe('B3');
+    expect(parts.bottom).not.toContain(top);
+  }
+});
+
+it('신발을 따로 저장하기 전 조합은 화면에 입은 하의 또는 일체형 신발로 복원한다', () => {
+  const read = (data: object) => readLook({ getItem: () => JSON.stringify(data) });
+  expect(read({ outfit: 'A4' }).shoe).toBe('A4');
+  expect(read({ top: 'A1', bottom: 'B4' }).shoe).toBe('B4');
+  expect(read({ top: 'C3', bottom: 'B4' }).shoe).toBe('C3');
+  expect(read({ top: 'C3', bottom: 'B4', shoe: 'D1' }).shoe).toBe('D1');
+});
+
+it('공용 벌룬 팬츠는 하의에만 저장되고 신발이 빠져 있어도 바지를 신지 않는다', () => {
+  const look = readLook({ getItem: () => JSON.stringify({ bottom: 'S03', top: 'A1' }) });
+  expect(wornBottom(look)).toBe('S03');
+  expect(look.shoe).toBe(defaultLook.shoe);
+  expect(parts.top).not.toContain('S03');
+  expect(parts.shoe).not.toContain('S03');
+});
+
+it('헤어와 장식은 비슷한 모양끼리 이어지고 기존에 고른 파츠 ID는 순서와 무관하게 유지된다', () => {
+  const saved = { hair: 'H03', head: 'T04', glasses: 'G01' };
+  expect(readLook({ getItem: () => JSON.stringify(saved) })).toMatchObject(saved);
+  expect(parts.hair.slice(0, 4)).toEqual(['H02', 'H05', 'H06', 'H07']);
+  expect(parts.hair.indexOf('H10')).toBe(parts.hair.indexOf('H08') + 1);
+  expect(parts.head.slice(0, 5)).toEqual(['none', 'P00', 'P01', 'P02', 'T04']);
+  expect(parts.glasses).toEqual(['none', 'G02', 'G03', 'G04', 'G05', 'G01']);
+});
+
+it('머리와 눈 색상은 독립적으로 저장하고 없는 색상만 원래 색으로 복원한다', () => {
+  const look = { ...defaultLook, hairColor: 'honey', eyeColor: 'green' } as const;
+  let value = '';
+  saveLook(look, {
+    setItem: (_, json) => {
+      value = json;
+    },
+  });
+  expect(readLook({ getItem: () => value })).toEqual(look);
+  expect(readLook({ getItem: () => JSON.stringify({ ...look, eyeColor: 'constructor' }) })).toEqual(
+    { ...look, eyeColor: 'natural' },
+  );
+  expect(readLook({ getItem: () => '{"hair":"H05"}' })).toMatchObject({
+    hair: 'H05',
+    hairColor: 'natural',
+    eyeColor: 'natural',
+  });
+});

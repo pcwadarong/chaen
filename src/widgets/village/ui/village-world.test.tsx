@@ -180,6 +180,21 @@ describe('VillageWorld', () => {
     expect(screen.queryByText('keyHint')).toBeNull();
   });
 
+  it('벤치 앞에서는 한글 자판의 E와 터치로 앉고 일어나며 설정을 연 동안에는 동작하지 않는다', () => {
+    const { onEntrance } = openVillage();
+    const sit = vi.fn(),
+      stand = vi.fn();
+    act(() => onEntrance({ label: 'sit', act: sit }));
+    fireEvent.keyDown(window, { code: 'KeyE', key: 'ㄷ' });
+    fireEvent.keyDown(window, { code: 'KeyE', repeat: true });
+    expect(sit).toHaveBeenCalledTimes(1);
+    act(() => onEntrance({ label: 'stand', act: stand }));
+    fireEvent.click(screen.getByRole('button', { name: 'stand' }));
+    fireEvent.click(screen.getByRole('button', { name: /settings/ }));
+    fireEvent.keyDown(window, { code: 'KeyE' });
+    expect(stand).toHaveBeenCalledTimes(1);
+  });
+
   it('문 앞에 서면 들어가는 링크가 보이고, 떠나면 사라져야 한다', () => {
     const { onEntrance } = openVillage();
 

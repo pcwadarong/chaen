@@ -1,12 +1,13 @@
 import { Color, Entity, SHADOW_VSM_16F, SHADOWUPDATE_THISFRAME } from 'playcanvas';
 
+import { createRoomAvatar } from '@/entities/character/lib/playcanvas/room-avatar';
 import { resolveDayTime } from '@/entities/scene/model/day-time';
 import { INTERIOR_MAPS, WINDOW_VIEWS } from '@/entities/scene/model/interior-maps';
 import { loadTextures } from '@/entities/scene/model/playcanvas/load-room-files';
+import type { Portrait } from '@/entities/scene/model/portrait';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { isSteppingOut } from '@/entities/walker/model/doorway';
-import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import {
   bindRoomControls,
@@ -39,6 +40,7 @@ import { createLabRoom, LAB_LAMPS } from '@/widgets/project-lab/model/playcanvas
 
 export type LabProps = LabScene & {
   openLabel: string;
+  portrait?: Portrait;
   input: WalkInputSource;
   paused: boolean;
   /** 설정을 연 동안에는 걷지 않되, 고른 화질이 바로 보이게 계속 그립니다. */
@@ -121,8 +123,6 @@ export const startLab = async (
   app.root.addChild(camera);
   const lens = camera.camera!;
   const walker = createWalker({ heading: Math.PI, x: 0, z: LAB_ENTRY.z }, 0);
-  const figure = createFigure(app, painted, LAB_PACE.run.speed);
-  app.root.addChild(figure.root);
   const { input } = getProps();
   const isCovered = () => {
     const { isSettingsOpen, paused } = getProps();
@@ -153,7 +153,7 @@ export const startLab = async (
     lamps,
     isCovered,
     props: room.props,
-    limits: { pitch: LAB_ENTRY.pitch, maxYaw: 0.58, vertical: [0.025, 0.94], zoom: [0.84, 3.55] },
+    limits: { pitch: LAB_ENTRY.pitch, maxYaw: 0.58, vertical: [0.025, 0.94], zoom: [0.5, 3.55] },
     mode: () => (getProps().atDesk ? 'desk' : 'walk'),
     pick: ray => pickLab(ray, getProps().atDesk, getProps().disks.length),
     onPick: target => getProps().onPick(target),
@@ -176,12 +176,25 @@ export const startLab = async (
     { once: true },
   );
   app.once('postrender', () => getProps().onReady(controls.actions));
+  const avatar = createRoomAvatar({
+    app,
+    canvas,
+    camera,
+    walker,
+    signal,
+    pace: LAB_PACE,
+    fallbackMaterial: painted,
+    invalidate: () => {
+      refreshScene = true;
+    },
+  });
   app.on('update', (elapsed: number) => {
     const props = getProps();
     if (!visible() || (props.paused && !props.reading)) {
       refreshScene = true;
       return;
     }
+    if (avatar.preview(props.portrait, props.reduced)) return;
     const dt = Math.min(0.05, elapsed);
     const { atDesk, disks, selected, reduced, bleed } = props;
     const change = labChange(last, props);
@@ -229,7 +242,6 @@ export const startLab = async (
         LAB_GROUND,
         LAB_PACE,
       );
-      figure.pose(walker, dt, reduced);
       if (!hasLeft && isSteppingOut(LAB_DOORWAY, walker, Boolean(stick.x || stick.y))) {
         hasLeft = true;
         props.onExit();
@@ -240,7 +252,7 @@ export const startLab = async (
         props.onNearby(next);
       }
     }
-    figure.root.enabled = controls.look.focus < 0.28;
+    avatar.pose(dt, reduced, controls.look.focus < 0.28);
     if (change === 'scene') room.aim(props.aim.yaw, props.aim.pitch);
     if (updateDrive) {
       const { loaded: current, moving } = desk.update(

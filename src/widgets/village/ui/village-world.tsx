@@ -18,11 +18,13 @@ import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
+import { useSceneCloset } from '@/features/customize-character/ui/use-scene-closet';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import { clientOnly } from '@/shared/lib/react/client-only';
 import { isVillageStop, type VillageArrival } from '@/widgets/village/model/village-arrival';
+import type { BenchAction } from '@/widgets/village/model/village-bench';
 import { PLACE_PAGES } from '@/widgets/village/model/village-entrance';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { villageSound } from '@/widgets/village/model/village-sound';
@@ -50,24 +52,31 @@ type VillageWorldProps = {
   coverFrom?: number;
   /** 게시판 앞에서 열 방명록입니다. 없으면 방명록 페이지로 연결합니다. */
   guestbook?: React.ReactNode;
+  initialCloset?: boolean;
 };
 
 /**
  * 캐릭터로 걸어 다니는 마을입니다. 문 앞에 서면 건물에 들어갈 수 있습니다.
  * 3D를 그릴 수 없으면 같은 곳으로 가는 목록을 보여줍니다.
  */
-export const VillageWorld = ({ canPickTime, coverFrom, guestbook }: VillageWorldProps) => {
+export const VillageWorld = ({
+  canPickTime,
+  coverFrom,
+  guestbook,
+  initialCloset,
+}: VillageWorldProps) => {
   const t = useTranslations('Village');
   const isWebglAvailable = useSceneWebglAvailability();
   const isReducedMotion = usePrefersReducedMotion();
   const [input] = useState(createWalkInput);
   const [isGuestbookOpen, setIsGuestbookOpen] = useState(false);
   const [isReady, setIsReady] = useState(false);
-  const [entrance, setEntrance] = useState<VillagePlaceId | null>(null);
+  const [entrance, setEntrance] = useState<VillagePlaceId | BenchAction | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isHintShown, dismissHint] = useWalkHint(isReady);
   const [arrival, setArrival] = useState<VillageArrival | null>(null);
-  const isPaused = isGuestbookOpen || isSettingsOpen;
+  const closet = useSceneCloset(initialCloset, true);
+  const isPaused = isGuestbookOpen || isSettingsOpen || !!closet.portrait;
   const pathname = usePathname();
   const router = useRouter();
   const query = useSearchParams()[0].toString();
@@ -112,6 +121,7 @@ export const VillageWorld = ({ canPickTime, coverFrom, guestbook }: VillageWorld
         {isWebglAvailable ? (
           <BleedingCanvas
             arrival={arrival}
+            portrait={closet.portrait}
             canPickTime={canPickTime}
             input={input}
             isPaused={isPaused}
@@ -122,54 +132,65 @@ export const VillageWorld = ({ canPickTime, coverFrom, guestbook }: VillageWorld
           />
         ) : null}
         {coverFrom === undefined ? null : <VillageCover from={coverFrom} isReady={isReady} />}
-        <SceneBar
-          readingHref={findReadingHref(new URLSearchParams(query).get('from'), '/')}
-          settings={
-            <SceneSettings onOpenChange={handleSettings} sound={villageSound}>
-              <ScenePreferences />
-            </SceneSettings>
-          }
-        />
-        <nav aria-label={t('name')} className={sceneTabRowClass}>
-          {VILLAGE_PLACES.flatMap(({ id: placeId }) =>
-            PLACE_PAGES[placeId].map(({ href, id }) => (
-              <Link className={sceneTabItemClass} href={href} key={id} prefetch={false}>
-                {t(`links.${id}`)}
-              </Link>
-            )),
-          )}
-        </nav>
-        <SceneFoot isCovered={isGuestbookOpen}>
-          {isReady && entrance ? (
-            <PlaceEntrance
-              isPaused={isPaused}
-              key={entrance}
-              onOpenGuestbook={guestbook ? openGuestbook : undefined}
-              placeId={entrance}
-            />
-          ) : isHintShown ? (
-            <WalkHint />
-          ) : null}
-        </SceneFoot>
-        {isReady ? (
-          !isPaused && (
-            <>
-              <WalkStick onMove={input.setStick} />
-              <button
-                className={jumpClass}
-                // 손가락이 닿자마자 뜁니다. 키보드와 스크린리더의 누르기는 `detail`이 0입니다.
-                onClick={event => {
-                  if (event.detail === 0) input.requestJump();
-                }}
-                onPointerDown={input.requestJump}
-                type="button"
-              >
-                {t('jump')}
-              </button>
-            </>
-          )
+        {closet.portrait ? (
+          closet.editor
         ) : (
-          <SceneLoadingShell className={loadingClass} />
+          <>
+            <SceneBar
+              readingHref={findReadingHref(new URLSearchParams(query).get('from'), '/')}
+              settings={
+                <SceneSettings onOpenChange={handleSettings} sound={villageSound}>
+                  <ScenePreferences
+                    onCustomize={() => {
+                      handleSettings(false);
+                      closet.open();
+                    }}
+                  />
+                </SceneSettings>
+              }
+            />
+            <nav aria-label={t('name')} className={sceneTabRowClass}>
+              {VILLAGE_PLACES.flatMap(({ id: placeId }) =>
+                PLACE_PAGES[placeId].map(({ href, id }) => (
+                  <Link className={sceneTabItemClass} href={href} key={id} prefetch={false}>
+                    {t(`links.${id}`)}
+                  </Link>
+                )),
+              )}
+            </nav>
+            <SceneFoot isCovered={isGuestbookOpen}>
+              {isReady && entrance ? (
+                <PlaceEntrance
+                  isPaused={isPaused}
+                  key={typeof entrance === 'string' ? entrance : 'bench'}
+                  onOpenGuestbook={guestbook ? openGuestbook : undefined}
+                  placeId={entrance}
+                />
+              ) : isHintShown ? (
+                <WalkHint />
+              ) : null}
+            </SceneFoot>
+            {isReady ? (
+              !isPaused && (
+                <>
+                  <WalkStick onMove={input.setStick} />
+                  <button
+                    className={jumpClass}
+                    // 손가락이 닿자마자 뜁니다. 키보드와 스크린리더의 누르기는 `detail`이 0입니다.
+                    onClick={event => {
+                      if (event.detail === 0) input.requestJump();
+                    }}
+                    onPointerDown={input.requestJump}
+                    type="button"
+                  >
+                    {t('jump')}
+                  </button>
+                </>
+              )
+            ) : (
+              <SceneLoadingShell className={loadingClass} />
+            )}
+          </>
         )}
       </section>
       {isGuestbookOpen && (

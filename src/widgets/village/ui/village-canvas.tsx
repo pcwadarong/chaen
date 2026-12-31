@@ -7,6 +7,7 @@ import { resolveDayTime } from '@/entities/scene/model/day-time';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
 import { startVillage, type VillageProps } from '@/widgets/village/model/playcanvas/start-village';
+import type { BenchAction } from '@/widgets/village/model/village-bench';
 import type { VillagePlaceId } from '@/widgets/village/model/village-map';
 import { villageSound } from '@/widgets/village/model/village-sound';
 
@@ -14,7 +15,7 @@ type VillageCanvasProps = VillageProps & {
   /** 주소의 `?time=`으로 때를 골라도 되는지입니다. */
   canPickTime: boolean;
   input: WalkInputSource;
-  onEntrance: (id: VillagePlaceId | null) => void;
+  onEntrance: (id: VillagePlaceId | BenchAction | null) => void;
   onFirstStep: () => void;
   onReady: () => void;
 };

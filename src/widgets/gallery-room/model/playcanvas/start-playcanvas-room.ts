@@ -1,5 +1,7 @@
 import { Mat4, Vec3 } from 'playcanvas';
 
+import { AVATAR_SCALE } from '@/entities/character/lib/avatar-motion';
+import { createRoomAvatar } from '@/entities/character/lib/playcanvas/room-avatar';
 import {
   createDrawnTexture,
   loadTextures,
@@ -25,6 +27,7 @@ import { resolveRoomMood } from '@/widgets/gallery-room/model/room-lights';
 import type { RoomTime } from '@/widgets/gallery-room/model/room-spec';
 import { drawTabletScreen, TABLET_SIZE } from '@/widgets/gallery-room/model/room-textures';
 import type { CameraPose } from '@/widgets/gallery-room/model/room-view';
+import { ROOM_FIGURE_SCALE, ROOM_PACE } from '@/widgets/gallery-room/model/room-walk';
 import {
   createNearbyFinder,
   createRoomGround,
@@ -134,10 +137,26 @@ export const startPlaycanvasRoom = async ({
     room.camera.setEulerAngles(matrix.getEulerAngles());
   };
 
+  const avatar = createRoomAvatar({
+    ...room.avatar,
+    pace: ROOM_PACE,
+    scale: AVATAR_SCALE * ROOM_FIGURE_SCALE,
+    app,
+    camera: room.camera,
+    canvas,
+    invalidate,
+    signal,
+    walker,
+  });
   app.on('update', (delta: number) => {
     if (!isVisible()) return;
+    const { isPaused, portrait, reducedMotion } = getProps();
+    if (avatar.preview(portrait, reducedMotion)) {
+      room.setFeet(walker, true);
+      return;
+    }
 
-    const isStill = getProps().isPaused || controls.isFocused();
+    const isStill = isPaused || controls.isFocused();
     const stick = input.readMove();
     const jump = input.takeJump() && !isStill;
     const isWalking = !isStill && (stick.x !== 0 || stick.y !== 0);
@@ -149,7 +168,6 @@ export const startPlaycanvasRoom = async ({
     const walked = stepWalk(delta, controls.getYaw(), isWalking ? stick : null, jump);
     if (!isDirty && !walked) return;
 
-    const { reducedMotion } = getProps();
     if (!hasLeft && isSteppingOut(spec.walk.doorway, walker, isWalking)) {
       hasLeft = true;
       getProps().onExit();
@@ -157,7 +175,8 @@ export const startPlaycanvasRoom = async ({
     artworks.focus(getProps().activeIndex);
     const { fov, isMoving, lampsChanged, pose } = controls.step(delta, hasDecor, isWalking);
     placeCamera(pose);
-    room.poseWalker(walker, delta, reducedMotion);
+    avatar.pose(delta, reducedMotion, room.effects.walker > 0.01);
+    room.setFeet(walker);
     const nextNearby = findNearby(walker, nearby, hasDecor);
     if (nextNearby !== nearby) {
       nearby = nextNearby;

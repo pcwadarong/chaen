@@ -1,5 +1,6 @@
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import type { Doorway } from '@/entities/walker/model/doorway';
+import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
 import type {
   LinearColor,
   RoomBackdrop,
@@ -16,7 +17,7 @@ import type { Point } from '@/widgets/gallery-room/model/room-view';
  * 따라가는 카메라가 바라보는 점입니다. 캐릭터의 가슴 높이에서 조금 앞입니다.
  * 옆벽과 창틀이 화면을 덮지 않게 홀의 가운데로 당기고, 폭이 좁은 세로 화면은 캐릭터가 벗어나지 않게 덜 당깁니다.
  */
-const FOLLOW = { above: 1.2, ahead: 0.8, side: { landscape: 0.68, portrait: 0.9 } } as const;
+const FOLLOW = WALK_CAMERA.side;
 
 /** 첫 구도에 더하는 상하 각도(라디안)와 확대 배율입니다. */
 type LobbyLook = { tilt: number; zoom: number };
@@ -234,11 +235,11 @@ export const resolveWalkCamera = (
   const center = Math.max(0, (zoom - 1) / (MAX_ZOOM - 1));
   const turn = Math.min(maxYaw, Math.max(-maxYaw, yaw));
   const isPortrait = aspect < 1;
-  const side = isPortrait ? FOLLOW.side.portrait : FOLLOW.side.landscape;
+  const side = isPortrait ? FOLLOW.portrait : FOLLOW.landscape;
   const target: Point = [
     x * (side + (1 - side) * center),
-    y + FOLLOW.above - 0.42 * center,
-    z - FOLLOW.ahead * (1 - center),
+    y + WALK_CAMERA.above - 0.42 * center,
+    z - WALK_CAMERA.ahead * (1 - center),
   ];
   // 2층에서도 들보 아래에서만 회전하고, 발밑으로 내려가지 않습니다.
   const ceiling = Math.asin(Math.min(1, (6.1 - target[1]) / distance));

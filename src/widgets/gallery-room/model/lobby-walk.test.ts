@@ -2,11 +2,12 @@
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import { isSteppingOut } from '@/entities/walker/model/doorway';
-import { createWalker, STEP_UP, stepWalker } from '@/entities/walker/model/walk';
+import { createWalker, DEFAULT_WALK, STEP_UP, stepWalker } from '@/entities/walker/model/walk';
 import type { LobbyDoorAccess } from '@/widgets/gallery-room/model/lobby';
 import {
   createLobbyGround,
   findLobbyNearby,
+  LOBBY_PACE,
   resolveLobbyEntry,
 } from '@/widgets/gallery-room/model/lobby-walk';
 import { ROOM_PACE } from '@/widgets/gallery-room/model/room-walk';
@@ -51,6 +52,13 @@ const findReachable = (access: LobbyDoorAccess) => {
 };
 
 describe('로비에서 걷기', () => {
+  it('마을에서 로비로 들어오면 평지 속도와 보폭이 유지되고, 전시실에서도 걸음의 박자가 같아야 한다', () => {
+    expect(LOBBY_PACE.walk).toEqual(DEFAULT_WALK);
+    expect(LOBBY_PACE.walk.speed / LOBBY_PACE.walk.stride).toBeCloseTo(
+      ROOM_PACE.walk.speed / ROOM_PACE.walk.stride,
+    );
+  });
+
   it('고양이 석상에 비스듬히 다가가면 원형 받침대 둘레에서 멈추고 바깥은 지날 수 있어야 한다', () => {
     const ground = createGround('open');
     const center = { x: 3, z: -0.45 };
@@ -116,14 +124,16 @@ describe('로비에서 걷기', () => {
     const ground = createGround('open');
     const walker = createWalker({ ...walk.spawn, heading: Math.PI }, 0);
     let highestRise = 0;
-    for (let frame = 0; frame < 300; frame += 1) {
+    const distance = walk.spawn.z - walk.stairs.top + 0.5;
+    const duration = distance / LOBBY_PACE.walk.speed;
+    for (let frame = 0; frame < duration / FRAME; frame += 1) {
       const before = walker.y;
       stepWalker(
         walker,
         { isRunning, jump: false, move: { x: 0, z: -1 } },
         FRAME,
         ground,
-        ROOM_PACE,
+        LOBBY_PACE,
       );
       expect(walker.isGrounded).toBe(true);
       expect(walker.y).toBeGreaterThanOrEqual(before - 1e-9);
@@ -180,4 +190,25 @@ describe('resolveLobbyEntry', () => {
     // 문이 없는 관의 이름이 주소에 있어도 입구에 섭니다.
     expect(resolveLobbyEntry(LOBBY_SPEC, 'portfolio')).toMatchObject(walk.spawn);
   });
+});
+
+it('2층에서 내려갈 때 무릎이 내리막에 맞춰 굽고 매 단마다 속도가 튀지 않아야 한다', () => {
+  const ground = createGround('open');
+  const walker = createWalker({ x: 0, z: walk.stairs.top, heading: 0 }, UPSTAIRS);
+  let steepest = 0;
+  for (let i = 0; i < 400 && walker.z < walk.stairs.foot + 0.5; i++) {
+    const before = walker.y;
+    stepWalker(
+      walker,
+      { isRunning: false, jump: false, move: { x: 0, z: 1 } },
+      FRAME,
+      ground,
+      LOBBY_PACE,
+    );
+    expect(walker.isGrounded).toBe(true);
+    expect(before - walker.y).toBeLessThan(0.015);
+    steepest = Math.min(steepest, walker.incline);
+  }
+  expect(steepest).toBeLessThan(-0.45);
+  expect(walker.y).toBe(0);
 });

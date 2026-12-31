@@ -1,4 +1,5 @@
 import { lampBrightness, stepLampPhase } from '@/entities/scene/model/lamp-fade';
+import type { Portrait } from '@/entities/scene/model/portrait';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import {
   dragRadians,
@@ -23,6 +24,7 @@ import {
   resolveFollowTarget,
   resolveFrame,
   resolveOverviewDistance,
+  resolveRoomWalkZoom,
   type RoomWork,
 } from '@/widgets/gallery-room/model/room-layout';
 import { type PickTarget, pickTarget } from '@/widgets/gallery-room/model/room-picking';
@@ -52,6 +54,7 @@ export type RoomEffects = {
 };
 
 export type RoomControlsProps = {
+  portrait?: Portrait;
   activeIndex: number;
   /** 브라우저 막대 뒤를 채우려고 캔버스의 위와 아래에 더 그린 높이입니다. */
   bleed: number;
@@ -94,9 +97,6 @@ const FOLLOW_RATE = 16;
 /** 세로 화면에서는 옆으로 달릴 때 얼굴까지 들어오도록 위치를 더 빨리 따라갑니다. */
 const PORTRAIT_FOLLOW_RATE = 20;
 const TRAVEL_RATE = 6.2;
-/** 첫걸음에 방 전체에서 캐릭터 쪽으로 당길 거리(m)입니다. 좁은 세로 화면은 한 번에 1.7배까지만 당깁니다. */
-const WALK_DISTANCE = 5.65;
-const WALK_ZOOM_LIMIT = 1.7;
 const EFFECT_DAMPING = 5;
 const LAMPS: readonly RoomLamp[] = ['stand', 'shelf'];
 const OVERVIEW_ART_LIGHT = 0.62;
@@ -142,7 +142,7 @@ export const createRoomControls = ({
     /** 액자 정면 구도에 대한 배율입니다. 방 전체의 확대와 따로 기억합니다. */
     frameZoom: 1,
     /** 첫걸음에 한 번만 당깁니다. 먼저 배율을 고른 사람은 그 거리를 유지합니다. */
-    hasChosenZoom: false,
+    zoomMode: 'entry' as 'entry' | 'walk' | 'manual',
     isMoving: false,
     isPlaced: false,
     /** 작품을 오갈 때는 시점 전체를, 첫걸음에는 거리만 천천히 바꿉니다. */
@@ -238,7 +238,11 @@ export const createRoomControls = ({
         yaw: figure.rotationY,
       });
     } else {
-      state.zoom = clampZoom(spec, aspect, state.zoom);
+      const zoom =
+        state.zoomMode === 'manual'
+          ? state.zoom
+          : resolveRoomWalkZoom(spec, aspect, state.zoomMode === 'walk');
+      state.zoom = clampZoom(spec, aspect, zoom);
       Object.assign(goal, {
         distance: resolveOverviewDistance(spec, aspect, state.zoom),
         pitch: state.pitch,
@@ -310,7 +314,7 @@ export const createRoomControls = ({
       state.frameZoom = zoom;
     } else {
       const aspect = resolveAspect();
-      state.hasChosenZoom = true;
+      state.zoomMode = 'manual';
       state.zoom = clampZoom(spec, aspect, state.zoom * factor);
       goal.distance = resolveOverviewDistance(spec, aspect, state.zoom);
     }
@@ -578,10 +582,10 @@ export const createRoomControls = ({
       }
 
       aim();
-      if (isWalking && !state.hasChosenZoom && !isFocused()) {
-        state.hasChosenZoom = true;
+      if (isWalking && state.zoomMode === 'entry' && !isFocused()) {
+        state.zoomMode = 'walk';
         const aspect = resolveAspect();
-        state.zoom = Math.min(WALK_ZOOM_LIMIT, Math.max(1, goal.distance / WALK_DISTANCE));
+        state.zoom = clampZoom(spec, aspect, resolveRoomWalkZoom(spec, aspect, true));
         goal.distance = resolveOverviewDistance(spec, aspect, state.zoom);
         state.transition = 'walkZoom';
       }

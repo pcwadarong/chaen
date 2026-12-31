@@ -1,4 +1,5 @@
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
+import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
 import type {
   RoomCamera,
   RoomFigure,
@@ -6,6 +7,7 @@ import type {
   RoomSlot,
   RoomSpec,
 } from '@/widgets/gallery-room/model/room-spec';
+import { ROOM_FIGURE_SCALE } from '@/widgets/gallery-room/model/room-walk';
 
 /** 방문자에게 보이는 작품과 자리입니다. 걸린 작품의 자리가 앞에 와서, 둘의 번호가 같습니다. */
 export type RoomHanging = {
@@ -25,8 +27,8 @@ const FIGURE_MARGIN = { x: 0.5, y: 0.34 } as const;
 const MAX_OVERSHOOT = 0.08;
 /** 방이 다 보일 때도 걷는 느낌이 나게 카메라가 옆으로 따라가는 거리(m)입니다. */
 const FOLLOW_SLACK = 0.7;
-/** 앞뒤로 걸은 거리 가운데 카메라가 따라가는 몫입니다. */
-const FOLLOW_DEPTH = 0.4;
+/** 로비와 같은 시선으로 걷되 방의 가구와 같은 비율로 앞을 봅니다. */
+const LOOK_AHEAD = WALK_CAMERA.ahead * ROOM_FIGURE_SCALE;
 /** 걷는 사람의 몸이 화면 옆에 잘리지 않게 남기는 폭(m)입니다. */
 const WALKER_MARGIN = 0.3;
 /** 30도 렌즈에 키 1.16m인 캐릭터의 머리와 발이 여유 있게 들어오는 가장 가까운 거리(m)입니다. */
@@ -80,6 +82,22 @@ export const resolveOverviewDistance = (
   return (
     Math.min(halfExtents.width / (tanHalfFov * aspect), halfExtents.height / tanHalfFov) / zoom
   );
+};
+
+/**
+ * 작품 감상에 쓰는 렌즈를 유지하고, 로비와 같은 비율로 캐릭터가 보이도록 거리를 환산합니다.
+ * 방에 들어서는 동안은 걸을 때보다 5% 넓게 보여 줍니다.
+ */
+export const resolveRoomWalkZoom = (
+  spec: Pick<RoomSpec, 'camera' | 'halfExtents'>,
+  aspect: number,
+  walking: boolean,
+) => {
+  const fov = aspect < 1 ? WALK_CAMERA.fov.portrait : WALK_CAMERA.fov.landscape;
+  const depth = (WALK_CAMERA.distance - WALK_CAMERA.ahead) * ROOM_FIGURE_SCALE;
+  const distance =
+    (depth * resolveTanHalfFov({ fov })) / resolveTanHalfFov(spec.camera) + LOOK_AHEAD;
+  return resolveOverviewDistance(spec, aspect, 1) / (distance * (walking ? 1 : 1.05));
 };
 
 /**
@@ -177,7 +195,7 @@ export const resolveFollowTarget = (
     yaw,
   }: { aspect: number; distance: number; pitch: number; yaw: number },
 ) => {
-  const [homeX, homeY, homeZ] = camera.home;
+  const [homeX, homeY] = camera.home;
   const halfWidthPerMeter = resolveTanHalfFov(camera) * aspect;
   const visibleHalfWidth = halfWidthPerMeter * distance;
   const roam = Math.max(0, halfExtents.width - visibleHalfWidth) + FOLLOW_SLACK;
@@ -187,7 +205,7 @@ export const resolveFollowTarget = (
   const target = clampPan(
     panLimit,
     nook && x > nook.from ? Math.max(followedX, nook.lookAt) : followedX,
-    homeZ + (z - homeZ) * FOLLOW_DEPTH,
+    z - LOOK_AHEAD,
   );
 
   // 폰에서 확대하면 화면이 방의 한계보다 좁습니다. 벽 쪽으로 걸어도 화면 안에 남게, 벗어난 만큼 더 따라갑니다.
@@ -212,7 +230,8 @@ export const resolveFollowTarget = (
   const wideZ = target.z - excess * sinYaw;
 
   return {
-    x: wideX + (x - wideX) * follow,
+    // 세로로 들고 옆으로 달릴 때는 남은 화면 폭이 좁아 몸의 가로 위치를 바로 따라갑니다.
+    x: wideX + (x - wideX) * Math.max(portrait, follow),
     y: homeY + (CLOSE_HEIGHT - homeY) * follow,
     z: wideZ + (z - wideZ) * follow,
   };

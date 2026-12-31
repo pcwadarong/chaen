@@ -44,7 +44,18 @@ vi.mock('@/features/gallery-ticket/ui/ticket-form', () => ({
   },
 }));
 vi.mock('@/features/change-preferences/ui/scene-preferences', () => ({
-  ScenePreferences: () => null,
+  ScenePreferences: ({ onCustomize }: { onCustomize: () => void }) => (
+    <button onClick={onCustomize} type="button">
+      꾸미기
+    </button>
+  ),
+}));
+vi.mock('@/features/customize-character/ui/character-closet', () => ({
+  CharacterCloset: ({ onClose }: { onClose: () => void }) => (
+    <button onClick={onClose} type="button">
+      꾸미기 닫기
+    </button>
+  ),
 }));
 vi.mock('@/entities/scene/lib/use-scene-bleed', () => ({ useSceneBleed: () => 0 }));
 vi.mock('@/shared/lib/dom/use-scene-webgl-availability', () => ({
@@ -233,6 +244,22 @@ describe('GalleryLobby', () => {
 
     fireEvent.keyDown(link, { code: 'KeyE', key: 'e' });
     expect(state.push).toHaveBeenCalledWith('/gallery/illustration');
+  });
+
+  it('꾸미기 중에는 같은 로비에 멈춰 있고 닫으면 그 자리에서 걷기를 재개해야 한다', async () => {
+    renderLobby();
+    React.act(() => canvas().onReady());
+    const lobby = screen.getByTestId('lobby-canvas');
+    fireEvent.click(screen.getByRole('button', { name: /설정/ }));
+    fireEvent.click(screen.getByRole('button', { name: '꾸미기' }));
+    expect(canvas().isPaused).toBe(true);
+    expect(canvas().portrait?.live).toBeDefined();
+    expect(screen.getByTestId('lobby-canvas')).toBe(lobby);
+    expect(screen.queryByRole('button', { name: /설정/ })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: '꾸미기 닫기' }));
+    expect(canvas().isPaused).toBe(false);
+    expect(canvas().portrait).toBeUndefined();
+    expect(screen.getByTestId('lobby-canvas')).toBe(lobby);
   });
 
   it('설정을 열면 걷기를 멈추고, 닫으면 다시 걸어야 한다', () => {

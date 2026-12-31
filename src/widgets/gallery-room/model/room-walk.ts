@@ -1,6 +1,7 @@
 import { keepOnFloor } from '@/entities/walker/model/doorway';
 import { SEAT_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import {
+  DEFAULT_WALK,
   speedOf,
   type Spot,
   stepWalker,
@@ -21,10 +22,16 @@ import type {
 /** 가까이 있어 바로 볼 수 있는 것입니다. 숫자는 작품의 번호입니다. */
 export type NearbySubject = number | 'figure' | null;
 
-/** 폭이 8m인 방이라 마을의 절반 빠르기로 걷습니다. 보폭도 줄여 발이 미끄러지지 않습니다. */
+/** 마을의 캐릭터를 이 배율로 세웁니다. 그대로면 키가 1.45m라 앞에 서기만 해도 가구와 그림을 가립니다. */
+export const ROOM_FIGURE_SCALE = 0.8;
+/** 마을과 같은 박자로 걷도록 캐릭터가 작아진 만큼 속도와 보폭을 함께 줄입니다. */
 export const ROOM_PACE: WalkPace = {
   run: { speed: 3.6, stride: 2 },
-  walk: { speed: 2.1, stride: 1.4 },
+  walk: {
+    speed: DEFAULT_WALK.speed * ROOM_FIGURE_SCALE,
+    stride: DEFAULT_WALK.stride * ROOM_FIGURE_SCALE,
+  },
+  jog: { speed: 2.1, stride: 1.22 },
 };
 /** 멈춘 뒤 팔다리와 착지 눌림이 가라앉을 때까지 더 그리는 시간(초)입니다. */
 const REST_AFTER = 0.7;
@@ -34,7 +41,7 @@ const REST_AFTER = 0.7;
  * 처음에는 이미 서 있으므로 별도의 정지 동작이 없습니다. 카메라만 움직여도 충돌을 다시 풀지 않습니다.
  * @returns 방향 입력이 없으면 stick에 null을 받고, 이번 자세를 그려야 하면 true를 돌려주는 함수입니다.
  */
-export const createRoomWalkStep = (walker: Walker, ground: WalkGround) => {
+export const createRoomWalkStep = (walker: Walker, ground: WalkGround, pace = ROOM_PACE) => {
   let rested = REST_AFTER;
   return (
     delta: number,
@@ -44,20 +51,12 @@ export const createRoomWalkStep = (walker: Walker, ground: WalkGround) => {
   ) => {
     if (!stick && !jump && rested >= REST_AFTER) return false;
     const move = stick ? toGround(yaw, stick) : { x: 0, z: 0 };
-    stepWalker(
-      walker,
-      { isRunning: stick?.isRunning ?? false, jump, move },
-      delta,
-      ground,
-      ROOM_PACE,
-    );
+    stepWalker(walker, { isRunning: stick?.isRunning ?? false, jump, move }, delta, ground, pace);
     rested = stick || !walker.isGrounded || speedOf(walker) > 0.05 ? 0 : rested + delta;
     return true;
   };
 };
 
-/** 마을의 캐릭터를 이 배율로 세웁니다. 그대로면 키가 1.45m라 앞에 서기만 해도 가구와 그림을 가립니다. */
-export const ROOM_FIGURE_SCALE = 0.8;
 /** 공통 스툴 모델은 바닥부터 방석 윗면까지가 1이라 목표 좌판 높이를 그대로 배율로 씁니다. */
 export const ROOM_POUF_SCALE = SEAT_HEIGHT * ROOM_FIGURE_SCALE;
 /** 가구 사이가 좁아 마을보다 몸을 가늘게 잡습니다. */

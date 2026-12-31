@@ -1,3 +1,4 @@
+import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
 import { createWallLight } from '@/widgets/gallery-room/model/room-lights';
 import type { FrameStyle, RoomSlot, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 import { ROOM_POUF_SCALE } from '@/widgets/gallery-room/model/room-walk';
@@ -135,7 +136,7 @@ export const PHOTO_ROOM_SPEC = {
     maxYaw: Math.PI / 6,
     minZoom: 0.72,
     near: 0.1,
-    pitch: (18 * Math.PI) / 180,
+    pitch: WALK_CAMERA.pitch,
   },
   fade: { y: [2.6, 3.7], z: [3.5, 6.1] },
   finishes: GALLERY_FINISHES,

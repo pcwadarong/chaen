@@ -4,7 +4,7 @@ import { speedOf, type Walker, type WalkInput } from '@/entities/walker/model/wa
 import { fromBridge, toBridge, VILLAGE_BRIDGES } from '@/widgets/village/model/village-bridges';
 import { floorAt } from '@/widgets/village/model/village-floor';
 import { LEDGE_STAIRS, VILLAGE_LEDGES, VILLAGE_PLACES } from '@/widgets/village/model/village-map';
-import { RIVER_LINE } from '@/widgets/village/model/village-river';
+import { RIVER_LINE, VILLAGE_RIVER } from '@/widgets/village/model/village-river';
 import { VILLAGE_SOLIDS } from '@/widgets/village/model/village-solids';
 import {
   BODY_RADIUS,
@@ -16,6 +16,8 @@ import {
 const FRAME = 1 / 60;
 const STILL: WalkInput = { isRunning: false, jump: false, move: { x: 0, z: 0 } };
 const NORTH: WalkInput = { ...STILL, move: { x: 0, z: -1 } };
+/** 계단 앞에서 출발해 반대편에 닿을 때까지 가속과 방향 전환을 감안한 시간입니다. */
+const STAIR_SECONDS = (LEDGE_STAIRS.run + 0.6) / VILLAGE_PACE.walk.speed;
 
 /** 같은 조작으로 여러 프레임을 걷습니다. */
 const walk = (walker: Walker, input: WalkInput, seconds: number) => {
@@ -23,15 +25,31 @@ const walk = (walker: Walker, input: WalkInput, seconds: number) => {
 };
 
 describe('stepInVillage', () => {
-  it('방향을 밀고 있으면, 걷는 빠르기로 그쪽을 보며 나아가야 한다', () => {
+  it('방향키만 계속 누르면 같은 방향으로 걷는 속도와 보폭을 유지해야 한다', () => {
     const walker = createVillageWalker();
     const from = walker.z;
-    walk(walker, { ...STILL, move: { x: 1, z: 0 } }, 0.7);
+    const east = { ...STILL, move: { x: 1, z: 0 } };
+    walk(walker, east, 0.4);
 
     expect(speedOf(walker)).toBeCloseTo(VILLAGE_PACE.walk.speed, 1);
-    expect(walker.x).toBeGreaterThan(1.5);
+    const { gait, x } = walker;
+    walk(walker, east, 2);
+    expect(speedOf(walker)).toBeCloseTo(VILLAGE_PACE.walk.speed, 1);
+    expect(walker.x - x).toBeCloseTo(VILLAGE_PACE.walk.speed * 2, 2);
+    expect(walker.gait - gait).toBeCloseTo(
+      ((walker.x - x) / VILLAGE_PACE.walk.stride) * 2 * Math.PI,
+    );
     expect(walker.z).toBeCloseTo(from);
     expect(Math.sin(walker.heading)).toBeCloseTo(1, 1);
+  });
+
+  it('방향키를 누른 채 Shift만 놓으면 달리기에서 걷기로 돌아와야 한다', () => {
+    const walker = createVillageWalker();
+    walk(walker, { ...NORTH, isRunning: true }, 0.6);
+    expect(speedOf(walker)).toBeCloseTo(VILLAGE_PACE.run.speed, 1);
+    walk(walker, NORTH, 1);
+    expect(speedOf(walker)).toBeCloseTo(VILLAGE_PACE.walk.speed, 1);
+    expect(walker.velocity.z).toBeLessThan(0);
   });
 
   it.each([
@@ -61,7 +79,8 @@ describe('stepInVillage', () => {
 
   it('다리를 건너 언덕을 오르면, 발이 늘 바닥에 닿아 있어야 한다', () => {
     const walker = createVillageWalker();
-    for (let second = 0; second < 6; second += 1) {
+    const seconds = (walker.z - VILLAGE_LEDGES[0].front) / VILLAGE_PACE.walk.speed;
+    for (let second = 0; second < seconds; second += 1) {
       walk(walker, NORTH, 1);
       expect(walker.y).toBe(floorAt(walker.x, walker.z));
     }
@@ -76,7 +95,7 @@ describe('stepInVillage', () => {
       for (const ledge of [lower, upper]) {
         const z = ledge.front + LEDGE_STAIRS.run + 0.3;
         const walker = createVillageWalker({ heading: Math.PI, x, z });
-        walk(walker, NORTH, 0.6);
+        walk(walker, NORTH, STAIR_SECONDS);
 
         expect(walker.y).toBeCloseTo(ledge === upper ? ledge.top : ledge.base, 1);
       }
@@ -193,9 +212,9 @@ describe('물속 걷기', () => {
     expect(walker.wade).toBe(1);
     expect(speedOf(walker)).toBeLessThan(VILLAGE_PACE.walk.speed * 0.7);
 
-    walk(walker, NORTH, 2);
+    walk(walker, NORTH, (2 * VILLAGE_RIVER.halfWidth) / VILLAGE_PACE.walk.speed);
     expect(walker.wade).toBe(0);
-    expect(speedOf(walker)).toBeCloseTo(VILLAGE_PACE.walk.speed, 0);
+    expect(speedOf(walker)).toBeCloseTo(VILLAGE_PACE.walk.speed, 1);
   });
 
   it.each(VILLAGE_BRIDGES)(
@@ -242,7 +261,7 @@ describe.each(VILLAGE_LEDGES)('단', ledge => {
     walker.y = ledge.top;
     let { y } = walker;
     let hasFallen = false;
-    for (let frame = 0; frame < 40; frame += 1) {
+    for (let frame = 0; frame < 54; frame += 1) {
       stepInVillage(walker, { ...STILL, move: { x: 0, z: 1 } }, FRAME);
       hasFallen ||= !walker.isGrounded;
       expect(y - walker.y).toBeLessThan(0.15);
@@ -261,10 +280,17 @@ describe.each(VILLAGE_LEDGES)('단', ledge => {
       { goal: ledge.top, z: -1 },
       { goal: ledge.base, z: 1 },
     ].forEach(({ goal, z }) => {
-      for (let frame = 0; frame < 36; frame += 1) {
+      let steepest = 0;
+      for (
+        let frame = 0;
+        frame < STAIR_SECONDS / FRAME && Math.abs(walker.y - goal) > 0.01;
+        frame += 1
+      ) {
         stepInVillage(walker, { ...STILL, move: { x: 0, z } }, FRAME);
         expect(walker.isGrounded).toBe(true);
+        steepest = Math.max(steepest, -z * walker.incline);
       }
+      expect(steepest).toBeGreaterThan(0.4);
       expect(walker.y).toBeCloseTo(goal, 1);
     });
   });

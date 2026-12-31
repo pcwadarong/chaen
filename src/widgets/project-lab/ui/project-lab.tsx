@@ -31,6 +31,7 @@ import { RoomButtons } from '@/entities/walker/ui/room-buttons';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { useBrowseProjects } from '@/features/browse-projects/model/use-browse-projects';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
+import { useSceneCloset } from '@/features/customize-character/ui/use-scene-closet';
 import { Link } from '@/i18n/navigation';
 import { resolvePublicContentPathSegment } from '@/shared/lib/content/public-content';
 import { isPlainClick } from '@/shared/lib/dom/is-plain-click';
@@ -98,7 +99,9 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
   const [overlay, setOverlay] = useState<'scope' | 'notes' | null>(null);
   const [page, onPage] = useState<NotebookPage | null>(null);
   const [near, setNear] = useState<Station | null>(null);
-  const [isSettingsOpen, setSettingsOpen] = useState(false);
+  const closet = useSceneCloset(false, true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const isSettingsOpen = settingsOpen || !!closet.portrait;
   const [isHintShown, dismissHint] = useWalkHint(ready);
   const [offset, setOffset] = useState(0);
   const [selected, select] = useState(-1);
@@ -229,6 +232,7 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
   return (
     <>
       <LabCanvas
+        portrait={closet.portrait}
         {...{ input, atDesk, bleed, reduced, disks, selected, aim, onReady }}
         openLabel={t('openDisk')}
         page={page}
@@ -241,10 +245,11 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
         onExit={leave}
         onLoaded={setLoadedId}
       />
+      {closet.editor}
       {(!ready || isLeaving) && (
         <SceneLoadingShell className={css({ position: 'absolute', inset: '0' })} />
       )}
-      {!isLeaving && (
+      {!isLeaving && !closet.portrait && (
         <div className={overlayClass} inert={paused}>
           <SceneBar
             back={
@@ -254,7 +259,12 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
             readingHref={initial.readingHref ?? '/project'}
             settings={
               <SceneSettings canJump={false} onOpenChange={openSettings}>
-                <ScenePreferences />
+                <ScenePreferences
+                  onCustomize={() => {
+                    openSettings(false);
+                    closet.open();
+                  }}
+                />
               </SceneSettings>
             }
           />

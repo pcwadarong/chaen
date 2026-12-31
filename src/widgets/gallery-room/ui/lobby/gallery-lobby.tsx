@@ -22,6 +22,7 @@ import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
+import { useSceneCloset } from '@/features/customize-character/ui/use-scene-closet';
 import { TicketForm } from '@/features/gallery-ticket/ui/ticket-form';
 import { Link, useRouter } from '@/i18n/navigation';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
@@ -79,6 +80,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
   const [nearby, setNearby] = useState<LobbyNearby>(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const [isTicketOpen, setIsTicketOpen] = useState(false);
+  const closet = useSceneCloset(false, true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [isHintShown, dismissHint] = useWalkHint(isReady);
@@ -142,7 +144,8 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
     [input],
   );
   const hasScene = isWebglAvailable !== false && !isBroken;
-  const isPaused = isTicketOpen || isSettingsOpen || isLeaving || enteringHallId !== null;
+  const isPaused =
+    isTicketOpen || isSettingsOpen || !!closet.portrait || isLeaving || enteringHallId !== null;
   const nearbyIndex = targets.findIndex(target =>
     target.kind === 'booth' ? nearby === 'booth' : nearby === target.door.hallId,
   );
@@ -245,6 +248,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
         <SceneErrorBoundary fallback={fallback} onError={() => setIsBroken(true)}>
           {isWebglAvailable ? (
             <LobbyCanvas
+              portrait={closet.portrait}
               accessOf={accessOf}
               bleed={bleed}
               focusedIndex={focusedIndex}
@@ -288,7 +292,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
             {enterNotice}
           </p>
           {/* 입장 코드 창이 열려도 버튼은 둡니다. 없애면 창을 닫을 때 초점이 돌아올 곳이 없습니다. */}
-          {isReady && !enteringHallId && !isLeaving ? (
+          {isReady && !enteringHallId && !isLeaving && !closet.portrait ? (
             <>
               <SceneFoot isCovered={isTicketOpen}>
                 {enterNotice ? (
@@ -309,16 +313,29 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
         />
       ) : null}
       <h1 className={srOnlyClass}>{t('lobbyTitle')}</h1>
-      <SceneBar
-        exit={{ href: '/', label: scene('leaveToVillage') }}
-        isSceneless={!hasScene}
-        readingHref={{ pathname: '/gallery', query: { reading: '1' } }}
-        settings={
-          <SceneSettings isSceneless={!hasScene} onOpenChange={handleSettings}>
-            <ScenePreferences />
-          </SceneSettings>
-        }
-      />
+      {closet.portrait ? (
+        closet.editor
+      ) : (
+        <SceneBar
+          exit={{ href: '/', label: scene('leaveToVillage') }}
+          isSceneless={!hasScene}
+          readingHref={{ pathname: '/gallery', query: { reading: '1' } }}
+          settings={
+            <SceneSettings isSceneless={!hasScene} onOpenChange={handleSettings}>
+              <ScenePreferences
+                onCustomize={
+                  hasScene
+                    ? () => {
+                        handleSettings(false);
+                        closet.open();
+                      }
+                    : undefined
+                }
+              />
+            </SceneSettings>
+          }
+        />
+      )}
       {ticket}
     </section>
   );

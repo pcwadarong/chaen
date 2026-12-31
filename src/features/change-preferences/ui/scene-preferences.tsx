@@ -15,7 +15,14 @@ import { ThemeIcon, themeOptions } from '@/shared/ui/theme-icon/theme-icon';
  *
  * @param hasLocale 언어를 고를 수 있는 화면인지입니다. 관리자 화면은 한국어만 있습니다.
  */
-export const ScenePreferences = ({ hasLocale = true }: { hasLocale?: boolean }) => {
+export const ScenePreferences = ({
+  hasLocale = true,
+  onCustomize,
+}: {
+  hasLocale?: boolean;
+  onCustomize?: () => void;
+}) => {
+  const closet = useTranslations('Closet');
   const t = useTranslations('Switchers');
   const { changeLocale, locale } = useLocaleChange();
   const { choice, setTheme } = useThemeChoice();
@@ -46,8 +53,36 @@ export const ScenePreferences = ({ hasLocale = true }: { hasLocale?: boolean }) 
         }))}
         value={choice}
       />
+      {onCustomize && (
+        <button type="button" className={closetLink} onClick={onCustomize}>
+          {closet('entry')}
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path
+              d="m6 3 5 5-5 5"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      )}
     </div>
   );
 };
 
 const rootClass = css({ display: 'grid', gap: '2' });
+
+const closetLink = css({
+  cursor: 'pointer',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  px: '4',
+  minHeight: '10',
+  background: 'surfaceMuted',
+  borderRadius: 'full',
+  fontSize: 'sm',
+  fontWeight: 'semibold',
+  _focusVisible: { outline: '[2px solid var(--colors-primary)]' },
+});

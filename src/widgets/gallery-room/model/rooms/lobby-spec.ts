@@ -1,4 +1,5 @@
 import { WINDOW_VIEWS } from '@/entities/scene/model/interior-maps';
+import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
 import type { LobbyDoor, LobbySpec } from '@/widgets/gallery-room/model/lobby';
 import { createWallLight } from '@/widgets/gallery-room/model/room-lights';
 import type { RoomBackdrop, RoomLight, RoomSolid } from '@/widgets/gallery-room/model/room-spec';
@@ -120,11 +121,11 @@ export const LOBBY_SPEC = {
     pitch: (2.6 * Math.PI) / 180,
     target: [0, 3, 0.4],
     walk: {
-      distance: 7.4,
-      fov: { landscape: 40, portrait: 50 },
+      distance: WALK_CAMERA.distance,
+      fov: WALK_CAMERA.fov,
       maxX: 4.2,
       maxYaw: (35 * Math.PI) / 180,
-      pitch: (11 * Math.PI) / 180,
+      pitch: WALK_CAMERA.pitch,
     },
   },
   doors: [door('illustration', -2.9), door('commission', 0), door('photo', 2.9)],

@@ -19,17 +19,17 @@ test('사무실 벽등은 클릭과 키보드로 각각 조작할 수 있고 L�
 }) => {
   await page.goto('/ko/test/office?time=evening');
   await expect(page.getByRole('group', { name: '사무실' })).toBeAttached({ timeout: 30000 });
-  const left = bulb(page, 258, 84);
-  const right = bulb(page, 381, 84);
+  const left = bulb(page, 264, 91);
+  const right = bulb(page, 376, 91);
   const switchLeft = page.getByRole('button', { name: '왼쪽 벽등' });
   const switchRight = page.getByRole('button', { name: '오른쪽 벽등' });
   await expect(switchLeft).toHaveAttribute('aria-pressed', 'true');
   await expect(switchRight).toHaveAttribute('aria-pressed', 'true');
   const leftOn = await left();
   const rightOn = await right();
-  await page.mouse.move(258, 84);
+  await page.mouse.move(264, 91);
   await expect(page.locator('main canvas')).toHaveCSS('cursor', 'pointer');
-  await page.mouse.click(258, 84);
+  await page.mouse.click(264, 91);
   await expect(switchLeft).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(left).toBeLessThan(leftOn - 10);
 
@@ -45,7 +45,7 @@ test('사무실 벽등은 클릭과 키보드로 각각 조작할 수 있고 L�
   await expect(switchRight).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(right).toBeGreaterThan(rightOn - 10);
   expect(await left()).toBeLessThan(leftOn - 10);
-  await page.mouse.click(258, 84);
+  await page.mouse.click(264, 91);
   await expect(switchLeft).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(left).toBeGreaterThan(leftOn - 10);
 });
@@ -59,9 +59,9 @@ test.describe('연구실 조명 터치', () => {
     await page.goto('/ko/test/project-lab?time=evening');
     const desk = page.getByRole('button', { name: '컴퓨터 보기' });
     await expect(desk).toBeVisible({ timeout: 30000 });
-    const rail = bulb(page, 144, 200);
+    const rail = bulb(page, 95, 120);
     const railOn = await rail();
-    await page.touchscreen.tap(144, 200);
+    await page.touchscreen.tap(95, 120);
     await expect.poll(rail).toBeLessThan(railOn - 10);
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
@@ -148,8 +148,8 @@ test.describe('실내 소품', () => {
     await page.goto('/ko/test/project-lab?time=evening');
     const globe = page.getByRole('button', { name: '지구본 돌리기' });
     await expect(globe).toBeAttached({ timeout: 30000 });
-    await expectMotion(page, [[996, 373]], () => globe.press('Enter'));
-    await expectMotion(page, [[1061, 376]], () => page.mouse.click(1050, 344));
+    await expectMotion(page, [[1092, 180]], () => globe.press('Enter'));
+    await expectMotion(page, [[1175, 146]], () => page.mouse.click(1176, 122));
   });
 
   test('로비 왼쪽 화초를 누르면 여러 잎이 흔들리고 화분과 오른쪽 화초는 움직이지 않아야 한다', async ({
@@ -181,7 +181,7 @@ test.describe('실내 소품', () => {
     const hanging = page.getByRole('button', { name: '걸이 화분 잎 흔들기' });
     await expect(hanging).toBeAttached({ timeout: 30000 });
     await expect(page.getByRole('button', { name: '꽃화분 잎 흔들기' })).toBeAttached();
-    await expectMotion(page, [[119, 410]], () =>
+    await expectMotion(page, [[28, 476]], () =>
       page.getByRole('button', { name: '바닥 화초 흔들기' }).press('Enter'),
     );
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -202,7 +202,7 @@ test.describe('실내 소품', () => {
 
   test('사무실 게임기는 키보드와 클릭으로 반짝이고 창을 열지 않아야 한다', async ({ page }) => {
     await page.goto('/ko/test/office?time=morning');
-    const at: SamplePoint = [272, 378];
+    const at: SamplePoint = [291, 399];
     const toy = page.getByRole('button', { name: '게임기 반짝이기' });
     await expect(toy).toBeAttached({ timeout: 30000 });
     await expectMotion(page, [at], () => toy.press('Enter'), [[91, 417]]);
@@ -218,7 +218,7 @@ test.describe('실내 소품', () => {
     await expect(page.getByRole('button', { name: '책장에서 책 한 권 꺼내 보기' })).toBeAttached({
       timeout: 30000,
     });
-    await expectMotion(page, [[931, 435]], () => page.mouse.click(930, 432), [[1044, 450]]);
+    await expectMotion(page, [[1001, 260]], () => page.mouse.click(1000, 258), [[1155, 276]]);
   });
 
   test('색지 서랍을 누르면 가운데 한 칸만 움직이고 프린터는 열리지 않아야 한다', async ({
@@ -228,7 +228,7 @@ test.describe('실내 소품', () => {
     await expect(page.getByRole('button', { name: '색지 서랍 여닫기' })).toBeAttached({
       timeout: 30000,
     });
-    await expectMotion(page, [[844, 415]], () => page.mouse.click(826, 433), [[912, 417]]);
+    await expectMotion(page, [[828, 427]], () => page.mouse.click(827, 435), [[890, 427]]);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 

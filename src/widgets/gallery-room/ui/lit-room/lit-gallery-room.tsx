@@ -18,6 +18,7 @@ import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
+import { useSceneCloset } from '@/features/customize-character/ui/use-scene-closet';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
@@ -65,7 +66,9 @@ export const LitGalleryRoom = ({
   const [activeIndex, setActiveIndex] = useState(OVERVIEW_INDEX);
   const [isArtworkOpen, setIsArtworkOpen] = useState(false);
   const [isFigureFocused, setIsFigureFocused] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const closet = useSceneCloset(false, true);
+  const [settingsOpen, setIsSettingsOpen] = useState(false);
+  const isSettingsOpen = settingsOpen || !!closet.portrait;
   const [isReady, setIsReady] = useState(false);
   const [isHintShown, dismissHint] = useWalkHint(isReady);
   const [input] = useState(createWalkInput);
@@ -266,6 +269,7 @@ export const LitGalleryRoom = ({
       <section aria-label={name} className={roomClass} data-app-immersive="">
         {isWebglAvailable ? (
           <LitRoomCanvas
+            portrait={closet.portrait}
             activeIndex={activeIndex}
             bleed={bleed}
             input={input}
@@ -288,20 +292,32 @@ export const LitGalleryRoom = ({
           />
         ) : null}
         {isReady && !isLeaving ? null : <SceneLoadingShell className={loadingClass} />}
-        <SceneBar
-          back={isViewing ? { label: t('wholeRoom'), onBack: handleLeave } : undefined}
-          exit={{ href: lobbyHref, label: scene('leaveToLobby') }}
-          readingHref={{
-            pathname: buildGalleryHallPath(spec.hall),
-            query: { reading: '1' },
-          }}
-          settings={
-            <SceneSettings onOpenChange={handleSettings}>
-              <ScenePreferences />
-            </SceneSettings>
-          }
-        />
-        <div className={captionClass} data-visible={isReady && Boolean(activeSlot || hint)}>
+        {closet.portrait ? (
+          closet.editor
+        ) : (
+          <SceneBar
+            back={isViewing ? { label: t('wholeRoom'), onBack: handleLeave } : undefined}
+            exit={{ href: lobbyHref, label: scene('leaveToLobby') }}
+            readingHref={{
+              pathname: buildGalleryHallPath(spec.hall),
+              query: { reading: '1' },
+            }}
+            settings={
+              <SceneSettings onOpenChange={handleSettings}>
+                <ScenePreferences
+                  onCustomize={() => {
+                    handleSettings(false);
+                    closet.open();
+                  }}
+                />
+              </SceneSettings>
+            }
+          />
+        )}
+        <div
+          className={captionClass}
+          data-visible={isReady && !closet.portrait && Boolean(activeSlot || hint)}
+        >
           <p aria-live="polite" className={srOnlyClass}>
             {[activeItem ? `${activeIndex + 1} / ${items.length}` : '', title, hint]
               .filter(Boolean)
@@ -328,7 +344,7 @@ export const LitGalleryRoom = ({
             </SceneAction>
           ) : null}
         </div>
-        {isReady && isWalking && !isLeaving ? (
+        {isReady && isWalking && !isLeaving && !closet.portrait ? (
           <>
             <SceneFoot>
               {nearby === 'figure' ? (

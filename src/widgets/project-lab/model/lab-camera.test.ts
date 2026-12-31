@@ -33,8 +33,8 @@ const project = (
 };
 
 describe.each([16 / 9, 390 / 844])('연구실 화면 비율 %s', aspect => {
-  it('처음 들어오면 망원경의 대물렌즈 전체와 그 위로 하늘이 보여야 한다', () => {
-    const v = resolveLabView(entrance, aspect, look, 0);
+  it('입구에서 시야를 넓히면 망원경의 대물렌즈 전체와 그 위로 하늘이 보여야 한다', () => {
+    const v = resolveLabView(entrance, aspect, { ...look, zoom: 0.5 }, 0);
     const lens = project(v, aspect, -5.22, 6.8, -4.04);
     expect(Math.abs(lens.x)).toBeLessThan(0.97);
     expect(lens.y).toBeLessThan(0.88);
@@ -47,7 +47,9 @@ describe.each([16 / 9, 390 / 844])('연구실 화면 비율 %s', aspect => {
     const head = project(near, aspect, atDesk.x, 1.4, atDesk.z);
     const startHeight =
       project(first, aspect, 0, 1.4, entrance.z).y - project(first, aspect, 0, 0, entrance.z).y;
-    expect(head.y - foot.y).toBeGreaterThanOrEqual(startHeight);
+    expect((head.y - foot.y) / 2).toBeCloseTo(aspect < 1 ? 0.22 : 0.28, 1);
+    expect(head.y - foot.y).toBeCloseTo(startHeight, 2);
+    expect(near.pitch).toBeCloseTo((11 * Math.PI) / 180, 2);
     expect(foot.y).toBeGreaterThan(-0.8);
     expect(Math.abs(project(near, aspect, DESKTOP.x, DESKTOP.y, DESKTOP.z).x)).toBeLessThan(0.8);
   });
