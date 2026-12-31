@@ -2,11 +2,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
 import {
+  closetModels,
   defaultLook,
   parts,
   randomLook,
   readLook,
   saveLook,
+  skinColors,
   wornBottom,
 } from '@/entities/character/model/closet';
 
@@ -27,7 +29,7 @@ it('일부 값이 알 수 없는 파츠이면 해당 부분만 기본값을 사�
   });
 });
 
-it.each(['H05', 'H11', 'H12', 'H13', 'H14', 'H15'] as const)(
+it.each(parts.hair)(
   '%s 헤어와 함께 저장한 머리색, 옷, 얼굴, 장식은 다시 읽어도 같은 조합이다',
   hair => {
     const data = new Map<string, string>();
@@ -136,7 +138,8 @@ it('헤어와 장식은 비슷한 모양끼리 이어지고 기존에 고른 파
   expect(readLook({ getItem: () => JSON.stringify(saved) })).toMatchObject(saved);
   expect(parts.hair.slice(0, 5)).toEqual(['H02', 'H05', 'H06', 'H15', 'H07']);
   expect(parts.hair.indexOf('H10')).toBe(parts.hair.indexOf('H08') + 1);
-  expect(parts.hair.slice(-5)).toEqual(['H14', 'H13', 'H11', 'H12', 'H03']);
+  expect(parts.hair.slice(9, 14)).toEqual(['H16', 'H19', 'H04', 'H17', 'H14']);
+  expect(parts.hair.slice(-5)).toEqual(['H13', 'H11', 'H18', 'H12', 'H03']);
   expect(parts.head.slice(0, 5)).toEqual(['none', 'P00', 'P01', 'P02', 'T04']);
   expect(parts.glasses).toEqual(['none', 'G02', 'G03', 'G04', 'G05', 'G01']);
 });
@@ -161,6 +164,7 @@ it('머리와 눈 색상은 독립적으로 저장하고 없는 색상만 원래
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.resetModules();
 });
@@ -180,10 +184,45 @@ it('저장한 모습이 없으면 무작위로 골라 저장하고 다음 방문
   };
   vi.spyOn(Math, 'random').mockReturnValue(0.99);
   const first = (await visit(storage))();
-  vi.restoreAllMocks();
-  expect(first).not.toEqual(defaultLook);
-  expect(first).toMatchObject({ hairColor: 'honey', eyeColor: 'hazel' });
+  expect(first).toMatchObject({ hairColor: 'honey', eyeColor: 'natural' });
+  vi.spyOn(Math, 'random').mockReturnValue(0);
   expect((await visit(storage))()).toEqual(first);
+});
+
+it.each([
+  [0, 'H01', 'P00', 'none', '00'],
+  [0.5, 'H15', 'none', 'G02', 'D4'],
+  [0.99, 'H13', 'T01', 'none', 'D1'],
+] as const)(
+  '첫 방문 추첨값이 %s이면 헤어 %s와 어울리는 장식과 옷만 한 번 골라야 한다',
+  async (value, hair, head, glasses, set) => {
+    const openLook = await visit({ getItem: () => null, setItem: vi.fn() });
+    vi.spyOn(Math, 'random').mockReturnValue(value);
+    const look = openLook();
+    expect(look).toMatchObject({
+      hair,
+      head,
+      glasses,
+      top: set,
+      bottom: set,
+      shoe: set,
+      skinColor: 'peach',
+    });
+    expect(closetModels(look)).toHaveLength(look.top === '00' ? 3 : 4);
+    expect(openLook()).toEqual(look);
+  },
+);
+
+it('꾸미기의 무작위 선택은 첫 방문 세트 밖의 부위도 자유롭게 조합해야 한다', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.99);
+  const look = randomLook();
+  expect(look).toMatchObject({
+    top: parts.top.at(-1),
+    bottom: parts.bottom.at(-1),
+    shoe: parts.shoe.at(-1),
+    hair: parts.hair.at(-1),
+    head: parts.head.at(-1),
+  });
 });
 
 it('이미 저장한 모습이 있으면 무작위로 바꾸지 않는다', async () => {
@@ -199,4 +238,47 @@ it('저장소가 막혀 있어도 한 번 고른 모습은 장소를 옮기는 �
   };
   const openLook = await visit({ getItem: deny, setItem: deny });
   expect(openLook()).toBe(openLook());
+});
+
+it('기본 모습은 공용 몸체와 단발, 꽃핀만 요청해야 한다', () => {
+  expect(closetModels(defaultLook)).toEqual(['00', 'H01', 'P00']);
+});
+
+it('원피스와 같은 신발은 한 번만 요청하며 가려진 하의와 비어 있는 장식은 빼야 한다', () => {
+  expect(
+    closetModels({
+      ...defaultLook,
+      top: 'D3',
+      bottom: 'A1',
+      shoe: 'D3',
+      hair: 'H17',
+      head: 'none',
+      glasses: 'G04',
+    }),
+  ).toEqual(['00', 'D3', 'H17', 'G04']);
+});
+
+it('피부색 다섯 가지를 저장하고 다시 열어도 요청하는 모델은 같아야 한다', () => {
+  const colors = Object.keys(skinColors) as (keyof typeof skinColors)[];
+  expect(colors).toHaveLength(5);
+  for (const skinColor of colors) {
+    const look = { ...defaultLook, skinColor, eyeColor: 'blue' } as const;
+    let saved = '';
+    saveLook(look, {
+      setItem: (_, data) => {
+        saved = data;
+      },
+    });
+    expect(readLook({ getItem: () => saved })).toEqual(look);
+    expect(closetModels(look)).toEqual(closetModels(defaultLook));
+  }
+});
+
+it('피부색이 없는 이전 착장이나 유효하지 않은 색은 기존 피치 톤으로 복원해야 한다', () => {
+  for (const skinColor of [undefined, 'unknown', 'constructor']) {
+    expect(readLook({ getItem: () => JSON.stringify({ skinColor, hair: 'H17' }) })).toMatchObject({
+      skinColor: 'peach',
+      hair: 'H17',
+    });
+  }
 });

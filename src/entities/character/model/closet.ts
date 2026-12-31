@@ -9,10 +9,14 @@ export const parts = {
     'H08',
     'H10',
     'H09', // 단발과 중단발
+    'H16',
+    'H19', // 긴 생머리
     'H04',
-    'H14', // 긴 웨이브와 반묶음
+    'H17',
+    'H14', // 긴 웨이브와 곱슬머리, 반묶음
     'H13',
     'H11',
+    'H18',
     'H12',
     'H03', // 땋거나 올려 묶은 머리
   ],
@@ -98,10 +102,19 @@ export const eyeColors = {
   violet: '#8e69b7',
   rose: '#bc637e',
 } as const;
+// 피치는 공용 얼굴 텍스처에서 명암이 없는 피부의 원본 색입니다.
+export const skinColors = {
+  ivory: '#ffeddf',
+  peach: '#ffdac2',
+  sand: '#e7b38b',
+  brown: '#bf805c',
+  deep: '#87503b',
+} as const;
 const choices = {
   ...parts,
   hairColor: Object.keys(hairColors) as (keyof typeof hairColors)[],
   eyeColor: Object.keys(eyeColors) as (keyof typeof eyeColors)[],
+  skinColor: Object.keys(skinColors) as (keyof typeof skinColors)[],
 };
 export type Look = { [K in keyof typeof choices]: (typeof choices)[K][number] };
 export const defaultLook: Look = {
@@ -116,10 +129,20 @@ export const defaultLook: Look = {
   shoe: '00',
   hairColor: 'natural',
   eyeColor: 'natural',
+  skinColor: 'peach',
 };
 /** 원피스와 롱코트는 자락까지 한 벌로 렌더링합니다. 기존 하의 선택값은 그대로 둡니다. */
 export const isOnePiece = (top: Look['top']) => top === 'B1' || top === 'C3' || top === 'D3';
 export const wornBottom = ({ top, bottom }: Look) => (isOnePiece(top) ? top : bottom);
+
+/** 몸과 머리는 항상 한 개씩 받습니다. 한 파일에서 여러 부위를 입어도 한 번만 읽습니다. */
+export const closetModels = (look: Look) => [
+  ...new Set(
+    ['00', look.top, wornBottom(look), look.shoe, look.hair, look.head, look.glasses].filter(
+      id => id !== 'none',
+    ),
+  ),
+];
 
 export const closetAssets = '/models/closet/v1';
 const storageKey = 'chaen.character.v1';
@@ -163,11 +186,39 @@ export const saveLook = (look: Look, storage?: Pick<Storage, 'setItem'>) => {
   }
 };
 
-/** 처음 온 사람의 머리와 눈은 옷과 어울리기 쉬운 색에서만 고릅니다. 나머지 색은 꾸미기에서 고릅니다. */
-const firstColors = {
-  hairColor: ['natural', 'black', 'mocha', 'honey'],
-  eyeColor: ['natural', 'black', 'hazel'],
-} as const satisfies Partial<{ [K in keyof Look]: readonly Look[K][] }>;
+/**
+ * 첫 방문에는 완성된 세 모습 중 하나만 받습니다. 상·하의와 신발을 한 벌로 맞춰
+ * 공용 몸 외에 의상 파일은 최대 한 개만 요청하고, 꾸미기에서는 모든 부위를 따로 고릅니다.
+ */
+const firstLooks = [
+  defaultLook,
+  {
+    ...defaultLook,
+    hair: 'H15',
+    eyes: 'E05',
+    brows: 'B04',
+    mouth: 'M01',
+    head: 'none',
+    glasses: 'G02',
+    top: 'D4',
+    bottom: 'D4',
+    shoe: 'D4',
+    hairColor: 'black',
+    eyeColor: 'hazel',
+  },
+  {
+    ...defaultLook,
+    hair: 'H13',
+    eyes: 'E03',
+    brows: 'B03',
+    mouth: 'M03',
+    head: 'T01',
+    top: 'D1',
+    bottom: 'D1',
+    shoe: 'D1',
+    hairColor: 'honey',
+  },
+] as const satisfies readonly Look[];
 
 /** 저장소를 막은 브라우저에서도 장소를 옮길 때마다 모습이 바뀌지 않게 이번 방문 동안 기억합니다. */
 let visitorLook: Look | undefined;
@@ -184,11 +235,7 @@ export const openLook = (): Look => {
     // 읽지 못하면 처음 온 사람으로 봅니다.
   }
   if (!visitorLook) {
-    visitorLook = {
-      ...randomLook(),
-      hairColor: pickOne(firstColors.hairColor),
-      eyeColor: pickOne(firstColors.eyeColor),
-    };
+    visitorLook = { ...pickOne(firstLooks) };
     saveLook(visitorLook);
   }
   return visitorLook;

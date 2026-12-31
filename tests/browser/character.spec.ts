@@ -13,13 +13,23 @@ test.beforeEach(({ page }) =>
 test('캐릭터를 저장하면 바로 마을로 돌아가고 다시 꾸미기를 열면 저장한 조합이 복원된다', async ({
   page,
 }) => {
+  const models: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/models/closet/') && path.endsWith('.glb')) models.push(path);
+  });
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await page.goto('/ko/character');
   await expect(button('저장하기')).toBeEnabled({ timeout: 30000 });
+  expect(models.sort()).toEqual(
+    ['H01', 'P00', 'base'].map(id => '/models/closet/v3/' + id + '.glb'),
+  );
   await button('허니 블론드').press('Space');
-  await button('높은 양갈래').click();
+  await button('올백 포니테일').click();
+  await expect(button('저장하기')).toBeEnabled({ timeout: 30000 });
+  expect(models.slice(3)).toEqual(['/models/closet/v3/H18.glb']);
   await button('얼굴').click();
   await button('파랑').click();
   await button('감은 눈').click();
@@ -38,7 +48,7 @@ test('캐릭터를 저장하면 바로 마을로 돌아가고 다시 꾸미기�
   await button('메뉴').click();
   await button('캐릭터 꾸미기').click();
   await expect(button('저장하기')).toBeEnabled({ timeout: 30000 });
-  await expect(button('높은 양갈래')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('올백 포니테일')).toHaveAttribute('aria-pressed', 'true');
   await expect(button('허니 블론드')).toHaveAttribute('aria-pressed', 'true');
   await button('얼굴').click();
   await expect(button('파랑')).toHaveAttribute('aria-pressed', 'true');
@@ -51,6 +61,39 @@ test('캐릭터를 저장하면 바로 마을로 돌아가고 다시 꾸미기�
   await button('안경').click();
   await expect(button('금테')).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
+});
+
+test('피부색을 바꾸고 저장하면 모델을 추가로 받지 않고 눈 색과 피부색이 함께 복원된다', async ({
+  page,
+}) => {
+  const models: string[] = [];
+  page.on('request', request => {
+    if (request.url().includes('/models/closet/') && request.url().endsWith('.glb'))
+      models.push(request.url());
+  });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.goto('/ko/character');
+  await expect(button('저장하기')).toBeEnabled({ timeout: 30000 });
+  const initial = [...models];
+  await button('얼굴').click();
+  await button('파랑').click();
+  await button('피부').click();
+  await expect(button('피치')).toHaveAttribute('aria-pressed', 'true');
+  await button('딥 브라운').press('Space');
+  await button('실행 취소').click();
+  await expect(button('피치')).toHaveAttribute('aria-pressed', 'true');
+  await button('다시 실행').click();
+  await expect(button('딥 브라운')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('저장하기')).toBeEnabled();
+  expect(models).toEqual(initial);
+  await button('저장하기').click();
+  await expect(page).toHaveURL(/\/ko$/);
+  await page.goto('/ko/character');
+  await expect(button('저장하기')).toBeEnabled({ timeout: 30000 });
+  await button('얼굴').click();
+  await expect(button('파랑')).toHaveAttribute('aria-pressed', 'true');
+  await button('피부').click();
+  await expect(button('딥 브라운')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('저장에 실패해도 편집을 이어갈 수 있고 변경을 버리기로 확인해야만 나간다', async ({

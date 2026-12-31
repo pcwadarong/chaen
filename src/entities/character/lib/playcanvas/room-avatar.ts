@@ -1,18 +1,15 @@
-import type { AppBase, Entity, Material, RenderComponent } from 'playcanvas';
+import type { AppBase, Entity } from 'playcanvas';
 
-import { AVATAR_SCALE } from '@/entities/character/lib/avatar-motion';
 import { createAvatar } from '@/entities/character/lib/playcanvas/avatar';
 import type { ClosetMeshOptions } from '@/entities/character/lib/playcanvas/closet-mesh';
 import { createPortraitCamera } from '@/entities/scene/model/playcanvas/portrait-camera';
 import type { Portrait } from '@/entities/scene/model/portrait';
-import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import type { Walker, WalkPace } from '@/entities/walker/model/walk';
 
 type RoomAvatarOptions = ClosetMeshOptions & {
   app: AppBase;
   camera: Entity;
   canvas: HTMLCanvasElement;
-  fallbackMaterial: Material;
   invalidate: () => void;
   pace: WalkPace;
   scale?: number;
@@ -29,41 +26,27 @@ export const createRoomAvatar = ({
   pace,
   signal,
   invalidate,
-  fallbackMaterial,
-  scale = AVATAR_SCALE,
   ...options
 }: RoomAvatarOptions) => {
-  const avatar = createAvatar(app, pace, { scale, ...options });
+  const avatar = createAvatar(app, pace, options);
   const portraitCamera = createPortraitCamera(app, canvas, camera, walker, undefined, avatar.root);
-  let fallback: ReturnType<typeof createFigure> | undefined;
   let editing = false;
-  let allowFallback = false;
-  /** 느린 연결에서도 캐릭터 없이 오래 걷지 않도록 대체 모델을 허용합니다. */
+  /** 착장 응답이 늦어도 이미 닫은 방은 갱신하지 않습니다. */
   const refresh = () => {
-    if (signal.aborted) return;
-    allowFallback = true;
-    invalidate();
+    if (!signal.aborted) invalidate();
   };
-  const timeout = setTimeout(refresh, 2000);
-  void avatar.restore().then(() => {
-    clearTimeout(timeout);
-    refresh();
-  });
-  signal.addEventListener(
-    'abort',
-    () => {
-      clearTimeout(timeout);
-      avatar.dispose();
-    },
-    { once: true, capture: true },
-  );
+  void avatar.restore().then(refresh);
+  signal.addEventListener('abort', avatar.dispose, { once: true, capture: true });
 
   return {
+    /** 캐릭터가 실제로 보이는 프레임에만 발밑 그늘을 그립니다. */
+    get visible() {
+      return avatar.root.enabled;
+    },
     /** 같은 캔버스에서 편집할 때만 장면의 이동과 카메라 제어를 잠시 멈춥니다. */
     preview: (portrait: Portrait | undefined, reduced: boolean) => {
       if (portraitCamera(portrait) && portrait?.live) {
         editing = true;
-        if (fallback) fallback.root.enabled = false;
         avatar.preview(portrait.live, walker, camera, reduced);
         return true;
       }
@@ -75,25 +58,10 @@ export const createRoomAvatar = ({
       }
       return false;
     },
-    /** 책상이나 전시물에 다가가면 두 모델 모두 같은 기준으로 숨깁니다. */
+    /** 착장이 준비되고 책상이나 전시물에 가려지지 않을 때만 캐릭터를 표시합니다. */
     pose: (delta: number, reduced: boolean, visible = true) => {
       const shown = avatar.walk(walker, delta, reduced);
       avatar.root.enabled = visible && shown;
-      const needed = visible && allowFallback && !shown;
-      if (needed && !fallback) {
-        fallback = createFigure(app, fallbackMaterial, pace.run.speed);
-        const ratio = scale / AVATAR_SCALE;
-        fallback.root.setLocalScale(ratio, ratio, ratio);
-        for (const part of fallback.root.findComponents('render') as RenderComponent[]) {
-          if (options.layer !== undefined) part.layers = [options.layer];
-          part.castShadows = options.castShadows ?? true;
-        }
-        app.root.addChild(fallback.root);
-      }
-      if (fallback) {
-        fallback.root.enabled = needed;
-        if (needed) fallback.pose(walker, delta, reduced);
-      }
     },
   };
 };

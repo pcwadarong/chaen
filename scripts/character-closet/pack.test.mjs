@@ -3,15 +3,18 @@ import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
 import { packOutfit, readModel } from './pack.mjs';
 
-const baseModel = new URL('../../public/models/closet/v2/base.glb', import.meta.url);
+const sourceModel = new URL('../../assets-src/character/wardrobe-set/base.glb', import.meta.url);
+const baseModel = new URL('../../public/models/closet/v3/base.glb', import.meta.url);
+
+const hairIds = ['H11', 'H12', 'H13', 'H14', 'H15', 'H16', 'H17', 'H18', 'H19'];
 
 it('새 헤어는 기존 리그와 염색 재질을 공유하고 모자 다섯 종류에 맞춰 변형할 수 있어야 한다', async () => {
-  const doc = await readModel(await readFile(baseModel));
+  const doc = await readModel(await readFile(sourceModel));
   const nodes = doc.getRoot().listNodes();
   const reference = nodes.find(node => node.getName() === 'Hair_H06');
   const material = reference.getMesh().listPrimitives()[0].getMaterial();
   const hats = ['T01 tuck', 'T02 tuck', 'T03 tuck', 'T05 tuck', 'T06 tuck'];
-  for (const id of ['H11', 'H12', 'H13', 'H14', 'H15']) {
+  for (const id of hairIds) {
     const hair = nodes.find(node => node.getName() === 'Hair_' + id);
     expect(hair, id).toBeDefined();
     expect(hair.getSkin(), id).toBe(reference.getSkin());
@@ -28,9 +31,9 @@ it('새 헤어는 기존 리그와 염색 재질을 공유하고 모자 다섯 �
 });
 
 it('핀과 리본은 모든 재질에 새 헤어별 위치 보정이 들어 있어야 한다', async () => {
-  const doc = await readModel(await readFile(baseModel));
+  const doc = await readModel(await readFile(sourceModel));
   const nodes = doc.getRoot().listNodes();
-  const fits = ['H11 fit', 'H12 fit', 'H13 fit', 'H14 fit', 'H15 fit'];
+  const fits = hairIds.map(id => id + ' fit');
   for (const name of ['Hairpin_Poppy', 'P01 Cherries', 'P02 Leaves • Pearl', 'T04 Velvet bow']) {
     const mesh = nodes.find(node => node.getName() === name).getMesh();
     const names = mesh.getExtras().targetNames;
@@ -111,5 +114,109 @@ it('상의와 하의의 피부를 나눌 때 모든 착장의 삼각형은 한�
     const indices = mesh.getIndices().getArray();
     const mixed = indices.some((vertex, i) => lower[vertex] !== lower[indices[i - (i % 3)]]);
     expect(mixed, id).toBe(false);
+  }
+});
+
+it('분리된 파일은 선택한 메시와 필요한 재질만 담고 원본 관절, 변형과 동작을 보존한다', async () => {
+  const source = (await readModel(await readFile(sourceModel))).getRoot();
+  const [rig] = source.listSkins();
+  const remaining = new Map(
+    source
+      .listNodes()
+      .filter(n => n.getMesh())
+      .map(n => [n.getName(), n]),
+  );
+  const ids = ['base'];
+  for (const [type, start, end] of [
+    ['H', 1, 19],
+    ['G', 1, 5],
+    ['P', 0, 2],
+    ['T', 1, 6],
+  ]) {
+    for (let i = start; i <= end; i++) ids.push(type + String(i).padStart(2, '0'));
+  }
+  for (const id of ids) {
+    const file = new URL(id + '.glb', baseModel);
+    const root = (await readModel(await readFile(file))).getRoot();
+    const [skin] = root.listSkins();
+    expect(
+      skin.listJoints().map(j => j.getName()),
+      id,
+    ).toEqual(rig.listJoints().map(j => j.getName()));
+    expect(skin.getInverseBindMatrices().getArray(), id).toEqual(
+      rig.getInverseBindMatrices().getArray(),
+    );
+    const nodes = root.listNodes().filter(n => n.getMesh());
+    const animated = ['base', 'H01', 'H04'].includes(id);
+    const names = new Set(nodes.map(n => n.getName()));
+    for (const clip of root.listAnimations()) {
+      const original = source.listAnimations().find(a => a.getName() === clip.getName());
+      const weights = original
+        .listChannels()
+        .filter(ch => ch.getTargetPath() === 'weights' && names.has(ch.getTargetNode().getName()));
+      expect(
+        clip
+          .listChannels()
+          .filter(ch => ch.getTargetPath() === 'weights')
+          .map(ch => ch.getTargetNode().getName()),
+        id,
+      ).toEqual(weights.map(ch => ch.getTargetNode().getName()));
+    }
+    expect(
+      root.listAnimations().map(a => a.getName()),
+      id,
+    ).toEqual(animated ? source.listAnimations().map(a => a.getName()) : []);
+    if (id !== 'base') expect(nodes, id).toHaveLength(id === 'H01' ? 3 : 1);
+    for (const node of nodes) {
+      const name = node.getName();
+      if (id === 'base')
+        expect(name).toMatch(/^(FigureBase|Brows_|Eyes_|Mouth_|bottom_|shoes_|top_)/);
+      else if (id === 'H01') expect(name).toMatch(/^Hair_(Back|Front|Sides)_Bob$/);
+      else if (id === 'P00') expect(name).toBe('Hairpin_Poppy');
+      else if (id.startsWith('H')) expect(name).toBe('Hair_' + id);
+      else expect(name.startsWith(id + ' '), name).toBe(true);
+      expect(node.getSkin(), name).toBe(skin);
+      const original = remaining.get(name).getMesh();
+      const mesh = node.getMesh();
+      expect(mesh.getExtras(), name).toEqual(original.getExtras());
+      expect(mesh.listPrimitives(), name).toHaveLength(original.listPrimitives().length);
+      for (const [index, part] of mesh.listPrimitives().entries()) {
+        const before = original.listPrimitives()[index];
+        expect(part.listTargets(), name).toHaveLength(before.listTargets().length);
+        expect(part.getMaterial().getName(), name).toBe(before.getMaterial().getName());
+      }
+      remaining.delete(name);
+    }
+    for (const texture of root.listTextures()) {
+      expect(texture.getMimeType(), id).toBe('image/webp');
+      expect(
+        texture.listParents().some(parent => parent !== root),
+        id,
+      ).toBe(true);
+    }
+  }
+  expect([...remaining.keys()]).toEqual([]);
+});
+
+it('의상에 포함된 피부는 기본 몸의 재질과 같은 이름과 이미지여야 한 번만 디코딩해도 된다', async () => {
+  const outfits = [
+    'base',
+    'S03',
+    ...Array.from('ABCD', season => [1, 2, 3, 4].map(n => season + n)).flat(),
+  ];
+  let original;
+  for (const id of outfits) {
+    const path = id === 'base' ? baseModel : new URL('../v1/' + id + '.glb', baseModel);
+    const root = (await readModel(await readFile(path))).getRoot();
+    const skin = root
+      .listNodes()
+      .find(n => n.getName() === 'FigureBase')
+      .getMesh()
+      .listPrimitives()[0]
+      .getMaterial();
+    expect(skin.getName(), id).toBe('Peach and honey');
+    const bytes = Buffer.from(skin.getBaseColorTexture().getImage());
+    original ??= bytes;
+    expect(bytes.equals(original), id).toBe(true);
   }
 });

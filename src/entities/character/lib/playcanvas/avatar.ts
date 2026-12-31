@@ -48,7 +48,15 @@ export const createAvatar = (
     const ticket = ++revision;
     const pending = live?.request;
     try {
-      await wardrobe.apply(look);
+      try {
+        await wardrobe.apply(look);
+      } catch (error) {
+        // 첫 진입에서 일시적으로 실패한 파일만 한 번 더 받습니다. 편집기는 직접 재시도할 수 있습니다.
+        if (shown || pending || ticket !== revision) throw error;
+        await new Promise(resolve => setTimeout(resolve, 500));
+        if (ticket !== revision) return;
+        await wardrobe.apply(look);
+      }
       if (ticket !== revision || pending !== live?.request) return;
       mesh.wear([wardrobe.scene]);
       shown = true;
@@ -59,7 +67,7 @@ export const createAvatar = (
       if (pending) {
         pending.failed();
       } else {
-        // 저장한 착장을 읽지 못하면 장면의 대체 모델로 계속 이동합니다.
+        // 저장한 착장을 읽지 못한 상태로 다른 모습이 노출되지 않게 합니다.
         root.enabled = false;
         shown = false;
       }

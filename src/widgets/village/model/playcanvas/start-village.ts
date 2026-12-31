@@ -126,30 +126,29 @@ export const startVillage = async ({
   const app = await createRoomApp(canvas, signal);
   // 코르크 무늬가 외관 GLB에 포함되어 있어 마을에만 이미지 로더를 등록합니다.
   app.loader.addHandler('texture', new TextureHandler(app));
-  const loadingExterior = loadVillageExterior(app, signal);
 
   let viewChanged = true;
   let placed = false;
   const avatar = createAvatar(app, VILLAGE_PACE);
   // 앱이 그래픽 장치를 반납하기 전에 캐릭터의 메시와 텍스처를 정리합니다.
   signal.addEventListener('abort', avatar.dispose, { once: true, capture: true });
-  // 마을부터 열었을 때는 늦게 도착한 착장으로 간이 모델을 교체할 프레임을 깨웁니다.
+  // 착장부터 요청하되 네트워크가 느려도 2초 뒤에는 마을 메뉴를 열 수 있게 합니다.
   const loadingAvatar = Promise.race([
     avatar.restore().then(() => {
       viewChanged = true;
     }),
     new Promise<void>(resolve => setTimeout(resolve, 2000)),
   ]);
+  const loadingExterior = loadVillageExterior(app, signal);
   let framedBleed: number | undefined;
   // 캔버스 크기가 바뀌면 다음 프레임에 시야각도 맞춥니다.
   followSceneQuality(app, canvas, signal, () => {
     framedBleed = undefined;
   });
-  const [{ bird, camera, fallbackPose, makeRabbit, river, shadeFeet, sky, sun }] =
-    await Promise.all([
-      createVillage(app, VILLAGE_MOODS[time], loadingDetail, loadingExterior, signal),
-      loadingAvatar,
-    ]);
+  const [{ bird, camera, makeRabbit, river, shadeFeet, sky, sun }] = await Promise.all([
+    createVillage(app, VILLAGE_MOODS[time], loadingDetail, loadingExterior, signal),
+    loadingAvatar,
+  ]);
   signal.throwIfAborted();
   app.graphicsDevice.on('devicerestored', () => {
     viewChanged = true;
@@ -240,12 +239,11 @@ export const startVillage = async ({
     if (portrait) bench.reset();
     if (portraitCamera(portrait)) {
       if (portrait?.live) {
-        fallbackPose(false, walker, delta, isReducedMotion);
         avatar.preview(portrait.live, walker, camera, isReducedMotion);
       }
       if (app.renderNextFrame) {
         updateVisibility(camera.camera!.camera);
-        shadeFeet(walker);
+        shadeFeet(avatar.root.enabled ? walker : undefined);
         sun.light!.shadowUpdateMode = SHADOWUPDATE_THISFRAME;
       }
       viewChanged = true;
@@ -322,7 +320,6 @@ export const startVillage = async ({
       camera.setEulerAngles((-pitch * 180) / Math.PI, (follow.yaw * 180) / Math.PI, 0);
       updateVisibility(camera.camera!.camera);
       sky.setPosition(x, y, z);
-      shadeFeet(walker);
       river.surround(walker, walker.wade);
     } else {
       // 손으로 둘러본 뒤 자동 회전이 다시 시작될 때까지의 시간은 쉬는 중에도 흐릅니다.
@@ -335,7 +332,7 @@ export const startVillage = async ({
     observatory?.update(delta, isReducedMotion);
     bird?.update(delta, isReducedMotion, time === 'evening', sound.birdLevel);
     const ready = avatar.walk(walker, delta, isReducedMotion, bench.pose);
-    fallbackPose(!ready, walker, delta, isReducedMotion);
+    if (updateView || !ready) shadeFeet(ready ? walker : undefined);
     placed = true;
     if (!isReducedMotion) river.flow(delta);
     // 이동·시점 변경은 즉시 반영합니다. 정지 중 물결은 그림자를 드리우지 않습니다.

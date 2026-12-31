@@ -257,7 +257,6 @@ export const startOffice = async (
     walker,
     signal,
     pace: OFFICE_PACE,
-    fallbackMaterial: painted,
     invalidate: () => {
       refreshScene = true;
     },

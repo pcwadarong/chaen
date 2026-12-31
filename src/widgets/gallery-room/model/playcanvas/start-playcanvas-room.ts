@@ -152,7 +152,7 @@ export const startPlaycanvasRoom = async ({
     if (!isVisible()) return;
     const { isPaused, portrait, reducedMotion } = getProps();
     if (avatar.preview(portrait, reducedMotion)) {
-      room.setFeet(walker, true);
+      room.setFeet(walker, avatar.visible, true);
       return;
     }
 
@@ -176,7 +176,7 @@ export const startPlaycanvasRoom = async ({
     const { fov, isMoving, lampsChanged, pose } = controls.step(delta, hasDecor, isWalking);
     placeCamera(pose);
     avatar.pose(delta, reducedMotion, room.effects.walker > 0.01);
-    room.setFeet(walker);
+    room.setFeet(walker, avatar.visible);
     const nextNearby = findNearby(walker, nearby, hasDecor);
     if (nextNearby !== nearby) {
       nearby = nextNearby;

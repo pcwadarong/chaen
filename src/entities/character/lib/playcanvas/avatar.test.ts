@@ -144,7 +144,7 @@ it('미리보기를 닫고 이동하면 마지막 저장 조합을 한 번만 �
   }
 });
 
-it('복원에 실패하면 대체 모델로 이동하고 장면을 닫은 후에는 다시 표시하지 않아야 한다', async () => {
+it('복원에 실패하면 캐릭터를 숨기고 장면을 닫은 후에는 다시 표시하지 않아야 한다', async () => {
   const { app, avatar, wardrobe } = setup();
   try {
     await avatar.restore();
@@ -171,4 +171,25 @@ it('장면이 먼저 닫히면 그래픽 장치가 사라지기 전에 착장 �
   expect(wardrobe.dispose).toHaveBeenCalledTimes(1);
   avatar.dispose();
   expect(wardrobe.dispose).toHaveBeenCalledTimes(1);
+});
+
+it('첫 로딩이 한 번 실패하면 같은 착장만 재시도하고 준비되기 전까지 캐릭터를 숨겨야 한다', async () => {
+  const { app, avatar, wardrobe } = setup();
+  vi.useFakeTimers();
+  try {
+    wardrobe.apply.mockRejectedValueOnce(new Error());
+    const loading = avatar.restore();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(avatar.walk(walker, 0.1, false)).toBe(false);
+    expect(avatar.root.enabled).toBe(false);
+    await vi.runAllTimersAsync();
+    await loading;
+    expect(wardrobe.apply).toHaveBeenCalledTimes(2);
+    expect(wardrobe.apply.mock.calls[0]).toEqual(wardrobe.apply.mock.calls[1]);
+    expect(avatar.walk(walker, 0.1, false)).toBe(true);
+  } finally {
+    vi.useRealTimers();
+    avatar.dispose();
+    app.destroy();
+  }
 });

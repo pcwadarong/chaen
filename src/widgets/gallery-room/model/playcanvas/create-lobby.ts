@@ -357,7 +357,7 @@ export const createLobby = ({
   root.addChild(camera);
 
   /** 그늘이 질 발밑입니다. */
-  const feet = { x: 0, y: 0, z: 0 };
+  const feet = { x: 0, y: 0, z: 0, visible: false };
   /** 이보다 카메라에 가까운 샹들리에를 걷어냅니다. */
   let cut = 0;
 
@@ -367,7 +367,7 @@ export const createLobby = ({
     setShared('roomCut', isCapturing ? 0 : cut);
     setShared('roomFadeAmount', isCapturing ? 0 : 1);
     setShared('roomLinear', isCapturing ? 1 : 0);
-    setShared('roomWalker', [feet.x, feet.z, isCapturing ? 0 : 1]);
+    setShared('roomWalker', [feet.x, feet.z, isCapturing || !feet.visible ? 0 : 1]);
     setShared('roomWalkerHeight', feet.y);
   };
   setEffects(true);
@@ -382,8 +382,8 @@ export const createLobby = ({
     /** 다음 프레임에 그림자를 다시 드리웁니다. */
     castShadows,
     /** 로비 계단과 위층에서도 캐릭터 발밑에 그늘을 드리웁니다. */
-    setFeet: (walker: Walker) => {
-      Object.assign(feet, { x: walker.x, y: walker.y, z: walker.z });
+    setFeet: (walker: Walker, visible: boolean) => {
+      Object.assign(feet, { x: walker.x, y: walker.y, z: walker.z, visible });
     },
     /** 2층에서 화면을 가리지 않게 걷어낸 샹들리에는 누르지 못하게 합니다. */
     isChandelierVisible: () => cut < CHANDELIER_REACH * 0.95,
