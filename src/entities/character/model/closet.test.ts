@@ -27,25 +27,29 @@ it('일부 값이 알 수 없는 파츠이면 해당 부분만 기본값을 사�
   });
 });
 
-it('저장한 옷과 얼굴, 헤어, 장식은 다시 읽어도 같은 조합이다', () => {
-  const data = new Map<string, string>();
-  const look = {
-    ...defaultLook,
-    eyes: 'E06',
-    top: 'D2',
-    bottom: 'B3',
-    head: 'P01',
-    hair: 'H05',
-  } as const;
-  expect(
-    saveLook(look, {
-      setItem: (k, v) => {
-        data.set(k, v);
-      },
-    }),
-  ).toBe(true);
-  expect(readLook({ getItem: k => data.get(k) ?? null })).toEqual(look);
-});
+it.each(['H05', 'H11', 'H12', 'H13', 'H14', 'H15'] as const)(
+  '%s 헤어와 함께 저장한 머리색, 옷, 얼굴, 장식은 다시 읽어도 같은 조합이다',
+  hair => {
+    const data = new Map<string, string>();
+    const look = {
+      ...defaultLook,
+      eyes: 'E06',
+      top: 'D2',
+      bottom: 'B3',
+      head: 'P01',
+      hair,
+      hairColor: 'honey',
+    } as const;
+    expect(
+      saveLook(look, {
+        setItem: (k, v) => {
+          data.set(k, v);
+        },
+      }),
+    ).toBe(true);
+    expect(readLook({ getItem: k => data.get(k) ?? null })).toEqual(look);
+  },
+);
 
 it('저장소 접근이 막히거나 값이 깨져도 기본 모습으로 열고 저장 실패를 알린다', () => {
   expect(readLook({ getItem: () => '{' })).toEqual(defaultLook);
@@ -130,8 +134,9 @@ it('공용 벌룬 팬츠는 하의에만 저장되고 신발이 빠져 있어도
 it('헤어와 장식은 비슷한 모양끼리 이어지고 기존에 고른 파츠 ID는 순서와 무관하게 유지된다', () => {
   const saved = { hair: 'H03', head: 'T04', glasses: 'G01' };
   expect(readLook({ getItem: () => JSON.stringify(saved) })).toMatchObject(saved);
-  expect(parts.hair.slice(0, 4)).toEqual(['H02', 'H05', 'H06', 'H07']);
+  expect(parts.hair.slice(0, 5)).toEqual(['H02', 'H05', 'H06', 'H15', 'H07']);
   expect(parts.hair.indexOf('H10')).toBe(parts.hair.indexOf('H08') + 1);
+  expect(parts.hair.slice(-5)).toEqual(['H14', 'H13', 'H11', 'H12', 'H03']);
   expect(parts.head.slice(0, 5)).toEqual(['none', 'P00', 'P01', 'P02', 'T04']);
   expect(parts.glasses).toEqual(['none', 'G02', 'G03', 'G04', 'G05', 'G01']);
 });

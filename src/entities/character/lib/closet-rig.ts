@@ -145,7 +145,7 @@ export const createWardrobe = (sharedBones?: { pace: GaitPace; scale: number }) 
     const pending = cache.get(id);
     if (pending) return pending;
     const request = loader
-      .loadAsync(closetAssets + '/' + id + '.glb')
+      .loadAsync(id === 'base' ? '/models/closet/v2/base.glb' : closetAssets + '/' + id + '.glb')
       .then(gltf => {
         if (sharedBones && id === 'base')
           fitGait(gltf.scene, gltf.animations, sharedBones.pace, sharedBones.scale);
