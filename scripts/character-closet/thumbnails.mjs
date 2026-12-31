@@ -21,7 +21,7 @@ const routeAsset = async route => {
       body: '<!doctype html><script type="importmap">{"imports":{"three":"/build/three.module.js"}}</script>',
     });
   if (/^\/(base|S03|[ABCD][1-4])\.glb$/.test(path))
-    return route.fulfill({ path: folder + 'v1' + path });
+    return route.fulfill({ path: folder + (path === '/base.glb' ? 'v2' : 'v1') + path });
   if (/^\/(build|examples\/jsm)\//.test(path))
     return route.fulfill({ path: root + 'node_modules/three' + path });
   return route.abort();
@@ -207,7 +207,7 @@ try {
     await mkdir(folder + 'v1/thumbs', { recursive: true });
     await mkdir(folder + 'v2/thumbs', { recursive: true });
     items.push(
-      ...ids('H', 10).map(id => ({ id, version: 'v2' })),
+      ...ids('H', 15).map(id => ({ id, version: 'v2' })),
       ...outfits
         .filter(outfit => !onePiece.includes(outfit))
         .map(outfit => ({ id: 'top', outfit, version: 'v2' })),

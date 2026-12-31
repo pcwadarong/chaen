@@ -1,6 +1,6 @@
 # 캐릭터 제작 기준
 
-새 파츠는 [gallery-motion.blend](motion/gallery-motion.blend)를 복제해서 만든다. [미리보기](motion/preview.html)에서 A·B·C 얼굴과 공통 동작을 확인할 수 있다. `rig`, `wardrobe`, `face`, `hair`에 남긴 Blender 파일은 이전 제작 단계다.
+새 파츠는 [gallery-motion.blend](motion/gallery-motion.blend)를 복제해서 만든다. [미리보기](motion/preview.html)에서 A·B·C 얼굴과 공통 동작을 확인할 수 있다.
 
 ## 파츠를 바꿀 때
 
@@ -8,6 +8,14 @@
 - **얼굴** — `Face - common`의 코와 입을 공유한다. `Face - A_Round`, `Face - B_Lift`, `Face - C_Soft`에는 눈과 눈썹이 각각 있다. 새 눈은 눈 깜빡임까지 확인한다.
 - **머리** — `Hair - Espresso bob`에서 앞·옆·뒤 머리와 핀을 따로 편집한다. 고개를 들거나 앉았을 때 뒷머리와 카라가 겹치는지 본다.
 - **옷과 신발** — 소매와 옆구리, 앉을 때 손과 허벅지, 발목과 신발 입구를 확인한다. 옷이 덮는 범위가 달라지면 `CoveredByCardigan`, `CoveredByDenim`, `CoveredByFootwear`도 맞춘다.
+
+## 옷장의 새 헤어를 편집할 때
+
+[헤어 5종 원본](hair/hair-H11-H15.blend)은 기준 동작과 함께 열리고 처음에는 H11만 보인다. 아웃라이너에서 `Hair - H…` 컬렉션을 한 번에 하나씩 켠다. H11부터 순서대로 높은 포니테일, 높은 양갈래, 한 갈래 땋기, 웨이브 반묶음, 리프컷이다.
+
+- 기본형은 `Basis`다. 모자에 맞출 때는 해당 모자의 `T… tuck` 셰이프 키 하나만 1로 올린다. 긴 머리 끝은 `Head`와 `Chest`의 가중치로 따라간다.
+- 핀과 리본은 장식 쪽의 `H… fit`으로 위치를 보정한다. Blender 텍스트 `pin-fits.json`에 P00, P01, P02, T04 순서로 변환 행렬과 이동량을 기록했다. 이동량은 Blender 월드 좌표 기준 mm 단위다.
+- 아래의 조합 내보내기는 얼굴 미리보기용이다. 옷장용 헤어 수정은 별도로 `base.glb`에 반영하고 썸네일을 다시 만든다.
 
 ## 새 조합 내보내기
 
@@ -25,7 +33,7 @@ GLB는 조합별 완성본이다. 현재 [내보내기](motion/export.py)는 얼
 
 ## 마을 옷장 파일을 다시 만들 때
 
-기본 몸과 얼굴, 헤어, 액세서리와 동작의 기준은 `public/models/closet/v1/base.glb`다. 이 파일을 먼저 준비한 뒤 저장소 루트에서 아래 순서로 실행한다.
+기본 몸과 얼굴, 헤어, 액세서리와 동작의 기준은 `public/models/closet/v2/base.glb`다. 이 파일을 먼저 준비한 뒤 저장소 루트에서 아래 순서로 실행한다.
 
 1. Node.js 26과 unzip으로 `node scripts/character-closet/pack.mjs`를 실행한다. `wardrobe-set/gallery-wardrobe.zip`의 A1~D4를 변환하면서 기본 모델과 58개 관절과 12개 동작이 일치하는지 검사한다.
 2. `wardrobe-set/S03.blend`를 수정했다면 `node scripts/character-closet/balloon.mjs`로 벌룬 팬츠를 내보낸다. Blender 실행 경로는 환경 변수 `BLENDER`로 지정할 수 있다.

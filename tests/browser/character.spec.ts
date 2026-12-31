@@ -11,7 +11,7 @@ test('캐릭터를 저장하면 바로 마을로 돌아가고 다시 꾸미기�
   await page.goto('/ko/character');
   await expect(button('저장하기')).toBeEnabled({ timeout: 30000 });
   await button('허니 블론드').press('Space');
-  await button('올림머리').click();
+  await button('높은 양갈래').click();
   await button('얼굴').click();
   await button('파랑').click();
   await button('감은 눈').click();
@@ -30,7 +30,7 @@ test('캐릭터를 저장하면 바로 마을로 돌아가고 다시 꾸미기�
   await button('메뉴').click();
   await button('캐릭터 꾸미기').click();
   await expect(button('저장하기')).toBeEnabled({ timeout: 30000 });
-  await expect(button('올림머리')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('높은 양갈래')).toHaveAttribute('aria-pressed', 'true');
   await expect(button('허니 블론드')).toHaveAttribute('aria-pressed', 'true');
   await button('얼굴').click();
   await expect(button('파랑')).toHaveAttribute('aria-pressed', 'true');

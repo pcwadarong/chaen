@@ -107,7 +107,7 @@ const pose = root => ({
 
 /** 배포용 기본 캐릭터와 같은 관절, 동작을 쓰는 의상만 내보냅니다. */
 const build = async () => {
-  const base = await readModel(await readFile(new URL('base.glb', destination)));
+  const base = await readModel(await readFile(new URL('../v2/base.glb', destination)));
   const expectedPose = pose(base.getRoot());
   const zip = fileURLToPath(new URL('wardrobe-set/gallery-wardrobe.zip', source));
   for (const season of 'ABCD')
