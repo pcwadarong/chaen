@@ -12,6 +12,7 @@ import {
   type Look,
   parts,
   randomLook,
+  skinColors,
   type Slot,
 } from '@/entities/character/model/closet';
 import type { Portrait } from '@/entities/scene/model/portrait';
@@ -28,12 +29,13 @@ import { useRouter } from '@/i18n/navigation';
 
 const groups = {
   hair: ['hair'],
-  face: ['eyes', 'brows', 'mouth'],
+  face: ['eyes', 'brows', 'mouth', 'skin'],
   outfit: ['top', 'bottom', 'shoe'],
   accessories: ['head', 'glasses'],
 } as const;
 const categories = Object.keys(groups) as (keyof typeof groups)[];
-const palettes = { hairColor: hairColors, eyeColor: eyeColors };
+type ClosetSlot = Slot | 'skin';
+const palettes = { hairColor: hairColors, eyeColor: eyeColors, skinColor: skinColors };
 const closedEyes: readonly Look['eyes'][] = ['E08', 'E09', 'E10', 'E11', 'E12'];
 
 /** 파츠 선택과 화면 확대는 분리해서 옷을 갈아입을 때만 전신으로 돌아갑니다. */
@@ -69,20 +71,22 @@ export const CharacterCloset = ({
     else close();
   };
   const [shown, setShown] = useState<Look | null>(null);
-  const [slot, setSlot] = useState<Slot>('hair');
+  const [slot, setSlot] = useState<ClosetSlot>('hair');
   const [zoom, setZoom] = useState(false);
-  const category = categories.find(key => (groups[key] as readonly Slot[]).includes(slot))!;
+  const category = categories.find(key => (groups[key] as readonly ClosetSlot[]).includes(slot))!;
   const sub = groups[category];
   const covered = isOnePiece(look.top);
   // 하의를 보다가 실행 취소나 랜덤으로 원피스를 입었을 때도 상의 목록을 보여 준다.
   const visibleSlot = slot === 'bottom' && covered ? 'top' : slot;
   // 눈동자가 없는 표정에선 팔레트만 숨기고 이전 색은 유지합니다.
   const colorSlot =
-    visibleSlot === 'hair'
-      ? 'hairColor'
-      : visibleSlot === 'eyes' && !closedEyes.includes(look.eyes)
-        ? 'eyeColor'
-        : null;
+    visibleSlot === 'skin'
+      ? 'skinColor'
+      : visibleSlot === 'hair'
+        ? 'hairColor'
+        : visibleSlot === 'eyes' && !closedEyes.includes(look.eyes)
+          ? 'eyeColor'
+          : null;
   return (
     <dialog
       ref={ref}
@@ -201,7 +205,11 @@ export const CharacterCloset = ({
         )}
         <div className={list} key={visibleSlot} role="group" aria-label={t(visibleSlot)}>
           {colorSlot && (
-            <div className={palette} role="group" aria-label={t(colorSlot)}>
+            <div
+              className={cx(palette, colorSlot === 'skinColor' && skinPalette)}
+              role="group"
+              aria-label={t(colorSlot)}
+            >
               {Object.entries(palettes[colorSlot]).map(([id, color]) => {
                 const label = t('colors.' + id);
                 const selected = look[colorSlot] === id;
@@ -209,69 +217,74 @@ export const CharacterCloset = ({
                   <button
                     key={id}
                     type="button"
-                    className={swatch}
+                    className={colorSlot === 'skinColor' ? option : swatch}
                     disabled={!ready}
                     aria-label={label}
                     title={label}
                     aria-pressed={selected}
                     onClick={() => change({ ...look, [colorSlot]: id })}
                   >
-                    <span className={sample} style={{ '--swatch': color } as CSSProperties}>
+                    <span
+                      className={cx(sample, colorSlot === 'skinColor' && skinSample)}
+                      style={{ '--swatch': color } as CSSProperties}
+                    >
                       {id === 'natural' ? (
                         <ClosetIcon name="undo" size={16} />
                       ) : selected ? (
                         <ClosetIcon name="check" size={17} />
                       ) : null}
                     </span>
+                    {colorSlot === 'skinColor' && label}
                   </button>
                 );
               })}
             </div>
           )}
-          {parts[visibleSlot].map(id => {
-            const selected = look[visibleSlot] === id;
-            const prefix =
-              visibleSlot === 'top'
-                ? 'O'
-                : visibleSlot === 'bottom'
-                  ? 'L'
-                  : visibleSlot === 'shoe'
-                    ? 'S'
-                    : '';
-            const label = t(prefix + id);
-            const thumbnailPath = partImage(visibleSlot, id);
-            return (
-              <button
-                key={id}
-                type="button"
-                disabled={!ready}
-                className={option}
-                aria-pressed={selected}
-                onClick={() => change({ ...look, [visibleSlot]: id })}
-              >
-                <span className={tile}>
-                  {id === 'none' ? (
-                    <ClosetIcon name="none" size={32} />
-                  ) : (
-                    <img
-                      className={thumbnail}
-                      width={256}
-                      height={256}
-                      src={thumbnailPath + '.webp'}
-                      loading="lazy"
-                      alt=""
-                    />
-                  )}
-                  {selected && (
-                    <span className={badge}>
-                      <ClosetIcon name="check" size={16} />
-                    </span>
-                  )}
-                </span>
-                {label}
-              </button>
-            );
-          })}
+          {visibleSlot !== 'skin' &&
+            parts[visibleSlot].map(id => {
+              const selected = look[visibleSlot] === id;
+              const prefix =
+                visibleSlot === 'top'
+                  ? 'O'
+                  : visibleSlot === 'bottom'
+                    ? 'L'
+                    : visibleSlot === 'shoe'
+                      ? 'S'
+                      : '';
+              const label = t(prefix + id);
+              const thumbnailPath = partImage(visibleSlot, id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  disabled={!ready}
+                  className={option}
+                  aria-pressed={selected}
+                  onClick={() => change({ ...look, [visibleSlot]: id })}
+                >
+                  <span className={tile}>
+                    {id === 'none' ? (
+                      <ClosetIcon name="none" size={32} />
+                    ) : (
+                      <img
+                        className={thumbnail}
+                        width={256}
+                        height={256}
+                        src={thumbnailPath + '.webp'}
+                        loading="lazy"
+                        alt=""
+                      />
+                    )}
+                    {selected && (
+                      <span className={badge}>
+                        <ClosetIcon name="check" size={16} />
+                      </span>
+                    )}
+                  </span>
+                  {label}
+                </button>
+              );
+            })}
         </div>
       </section>
       <dialog
@@ -508,6 +521,17 @@ const palette = css({
   display: 'grid',
   gridTemplateColumns: '[repeat(8,minmax(0,1fr))]',
   marginBlock: '[-.375rem]',
+});
+const skinPalette = css({
+  '&&': {
+    gridTemplateColumns: '[repeat(5,minmax(0,1fr))]',
+    gap: '2',
+    marginBlock: '2',
+    '& button': { gap: '3' },
+  },
+});
+const skinSample = css({
+  '&&': { width: '[min(3.75rem, 82%)]' },
 });
 const swatch = css({
   display: 'grid',

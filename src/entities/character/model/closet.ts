@@ -102,10 +102,19 @@ export const eyeColors = {
   violet: '#8e69b7',
   rose: '#bc637e',
 } as const;
+// 피치는 공용 얼굴 텍스처에서 명암이 없는 피부의 원본 색입니다.
+export const skinColors = {
+  ivory: '#ffeddf',
+  peach: '#ffdac2',
+  sand: '#e7b38b',
+  brown: '#bf805c',
+  deep: '#87503b',
+} as const;
 const choices = {
   ...parts,
   hairColor: Object.keys(hairColors) as (keyof typeof hairColors)[],
   eyeColor: Object.keys(eyeColors) as (keyof typeof eyeColors)[],
+  skinColor: Object.keys(skinColors) as (keyof typeof skinColors)[],
 };
 export type Look = { [K in keyof typeof choices]: (typeof choices)[K][number] };
 export const defaultLook: Look = {
@@ -120,6 +129,7 @@ export const defaultLook: Look = {
   shoe: '00',
   hairColor: 'natural',
   eyeColor: 'natural',
+  skinColor: 'peach',
 };
 /** 원피스와 롱코트는 자락까지 한 벌로 렌더링합니다. 기존 하의 선택값은 그대로 둡니다. */
 export const isOnePiece = (top: Look['top']) => top === 'B1' || top === 'C3' || top === 'D3';

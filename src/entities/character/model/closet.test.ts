@@ -8,6 +8,7 @@ import {
   randomLook,
   readLook,
   saveLook,
+  skinColors,
   wornBottom,
 } from '@/entities/character/model/closet';
 
@@ -198,7 +199,15 @@ it.each([
     const openLook = await visit({ getItem: () => null, setItem: vi.fn() });
     vi.spyOn(Math, 'random').mockReturnValue(value);
     const look = openLook();
-    expect(look).toMatchObject({ hair, head, glasses, top: set, bottom: set, shoe: set });
+    expect(look).toMatchObject({
+      hair,
+      head,
+      glasses,
+      top: set,
+      bottom: set,
+      shoe: set,
+      skinColor: 'peach',
+    });
     expect(closetModels(look)).toHaveLength(look.top === '00' ? 3 : 4);
     expect(openLook()).toEqual(look);
   },
@@ -247,4 +256,29 @@ it('원피스와 같은 신발은 한 번만 요청하며 가려진 하의와 �
       glasses: 'G04',
     }),
   ).toEqual(['00', 'D3', 'H17', 'G04']);
+});
+
+it('피부색 다섯 가지를 저장하고 다시 열어도 요청하는 모델은 같아야 한다', () => {
+  const colors = Object.keys(skinColors) as (keyof typeof skinColors)[];
+  expect(colors).toHaveLength(5);
+  for (const skinColor of colors) {
+    const look = { ...defaultLook, skinColor, eyeColor: 'blue' } as const;
+    let saved = '';
+    saveLook(look, {
+      setItem: (_, data) => {
+        saved = data;
+      },
+    });
+    expect(readLook({ getItem: () => saved })).toEqual(look);
+    expect(closetModels(look)).toEqual(closetModels(defaultLook));
+  }
+});
+
+it('피부색이 없는 이전 착장이나 유효하지 않은 색은 기존 피치 톤으로 복원해야 한다', () => {
+  for (const skinColor of [undefined, 'unknown', 'constructor']) {
+    expect(readLook({ getItem: () => JSON.stringify({ skinColor, hair: 'H17' }) })).toMatchObject({
+      skinColor: 'peach',
+      hair: 'H17',
+    });
+  }
 });
