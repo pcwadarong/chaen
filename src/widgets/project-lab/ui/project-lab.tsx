@@ -258,13 +258,15 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
             exit={{ href: '/', label: scene('leaveToVillage') }}
             readingHref={initial.readingHref ?? '/project'}
             settings={
-              <SceneSettings canJump={false} onOpenChange={openSettings}>
-                <ScenePreferences
-                  onCustomize={() => {
-                    openSettings(false);
-                    closet.open();
-                  }}
-                />
+              <SceneSettings
+                canJump={false}
+                onOpenChange={openSettings}
+                onCustomize={() => {
+                  openSettings(false);
+                  closet.open();
+                }}
+              >
+                <ScenePreferences isCompact />
               </SceneSettings>
             }
           />

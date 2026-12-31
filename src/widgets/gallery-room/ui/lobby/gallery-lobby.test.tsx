@@ -44,11 +44,7 @@ vi.mock('@/features/gallery-ticket/ui/ticket-form', () => ({
   },
 }));
 vi.mock('@/features/change-preferences/ui/scene-preferences', () => ({
-  ScenePreferences: ({ onCustomize }: { onCustomize: () => void }) => (
-    <button onClick={onCustomize} type="button">
-      꾸미기
-    </button>
-  ),
+  ScenePreferences: () => null,
 }));
 vi.mock('@/features/customize-character/ui/character-closet', () => ({
   CharacterCloset: ({ onClose }: { onClose: () => void }) => (
@@ -251,7 +247,7 @@ describe('GalleryLobby', () => {
     React.act(() => canvas().onReady());
     const lobby = screen.getByTestId('lobby-canvas');
     fireEvent.click(screen.getByRole('button', { name: /설정/ }));
-    fireEvent.click(screen.getByRole('button', { name: '꾸미기' }));
+    fireEvent.click(screen.getByRole('button', { name: '캐릭터 꾸미기' }));
     expect(canvas().isPaused).toBe(true);
     expect(canvas().portrait?.live).toBeDefined();
     expect(screen.getByTestId('lobby-canvas')).toBe(lobby);

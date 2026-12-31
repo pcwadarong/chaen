@@ -362,6 +362,8 @@
     "menu": "Menu de la scène",
     "settings": "Réglages",
     "sound": "Son",
+    "soundHelpLabel": "Vous n’entendez rien ?",
+    "soundHelp": "Si le son est activé mais que vous n’entendez rien, vérifiez le mode silencieux et le volume du téléphone.",
     "autoQuality": "Qualité automatique",
     "quality": "Qualité",
     "qualities": {

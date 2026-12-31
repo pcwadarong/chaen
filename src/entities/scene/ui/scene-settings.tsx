@@ -18,6 +18,7 @@ import {
   sceneIconButtonClass,
 } from '@/entities/scene/ui/scene-glass';
 import { useDialogFocusManagement } from '@/shared/lib/react/use-dialog-focus-management';
+import { ChevronRightIcon } from '@/shared/ui/icons/app-icons';
 import { Segmented } from '@/shared/ui/segmented/segmented';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 
@@ -33,21 +34,25 @@ type SceneSettingsProps = {
   isSceneless?: boolean;
   /** 열려 있는 동안에는 걷지 않게, 열고 닫을 때 알립니다. */
   onOpenChange?: (isOpen: boolean) => void;
+  /** 캐릭터 꾸미기를 엽니다. 캐릭터가 없는 화면이면 넘기지 않습니다. */
+  onCustomize?: () => void;
   /** 소리가 나는 장면에서만 넘깁니다. */
   sound?: { isOn: () => boolean; setOn: (isOn: boolean) => void };
 };
 
 /**
- * 3D 화면의 설정입니다. 소리와 화질, 언어와 테마, 조작법을 한곳에 모읍니다. 좁은 화면에서는 메뉴가 맨 위에 옵니다.
+ * 3D 화면의 설정입니다. 캐릭터, 조작법, 소리와 화질, 언어와 테마 순서입니다. 좁은 화면에서는 메뉴가 맨 위에 옵니다.
  */
 export const SceneSettings = ({
   children,
   canJump = true,
   isSceneless = false,
+  onCustomize,
   onOpenChange,
   sound,
 }: SceneSettingsProps) => {
   const t = useTranslations('Scene');
+  const closet = useTranslations('Closet');
   const nameId = useId();
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -120,18 +125,13 @@ export const SceneSettings = ({
           tabIndex={-1}
         >
           <SceneMenuGrid isSceneless={isSceneless} onSelect={() => change(false)} />
-          {sound ? (
-            <SettingSwitch
-              isOn={isSoundOn}
-              label={t('sound')}
-              onChange={isOn => {
-                sound.setOn(isOn);
-                setIsSoundOn(isOn);
-              }}
-            />
+          {onCustomize ? (
+            <button className={closetClass} onClick={onCustomize} type="button">
+              <CharacterIcon />
+              {closet('entry')}
+              <ChevronRightIcon aria-hidden color="current" size={18} />
+            </button>
           ) : null}
-          {isSceneless ? null : <SceneQualitySettings />}
-          {children ? <div className={isSceneless ? undefined : extraClass}>{children}</div> : null}
           {isSceneless ? null : (
             <>
               <dl aria-label={t('controls')} className={cx(controlsClass, keyControlsClass)}>
@@ -152,6 +152,23 @@ export const SceneSettings = ({
               </dl>
             </>
           )}
+          {isSceneless ? null : (
+            <div className={sectionClass}>
+              {sound ? (
+                <SoundSetting
+                  isOn={isSoundOn}
+                  onChange={isOn => {
+                    sound.setOn(isOn);
+                    setIsSoundOn(isOn);
+                  }}
+                />
+              ) : null}
+              <SceneQualitySettings />
+            </div>
+          )}
+          {children ? (
+            <div className={isSceneless ? undefined : sectionClass}>{children}</div>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -196,20 +213,81 @@ const SceneQualitySettings = () => {
   );
 };
 
-type SettingSwitchProps = { isOn: boolean; label: string; onChange: (isOn: boolean) => void };
+/** 휴대폰은 무음 모드에서 웹의 소리를 막습니다. 켰는데 조용한 까닭을 누르면 알려 줍니다. */
+const SoundSetting = ({ isOn, onChange }: Pick<SettingSwitchProps, 'isOn' | 'onChange'>) => {
+  const t = useTranslations('Scene');
+  const helpId = useId();
+  const [isHelpShown, setIsHelpShown] = useState(false);
 
-/** 이름과 스위치가 한 줄인 설정입니다. 줄 어디를 눌러도 바뀝니다. */
-const SettingSwitch = ({ isOn, label, onChange }: SettingSwitchProps) => (
-  <button
-    aria-checked={isOn}
-    className={switchClass}
-    onClick={() => onChange(!isOn)}
-    role="switch"
-    type="button"
+  return (
+    <>
+      <SettingSwitch isOn={isOn} label={t('sound')} onChange={onChange}>
+        <button
+          aria-controls={helpId}
+          aria-expanded={isHelpShown}
+          aria-label={t('soundHelpLabel')}
+          className={helpButtonClass}
+          onClick={() => setIsHelpShown(!isHelpShown)}
+          type="button"
+        >
+          <span aria-hidden="true" className={helpMarkClass}>
+            !
+          </span>
+        </button>
+      </SettingSwitch>
+      <p className={helpClass} hidden={!isHelpShown} id={helpId}>
+        {t('soundHelp')}
+      </p>
+    </>
+  );
+};
+
+type SettingSwitchProps = {
+  /** 이름 바로 옆에 놓는 버튼입니다. */
+  children?: ReactNode;
+  isOn: boolean;
+  label: string;
+  onChange: (isOn: boolean) => void;
+};
+
+/** 이름과 스위치가 한 줄인 설정입니다. 이름과 빈 곳을 눌러도 바뀝니다. */
+const SettingSwitch = ({ children, isOn, label, onChange }: SettingSwitchProps) => {
+  const id = useId();
+
+  return (
+    <div className={rowClass}>
+      <label className={labelClass} htmlFor={id}>
+        {label}
+      </label>
+      {children}
+      <button
+        aria-checked={isOn}
+        className={switchClass}
+        id={id}
+        onClick={() => onChange(!isOn)}
+        role="switch"
+        type="button"
+      >
+        <span aria-hidden="true" className={trackClass} />
+      </button>
+    </div>
+  );
+};
+
+/** 캐릭터의 얼굴 모양입니다. 이름은 버튼의 글자가 알립니다. */
+const CharacterIcon = () => (
+  <svg
+    aria-hidden="true"
+    fill="none"
+    height="22"
+    stroke="currentColor"
+    strokeLinecap="round"
+    strokeWidth="1.85"
+    viewBox="0 0 24 24"
+    width="22"
   >
-    {label}
-    <span aria-hidden="true" className={trackClass} />
-  </button>
+    <path d="M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM8.5 10v1m7-1v1m-7 3.5q3.5 4 7 0" />
+  </svg>
 );
 
 const rootClass = css({ position: 'relative', pointerEvents: 'auto' });
@@ -234,17 +312,68 @@ const panelClass = css({
   _motionReduce: { transition: '[none]' },
 });
 
-const switchClass = css({
+const closetClass = css({
   display: 'flex',
   alignItems: 'center',
-  justifyContent: 'space-between',
+  gap: '2.5',
   width: 'full',
-  minHeight: '11',
+  minHeight: '12',
+  px: '4',
+  color: 'primaryContrast',
+  backgroundColor: 'primary',
+  borderRadius: '2xl',
   fontWeight: 'semibold',
   textAlign: 'start',
   cursor: 'pointer',
+  '& > svg': { flexShrink: '0' },
+  '& > :last-child': { ml: 'auto' },
+  _focusVisible: { outline: '[2px solid var(--colors-focus-ring)]', outlineOffset: '[2px]' },
+});
+
+const rowClass = css({ display: 'flex', alignItems: 'center', minHeight: '11' });
+
+const labelClass = css({ py: '2.5', fontWeight: 'semibold', cursor: 'pointer' });
+
+const switchClass = css({
+  display: 'flex',
+  flex: '1',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  minHeight: '11',
+  cursor: 'pointer',
   borderRadius: 'lg',
   _focusVisible: { outline: '[2px solid var(--colors-focus-ring)]', outlineOffset: '[2px]' },
+});
+
+/** 무음 모드가 있는 손에 드는 기기에서만 보입니다. */
+const helpButtonClass = css({
+  display: 'none',
+  placeItems: 'center',
+  width: '11',
+  height: '11',
+  borderRadius: 'full',
+  cursor: 'pointer',
+  _focusVisible: { outline: '[2px solid var(--colors-focus-ring)]', outlineOffset: '[-2px]' },
+  '@media (pointer: coarse)': { display: 'grid' },
+});
+
+const helpMarkClass = css({
+  display: 'grid',
+  placeItems: 'center',
+  width: '5',
+  height: '5',
+  borderRadius: 'full',
+  backgroundColor: 'border',
+  fontSize: 'xs',
+  fontWeight: 'bold',
+});
+
+const helpClass = css({
+  mb: '2',
+  color: 'muted',
+  fontSize: 'sm',
+  wordBreak: 'keep-all',
+  '@media (pointer: fine)': { display: 'none' },
 });
 
 const trackClass = css({
@@ -276,16 +405,14 @@ const trackClass = css({
 
 const qualityClass = css({ mt: '1' });
 
-const extraClass = css({
+const sectionClass = css({
   mt: '4',
-  pt: '4',
+  pt: '2',
   borderTop: '[1px solid var(--colors-border)]',
 });
 
 const controlsClass = css({
   mt: '4',
-  pt: '4',
-  borderTop: '[1px solid var(--colors-border)]',
   gap: '2.5',
   fontSize: 'sm',
 });

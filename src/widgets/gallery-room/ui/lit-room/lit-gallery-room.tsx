@@ -303,13 +303,14 @@ export const LitGalleryRoom = ({
               query: { reading: '1' },
             }}
             settings={
-              <SceneSettings onOpenChange={handleSettings}>
-                <ScenePreferences
-                  onCustomize={() => {
-                    handleSettings(false);
-                    closet.open();
-                  }}
-                />
+              <SceneSettings
+                onOpenChange={handleSettings}
+                onCustomize={() => {
+                  handleSettings(false);
+                  closet.open();
+                }}
+              >
+                <ScenePreferences isCompact />
               </SceneSettings>
             }
           />

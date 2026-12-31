@@ -211,13 +211,16 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
             exit={{ href: '/', label: scene('leaveToVillage') }}
             readingHref="/resume"
             settings={
-              <SceneSettings canJump={false} onOpenChange={openSettings} sound={sound}>
-                <ScenePreferences
-                  onCustomize={() => {
-                    openSettings(false);
-                    closet.open();
-                  }}
-                />
+              <SceneSettings
+                canJump={false}
+                onOpenChange={openSettings}
+                sound={sound}
+                onCustomize={() => {
+                  openSettings(false);
+                  closet.open();
+                }}
+              >
+                <ScenePreferences isCompact />
               </SceneSettings>
             }
           />

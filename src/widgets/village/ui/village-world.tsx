@@ -139,13 +139,15 @@ export const VillageWorld = ({
             <SceneBar
               readingHref={findReadingHref(new URLSearchParams(query).get('from'), '/')}
               settings={
-                <SceneSettings onOpenChange={handleSettings} sound={villageSound}>
-                  <ScenePreferences
-                    onCustomize={() => {
-                      handleSettings(false);
-                      closet.open();
-                    }}
-                  />
+                <SceneSettings
+                  onOpenChange={handleSettings}
+                  sound={villageSound}
+                  onCustomize={() => {
+                    handleSettings(false);
+                    closet.open();
+                  }}
+                >
+                  <ScenePreferences isCompact />
                 </SceneSettings>
               }
             />

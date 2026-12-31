@@ -41,11 +41,7 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 vi.mock('@/features/change-preferences/ui/scene-preferences', () => ({
-  ScenePreferences: ({ onCustomize }: { onCustomize: () => void }) => (
-    <button onClick={onCustomize} type="button">
-      꾸미기
-    </button>
-  ),
+  ScenePreferences: () => null,
 }));
 vi.mock('@/features/customize-character/ui/character-closet', () => ({
   CharacterCloset: ({ onClose }: { onClose: () => void }) => (
@@ -112,7 +108,7 @@ describe('LitGalleryRoom', () => {
     React.act(() => canvas().onReady());
     select(1);
     fireEvent.click(screen.getByRole('button', { name: /설정/ }));
-    fireEvent.click(screen.getByRole('button', { name: '꾸미기' }));
+    fireEvent.click(screen.getByRole('button', { name: '캐릭터 꾸미기' }));
     expect(canvas().isPaused).toBe(true);
     expect(canvas().portrait?.live).toBeDefined();
     fireEvent.click(await screen.findByRole('button', { name: '꾸미기 닫기' }));

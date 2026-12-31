@@ -362,6 +362,8 @@
     "menu": "Scene menu",
     "settings": "Settings",
     "sound": "Sound",
+    "soundHelpLabel": "Can’t hear anything?",
+    "soundHelp": "If the sound is on but you hear nothing, check your phone’s silent mode and volume.",
     "autoQuality": "Auto quality",
     "quality": "Quality",
     "qualities": {

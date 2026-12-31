@@ -362,6 +362,8 @@
     "menu": "화면 메뉴",
     "settings": "설정",
     "sound": "소리",
+    "soundHelpLabel": "소리가 안 들리나요?",
+    "soundHelp": "소리를 켰는데 안 들리면 휴대폰의 무음 모드와 볼륨을 확인해 주세요.",
     "autoQuality": "화질 자동",
     "quality": "화질",
     "qualities": {
