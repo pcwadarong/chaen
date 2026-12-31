@@ -32,6 +32,8 @@ type SceneSettingsProps = {
   canJump?: boolean;
   /** 3D를 그리지 못한 화면이면 참입니다. 메뉴와 언어, 테마만 남깁니다. */
   isSceneless?: boolean;
+  /** 장면에서 메뉴를 직접 열면 넓은 화면에서도 창 안에 이동 경로를 보여 줍니다. */
+  isMenuOpen?: boolean;
   /** 열려 있는 동안에는 걷지 않게, 열고 닫을 때 알립니다. */
   onOpenChange?: (isOpen: boolean) => void;
   /** 캐릭터 꾸미기를 엽니다. 캐릭터가 없는 화면이면 넘기지 않습니다. */
@@ -47,6 +49,7 @@ export const SceneSettings = ({
   children,
   canJump = true,
   isSceneless = false,
+  isMenuOpen = false,
   onCustomize,
   onOpenChange,
   sound,
@@ -58,12 +61,13 @@ export const SceneSettings = ({
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef(true);
-  const [isOpen, setIsOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const isOpen = isMenuOpen || isSettingsOpen;
   const [isSoundOn, setIsSoundOn] = useState(() => sound?.isOn() ?? false);
 
   const change = useCallback(
     (next: boolean) => {
-      setIsOpen(next);
+      setIsSettingsOpen(next);
       onOpenChange?.(next);
     },
     [onOpenChange],
@@ -113,7 +117,7 @@ export const SceneSettings = ({
         <MenuPanelIcon />
       </button>
       <span className={srOnlyClass} id={nameId}>
-        <MenuPanelName />
+        <MenuPanelName showOnDesktop={isMenuOpen} />
       </span>
       {isOpen ? (
         <div
@@ -124,7 +128,11 @@ export const SceneSettings = ({
           role="dialog"
           tabIndex={-1}
         >
-          <SceneMenuGrid isSceneless={isSceneless} onSelect={() => change(false)} />
+          <SceneMenuGrid
+            showOnDesktop={isMenuOpen}
+            isSceneless={isSceneless}
+            onSelect={() => change(false)}
+          />
           {onCustomize ? (
             <button className={closetClass} onClick={onCustomize} type="button">
               <CharacterIcon />
@@ -175,17 +183,19 @@ export const SceneSettings = ({
   );
 };
 
-/** 창을 열 때만 좁은 화면의 메뉴 주소와 번역을 준비합니다. */
+/** 창을 열 때만 메뉴 주소와 번역을 준비합니다. */
 const SceneMenuGrid = ({
   isSceneless,
+  showOnDesktop,
   onSelect,
 }: {
   isSceneless: boolean;
+  showOnDesktop: boolean;
   onSelect: () => void;
 }) => {
   const menu = useSceneMenu(isSceneless);
 
-  return <MenuGrid items={menu} onSelect={onSelect} />;
+  return <MenuGrid showOnDesktop={showOnDesktop} items={menu} onSelect={onSelect} />;
 };
 
 /** 보이는 동안에만 화질을 구독해 자동 조절이 설정 버튼과 다른 메뉴까지 다시 그리지 않게 합니다. */

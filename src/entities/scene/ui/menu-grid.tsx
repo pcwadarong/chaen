@@ -1,5 +1,5 @@
 import React from 'react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import { useTranslations } from 'use-intl';
 
 import { Link } from '@/i18n/navigation';
@@ -15,18 +15,20 @@ export type MenuGridItem = {
 
 type MenuGridProps = {
   items: readonly MenuGridItem[];
+  /** 안내판에서 직접 연 메뉴는 화면 너비와 관계없이 보입니다. */
+  showOnDesktop?: boolean;
   /** 누르면 메뉴가 든 창을 닫습니다. */
   onSelect: () => void;
 };
 
 /**
- * 좁은 화면에서 설정 창의 맨 위에 넣는 메뉴입니다. 넓은 화면에서는 메뉴가 위쪽 줄에 펼쳐져 보이지 않습니다.
+ * 설정 창 맨 위의 메뉴입니다. 넓은 화면에서는 직접 메뉴를 열 때만 보여 줍니다.
  */
-export const MenuGrid = ({ items, onSelect }: MenuGridProps) => {
+export const MenuGrid = ({ items, onSelect, showOnDesktop }: MenuGridProps) => {
   const t = useTranslations('Navigation');
 
   return (
-    <nav aria-label={t('ariaLabel')} className={gridClass}>
+    <nav aria-label={t('ariaLabel')} className={cx(gridClass, !showOnDesktop && narrowClass)}>
       {items.map(({ href, isCurrent, label }) => {
         // 관리자 화면의 주소에는 언어가 없습니다.
         const MenuLink = href === '/admin' ? AppLink : Link;
@@ -48,10 +50,11 @@ export const MenuGrid = ({ items, onSelect }: MenuGridProps) => {
   );
 };
 
-/** 창을 여는 버튼과 창의 이름입니다. 좁은 화면에서는 메뉴도 들어 있어 `메뉴`, 넓은 화면에서는 `설정`입니다. */
-export const MenuPanelName = () => {
+/** 창을 여는 버튼과 창의 이름입니다. 이동 경로가 보일 때는 `메뉴`, 그 외에는 `설정`입니다. */
+export const MenuPanelName = ({ showOnDesktop }: Pick<MenuGridProps, 'showOnDesktop'>) => {
   const navigation = useTranslations('Navigation');
   const scene = useTranslations('Scene');
+  if (showOnDesktop) return navigation('menu');
 
   return (
     <>
@@ -82,7 +85,6 @@ const gridClass = css({
   mb: '3',
   pb: '3',
   borderBottom: '[1px solid var(--colors-border)]',
-  _desktopUp: { display: 'none' },
 });
 
 const itemClass = css({

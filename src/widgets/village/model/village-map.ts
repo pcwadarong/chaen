@@ -51,6 +51,16 @@ export const VILLAGE_PLAZA = { floor: 0.6, radius: 5.6, x: 0, z: 6 } as const;
 /** 가로수길에서 처음 서는 자리입니다. 뒤쪽 길은 풍경으로만 이어집니다. */
 export const VILLAGE_SPAWN: Spot = { x: -12.75, z: 20 };
 
+/** 입구 꽃밭에 세운 안내판입니다. 그림과 충돌, 누르는 범위를 함께 맞춥니다. */
+export const GUIDE_SIGN = {
+  x: -14.45,
+  z: 17.65,
+  turn: 25,
+  halfX: 0.45,
+  halfZ: 0.09,
+  top: 1.04,
+} as const;
+
 /** 마을을 감싸는 둥근 경계입니다. 남쪽은 시작선까지만 걷습니다. 바깥은 언덕과 나무로 보이기만 합니다. */
 export const VILLAGE_BOUNDS = { radius: 25, x: -3, z: -1 } as const;
 

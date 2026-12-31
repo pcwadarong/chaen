@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { type RefObject, useLayoutEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { SceneAction, SceneNotice } from '@/entities/scene/ui/scene-foot';
@@ -15,8 +15,11 @@ type PlaceEntranceProps = {
   isPaused?: boolean;
   /** 마을 안에서 방명록을 열 수 있을 때만 넘깁니다. */
   onOpenGuestbook?: () => void;
-  /** 건물의 문 앞에서는 장소를, 벤치 앞에서는 자세에 맞는 행동을 받습니다. */
-  placeId: VillagePlaceId | BenchAction;
+  /** 문 앞에서는 장소를, 벤치와 안내판 앞에서는 그 자리에서 할 행동을 받습니다. */
+  placeId:
+    | VillagePlaceId
+    | BenchAction
+    | { label: 'guide.read'; act: () => void; ref: RefObject<HTMLButtonElement | null> };
 };
 
 /**
@@ -25,13 +28,14 @@ type PlaceEntranceProps = {
 export const PlaceEntrance = ({ isPaused, onOpenGuestbook, placeId }: PlaceEntranceProps) => {
   const t = useTranslations('Village');
   const router = useRouter();
-  const actionRef = useRef<HTMLButtonElement>(null);
-  const bench = typeof placeId === 'object' ? placeId : null;
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const action = typeof placeId === 'object' ? placeId : null;
+  const actionRef = action?.label === 'guide.read' ? action.ref : buttonRef;
   const entry = typeof placeId === 'string' ? PLACE_ENTRIES[placeId] : null;
 
   // 그린 뒤에 들으면, 느린 기기에서는 버튼이 보여도 잠깐 키를 놓칩니다.
   useLayoutEffect(() => {
-    if ((!entry && !bench) || isPaused) return;
+    if ((!entry && !action) || isPaused) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
@@ -44,12 +48,12 @@ export const PlaceEntrance = ({ isPaused, onOpenGuestbook, placeId }: PlaceEntra
     window.addEventListener('keydown', handleKeyDown);
 
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [bench, entry, isPaused, router]);
+  }, [action, actionRef, entry, isPaused, router]);
 
-  if (bench)
+  if (action)
     return (
-      <SceneAction onAct={bench.act} ref={actionRef}>
-        {t(bench.label)}
+      <SceneAction onAct={action.act} opensDialog={action.label === 'guide.read'} ref={actionRef}>
+        {t(action.label)}
       </SceneAction>
     );
   if (!entry) return <SceneNotice>{t('locked')}</SceneNotice>;

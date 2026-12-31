@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
@@ -172,12 +172,43 @@ describe('VillageWorld', () => {
     expect(navigation.replace).toHaveBeenCalledWith('/?time=night', { scroll: false });
   });
 
-  it('처음 걸으면, 조작 안내를 걷어야 한다', () => {
-    const { onFirstStep } = openVillage();
-    expect(screen.getByText('keyHint')).toBeTruthy();
-
-    act(() => onFirstStep());
+  it('입구에서 E로 안내판을 읽고 닫으면, 토끼는 기다리고 초점은 읽기 버튼으로 돌아와야 한다', () => {
+    const { getProps, onEntrance } = openVillage();
     expect(screen.queryByText('keyHint')).toBeNull();
+    act(() => onEntrance('guide'));
+    const read = screen.getByRole('button', { name: 'guide.read' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.keyDown(window, { code: 'KeyE', key: 'ㄷ' });
+    expect(screen.getByRole('dialog', { name: 'guide.title' })).toBeTruthy();
+    expect(getProps().isPaused).toBe(true);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.activeElement).toBe(read);
+    expect(getProps().isPaused).toBe(false);
+    expect(getProps().guideFinished).toBe(false);
+    act(() => onEntrance(null));
+    expect(screen.queryByRole('button', { name: 'guide.read' })).toBeNull();
+  });
+
+  it('마을에서 안내판을 눌러 메뉴를 열면, 메뉴를 닫은 뒤에만 토끼가 출발해야 한다', () => {
+    const { getProps, input } = openVillage();
+    input.setStick({ x: 1, y: 0 });
+    input.requestJump();
+    act(() => getProps().onReadGuide());
+    expect(input.readMove().x).toBe(0);
+    expect(input.takeJump()).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'guide.menu' }));
+
+    const menu = screen.getByRole('dialog');
+    const office = within(menu).getByRole('link', { name: 'resume' });
+    expect(office.getAttribute('href')).toBe('/?at=office');
+    expect(getProps().isPaused).toBe(true);
+    expect(getProps().guideFinished).toBe(false);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(getProps().isPaused).toBe(false);
+    expect(getProps().guideFinished).toBe(true);
+    expect(startVillage).toHaveBeenCalledTimes(1);
   });
 
   it('벤치 앞에서는 한글 자판의 E와 터치로 앉고 일어나며 설정을 연 동안에는 동작하지 않는다', () => {
@@ -216,5 +247,6 @@ describe('VillageWorld', () => {
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(getProps().isPaused).toBe(false);
+    expect(getProps().guideFinished).toBe(false);
   });
 });
