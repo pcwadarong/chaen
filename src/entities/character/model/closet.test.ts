@@ -163,6 +163,7 @@ it('머리와 눈 색상은 독립적으로 저장하고 없는 색상만 원래
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.resetModules();
 });
@@ -182,10 +183,37 @@ it('저장한 모습이 없으면 무작위로 골라 저장하고 다음 방문
   };
   vi.spyOn(Math, 'random').mockReturnValue(0.99);
   const first = (await visit(storage))();
-  vi.restoreAllMocks();
-  expect(first).not.toEqual(defaultLook);
-  expect(first).toMatchObject({ hairColor: 'honey', eyeColor: 'hazel' });
+  expect(first).toMatchObject({ hairColor: 'honey', eyeColor: 'natural' });
+  vi.spyOn(Math, 'random').mockReturnValue(0);
   expect((await visit(storage))()).toEqual(first);
+});
+
+it.each([
+  [0, 'H01', 'P00', 'none', '00'],
+  [0.5, 'H15', 'none', 'G02', 'D4'],
+  [0.99, 'H13', 'T01', 'none', 'D1'],
+] as const)(
+  '첫 방문 추첨값이 %s이면 헤어 %s와 어울리는 장식과 옷만 한 번 골라야 한다',
+  async (value, hair, head, glasses, set) => {
+    const openLook = await visit({ getItem: () => null, setItem: vi.fn() });
+    vi.spyOn(Math, 'random').mockReturnValue(value);
+    const look = openLook();
+    expect(look).toMatchObject({ hair, head, glasses, top: set, bottom: set, shoe: set });
+    expect(closetModels(look)).toHaveLength(look.top === '00' ? 3 : 4);
+    expect(openLook()).toEqual(look);
+  },
+);
+
+it('꾸미기의 무작위 선택은 첫 방문 세트 밖의 부위도 자유롭게 조합해야 한다', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.99);
+  const look = randomLook();
+  expect(look).toMatchObject({
+    top: parts.top.at(-1),
+    bottom: parts.bottom.at(-1),
+    shoe: parts.shoe.at(-1),
+    hair: parts.hair.at(-1),
+    head: parts.head.at(-1),
+  });
 });
 
 it('이미 저장한 모습이 있으면 무작위로 바꾸지 않는다', async () => {

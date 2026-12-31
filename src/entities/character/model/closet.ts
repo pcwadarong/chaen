@@ -176,11 +176,39 @@ export const saveLook = (look: Look, storage?: Pick<Storage, 'setItem'>) => {
   }
 };
 
-/** 처음 온 사람의 머리와 눈은 옷과 어울리기 쉬운 색에서만 고릅니다. 나머지 색은 꾸미기에서 고릅니다. */
-const firstColors = {
-  hairColor: ['natural', 'black', 'mocha', 'honey'],
-  eyeColor: ['natural', 'black', 'hazel'],
-} as const satisfies Partial<{ [K in keyof Look]: readonly Look[K][] }>;
+/**
+ * 첫 방문에는 완성된 세 모습 중 하나만 받습니다. 상·하의와 신발을 한 벌로 맞춰
+ * 공용 몸 외에 의상 파일은 최대 한 개만 요청하고, 꾸미기에서는 모든 부위를 따로 고릅니다.
+ */
+const firstLooks = [
+  defaultLook,
+  {
+    ...defaultLook,
+    hair: 'H15',
+    eyes: 'E05',
+    brows: 'B04',
+    mouth: 'M01',
+    head: 'none',
+    glasses: 'G02',
+    top: 'D4',
+    bottom: 'D4',
+    shoe: 'D4',
+    hairColor: 'black',
+    eyeColor: 'hazel',
+  },
+  {
+    ...defaultLook,
+    hair: 'H13',
+    eyes: 'E03',
+    brows: 'B03',
+    mouth: 'M03',
+    head: 'T01',
+    top: 'D1',
+    bottom: 'D1',
+    shoe: 'D1',
+    hairColor: 'honey',
+  },
+] as const satisfies readonly Look[];
 
 /** 저장소를 막은 브라우저에서도 장소를 옮길 때마다 모습이 바뀌지 않게 이번 방문 동안 기억합니다. */
 let visitorLook: Look | undefined;
@@ -197,11 +225,7 @@ export const openLook = (): Look => {
     // 읽지 못하면 처음 온 사람으로 봅니다.
   }
   if (!visitorLook) {
-    visitorLook = {
-      ...randomLook(),
-      hairColor: pickOne(firstColors.hairColor),
-      eyeColor: pickOne(firstColors.eyeColor),
-    };
+    visitorLook = { ...pickOne(firstLooks) };
     saveLook(visitorLook);
   }
   return visitorLook;
