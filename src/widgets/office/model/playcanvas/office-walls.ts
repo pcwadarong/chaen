@@ -10,6 +10,7 @@ import {
 } from 'playcanvas';
 
 import { SEAT_HEIGHT } from '@/entities/walker/model/figure-dimensions';
+import { fadeAtDoorway } from '@/entities/walker/model/playcanvas/doorway-fade';
 import { bookPose } from '@/entities/walker/model/playcanvas/room-book';
 import {
   type DeskBatch,
@@ -27,8 +28,12 @@ const wood = '#a75b32',
   shade = '#595d32',
   brass = '#e8a641';
 
-/** 창이 난 벽이 끝나고 앞쪽 옆벽이 시작하는 z입니다. */
-const SIDE_WALL_BACK = 1.32;
+/** 앞쪽 옆벽이 시작하는 z입니다. 창이 난 벽의 끝(1.35)과 겹쳐 기둥 뒤 틈으로 풍경이 새지 않습니다. */
+const SIDE_WALL_BACK = 1.2;
+/** 화면을 끝까지 축소해도 벽 위로 하늘이 보이지 않는 높이입니다. */
+const SIDE_WALL_TOP = 16;
+/** 가장 멀리 물러난 카메라보다 앞쪽입니다. 옆벽이 여기까지 이어져야 창밖 풍경이 벽 옆으로 드러나지 않습니다. */
+const SIDE_WALL_FRONT = 20;
 
 /** 내벽, 창틀, 아래쪽 판벽을 같은 기준선에서 쌓습니다. 방 안쪽이 각 벽의 +Z입니다. */
 const wallAt = (
@@ -71,13 +76,13 @@ const wallAt = (
   if (opening) {
     const [left, bottom] = opening[0],
       right = opening[1][0];
-    plaster(-width / 2, panel, left, 6);
-    plaster(right, panel, width / 2, 6);
+    plaster(-width / 2, panel, left, SIDE_WALL_TOP);
+    plaster(right, panel, width / 2, SIDE_WALL_TOP);
     plaster(left, panel, right, bottom);
     for (let i = 2; i < opening.length - 1; i++) {
       const [x, y] = opening[i],
         [nextX, nextY] = opening[i + 1];
-      plaster(nextX, nextY, x, 6, y);
+      plaster(nextX, nextY, x, SIDE_WALL_TOP, y);
     }
   } else plaster(-width / 2, panel, width / 2, 6);
   beam(0, 0, 0.026, width, panel, 0.056, shade);
@@ -317,8 +322,14 @@ const clock = (app: AppBase, root: Entity, batch: DeskBatch, material: Material)
   batch.add(ball(0.031, 6), { at: [0, y, -1.95], color: brass, finish: 'brass' });
 };
 /** 박공을 받치는 리브, 황동 벽등, 뒤쪽의 책꽂이 홈입니다. */
-export const addOfficeWalls = (app: AppBase, root: Entity, material: Material, map: Texture) => {
+export const addOfficeWalls = (
+  app: AppBase,
+  root: Entity,
+  material: StandardMaterial,
+  map: Texture,
+) => {
   const batch = deskBatch();
+  const sides = deskBatch();
   const { beam } = wallAt(batch, [0, 0, -2.243], 0, 7.26);
   batch.add(
     lathe(
@@ -377,11 +388,11 @@ export const addOfficeWalls = (app: AppBase, root: Entity, material: Material, m
       ),
       { at: [s * 1.19, 2.245, -1.988], color: brass, finish: 'brass' },
     );
-    // 가까운 쪽 벽은 카메라에서 안쪽 면만 보이도록 열어 두고, 바닥이 끝나는 곳까지만 세웁니다.
-    const half = (OFFICE_DOORWAY.from - SIDE_WALL_BACK) / 2;
-    batch.add(
+    // 가까운 쪽 벽은 카메라에서 안쪽 면만 보이도록 열어 둡니다. 바닥이 끝나는 선부터는 배경색으로 풍경을 가립니다.
+    const half = (SIDE_WALL_FRONT - SIDE_WALL_BACK) / 2;
+    sides.add(
       {
-        positions: [-half, 0, 0, half, 0, 0, half, 16, 0, -half, 16, 0],
+        positions: [-half, 0, 0, half, 0, 0, half, SIDE_WALL_TOP, 0, -half, SIDE_WALL_TOP, 0],
         normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
         indices: [0, 1, 2, 0, 2, 3],
       },
@@ -406,4 +417,12 @@ export const addOfficeWalls = (app: AppBase, root: Entity, material: Material, m
   windows(app, root, batch, map);
   clock(app, root, batch, material);
   mountPart(app, root, 'office-walls', batch.build(app.graphicsDevice), material, false);
+  // 캐릭터와 가구도 쓰는 재질이라 복제한 쪽에만 페이드를 넣습니다. 등의 밝기 배열은 원본과 함께 씁니다.
+  const fading = material.clone();
+  fadeAtDoorway(fading, OFFICE_DOORWAY);
+  fading.update();
+  mountPart(app, root, 'office-side-walls', sides.build(app.graphicsDevice), fading, false).once(
+    'destroy',
+    () => fading.destroy(),
+  );
 };

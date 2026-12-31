@@ -17,6 +17,7 @@ import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
+import { ROOM_BACKGROUND } from '@/entities/walker/model/playcanvas/doorway-fade';
 import { bindLeafSway } from '@/entities/walker/model/playcanvas/leaf-sway';
 import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
 import {
@@ -24,7 +25,6 @@ import {
   type RoomActions,
 } from '@/entities/walker/model/playcanvas/room-controls';
 import { loadRoomDetail } from '@/entities/walker/model/playcanvas/room-detail';
-import { ROOM_BACKGROUND } from '@/entities/walker/model/playcanvas/room-floor';
 import { createBulbMaterial, createRoomLamps } from '@/entities/walker/model/playcanvas/room-lamps';
 import { createSlide, type RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
 import { deskBatch, mountPart } from '@/entities/walker/model/playcanvas/room-parts';
