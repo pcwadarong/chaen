@@ -4,6 +4,7 @@ import {
   createRabbitJourney,
   nearGuide,
   rabbitStride,
+  shouldDepart,
 } from '@/widgets/village/model/village-guide';
 import {
   GUIDE_SIGN,
@@ -18,6 +19,18 @@ describe('입구 안내', () => {
   it('시작점에서 안내판에 닿고 지나치면 안내판 버튼이 사라져야 한다', () => {
     expect(nearGuide(VILLAGE_SPAWN)).toBe(true);
     expect(nearGuide({ ...VILLAGE_SPAWN, z: GUIDE_SIGN.z - 1 })).toBe(false);
+  });
+
+  it('캐릭터가 보이기 전이나 안내판 옆에서 조금 움직일 때는 토끼가 출발하지 않아야 한다', () => {
+    const beyond = { x: VILLAGE_SPAWN.x, z: GUIDE_SIGN.z - 3 };
+    const aside = { x: VILLAGE_SPAWN.x + 1, z: VILLAGE_SPAWN.z };
+    expect(nearGuide(aside)).toBe(false);
+    expect(shouldDepart(aside, true, false)).toBe(false);
+    expect(shouldDepart({ ...GUIDE_SIGN, z: GUIDE_SIGN.z - 0.6 }, true, false)).toBe(false);
+    expect(shouldDepart(beyond, false, false)).toBe(false);
+    expect(shouldDepart(VILLAGE_SPAWN, false, true)).toBe(false);
+    expect(shouldDepart(VILLAGE_SPAWN, true, true)).toBe(true);
+    expect(shouldDepart(beyond, true, false)).toBe(true);
   });
 
   it('메뉴를 닫기 전까지 안내판 옆에 머물고 닫으면 사무실 문 안으로 들어가야 한다', () => {

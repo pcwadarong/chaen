@@ -238,9 +238,12 @@ export const createVillage = async (
     /** 첫 입구를 그릴 때만 토끼의 메시를 올립니다. */
     makeRabbit: (model: Entity) => createGuideRabbit(app, model, painted, ground),
     river,
-    /** 캐릭터의 발밑에 옅은 그늘을 깝니다. 없으면 땅에서 떠 보입니다. */
-    shadeFeet: (walker?: Walker) =>
-      ground.setParameter('uWalker', walker ? [walker.x, walker.y, walker.z] : [0, -100, 0]),
+    /** 발밑의 그늘에 첫 착장이 도착하기 전까지만 위치를 알려 주는 테두리를 두릅니다. */
+    shadeFeet: (walker?: Walker, pending = false) =>
+      ground.setParameter(
+        'uWalker',
+        walker ? [walker.x, walker.y, walker.z, Number(pending)] : [0, -100, 0, 0],
+      ),
     sky,
     sun,
   };

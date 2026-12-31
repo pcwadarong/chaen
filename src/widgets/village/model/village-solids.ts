@@ -135,9 +135,15 @@ const keepOffLedges = (spot: Spot, radius: number, reach: number) =>
  * @param spot 가려는 자리입니다.
  * @param radius 몸의 반지름입니다.
  * @param y 발의 높이입니다. 뛰어올라 발이 닿으면 단 위로 갈 수 있습니다.
+ * @param obstacle 현재 장면에서만 길을 막는 원형 물체입니다.
  * @returns 서 있을 수 있는 자리입니다.
  */
-export const pushOut = ({ x, z }: Spot, radius: number, y = floorAt(x, z)): Spot => {
+export const pushOut = (
+  { x, z }: Spot,
+  radius: number,
+  y = floorAt(x, z),
+  obstacle?: Spot & { radius: number },
+): Spot => {
   // 시작선 뒤로도 길과 나무를 그리되, 걷거나 점프해서 넘어갈 수는 없습니다.
   const spot = { x, z: Math.min(z, VILLAGE_SPAWN.z) };
 
@@ -145,6 +151,7 @@ export const pushOut = ({ x, z }: Spot, radius: number, y = floorAt(x, z)): Spot
   for (let pass = 0; pass < MAX_PUSHES; pass += 1) {
     const beforeX = spot.x;
     const beforeZ = spot.z;
+    if (obstacle) pushOffCircle(spot, obstacle, radius);
     for (const solid of VILLAGE_SOLIDS) {
       if (solid.kind === 'circle') pushOffCircle(spot, solid, radius);
       else if (!solid.turn) pushOffBox(spot, solid, radius);

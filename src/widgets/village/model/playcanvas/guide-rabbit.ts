@@ -40,7 +40,7 @@ export const createGuideRabbit = (
       ground.setParameter('uGuide', [0, 0, 0]);
       root.enabled = false;
       if (!pose) root.destroy();
-      return !!pose;
+      return pose;
     }
     if (pose.shade > 0) {
       const light = 1 - pose.shade;
@@ -73,6 +73,6 @@ export const createGuideRabbit = (
     const sweep = -28 * fore - 9 * rear + 7 * crouch;
     left.setLocalEulerAngles(sweep - 14 * twitch, 0, -6 * twitch);
     right.setLocalEulerAngles(sweep - 5 * rear, 0, 5 * lift);
-    return true;
+    return pose;
   };
 };

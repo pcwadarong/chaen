@@ -2,6 +2,74 @@ import { expect, test } from '@playwright/test';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
+test('홈에서 첫 인사를 기록하면 다른 안내는 유지하고, 기록을 지우면 다시 토끼를 불러와야 한다', async ({
+  page,
+}) => {
+  test.slow();
+  await page.setViewportSize({ width: 640, height: 360 });
+  const key = 'chaen.onboarding.v1';
+  /** 실제 첫 자세를 그린 뒤 저장되는 안내 목록을 확인합니다. */
+  const seen = () => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '[]'), key);
+  let rabbits = 0;
+  page.on('request', request => {
+    if (request.url().includes('/models/guide-rabbit.')) rabbits++;
+  });
+  await page.goto('/ko?reading=1');
+  await page.evaluate(key => localStorage.setItem(key, JSON.stringify(['other'])), key);
+  await page.goto('/ko');
+  await expect
+    .poll(seen, { timeout: 15_000 })
+    .toEqual(expect.arrayContaining(['other', 'village.rabbit']));
+  expect(rabbits).toBe(1);
+
+  await page.evaluate(key => localStorage.removeItem(key), key);
+  await page.reload();
+  await expect.poll(seen, { timeout: 15_000 }).toEqual(['village.rabbit']);
+  expect(rabbits).toBe(2);
+
+  await page.evaluate(key => {
+    localStorage.removeItem(key);
+    localStorage.setItem('chaen.village.guide.v1', '1');
+  }, key);
+  await page.reload();
+  await expect(page.getByRole('button', { name: '안내판 읽기' })).toBeVisible({ timeout: 30_000 });
+  await expect.poll(seen).toEqual(['village.rabbit']);
+  expect(rabbits).toBe(2);
+});
+
+test('착장이 늦으면 마을을 먼저 조작할 수 있고 캐릭터가 준비된 뒤에만 첫 인사를 시작해야 한다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  await page.route('**/base.glb', async route => {
+    await waiting;
+    await route.continue();
+  });
+  const models: string[] = [];
+  page.on('request', request => {
+    if (request.url().endsWith('.glb')) models.push(request.url());
+  });
+  const greeting = () => models.some(url => url.includes('/guide-rabbit.'));
+  await page.goto('/ko/test/village?time=morning', { waitUntil: 'domcontentloaded' });
+  try {
+    await expect(page.getByRole('button', { name: '안내판 읽기' })).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.getByRole('button', { name: '메뉴', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: '메뉴' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    expect(greeting()).toBe(false);
+  } finally {
+    release();
+  }
+  await expect.poll(greeting, { timeout: 15_000 }).toBe(true);
+  expect(models.filter(url => url.endsWith('/base.glb'))).toHaveLength(1);
+});
+
 test('넓은 화면에서 키보드로 안내판을 읽으면, 메뉴의 사무실 링크로 갔다가 닫고 안내판으로 돌아와야 한다', async ({
   page,
 }) => {
@@ -10,28 +78,24 @@ test('넓은 화면에서 키보드로 안내판을 읽으면, 메뉴의 사무�
   const read = page.getByRole('button', { name: '안내판 읽기' });
   await expect(read).toBeVisible({ timeout: 30_000 });
   await read.press('Enter');
-  const guide = page.getByRole('dialog', { name: '마을 안내판' });
-  await expect(guide.getByText(/WASD/)).toBeVisible();
-  await expect(guide).toHaveAccessibleDescription(/WASD/);
-  const openMenu = guide.getByRole('button', { name: '메뉴 보기' });
-  await expect(openMenu).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(guide.getByRole('button', { name: '안내판에서 물러나기' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(openMenu).toBeFocused();
-  await page.keyboard.press('Enter');
-  const menu = page.getByRole('dialog');
+  const menu = page.getByRole('dialog', { name: '메뉴' });
+  await expect(menu.getByText('마을 안내판')).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: '닫기' })).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: '캐릭터 꾸미기' })).toBeVisible();
   await expect(menu.getByRole('link', { name: '이력', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(menu.getByRole('link', { name: '프로젝트', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
+  await expect(read).toBeFocused();
+  await read.press('Enter');
+  await page.getByRole('button', { name: '메뉴', exact: true }).click();
   await expect(read).toBeFocused();
 });
 
 test.describe('휴대폰 안내판', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
-  test('터치로 안내판을 열면, 조이스틱으로 걷는 법을 읽고 메뉴로 갈 수 있어야 한다', async ({
-    page,
-  }) => {
+  test('안내판을 터치하면, 메뉴만 바로 열리고 바깥을 누르면 닫혀야 한다', async ({ page }) => {
     await page.goto('/ko/test/village?time=morning');
     await expect(page.getByRole('button', { name: '안내판 읽기' })).toBeVisible({
       timeout: 30_000,
@@ -44,13 +108,14 @@ test.describe('휴대폰 안내판', () => {
     await page.mouse.up();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.touchscreen.tap(65, 475);
-    const guide = page.getByRole('dialog', { name: '마을 안내판' });
-    await expect(guide.getByText(/조이스틱/)).toBeVisible();
-    await expect(guide.getByText(/WASD/)).toBeHidden();
-    await expect(guide).toHaveAccessibleDescription(/조이스틱/);
-    await guide.getByRole('button', { name: '메뉴 보기' }).tap();
-    await expect(
-      page.getByRole('dialog').getByRole('link', { name: '이력', exact: true }),
-    ).toBeVisible();
+    const menu = page.getByRole('dialog', { name: '메뉴' });
+    await expect(menu.getByText('마을 안내판')).toHaveCount(0);
+    await expect(menu.getByRole('button', { name: '닫기' })).toHaveCount(0);
+    await expect(menu.getByText('조이스틱', { exact: true })).toBeVisible();
+    await expect(menu.getByRole('link', { name: '이력', exact: true })).toBeVisible();
+    await expect(menu.getByRole('button', { name: '캐릭터 꾸미기' })).toBeVisible();
+    await page.touchscreen.tap(24, 475);
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '안내판 읽기' })).toBeFocused();
   });
 });

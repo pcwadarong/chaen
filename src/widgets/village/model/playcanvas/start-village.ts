@@ -29,9 +29,14 @@ import {
 } from '@/widgets/village/model/village-camera';
 import { findEntrance } from '@/widgets/village/model/village-entrance';
 import { footingAt } from '@/widgets/village/model/village-footing';
-import { nearGuide } from '@/widgets/village/model/village-guide';
+import { nearGuide, shouldDepart } from '@/widgets/village/model/village-guide';
 import type { VillagePlaceId } from '@/widgets/village/model/village-map';
 import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
+import {
+  hasOnboardingStep,
+  RABBIT_GREETING,
+  rememberOnboardingStep,
+} from '@/widgets/village/model/village-onboarding';
 import { findRiver } from '@/widgets/village/model/village-river';
 import type { VillageSound } from '@/widgets/village/model/village-sound';
 import {
@@ -52,34 +57,11 @@ let left: { entrance: VillagePlaceId | null; walker: Walker } | undefined;
 /** 이미 옮긴 이동입니다. 마을을 다시 만들어도 걷던 자리에서 되돌아가지 않습니다. */
 let handled: VillageArrival | null = null;
 
-const VISIT_KEY = 'chaen.village.guide.v1';
-let greeted = false;
-
-/** 처음으로 안내판 옆에서 시작할 때만 토끼 모델을 요청합니다. */
-const firstVisit = () => {
-  if (greeted) return false;
-  try {
-    return !window.localStorage.getItem(VISIT_KEY);
-  } catch {
-    return true;
-  }
-};
-
-/** 모델을 받지 못했거나 그 사이 떠났다면 다음 방문에 토끼를 다시 만날 수 있어야 합니다. */
-const rememberGreeting = () => {
-  greeted = true;
-  try {
-    window.localStorage.setItem(VISIT_KEY, '1');
-  } catch {
-    // 저장소를 막으면 이 탭에서만 기억합니다.
-  }
-};
-
 export type VillageProps = {
   /** 메뉴로 고른 자리입니다. 새 값이 오면 그 자리로 옮깁니다. */
   arrival: VillageArrival | null;
   portrait?: Portrait;
-  /** 안내판에서 연 메뉴까지 닫았는지입니다. */
+  /** 안내판에서 연 메뉴를 닫았는지입니다. */
   guideFinished: boolean;
   onReadGuide: () => void;
   /** 막대 뒤로 위와 아래에 각각 더 그린 높이입니다. */
@@ -132,23 +114,23 @@ export const startVillage = async ({
   const avatar = createAvatar(app, VILLAGE_PACE);
   // 앱이 그래픽 장치를 반납하기 전에 캐릭터의 메시와 텍스처를 정리합니다.
   signal.addEventListener('abort', avatar.dispose, { once: true, capture: true });
-  // 착장부터 요청하되 네트워크가 느려도 2초 뒤에는 마을 메뉴를 열 수 있게 합니다.
-  const loadingAvatar = Promise.race([
-    avatar.restore().then(() => {
-      viewChanged = true;
-    }),
-    new Promise<void>(resolve => setTimeout(resolve, 2000)),
-  ]);
+  // 착장과 별개로 마을이 준비되면 바로 조작을 받습니다. 동작 줄이기에서도 옷이 오면 한 번 더 그립니다.
+  void avatar.restore().then(() => {
+    viewChanged = true;
+  });
   const loadingExterior = loadVillageExterior(app, signal);
   let framedBleed: number | undefined;
   // 캔버스 크기가 바뀌면 다음 프레임에 시야각도 맞춥니다.
   followSceneQuality(app, canvas, signal, () => {
     framedBleed = undefined;
   });
-  const [{ bird, camera, makeRabbit, river, shadeFeet, sky, sun }] = await Promise.all([
-    createVillage(app, VILLAGE_MOODS[time], loadingDetail, loadingExterior, signal),
-    loadingAvatar,
-  ]);
+  const { bird, camera, makeRabbit, river, shadeFeet, sky, sun } = await createVillage(
+    app,
+    VILLAGE_MOODS[time],
+    loadingDetail,
+    loadingExterior,
+    signal,
+  );
   signal.throwIfAborted();
   app.graphicsDevice.on('devicerestored', () => {
     viewChanged = true;
@@ -158,6 +140,27 @@ export const startVillage = async ({
   const updateVisibility = createVillageView(bird, observatory, river);
   const walker = createVillageWalker(left?.walker);
   let rabbit: ReturnType<typeof makeRabbit> | undefined;
+  let rabbitWaiting = false;
+  let greeted = false;
+  let greetingPending =
+    !left && !getProps().arrival && !getProps().portrait && !hasOnboardingStep(RABBIT_GREETING);
+  /** 캐릭터를 기다리는 사이 안내를 끝냈거나 다른 장소로 이동했다면 첫 인사를 다음 방문에 남깁니다. */
+  const canGreet = () => {
+    const { arrival, guideFinished } = getProps();
+    return !arrival && !shouldDepart(walker, true, guideFinished);
+  };
+  /** 토끼를 받을 때까지 마을은 계속 움직이므로 도착한 순간에도 자리를 확인합니다. */
+  const greet = async () => {
+    if (!canGreet()) return;
+    const model = await loadModel(app, '/models/guide-rabbit.v1.glb', signal).catch(() => null);
+    if (!model || signal.aborted) return;
+    if (!canGreet()) {
+      model.destroy();
+      return;
+    }
+    rabbit = makeRabbit(model);
+    viewChanged = true;
+  };
   let finished = false;
   const bench = createBenchVisit(walker);
   const portraitCamera = createPortraitCamera(app, canvas, camera, walker, sky, avatar.root);
@@ -271,22 +274,17 @@ export const startVillage = async ({
       walker.velocity.x = 0;
       walker.velocity.z = 0;
       walker.jumpWait = 0;
+      // 메뉴를 연 사이 첫 착장이 오면 정지한 자세와 그림자만 갱신합니다.
+      if (
+        viewChanged &&
+        !avatar.root.enabled &&
+        avatar.walk(walker, 0, isReducedMotion, bench.pose)
+      ) {
+        shadeFeet(walker);
+        sun.light!.shadowUpdateMode = SHADOWUPDATE_THISFRAME;
+        app.renderNextFrame = true;
+      }
       return;
-    }
-    if (!placed && !portrait && !left && !getProps().arrival && firstVisit()) {
-      // 첫 프레임과 조작은 기다리지 않습니다. 이미 지나쳤다면 뒤늦게 토끼를 부르지 않습니다.
-      void loadModel(app, '/models/guide-rabbit.v1.glb', signal)
-        .catch(() => null)
-        .then(model => {
-          if (!model || signal.aborted) return;
-          if (getProps().guideFinished || !nearGuide(walker)) {
-            model.destroy();
-            return;
-          }
-          rabbit = makeRabbit(model);
-          rememberGreeting();
-          viewChanged = true;
-        });
     }
     if (finished !== guideFinished) {
       finished = guideFinished;
@@ -311,7 +309,12 @@ export const startVillage = async ({
       lookWithKeys(follow, look, delta);
       const move = toGround(follow.yaw, stick);
       if (!bench.step(move, jump, delta, isReducedMotion)) {
-        stepInVillage(walker, { isRunning: stick.isRunning, jump, move }, delta);
+        stepInVillage(
+          walker,
+          { isRunning: stick.isRunning, jump, move },
+          delta,
+          rabbitWaiting && !finished,
+        );
       }
       rested = moving || !walker.isGrounded || speedOf(walker) > 0.01 ? 0 : rested + delta;
       const { pitch, x, y, z, isSettled } = stepCamera(follow, walker, delta, !isReducedMotion);
@@ -325,14 +328,27 @@ export const startVillage = async ({
       // 손으로 둘러본 뒤 자동 회전이 다시 시작될 때까지의 시간은 쉬는 중에도 흐릅니다.
       follow.idle += delta;
     }
-    if (rabbit && !rabbit(delta, finished || !nearGuide(walker), isReducedMotion)) {
-      rabbit = undefined;
-      shadowAge = AMBIENT_SHADOW_INTERVAL;
+    const ready = avatar.walk(walker, delta, isReducedMotion, bench.pose);
+    // 보이지 않는 동안의 이동이나 첫 화면 준비 시간으로 첫 인사를 소모하지 않습니다.
+    if (greetingPending && ready && !portrait) {
+      greetingPending = false;
+      void greet();
+    }
+    if (rabbit) {
+      const pose = rabbit(delta, shouldDepart(walker, ready, finished), isReducedMotion);
+      rabbitWaiting = !!pose?.waiting;
+      if (!pose) {
+        rabbit = undefined;
+        shadowAge = AMBIENT_SHADOW_INTERVAL;
+      } else if (pose.visible && !greeted) {
+        // 메뉴 뒤에서 모델만 받은 경우는 빼고, 화면에 첫 자세를 그릴 때 인사를 기록합니다.
+        greeted = true;
+        rememberOnboardingStep(RABBIT_GREETING);
+      }
     }
     observatory?.update(delta, isReducedMotion);
     bird?.update(delta, isReducedMotion, time === 'evening', sound.birdLevel);
-    const ready = avatar.walk(walker, delta, isReducedMotion, bench.pose);
-    if (updateView || !ready) shadeFeet(ready ? walker : undefined);
+    if (updateView) shadeFeet(walker, !ready);
     placed = true;
     if (!isReducedMotion) river.flow(delta);
     // 이동·시점 변경은 즉시 반영합니다. 정지 중 물결은 그림자를 드리우지 않습니다.

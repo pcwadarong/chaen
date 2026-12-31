@@ -4,6 +4,7 @@ import { speedOf, type Walker, type WalkInput } from '@/entities/walker/model/wa
 import { findArrivalSpot } from '@/widgets/village/model/village-arrival';
 import { fromBridge, toBridge, VILLAGE_BRIDGES } from '@/widgets/village/model/village-bridges';
 import { floorAt } from '@/widgets/village/model/village-floor';
+import { createRabbitJourney } from '@/widgets/village/model/village-guide';
 import { LEDGE_STAIRS, VILLAGE_LEDGES, VILLAGE_PLACES } from '@/widgets/village/model/village-map';
 import { RIVER_LINE, VILLAGE_RIVER } from '@/widgets/village/model/village-river';
 import { VILLAGE_SOLIDS } from '@/widgets/village/model/village-solids';
@@ -26,6 +27,26 @@ const walk = (walker: Walker, input: WalkInput, seconds: number) => {
 };
 
 describe('stepInVillage', () => {
+  it('안내판에서 기다리는 토끼 앞에서는 달려도 멈추고 토끼가 떠나면 그 자리를 지나야 한다', () => {
+    const rabbit = createRabbitJourney()(0, false, true)!;
+    const walker = createVillageWalker({ x: rabbit.x, z: rabbit.z + 1.4, heading: Math.PI });
+    for (let i = 0; i < 30; i++) {
+      stepInVillage(walker, { ...NORTH, isRunning: true }, 0.05, rabbit.waiting);
+      expect(walker.z - rabbit.z).toBeGreaterThanOrEqual(BODY_RADIUS + 0.25);
+    }
+    expect(speedOf(walker)).toBeCloseTo(0);
+    walk(walker, NORTH, 1);
+    expect(walker.z).toBeLessThan(rabbit.z);
+  });
+
+  it('캐릭터가 먼저 대기 자리에 서 있으면 뒤늦게 온 토끼가 캐릭터를 밀어내지 않아야 한다', () => {
+    const rabbit = createRabbitJourney()(0, false, true)!;
+    const walker = createVillageWalker({ ...rabbit, heading: 0 });
+    stepInVillage(walker, STILL, FRAME, rabbit.waiting);
+    expect(speedOf(walker)).toBe(0);
+    expect(walker.z).toBe(rabbit.z);
+  });
+
   it('어귀에서 뒤로 걸어도 시작선을 넘지 않고 마을 안쪽으로는 걸어갈 수 있어야 한다', () => {
     const walker = createVillageWalker();
     const { z } = walker;

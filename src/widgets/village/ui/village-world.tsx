@@ -1,10 +1,12 @@
 'use client';
 
 import React, { type ComponentProps, useCallback, useEffect, useRef, useState } from 'react';
+import { preload } from 'react-dom';
 import { useSearchParams } from 'react-router';
 import { css } from 'styled-system/css';
 import { useTranslations } from 'use-intl';
 
+import { closetModel, closetModels, openLook } from '@/entities/character/model/closet';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { findReadingHref } from '@/entities/scene/model/site-menu';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
@@ -29,12 +31,15 @@ import { villageSound } from '@/widgets/village/model/village-sound';
 import { PlaceEntrance } from '@/widgets/village/ui/place-entrance';
 import { VillageDirectory } from '@/widgets/village/ui/village-directory';
 import { VillageGuestbookDialog } from '@/widgets/village/ui/village-guestbook-dialog';
-import { VillageGuide } from '@/widgets/village/ui/village-guide';
 import { VillageCover } from '@/widgets/village/ui/village-picture';
 
-const VillageCanvas = clientOnly(() =>
-  import('@/widgets/village/ui/village-canvas').then(module => module.VillageCanvas),
-);
+const VillageCanvas = clientOnly(() => {
+  // WebGL을 확인한 뒤 엔진 코드를 받는 동안 첫 착장도 함께 받습니다.
+  for (const id of closetModels(openLook())) {
+    preload(closetModel(id).url, { as: 'fetch', crossOrigin: 'anonymous' });
+  }
+  return import('@/widgets/village/ui/village-canvas').then(module => module.VillageCanvas);
+});
 
 /**
  * 브라우저 막대 뒤까지 그리는 마을입니다. 스크롤을 가운데에 붙들기 때문에 3D를 그리는 동안에만 둡니다.
@@ -44,7 +49,7 @@ const BleedingCanvas = (props: Omit<ComponentProps<typeof VillageCanvas>, 'bleed
   <VillageCanvas {...props} bleed={useSceneBleed()} />
 );
 
-type VillagePanel = 'guestbook' | 'guide' | 'guideMenu' | 'settings';
+type VillagePanel = 'guestbook' | 'guideMenu' | 'settings';
 
 type VillageWorldProps = {
   /** 주소의 `?time=`으로 때를 골라도 되는지입니다. */
@@ -102,7 +107,7 @@ export const VillageWorld = ({
   const readGuide = useCallback(() => {
     stopWalking();
     guideButton.current?.focus({ preventScroll: true });
-    setPanel('guide');
+    setPanel('guideMenu');
   }, [stopWalking]);
   /** 게시판 앞에서 방명록을 펼칩니다. */
   const openGuestbook = () => {
@@ -118,7 +123,7 @@ export const VillageWorld = ({
     },
     [panel, stopWalking],
   );
-  /** 읽던 안내판이나 방명록을 닫고 다시 걷습니다. */
+  /** 방명록을 닫고 다시 걷습니다. */
   const closePanel = useCallback(() => setPanel(null), []);
   const handleReady = useCallback(() => setIsReady(true), []);
 
@@ -133,7 +138,7 @@ export const VillageWorld = ({
           <BleedingCanvas
             arrival={arrival}
             portrait={closet.portrait}
-            canPickTime={canPickTime}
+            canPickTime={canPickTime && new URLSearchParams(query).has('time')}
             input={input}
             isPaused={isPaused}
             isReducedMotion={isReducedMotion}
@@ -173,7 +178,7 @@ export const VillageWorld = ({
                 )),
               )}
             </nav>
-            <SceneFoot isCovered={panel === 'guestbook' || panel === 'guide'}>
+            <SceneFoot isCovered={panel === 'guestbook' || panel === 'guideMenu'}>
               {isReady && entrance ? (
                 <PlaceEntrance
                   isPaused={isPaused}
@@ -210,9 +215,6 @@ export const VillageWorld = ({
           </>
         )}
       </section>
-      {panel === 'guide' && (
-        <VillageGuide onClose={closePanel} onMenu={() => setPanel('guideMenu')} />
-      )}
       {panel === 'guestbook' && (
         <VillageGuestbookDialog onClose={closePanel}>{guestbook}</VillageGuestbookDialog>
       )}

@@ -17,6 +17,7 @@ import {
   sceneGlassThemeClass,
   sceneIconButtonClass,
 } from '@/entities/scene/ui/scene-glass';
+import { useBackdropDismiss } from '@/shared/lib/react/use-backdrop-dismiss';
 import { useDialogFocusManagement } from '@/shared/lib/react/use-dialog-focus-management';
 import { ChevronRightIcon } from '@/shared/ui/icons/app-icons';
 import { Segmented } from '@/shared/ui/segmented/segmented';
@@ -73,6 +74,7 @@ export const SceneSettings = ({
     [onOpenChange],
   );
 
+  const backdrop = useBackdropDismiss(() => change(false));
   useDialogFocusManagement({
     containerRef: panelRef,
     isEnabled: isOpen,
@@ -81,7 +83,8 @@ export const SceneSettings = ({
   });
 
   useEffect(() => {
-    if (!isOpen) return;
+    // 안내판에서는 배경이 탭을 끝까지 받아 닫힌 뒤의 장면으로 누르기가 전달되지 않습니다.
+    if (!isOpen || isMenuOpen) return;
 
     /** 바깥을 눌러 닫으면 초점을 돌려주지 않습니다. 이어서 누른 스페이스가 설정을 다시 열지 않고 점프가 됩니다. */
     const handlePointerDown = (event: PointerEvent) => {
@@ -92,10 +95,11 @@ export const SceneSettings = ({
     document.addEventListener('pointerdown', handlePointerDown);
 
     return () => document.removeEventListener('pointerdown', handlePointerDown);
-  }, [change, isOpen]);
+  }, [change, isMenuOpen, isOpen]);
 
   return (
     <div className={rootClass} ref={rootRef}>
+      {isMenuOpen && <div aria-hidden="true" className={backdropClass} {...backdrop} />}
       <button
         aria-controls={isOpen ? panelId : undefined}
         aria-expanded={isOpen}
@@ -106,7 +110,7 @@ export const SceneSettings = ({
           // WebKit은 포인터로 누른 버튼에 초점을 주지 않아 창을 열기 전에 복귀 위치를 잡아 둡니다.
           if (!isOpen) event.currentTarget.focus({ preventScroll: true });
           // 키보드로 누르면 `detail`이 0입니다.
-          if (isOpen && event.detail > 0) {
+          if (isOpen && !isMenuOpen && event.detail > 0) {
             restoreFocusRef.current = false;
             event.currentTarget.blur();
           }
@@ -301,6 +305,11 @@ const CharacterIcon = () => (
 );
 
 const rootClass = css({ position: 'relative', pointerEvents: 'auto' });
+
+const backdropClass = css({
+  position: 'fixed',
+  inset: '0',
+});
 
 const panelClass = css({
   position: 'absolute',
