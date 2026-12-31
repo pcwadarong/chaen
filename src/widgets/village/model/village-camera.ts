@@ -1,3 +1,4 @@
+import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { dragRadians, KEY_TURN_SPEED, KEY_ZOOM_SPEED } from '@/entities/walker/model/camera-input';
 import { shortestTurn, speedOf, type Walker } from '@/entities/walker/model/walk';
 import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
@@ -52,6 +53,22 @@ const GROUND_MARGIN = 0.25;
 
 /** 값을 범위 안으로 맞춥니다. */
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/**
+ * 막대 뒤까지 늘린 캔버스에서 실제 보이는 높이를 기준으로 첫 구도와 시야각을 함께 정합니다.
+ * 가로 화면은 오른쪽 굽이까지, 세로 화면은 왼쪽 사무실 문까지 담습니다.
+ */
+export const resolveVillageFrame = (width: number, height: number, bleed: number) => {
+  const visibleHeight = Math.max(1, height - bleed * 2);
+  const landscape = width >= visibleHeight;
+  const fov = landscape ? WALK_CAMERA.fov.landscape : WALK_CAMERA.fov.portrait;
+
+  return {
+    pitch: landscape ? 0.05 : 0.14,
+    yaw: landscape ? -0.02 : 0.16,
+    fov: widenFov(fov, height / visibleHeight),
+  };
+};
 
 /** 걷는 사람의 뒤에서 시작하는 카메라입니다. */
 export const createFollowCamera = (walker: Walker): FollowCamera => ({

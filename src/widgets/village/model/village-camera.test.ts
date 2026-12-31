@@ -7,6 +7,7 @@ import {
   createFollowCamera,
   dragCamera,
   lookWithKeys,
+  resolveVillageFrame,
   stepCamera,
   zoomCamera,
 } from '@/widgets/village/model/village-camera';
@@ -27,6 +28,25 @@ import {
 } from '@/widgets/village/model/village-walk';
 
 const FRAME = 1 / 60;
+
+describe('resolveVillageFrame', () => {
+  it('막대 뒤까지 그려 캔버스가 세로로 길어져도 보이는 화면이 가로면 첫 구도가 같아야 한다', () => {
+    const visible = resolveVillageFrame(900, 600, 0);
+    const extended = resolveVillageFrame(900, 936, 168);
+
+    expect(extended.pitch).toBe(visible.pitch);
+    expect(extended.yaw).toBe(visible.yaw);
+    expect(extended.fov).toBeGreaterThan(visible.fov);
+    expect(visible.fov).toBeCloseTo(WALK_CAMERA.fov.landscape);
+  });
+
+  it('세로 화면에서는 이장실 쪽을 향하고 세로 시야각을 사용해야 한다', () => {
+    const portrait = resolveVillageFrame(390, 844, 0);
+
+    expect(portrait.yaw).toBeGreaterThan(0);
+    expect(portrait.fov).toBeCloseTo(WALK_CAMERA.fov.portrait);
+  });
+});
 
 describe('toGround', () => {
   it('화면 위로 밀면, 카메라가 보는 쪽으로 가야 한다', () => {

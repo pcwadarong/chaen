@@ -37,9 +37,9 @@ import {
   WATER_MESH_HALF_WIDTH,
 } from '@/widgets/village/model/village-river';
 import { besideRiver } from '@/widgets/village/model/village-rocks';
-import { isCovered, pushOut } from '@/widgets/village/model/village-solids';
+import { isCovered, pushOut, VILLAGE_SOLIDS } from '@/widgets/village/model/village-solids';
+import { BODY_RADIUS as BODY } from '@/widgets/village/model/village-walk';
 
-const BODY = 0.32;
 const isInside = ({ x, z }: { x: number; z: number }) =>
   Math.hypot(x - VILLAGE_BOUNDS.x, z - VILLAGE_BOUNDS.z) < VILLAGE_BOUNDS.radius;
 
@@ -174,6 +174,17 @@ describe('배치', () => {
       expect(findRiver(spot).distance, `(${spot.x}, ${spot.z})`).toBeGreaterThan(
         VILLAGE_RIVER.halfWidth + 0.5,
       );
+    }
+  });
+
+  it('마을 안쪽 나무는 외곽 경계를 따라 걷는 사람과 겹치지 않아야 한다', () => {
+    const { x, z, radius } = VILLAGE_BOUNDS;
+    for (const tree of VILLAGE_TREES) {
+      const gap = radius - Math.hypot(tree.x - x, tree.z - z);
+      if (gap < 0 || tree.z > VILLAGE_SPAWN.z) continue;
+      const trunk = VILLAGE_SOLIDS.find(solid => solid.x === tree.x && solid.z === tree.z);
+      assert(trunk?.kind === 'circle');
+      expect.soft(gap, `(${tree.x}, ${tree.z})`).toBeGreaterThanOrEqual(trunk.radius + BODY);
     }
   });
 
