@@ -22,7 +22,7 @@ const VILLAGE_GROUND: WalkGround = { floorAt, pushOut, radius: BODY_RADIUS, wate
 /**
  * 마을에 멈춰 선 사람입니다.
  *
- * @param from 서는 자리와 보는 쪽입니다. 없으면 광장에서 갤러리를 봅니다.
+ * @param from 서는 자리와 보는 쪽입니다. 없으면 마을 어귀에서 사무실 옆길을 봅니다.
  */
 export const createVillageWalker = (
   from: Pick<Walker, 'heading' | 'x' | 'z'> = { ...VILLAGE_SPAWN, heading: Math.PI },

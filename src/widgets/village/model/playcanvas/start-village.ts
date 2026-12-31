@@ -43,7 +43,7 @@ const RIPPLE = { landing: 1.5, step: 0.85 } as const;
 
 /**
  * 떠날 때 서 있던 자리와 그 앞의 건물입니다. 다른 페이지에 다녀와도 거기서 이어 걷습니다.
- * 새로고침하면 광장에서 시작합니다.
+ * 새로고침하면 가로수길에서 시작합니다.
  */
 let left: { entrance: VillagePlaceId | null; walker: Walker } | undefined;
 
@@ -138,6 +138,13 @@ export const startVillage = async ({
   let entrance = left?.entrance ?? null;
   let action: VillagePlaceId | BenchAction | null = entrance;
   const follow = createFollowCamera(walker);
+  // 첫 장면에서만 가로는 오른쪽 굽이까지, 세로는 왼쪽 사무실 문까지 담습니다.
+  // 메뉴 이동과 실내 복귀는 각 문을 바라보던 방향을 유지합니다.
+  if (!left) {
+    const landscape = canvas.clientWidth > canvas.clientHeight;
+    follow.pitch = landscape ? 0.05 : 0.14;
+    follow.yaw = landscape ? -0.02 : 0.16;
+  }
   const stopLook = listenLook(canvas, {
     onDrag: (deltaX, deltaY) => {
       if (getProps().isPaused) return;
@@ -183,6 +190,8 @@ export const startVillage = async ({
     viewChanged = true;
     Object.assign(walker, createVillageWalker(findArrivalSpot(arrival.stop)));
     Object.assign(follow, createFollowCamera(walker));
+    // 광장 중앙에서는 다리 너머 갤러리의 반원창까지 담습니다.
+    if (arrival.stop === 'plaza') follow.pitch = 0.05;
     steps = countSteps();
     sound.setCreekDistance(findRiver(walker).distance);
   };

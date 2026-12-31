@@ -1,4 +1,4 @@
-import type { AppBase, Entity } from 'playcanvas';
+import { type AppBase, type Entity, Quat } from 'playcanvas';
 
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
@@ -28,18 +28,18 @@ export const loadVillageExterior = async (app: AppBase, signal: AbortSignal) => 
   loaded.forEach((model, index) => {
     if (!model) return;
     const { ids } = EXTERIORS[index];
-    for (const { id, x, floor, z, scale = 1 } of VILLAGE_PLACES) {
+    for (const { id, x, floor, z, turn, scale = 1 } of VILLAGE_PLACES) {
       if (!ids.includes(id)) continue;
       const node = model.findByName(id);
       if (!node) {
         model.destroy();
         return;
       }
-      // Meshopt가 넣은 중심 오프셋도 함께 줄여야 모델 바닥이 지면에서 뜨지 않습니다.
-      if (scale !== 1) {
-        node.setLocalPosition(node.getLocalPosition().clone().mulScalar(scale));
-        node.setLocalScale(node.getLocalScale().clone().mulScalar(scale));
-      }
+      // Meshopt가 넣은 중심 오프셋도 바닥 원점 기준으로 함께 돌리고 줄입니다.
+      const rotation = new Quat().setFromEulerAngles(0, turn, 0);
+      node.setLocalPosition(rotation.transformVector(node.getLocalPosition()).mulScalar(scale));
+      node.setLocalRotation(rotation.mul(node.getLocalRotation()));
+      if (scale !== 1) node.setLocalScale(node.getLocalScale().clone().mulScalar(scale));
       node.translate(x, floor, z);
     }
     models.push(model);

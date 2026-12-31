@@ -12,6 +12,7 @@ import {
 import { createPlazaStones } from '@/widgets/village/model/playcanvas/plaza-stones';
 import { GRID_LINE, GROUND_GRID, GROUND_HEIGHTS } from '@/widgets/village/model/village-ground';
 import {
+  CAMPFIRE,
   FLOWER_BEDS,
   VILLAGE_LEDGES,
   VILLAGE_PATHS,
@@ -101,6 +102,22 @@ const tracePath = (context: CanvasRenderingContext2D, { points }: VillagePath) =
   });
 };
 
+/** 모닥불과 양옆 통나무 자리에 흙길과 같은 재질로 작은 공터를 냅니다. */
+const paintClearing = (context: CanvasRenderingContext2D, perMeter: number, extra: number) => {
+  context.fillStyle = context.strokeStyle;
+  context.beginPath();
+  context.ellipse(
+    toPixel(CAMPFIRE.x),
+    toPixel(CAMPFIRE.z),
+    (2.25 + extra) * perMeter,
+    (1.65 + extra) * perMeter,
+    -0.18,
+    0,
+    Math.PI * 2,
+  );
+  context.fill();
+};
+
 /** 강의 가운데를 따라 선을 긋습니다. */
 const traceRiver = (context: CanvasRenderingContext2D) => {
   context.beginPath();
@@ -156,7 +173,11 @@ const paintContact = (context: CanvasRenderingContext2D, perMeter: number) => {
       ];
       context.shadowColor = '#0000ffc0';
       context.shadowBlur = 0.9 * perMeter;
-      context.rect(x - halfX, z - halfZ, halfX * 2, halfZ * 2);
+      context.save();
+      context.translate(x, z);
+      context.rotate((-solid.turn * Math.PI) / 180);
+      context.rect(-halfX, -halfZ, halfX * 2, halfZ * 2);
+      context.restore();
     } else {
       // 잎이 넓은 나무는 그늘도 넓고 옅습니다.
       const radius = Math.max(solid.radius + CONTACT_SPREAD / 2, (solid.crown?.reach ?? 0) * 0.65);
@@ -284,6 +305,7 @@ export const createGroundTexture = (device: GraphicsDevice) => {
       { color: PATH, extra: 0 },
     ].forEach(({ color, extra }) => {
       context.strokeStyle = color;
+      paintClearing(context, perMeter, extra / 2);
       VILLAGE_PATHS.forEach(path => {
         context.lineWidth = (path.width + extra) * perMeter;
         tracePath(context, path);
@@ -318,6 +340,7 @@ export const createGroundKinds = (device: GraphicsDevice) => {
     context.fillStyle = '#000000';
     context.fillRect(0, 0, TEXTURE_SIZE, TEXTURE_SIZE);
     context.strokeStyle = '#ff0000';
+    paintClearing(context, perMeter, 0.05);
     context.lineCap = 'round';
     context.lineJoin = 'round';
     VILLAGE_PATHS.forEach(path => {

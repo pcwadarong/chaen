@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createPlazaStones } from '@/widgets/village/model/playcanvas/plaza-stones';
 import { heightAt } from '@/widgets/village/model/village-ground';
-import { VILLAGE_PLAZA, VILLAGE_SPAWN } from '@/widgets/village/model/village-map';
+import { VILLAGE_PLAZA } from '@/widgets/village/model/village-map';
 
 describe('광장 돌바닥', () => {
   const { colors, indices, normals, positions } = createPlazaStones();
@@ -62,7 +62,7 @@ describe('광장 돌바닥', () => {
     expect(rise).toBeLessThanOrEqual(0.1);
   });
 
-  it('삼각형은 유효한 꼭짓점을 잇고 윗면은 위를 향하며 출발점 부근에서 발밑과 3cm 이내로 맞아야 한다', () => {
+  it('삼각형은 유효한 꼭짓점을 잇고 윗면은 위를 향하며 광장 중심에서 발밑과 3cm 이내로 맞아야 한다', () => {
     const count = positions.length / 3;
     expect(Number.isInteger(count)).toBe(true);
     expect(normals).toHaveLength(positions.length);
@@ -70,7 +70,7 @@ describe('광장 돌바닥', () => {
     expect(indices.length % 3).toBe(0);
     expect(indices.every(i => Number.isInteger(i) && i >= 0 && i < count)).toBe(true);
 
-    let hasSpawnSurface = false;
+    let hasCenterSurface = false;
     let inverted = 0;
     for (let i = 0; i < indices.length; i += 3) {
       const [a, b, c] = indices.slice(i, i + 3).map(index => index * 3);
@@ -82,10 +82,10 @@ describe('광장 돌바닥', () => {
       const x = (positions[a] + positions[b] + positions[c]) / 3;
       const z = (positions[a + 2] + positions[b + 2] + positions[c + 2]) / 3;
       const y = (positions[a + 1] + positions[b + 1] + positions[c + 1]) / 3;
-      if (Math.hypot(x - VILLAGE_SPAWN.x, z - VILLAGE_SPAWN.z) < 0.5)
-        hasSpawnSurface ||= Math.abs(y - heightAt(x, z)) <= 0.03;
+      if (Math.hypot(x - VILLAGE_PLAZA.x, z - VILLAGE_PLAZA.z) < 0.5)
+        hasCenterSurface ||= Math.abs(y - heightAt(x, z)) <= 0.03;
     }
     expect(inverted).toBe(0);
-    expect(hasSpawnSurface).toBe(true);
+    expect(hasCenterSurface).toBe(true);
   });
 });

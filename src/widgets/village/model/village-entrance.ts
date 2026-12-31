@@ -1,4 +1,4 @@
-import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
+import { toPlace, VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import type { Spot } from '@/widgets/village/model/village-river';
 
 /** 문에서 이만큼 가까우면 들어갈 수 있고, `leave`보다 멀어져야 안내를 걷습니다(m). 경계에서 깜빡이지 않습니다. */
@@ -32,13 +32,11 @@ export const PLACE_PAGES = {
  * @param current 방금까지 문 앞에 있던 건물입니다.
  * @returns 문 앞의 건물입니다. 없으면 null입니다.
  */
-export const findEntrance = (
-  { x, z }: Spot,
-  current: VillagePlaceId | null,
-): VillagePlaceId | null => {
+export const findEntrance = (spot: Spot, current: VillagePlaceId | null): VillagePlaceId | null => {
   const near = VILLAGE_PLACES.find(place => {
-    const aside = Math.max(0, Math.abs(x - place.x - place.door.x) - place.door.halfWidth);
-    const ahead = z - place.z - place.size.halfZ;
+    const { x, z } = toPlace(place, spot);
+    const aside = Math.max(0, Math.abs(x - place.door.x) - place.door.halfWidth);
+    const ahead = z - place.size.halfZ;
 
     // 벽 뒤에서는 가까워도 문이 보이지 않습니다.
     return (
