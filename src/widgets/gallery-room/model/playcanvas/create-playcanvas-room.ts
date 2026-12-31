@@ -648,7 +648,7 @@ export const createPlaycanvasRoom = ({
   root.addChild(camera);
 
   /** 그늘이 질 발밑입니다. */
-  const feet = { x: 0, z: 0, editing: false };
+  const feet = { x: 0, z: 0, visible: false, editing: false };
 
   // 방의 바닥은 평평합니다.
   setShared('roomWalkerHeight', 0);
@@ -662,7 +662,7 @@ export const createPlaycanvasRoom = ({
     setShared('roomLinear', isCapturing ? 1 : 0);
     // 작품 앞에서도 꾸미기 중에는 캐릭터가 보여야 합니다. 감상 시점의 효과는 그대로 둡니다.
     const presence = feet.editing ? 1 : effects.walker;
-    setShared('roomWalker', [feet.x, feet.z, isCapturing ? 0 : presence]);
+    setShared('roomWalker', [feet.x, feet.z, isCapturing || !feet.visible ? 0 : presence]);
   };
   setEffects(true);
   scene.on(EVENT_PRERENDER, ({ entity }: CameraComponent) => setEffects(entity !== camera));
@@ -795,8 +795,8 @@ export const createPlaycanvasRoom = ({
     hasSurface: (slotId: string) => surfaces.has(slotId),
 
     /** 캐릭터와 그늘이 함께 나타나도록 발의 위치와 꾸미기 상태를 전합니다. */
-    setFeet: (walker: Walker, editing = false) => {
-      Object.assign(feet, { x: walker.x, z: walker.z, editing });
+    setFeet: (walker: Walker, visible: boolean, editing = false) => {
+      Object.assign(feet, { x: walker.x, z: walker.z, visible, editing });
     },
 
     /** 켜고 끄는 등의 빛과 전구의 색을 지금 밝기에 맞춥니다. */

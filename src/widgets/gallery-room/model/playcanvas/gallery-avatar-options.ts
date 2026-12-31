@@ -10,19 +10,9 @@ export const createGalleryAvatarOptions = (
   device: GraphicsDevice,
   layer: number,
   parts: readonly 'PRESENCE'[],
-) => {
+) => ({
+  castShadows: false,
+  layer,
   /** 옷을 바꿔 새로 생긴 파츠에도 같은 실내 조명과 작품 감상 효과를 적용합니다. */
-  const material = () => createLitSurface(device, parts);
-  const fallbackMaterial = material();
-  // 기본 캐릭터의 점은 화면에 보이는 색으로 칠해 두었습니다.
-  fallbackMaterial.diffuseVertexColor = true;
-  fallbackMaterial.vertexColorGamma = true;
-  fallbackMaterial.update();
-
-  return {
-    castShadows: false,
-    fallbackMaterial,
-    layer,
-    material,
-  };
-};
+  material: () => createLitSurface(device, parts),
+});

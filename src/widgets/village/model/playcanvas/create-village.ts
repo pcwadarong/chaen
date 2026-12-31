@@ -14,7 +14,6 @@ import {
 } from 'playcanvas';
 
 import { createDetail, type Detail } from '@/entities/walker/model/playcanvas/create-detail';
-import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import {
   ball,
   buildShapeMesh,
@@ -33,7 +32,6 @@ import { loadVillageShapes } from '@/widgets/village/model/playcanvas/load-villa
 import { heightAt } from '@/widgets/village/model/village-ground';
 import { LAMP_HEIGHT, VILLAGE_LAMPS } from '@/widgets/village/model/village-map';
 import type { VillageMood } from '@/widgets/village/model/village-mood';
-import { VILLAGE_PACE } from '@/widgets/village/model/village-walk';
 
 const FAR = 220;
 const SKY_RADIUS = 180;
@@ -232,28 +230,14 @@ export const createVillage = async (
   }
   root.addChild(camera);
 
-  let fallback: ReturnType<typeof createFigure> | undefined;
-
   return {
     // 대체 게시판은 지붕 모양이 달라 양발이 떠 보입니다.
     bird: exterior.placed.has('board') ? createBoardBird(app, painted) : null,
     camera,
-    /** 모델을 받지 못한 경우에만 간이 캐릭터를 만들고, 본체가 도착하면 없앱니다. */
-    fallbackPose: (needed: boolean, walker: Walker, delta: number, reduced: boolean) => {
-      if (!needed) {
-        fallback?.root.destroy();
-        fallback = undefined;
-        return;
-      }
-      if (!fallback) {
-        fallback = createFigure(app, painted, VILLAGE_PACE.run.speed);
-        root.addChild(fallback.root);
-      }
-      fallback.pose(walker, delta, reduced);
-    },
     river,
     /** 캐릭터의 발밑에 옅은 그늘을 깝니다. 없으면 땅에서 떠 보입니다. */
-    shadeFeet: ({ x, y, z }: Walker) => ground.setParameter('uWalker', [x, y, z]),
+    shadeFeet: (walker?: Walker) =>
+      ground.setParameter('uWalker', walker ? [walker.x, walker.y, walker.z] : [0, -100, 0]),
     sky,
     sun,
   };

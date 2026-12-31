@@ -11,21 +11,18 @@ export const createPortraitCamera = (
   canvas: HTMLCanvasElement,
   camera: Entity,
   walker: { x: number; y: number; z: number },
-  sky?: Entity,
-  subject?: Entity,
+  sky: Entity | undefined,
+  subject: Entity,
 ) => {
   const lens = camera.camera!;
   const snapshot = () => {
-    const figure = subject ? null : (app.root.findByName('walker') as Entity | null);
     const position = camera.getPosition().clone();
     const direction = position.clone().sub(new Vec3(walker.x, walker.y, walker.z));
     direction.y = 0;
     if (direction.lengthSq() < 0.0001) direction.set(0, 0, 1);
     direction.normalize();
     return {
-      figure,
-      visible: figure?.enabled,
-      scale: (subject ?? figure)?.getLocalScale().y ?? 1,
+      scale: subject.getLocalScale().y,
       position,
       direction,
       rotation: camera.getRotation().clone(),
@@ -48,8 +45,7 @@ export const createPortraitCamera = (
     }
     if (!frame) {
       if (saved) {
-        const { figure, visible, position, rotation, fov, offset } = saved;
-        if (figure) figure.enabled = !!visible;
+        const { position, rotation, fov, offset } = saved;
         camera.setPosition(position);
         camera.setRotation(rotation);
         sky?.setPosition(position);
@@ -64,8 +60,7 @@ export const createPortraitCamera = (
     if (last === frame) return true;
     saved ??= snapshot();
     const { bounds, height, cy, zoom } = frame;
-    const { figure, scale, direction } = saved;
-    if (figure) figure.enabled = false;
+    const { scale, direction } = saved;
     const scene = canvas.getBoundingClientRect();
     const p = saved.calm ? 1 : Math.min(1, (performance.now() - saved.start) / 420);
     const eased = p * p * (3 - 2 * p);

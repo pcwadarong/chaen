@@ -183,7 +183,6 @@ export const startLab = async (
     walker,
     signal,
     pace: LAB_PACE,
-    fallbackMaterial: painted,
     invalidate: () => {
       refreshScene = true;
     },

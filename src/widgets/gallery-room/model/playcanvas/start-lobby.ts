@@ -222,7 +222,10 @@ export const startLobby = async ({
   app.on('update', (delta: number) => {
     if (!isVisible()) return;
     const { focusedIndex, isPaused, portrait, reducedMotion, targets } = getProps();
-    if (avatar.preview(portrait, reducedMotion)) return;
+    if (avatar.preview(portrait, reducedMotion)) {
+      lobby.setFeet(walker, avatar.visible);
+      return;
+    }
 
     const stick = input.readMove();
     const jump = input.takeJump() && !isPaused;
@@ -249,7 +252,7 @@ export const startLobby = async ({
       getProps().onExit();
     }
     avatar.pose(delta, reducedMotion);
-    lobby.setFeet(walker);
+    lobby.setFeet(walker, avatar.visible);
     const nextNearby = findLobbyNearby(spec, walker, nearby);
     if (nextNearby !== nearby) {
       nearby = nextNearby;
