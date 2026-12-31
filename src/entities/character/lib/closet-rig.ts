@@ -10,6 +10,7 @@ import { createClosetMixer } from '@/entities/character/lib/closet-mixer';
 import { createWaistFit } from '@/entities/character/lib/closet-waist';
 import {
   closetAssets,
+  closetModels,
   defaultLook,
   isOnePiece,
   type Look,
@@ -34,22 +35,17 @@ const eyes = [
 const brows = ['A_Round', 'B_Lift', 'C_Soft', 'Straight', 'Bold', 'Angled', 'Short', 'Fine'];
 const mouths = ['smile', 'Quiet', 'Grin', 'Laugh', 'Cat', 'Oh', 'Pout', 'Frown'];
 
-/** 이름이 붙은 상위 노드에서 파츠를 골라 여러 재질로 나뉜 장식도 함께 켜고 끕니다. */
+/** 얼굴 표정을 고르고 선택한 머리와 장식이 서로 맞물리도록 변형합니다. */
 const dress = (root: THREE.Group, look: Look) => {
   const selected = new Set([
     'Eyes_' + eyes[parts.eyes.indexOf(look.eyes)],
     'Brows_' + brows[parts.brows.indexOf(look.brows)],
     'Mouth_' + mouths[parts.mouth.indexOf(look.mouth)],
-    ...(look.hair === 'H01'
-      ? ['Hair_Back_Bob', 'Hair_Front_Bob', 'Hair_Sides_Bob']
-      : ['Hair_' + look.hair]),
-    look.head === 'P00' ? 'Hairpin_Poppy' : look.head,
-    look.glasses,
   ]);
   root.traverse(node => {
     const name: string = node.userData.name ?? node.name;
-    if (/^(Eyes_|Brows_|Mouth_|Hair_|Hairpin_Poppy|[GPT]0\d)/.test(name)) {
-      node.visible = selected.has(name.match(/^[GPT]0\d/)?.[0] ?? name);
+    if (/^(Eyes_|Brows_|Mouth_)/.test(name)) {
+      node.visible = selected.has(name);
     }
     if (!(node instanceof THREE.Mesh) || !node.morphTargetInfluences) return;
     const weights = node.morphTargetInfluences;
@@ -75,7 +71,8 @@ const createClothing = (scene: THREE.Group) => {
 };
 
 /** 같은 시간에 각 리그를 평가해 옷을 바꿀 때도 얼굴과 몸의 자세를 일치시킵니다. */
-const createRig = ({ scene, animations }: GLTF) => {
+const createRig = ({ scene, animations }: GLTF, kind: 'base' | 'outfit' | 'accessory') => {
+  const skin = scene.getObjectByName('FigureBase') as THREE.SkinnedMesh | undefined;
   scene.traverse(node => {
     if (node instanceof THREE.Mesh) node.frustumCulled = false;
   });
@@ -88,30 +85,34 @@ const createRig = ({ scene, animations }: GLTF) => {
       .map(clip => clip.name),
   );
   const colors = createClosetColors(scene);
-  const mixer = createClosetMixer(scene, animations);
+  const mixer = animations.length ? createClosetMixer(scene, animations) : undefined;
   return {
     scene,
     morphClips,
-    wear: createClothing(scene),
+    skin,
+    wear: skin ? createClothing(scene) : undefined,
     colors,
-    fitWaist: createWaistFit(scene),
-    waveLength: mixer.waveLength,
-    pose: mixer.pose,
+    fitWaist: skin ? createWaistFit(scene) : undefined,
+    waveLength: mixer?.waveLength ?? 0,
+    pose: mixer?.pose,
     dispose: () => {
       colors?.(defaultLook);
       scene.removeFromParent();
-      mixer.dispose();
+      mixer?.dispose();
       const textures = new Set<THREE.Texture>();
+      const materials = new Set<THREE.Material>();
       scene.traverse(node => {
         if (!(node instanceof THREE.Mesh)) return;
         if (node instanceof THREE.SkinnedMesh) node.skeleton.dispose();
         node.geometry.dispose();
-        for (const material of [node.material].flat()) {
-          for (const value of Object.values(material))
-            if (value instanceof THREE.Texture) textures.add(value);
-          material.dispose();
-        }
+        if (kind === 'outfit' && node === skin) return;
+        for (const material of [node.material].flat()) materials.add(material);
       });
+      for (const material of materials) {
+        for (const value of Object.values(material))
+          if (value instanceof THREE.Texture) textures.add(value);
+        material.dispose();
+      }
       for (const texture of textures) {
         texture.dispose();
         if (typeof ImageBitmap !== 'undefined' && texture.image instanceof ImageBitmap)
@@ -131,12 +132,21 @@ export type AvatarClip =
   | 'land'
   | BenchPose['clip'];
 
-/** 배경에 상관없이 같은 옷, 노출 피부와 리그를 사용하며 최근 네 파일만 유지합니다. */
+/** 장면마다 현재 착장과 직전에 벗은 파일 하나만 남기고 나머지는 해제합니다. */
 export const createWardrobe = (sharedBones?: { pace: GaitPace; scale: number }) => {
   const scene = new THREE.Group();
   let disposed = false,
     revision = 0;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  // 의상은 피부가 보이는 범위만 다르고 1024² 피부 텍스처는 같습니다. 디코딩을 생략하고
+  // 입힐 때 공용 재질을 연결하면 몸과 옷의 다운로드 순서, 실패, 재시도가 서로 독립적입니다.
+  const outfitLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(parser => ({
+    name: 'ClosetSkin',
+    loadMaterial: index =>
+      parser.json.materials[index].name === 'Peach and honey'
+        ? Promise.resolve(new THREE.MeshStandardMaterial())
+        : null,
+  }));
   const cache = new Map<string, Promise<ReturnType<typeof createRig>>>();
   let base: ReturnType<typeof createRig> | undefined;
   let active: ReturnType<typeof createRig>[] = [];
@@ -144,12 +154,15 @@ export const createWardrobe = (sharedBones?: { pace: GaitPace; scale: number }) 
   const load = (id: string) => {
     const pending = cache.get(id);
     if (pending) return pending;
-    const request = loader
-      .loadAsync(id === 'base' ? '/models/closet/v2/base.glb' : closetAssets + '/' + id + '.glb')
+    const kind = id === '00' ? 'base' : /^[HGPT]/.test(id) ? 'accessory' : 'outfit';
+    const directory = kind === 'outfit' ? closetAssets : '/models/closet/v3';
+    const url = directory + '/' + (kind === 'base' ? 'base' : id) + '.glb';
+    const request = (kind === 'outfit' ? outfitLoader : loader)
+      .loadAsync(url)
       .then(gltf => {
-        if (sharedBones && id === 'base')
+        if (sharedBones && id === '00')
           fitGait(gltf.scene, gltf.animations, sharedBones.pace, sharedBones.scale);
-        return createRig(gltf);
+        return createRig(gltf, kind);
       })
       .catch(error => {
         if (cache.get(id) === request) cache.delete(id);
@@ -167,28 +180,36 @@ export const createWardrobe = (sharedBones?: { pace: GaitPace; scale: number }) 
     pose: (clip: AvatarClip, time: number, delta = 0) => {
       // PlayCanvas의 의상은 베이스 뼈를 공유합니다. 별도의 옷 변형이 있는 리그만 함께 평가합니다.
       for (const rig of active)
-        if (!sharedBones || rig === base || rig.morphClips.size) rig.pose(clip, time, delta);
+        if (!sharedBones || rig === base || rig.morphClips.size) rig.pose?.(clip, time, delta);
     },
     apply: async (look: Look) => {
       const ticket = ++revision;
       const bottom = wornBottom(look);
-      const ids = [...new Set(['00', look.top, bottom, look.shoe])];
-      const next = await Promise.all(ids.map(id => load(id === '00' ? 'base' : id)));
+      const ids = closetModels(look);
+      const next = await Promise.all(ids.map(load));
       if (disposed || ticket !== revision) return;
       for (const rig of active) if (!next.includes(rig)) rig.scene.removeFromParent();
       active = next;
       base = next[0];
+      const body = base.skin!;
       next.forEach((rig, i) => {
         if (!rig.scene.parent) scene.add(rig.scene);
-        rig.wear(ids[i], look, bottom);
-        if (ids[i] === bottom && !isOnePiece(look.top)) rig.fitWaist(look.top, look.bottom);
+        if (rig.skin && rig !== base) rig.skin.material = body.material;
+        // 독립 미리보기에서는 모션이 없는 파츠도 공용 뼈를 따라갑니다. PlayCanvas는 렌더링할 때 연결합니다.
+        if (!sharedBones && !rig.pose) {
+          rig.scene.traverse(node => {
+            if (node instanceof THREE.SkinnedMesh) node.skeleton.bones = body.skeleton.bones;
+          });
+        }
+        if (rig === base || !rig.wear) dress(rig.scene, look);
+        rig.colors?.(look);
+        rig.wear?.(ids[i], look, bottom);
+        if (ids[i] === bottom && !isOnePiece(look.top)) rig.fitWaist?.(look.top, look.bottom);
       });
-      dress(base.scene, look);
-      base.colors?.(look);
 
       for (const [id, request] of cache) {
-        if (cache.size <= 4) break;
-        if (id === 'base' || ids.includes(id)) continue;
+        if (cache.size <= ids.length + 1) break;
+        if (ids.includes(id)) continue;
         cache.delete(id);
         void request.then(
           rig => rig.dispose(),

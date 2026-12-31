@@ -13,13 +13,23 @@ test.beforeEach(({ page }) =>
 test('캐릭터를 저장하면 바로 마을로 돌아가고 다시 꾸미기를 열면 저장한 조합이 복원된다', async ({
   page,
 }) => {
+  const models: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/models/closet/') && path.endsWith('.glb')) models.push(path);
+  });
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await page.goto('/ko/character');
   await expect(button('저장하기')).toBeEnabled({ timeout: 30000 });
+  expect(models.sort()).toEqual(
+    ['H01', 'P00', 'base'].map(id => '/models/closet/v3/' + id + '.glb'),
+  );
   await button('허니 블론드').press('Space');
-  await button('높은 양갈래').click();
+  await button('올백 포니테일').click();
+  await expect(button('저장하기')).toBeEnabled({ timeout: 30000 });
+  expect(models.slice(3)).toEqual(['/models/closet/v3/H18.glb']);
   await button('얼굴').click();
   await button('파랑').click();
   await button('감은 눈').click();
@@ -38,7 +48,7 @@ test('캐릭터를 저장하면 바로 마을로 돌아가고 다시 꾸미기�
   await button('메뉴').click();
   await button('캐릭터 꾸미기').click();
   await expect(button('저장하기')).toBeEnabled({ timeout: 30000 });
-  await expect(button('높은 양갈래')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('올백 포니테일')).toHaveAttribute('aria-pressed', 'true');
   await expect(button('허니 블론드')).toHaveAttribute('aria-pressed', 'true');
   await button('얼굴').click();
   await expect(button('파랑')).toHaveAttribute('aria-pressed', 'true');

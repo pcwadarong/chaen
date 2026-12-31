@@ -59,24 +59,27 @@ const createEyeDye = (material: MeshStandardMaterial) => {
 
 /** 머릿결 무늬와 정점의 명암은 유지하고 기존 갈색에 대한 비율만 재질에 적용합니다. */
 export const createClosetColors = (scene: Group) => {
-  const hair = scene.getObjectByName('Hair_Back_Bob');
-  const eyes = scene.getObjectByName('Eyes_A_Round');
-  if (
-    !(
-      hair instanceof Mesh &&
-      hair.material instanceof MeshStandardMaterial &&
-      eyes instanceof Mesh &&
-      eyes.material instanceof MeshStandardMaterial &&
-      eyes.material.map
+  let tint: Color | undefined;
+  scene.traverse(node => {
+    if (
+      node instanceof Mesh &&
+      node.name.startsWith('Hair_') &&
+      node.material instanceof MeshStandardMaterial
     )
-  )
-    return;
-  const dyeEyes = createEyeDye(eyes.material);
+      tint = node.material.color;
+  });
+  const eyes = scene.getObjectByName('Eyes_A_Round');
+  const dyeEyes =
+    eyes instanceof Mesh && eyes.material instanceof MeshStandardMaterial && eyes.material.map
+      ? createEyeDye(eyes.material)
+      : undefined;
+  if (!tint && !dyeEyes) return;
   const base = new Color(hairColors.natural);
-  const tint = hair.material.color;
   return ({ hairColor, eyeColor }: Look) => {
-    tint.set(hairColors[hairColor]);
-    tint.setRGB(tint.r / base.r, tint.g / base.g, tint.b / base.b);
-    dyeEyes(eyeColor);
+    if (tint) {
+      tint.set(hairColors[hairColor]);
+      tint.setRGB(tint.r / base.r, tint.g / base.g, tint.b / base.b);
+    }
+    dyeEyes?.(eyeColor);
   };
 };

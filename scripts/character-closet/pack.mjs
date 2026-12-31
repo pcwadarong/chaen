@@ -12,6 +12,7 @@ import { compactPrimitive, prune } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 
 const source = new URL('../../assets-src/character/', import.meta.url);
+const partDirectory = new URL('../../public/models/closet/v3/', import.meta.url);
 const destination = new URL('../../public/models/closet/v1/', import.meta.url);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
   'meshopt.decoder': MeshoptDecoder,
@@ -63,6 +64,64 @@ const stripExpression = (mesh, base) => {
   mesh.setExtras({ ...mesh.getExtras(), parts: parts.filter(name => !cut.includes(name)) });
 };
 
+/** 버린 메시의 모프 채널과 공유되지 않는 샘플러까지 제거해 원본 키 데이터가 파일에 남지 않게 한다. */
+const removeNodes = (root, remove, animated) => {
+  for (const clip of root.listAnimations()) {
+    for (const channel of clip.listChannels()) {
+      if (!animated || remove.has(channel.getTargetNode())) channel.dispose();
+    }
+    const used = new Set(clip.listChannels().map(channel => channel.getSampler()));
+    for (const sampler of clip.listSamplers()) {
+      if (!used.has(sampler)) sampler.dispose();
+    }
+    if (!animated) clip.dispose();
+  }
+  for (const node of remove) node.dispose();
+};
+
+/** 단발 세 조각과 기본 핀은 모델의 기존 이름을 유지하면서 옷장 ID로 묶는다. */
+const partId = name => {
+  if (/^Hair_(Back|Front|Sides)_Bob$/.test(name)) return 'H01';
+  if (name === 'Hairpin_Poppy') return 'P00';
+  if (/^Hair_H\d{2}$/.test(name)) return name.slice(5);
+  if (/^[GPT]\d{2} /.test(name)) return name.slice(0, 3);
+  assert.match(name, /^(FigureBase|Brows_|Eyes_|Mouth_|bottom_|shoes_|top_)/);
+  return 'base';
+};
+
+/** 모프 동작이 있는 머리만 자체 믹서를 쓰고 나머지 파츠는 실행 중 몸의 관절을 따라간다. */
+const splitParts = async (bytes, base) => {
+  const ids = new Set(
+    base
+      .getRoot()
+      .listNodes()
+      .filter(n => n.getMesh())
+      .map(n => partId(n.getName())),
+  );
+  for (const id of ids) {
+    const doc = await readModel(bytes);
+    const root = doc.getRoot();
+    const remove = new Set(root.listNodes().filter(n => n.getMesh() && partId(n.getName()) !== id));
+    const animated =
+      id === 'base' ||
+      root
+        .listAnimations()
+        .some(clip =>
+          clip
+            .listChannels()
+            .some(ch => ch.getTargetPath() === 'weights' && !remove.has(ch.getTargetNode())),
+        );
+    removeNodes(root, remove, animated);
+    await doc.transform(prune({ keepLeaves: true, keepAttributes: true, keepSolidTextures: true }));
+    for (const ext of root.listExtensionsUsed()) {
+      if (ext.extensionName === 'EXT_texture_webp' && !root.listTextures().length) ext.dispose();
+      if (ext.extensionName.startsWith('KHR_materials_') && !ext.listProperties().length)
+        ext.dispose();
+    }
+    await writeFile(new URL(id + '.glb', partDirectory), await io.writeBinary(doc));
+  }
+};
+
 /** 표정과 헤어를 기본 모델에 맡기고 의상별로 달라지는 피부와 옷, 신발을 한 벌씩 내보낸다. */
 export const packOutfit = async (doc, base) => {
   const root = doc.getRoot();
@@ -107,7 +166,10 @@ const pose = root => ({
 
 /** 배포용 기본 캐릭터와 같은 관절, 동작을 쓰는 의상만 내보냅니다. */
 const build = async () => {
-  const base = await readModel(await readFile(new URL('../v2/base.glb', destination)));
+  const bytes = await readFile(new URL('wardrobe-set/base.glb', source));
+  const base = await readModel(bytes);
+  await splitParts(bytes, base);
+  if (process.argv.includes('--parts-only')) return;
   const expectedPose = pose(base.getRoot());
   const zip = fileURLToPath(new URL('wardrobe-set/gallery-wardrobe.zip', source));
   for (const season of 'ABCD')

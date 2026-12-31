@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
 import {
+  closetModels,
   defaultLook,
   parts,
   randomLook,
@@ -27,7 +28,7 @@ it('일부 값이 알 수 없는 파츠이면 해당 부분만 기본값을 사�
   });
 });
 
-it.each(['H05', 'H11', 'H12', 'H13', 'H14', 'H15'] as const)(
+it.each(parts.hair)(
   '%s 헤어와 함께 저장한 머리색, 옷, 얼굴, 장식은 다시 읽어도 같은 조합이다',
   hair => {
     const data = new Map<string, string>();
@@ -136,7 +137,8 @@ it('헤어와 장식은 비슷한 모양끼리 이어지고 기존에 고른 파
   expect(readLook({ getItem: () => JSON.stringify(saved) })).toMatchObject(saved);
   expect(parts.hair.slice(0, 5)).toEqual(['H02', 'H05', 'H06', 'H15', 'H07']);
   expect(parts.hair.indexOf('H10')).toBe(parts.hair.indexOf('H08') + 1);
-  expect(parts.hair.slice(-5)).toEqual(['H14', 'H13', 'H11', 'H12', 'H03']);
+  expect(parts.hair.slice(9, 14)).toEqual(['H16', 'H19', 'H04', 'H17', 'H14']);
+  expect(parts.hair.slice(-5)).toEqual(['H13', 'H11', 'H18', 'H12', 'H03']);
   expect(parts.head.slice(0, 5)).toEqual(['none', 'P00', 'P01', 'P02', 'T04']);
   expect(parts.glasses).toEqual(['none', 'G02', 'G03', 'G04', 'G05', 'G01']);
 });
@@ -199,4 +201,22 @@ it('저장소가 막혀 있어도 한 번 고른 모습은 장소를 옮기는 �
   };
   const openLook = await visit({ getItem: deny, setItem: deny });
   expect(openLook()).toBe(openLook());
+});
+
+it('기본 모습은 공용 몸체와 단발, 꽃핀만 요청해야 한다', () => {
+  expect(closetModels(defaultLook)).toEqual(['00', 'H01', 'P00']);
+});
+
+it('원피스와 같은 신발은 한 번만 요청하며 가려진 하의와 비어 있는 장식은 빼야 한다', () => {
+  expect(
+    closetModels({
+      ...defaultLook,
+      top: 'D3',
+      bottom: 'A1',
+      shoe: 'D3',
+      hair: 'H17',
+      head: 'none',
+      glasses: 'G04',
+    }),
+  ).toEqual(['00', 'D3', 'H17', 'G04']);
 });

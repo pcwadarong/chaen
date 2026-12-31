@@ -9,10 +9,14 @@ export const parts = {
     'H08',
     'H10',
     'H09', // 단발과 중단발
+    'H16',
+    'H19', // 긴 생머리
     'H04',
-    'H14', // 긴 웨이브와 반묶음
+    'H17',
+    'H14', // 긴 웨이브와 곱슬머리, 반묶음
     'H13',
     'H11',
+    'H18',
     'H12',
     'H03', // 땋거나 올려 묶은 머리
   ],
@@ -120,6 +124,15 @@ export const defaultLook: Look = {
 /** 원피스와 롱코트는 자락까지 한 벌로 렌더링합니다. 기존 하의 선택값은 그대로 둡니다. */
 export const isOnePiece = (top: Look['top']) => top === 'B1' || top === 'C3' || top === 'D3';
 export const wornBottom = ({ top, bottom }: Look) => (isOnePiece(top) ? top : bottom);
+
+/** 몸과 머리는 항상 한 개씩 받습니다. 한 파일에서 여러 부위를 입어도 한 번만 읽습니다. */
+export const closetModels = (look: Look) => [
+  ...new Set(
+    ['00', look.top, wornBottom(look), look.shoe, look.hair, look.head, look.glasses].filter(
+      id => id !== 'none',
+    ),
+  ),
+];
 
 export const closetAssets = '/models/closet/v1';
 const storageKey = 'chaen.character.v1';
