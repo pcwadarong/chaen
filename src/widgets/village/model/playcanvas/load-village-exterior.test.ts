@@ -14,7 +14,7 @@ vi.mock('@/shared/lib/playcanvas/load-model', () => ({ loadModel: vi.fn() }));
 
 const app = {} as AppBase;
 const gallery = '/models/village_gallery.v8.glb';
-const workshops = '/models/village_workshops.v3.glb';
+const workshops = '/models/village_workshops.v4.glb';
 
 /** Meshopt가 위치와 배율을 저장한 건물들을 한 파일로 묶습니다. */
 const createModel = (...ids: string[]) => {
@@ -28,8 +28,8 @@ const createModel = (...ids: string[]) => {
   return root as Entity;
 };
 
-/** 배포할 압축 외관 파일을 풀어 마을이 이름으로 찾는 노드를 읽습니다. */
-const readExteriorNodes = async (path: string) => {
+/** 배포할 압축 모델 파일을 풀어 마을이 이름으로 찾는 노드를 읽습니다. */
+const readModelNodes = async (path: string) => {
   await MeshoptDecoder.ready;
   const document = await new NodeIO()
     .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
@@ -39,17 +39,17 @@ const readExteriorNodes = async (path: string) => {
 };
 
 describe('마을 외관', () => {
-  // 한 메시로 합친 외관에서 손잡이가 문짝 앞으로 돌출한 부분만 잽니다. 아틀리에는 마을 배율을 반영합니다.
+  // 건물마다 손잡이가 문짝 앞으로 돌출한 부분만 잽니다. 아틀리에는 마을 배율을 반영합니다.
   it.each([
     { id: 'gallery', shell: 'gallery', path: gallery, x: -0.147, front: 3.72 },
     { id: 'gallery', shell: 'gallery', path: gallery, x: 0.147, front: 3.72 },
-    { id: 'office', shell: 'office-shell', path: workshops, x: -0.5, front: 2.31 },
+    { id: 'office', shell: 'office-door', path: workshops, x: 0.5, front: 2.31 },
     { id: 'studio', shell: 'studio', path: workshops, x: -0.306, front: 2.56 },
     { id: 'lab', shell: 'lab-shell', path: workshops, x: 1.19, front: 2.51 },
   ])(
     '$id 문 앞에서 x=$x 손잡이는 캐릭터가 어깨 높이로 손을 뻗어 잡을 수 있어야 한다',
     async ({ id, shell, path, x, front }) => {
-      const nodes = await readExteriorNodes(path);
+      const nodes = await readModelNodes(path);
       const node = nodes.find(item => item.getName() === shell);
       const position = node?.getMesh()?.listPrimitives()[0].getAttribute('POSITION');
       assert.exists(node);
@@ -75,7 +75,7 @@ describe('마을 외관', () => {
   );
 
   it('갤러리와 함께 압축한 게시판은 바닥에 닿고 지붕이 마을의 충돌 범위 안에 있어야 한다', async () => {
-    const nodes = await readExteriorNodes(gallery);
+    const nodes = await readModelNodes(gallery);
     assert.exists(nodes.find(node => node.getName() === 'gallery')?.getMesh());
     const board = nodes.find(node => node.getName() === 'board');
     assert.exists(board);
@@ -89,7 +89,7 @@ describe('마을 외관', () => {
   });
 
   it('게시판을 압축해도 코르크 결을 그릴 내장 이미지와 가로·세로 좌표가 남아야 한다', async () => {
-    const nodes = await readExteriorNodes(gallery);
+    const nodes = await readModelNodes(gallery);
     const board = nodes.find(node => node.getName() === 'board')?.getMesh();
     const surface = board?.listPrimitives()[0];
     const uv = surface?.getAttribute('TEXCOORD_0');
@@ -114,7 +114,7 @@ describe('마을 외관', () => {
   ])(
     '압축한 $place 외관에는 벽등의 전구, 빛이 번지는 벽, 빛이 닿지 않는 곳의 세기가 남아야 한다',
     async ({ shell }) => {
-      const nodes = await readExteriorNodes(workshops);
+      const nodes = await readModelNodes(workshops);
       const exterior = nodes.find(node => node.getName() === shell);
       const primitives = exterior?.getMesh()?.listPrimitives();
       assert.exists(primitives);
@@ -131,8 +131,54 @@ describe('마을 외관', () => {
     },
   );
 
+  it('안내 토끼를 압축해도 한 메시에서 머리, 양쪽 귀와 네 발을 따로 움직일 수 있어야 한다', async () => {
+    const nodes = await readModelNodes('/models/guide-rabbit.v1.glb');
+    const rabbit = nodes.find(node => node.getSkin());
+    assert.exists(rabbit);
+    const joints = rabbit
+      .getSkin()!
+      .listJoints()
+      .map(joint => joint.getName());
+    expect(joints).toEqual(
+      expect.arrayContaining([
+        'Body',
+        'Head',
+        'Ear.L',
+        'Ear.R',
+        'Front.L',
+        'Front.R',
+        'Back.L',
+        'Back.R',
+        'Tail',
+      ]),
+    );
+    const primitives = rabbit.getMesh()!.listPrimitives();
+    expect(primitives).toHaveLength(1);
+    const weights = primitives[0].getAttribute('WEIGHTS_0');
+    assert.exists(weights);
+    for (let i = 0; i < weights.getCount(); i++) {
+      const sum = weights.getElement(i, []).reduce((total, value) => total + value, 0);
+      expect(sum).toBeCloseTo(1, 2);
+    }
+  });
+
+  it('압축한 사무실의 문짝은 왼쪽 경첩을 중심으로 손잡이와 함께 안쪽으로 열려야 한다', async () => {
+    const nodes = await readModelNodes(workshops);
+    const hinge = nodes.find(node => node.getName() === 'office-hinge');
+    assert.exists(hinge);
+    const door = hinge.listChildren().find(node => node.getName() === 'office-door');
+    assert.exists(door);
+    const closed = getBounds(door);
+    expect(closed.max[0]).toBeGreaterThan(0.55);
+    expect(closed.min[0]).toBeCloseTo(hinge.getTranslation()[0], 1);
+    hinge.setRotation([0, Math.sin(Math.PI / 8), 0, Math.cos(Math.PI / 8)]);
+    const open = getBounds(door);
+    expect(open.min[2]).toBeLessThan(closed.min[2] - 0.65);
+    expect(open.max[0]).toBeLessThan(closed.max[0] - 0.15);
+  });
+
   it('압축한 사무실에는 시침과 분침을 따로 돌릴 수 있도록 각 회전축에 바늘이 남아야 한다', async () => {
-    const nodes = await readExteriorNodes(workshops);
+    const nodes = await readModelNodes(workshops);
     const office = nodes.find(node => node.getName() === 'office');
     assert.exists(office);
     for (const name of ['office-hour', 'office-minute']) {

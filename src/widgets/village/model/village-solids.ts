@@ -10,6 +10,7 @@ import {
   CAMPFIRE,
   fromPlace,
   GALLERY_RAILS,
+  GUIDE_SIGN,
   LEDGE_DEPTH,
   LEDGE_STAIRS,
   PHOTO_BOOTH,
@@ -74,6 +75,7 @@ export const VILLAGE_SOLIDS: readonly Solid[] = [
     }),
   ),
   { kind: 'box', turn: 0, ...PHOTO_BOOTH, roof: { ...PHOTO_BOOTH, from: PHOTO_BOOTH.top } },
+  { kind: 'box', ...GUIDE_SIGN, roof: { ...GUIDE_SIGN, from: GUIDE_SIGN.top } },
   { kind: 'circle', ...CAMPFIRE, top: 1.2 },
   // 통나무의 양 끝과 가운데를 감싸되, 모닥불 앞쪽으로 걸어 들어올 공간은 남깁니다.
   ...CAMP_LOGS.flatMap(({ x, z, turn }) => {

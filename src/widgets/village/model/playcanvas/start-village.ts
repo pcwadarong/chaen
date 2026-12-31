@@ -11,7 +11,9 @@ import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-ap
 import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
 import { speedOf, toGround, type Walker } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
+import { loadModel } from '@/shared/lib/playcanvas/load-model';
 import { createVillage } from '@/widgets/village/model/playcanvas/create-village';
+import { bindGuideSign } from '@/widgets/village/model/playcanvas/guide-sign';
 import { loadVillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
 import { createObservatory } from '@/widgets/village/model/playcanvas/observatory';
 import { createVillageView } from '@/widgets/village/model/playcanvas/village-view';
@@ -27,6 +29,7 @@ import {
 } from '@/widgets/village/model/village-camera';
 import { findEntrance } from '@/widgets/village/model/village-entrance';
 import { footingAt } from '@/widgets/village/model/village-footing';
+import { nearGuide } from '@/widgets/village/model/village-guide';
 import type { VillagePlaceId } from '@/widgets/village/model/village-map';
 import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
 import { findRiver } from '@/widgets/village/model/village-river';
@@ -49,10 +52,36 @@ let left: { entrance: VillagePlaceId | null; walker: Walker } | undefined;
 /** 이미 옮긴 이동입니다. 마을을 다시 만들어도 걷던 자리에서 되돌아가지 않습니다. */
 let handled: VillageArrival | null = null;
 
+const VISIT_KEY = 'chaen.village.guide.v1';
+let greeted = false;
+
+/** 처음으로 안내판 옆에서 시작할 때만 토끼 모델을 요청합니다. */
+const firstVisit = () => {
+  if (greeted) return false;
+  try {
+    return !window.localStorage.getItem(VISIT_KEY);
+  } catch {
+    return true;
+  }
+};
+
+/** 모델을 받지 못했거나 그 사이 떠났다면 다음 방문에 토끼를 다시 만날 수 있어야 합니다. */
+const rememberGreeting = () => {
+  greeted = true;
+  try {
+    window.localStorage.setItem(VISIT_KEY, '1');
+  } catch {
+    // 저장소를 막으면 이 탭에서만 기억합니다.
+  }
+};
+
 export type VillageProps = {
   /** 메뉴로 고른 자리입니다. 새 값이 오면 그 자리로 옮깁니다. */
   arrival: VillageArrival | null;
   portrait?: Portrait;
+  /** 안내판에서 연 메뉴까지 닫았는지입니다. */
+  guideFinished: boolean;
+  onReadGuide: () => void;
   /** 막대 뒤로 위와 아래에 각각 더 그린 높이입니다. */
   bleed: number;
   /** 방명록이 열리면 현재 위치와 카메라를 유지합니다. */
@@ -66,9 +95,7 @@ type StartVillageParams = {
   input: WalkInputSource;
   isVisible: () => boolean;
   /** 문이나 벤치 근처에서 할 수 있는 행동이 바뀌면 알립니다. */
-  onEntrance: (id: VillagePlaceId | BenchAction | null) => void;
-  /** 처음 발을 뗐을 때 한 번 부릅니다. */
-  onFirstStep: () => void;
+  onEntrance: (id: VillagePlaceId | BenchAction | 'guide' | null) => void;
   onReady: () => void;
   signal: AbortSignal;
   sound: VillageSound;
@@ -90,7 +117,6 @@ export const startVillage = async ({
   input,
   isVisible,
   onEntrance,
-  onFirstStep,
   onReady,
   signal,
   sound,
@@ -119,10 +145,11 @@ export const startVillage = async ({
   followSceneQuality(app, canvas, signal, () => {
     framedBleed = undefined;
   });
-  const [{ bird, camera, fallbackPose, river, shadeFeet, sky, sun }] = await Promise.all([
-    createVillage(app, VILLAGE_MOODS[time], loadingDetail, loadingExterior, signal),
-    loadingAvatar,
-  ]);
+  const [{ bird, camera, fallbackPose, makeRabbit, river, shadeFeet, sky, sun }] =
+    await Promise.all([
+      createVillage(app, VILLAGE_MOODS[time], loadingDetail, loadingExterior, signal),
+      loadingAvatar,
+    ]);
   signal.throwIfAborted();
   app.graphicsDevice.on('devicerestored', () => {
     viewChanged = true;
@@ -131,11 +158,13 @@ export const startVillage = async ({
   const observatory = createObservatory(app.root);
   const updateVisibility = createVillageView(bird, observatory, river);
   const walker = createVillageWalker(left?.walker);
+  let rabbit: ReturnType<typeof makeRabbit> | undefined;
+  let finished = false;
   const bench = createBenchVisit(walker);
   const portraitCamera = createPortraitCamera(app, canvas, camera, walker, sky, avatar.root);
   const start = { x: walker.x, z: walker.z };
   let entrance = left?.entrance ?? null;
-  let action: VillagePlaceId | BenchAction | null = entrance;
+  let action: VillagePlaceId | BenchAction | 'guide' | null = entrance;
   const follow = createFollowCamera(walker);
   // 메뉴 이동과 실내 복귀는 각 문을 바라보던 방향을 유지합니다.
   if (!left) {
@@ -172,9 +201,13 @@ export const startVillage = async ({
     { once: true },
   );
 
-  let hasStepped = left !== undefined;
-  // 이미 걸어 본 사람에게는 조작 안내를 다시 띄우지 않습니다.
-  if (hasStepped) onFirstStep();
+  bindGuideSign(
+    canvas,
+    camera.camera!,
+    signal,
+    () => !getProps().isPaused && nearGuide(walker),
+    () => getProps().onReadGuide(),
+  );
   // 다시 시작한 마을과 화면의 입장 안내가 어긋나지 않게 맞춥니다.
   onEntrance(entrance);
   /** 발을 디딘 횟수입니다. 다리가 가장 벌어져 앞발이 땅에 닿는 때마다 하나씩 늡니다. */
@@ -203,7 +236,7 @@ export const startVillage = async ({
     if (!isVisible()) return;
     const clockChanged = updateClock();
     arrive();
-    const { bleed, isPaused, isReducedMotion, portrait } = getProps();
+    const { bleed, isPaused, isReducedMotion, portrait, guideFinished } = getProps();
     if (portrait) bench.reset();
     if (portraitCamera(portrait)) {
       if (portrait?.live) {
@@ -242,6 +275,25 @@ export const startVillage = async ({
       walker.jumpWait = 0;
       return;
     }
+    if (!placed && !portrait && !left && !getProps().arrival && firstVisit()) {
+      // 첫 프레임과 조작은 기다리지 않습니다. 이미 지나쳤다면 뒤늦게 토끼를 부르지 않습니다.
+      void loadModel(app, '/models/guide-rabbit.v1.glb', signal)
+        .catch(() => null)
+        .then(model => {
+          if (!model || signal.aborted) return;
+          if (getProps().guideFinished || !nearGuide(walker)) {
+            model.destroy();
+            return;
+          }
+          rabbit = makeRabbit(model);
+          rememberGreeting();
+          viewChanged = true;
+        });
+    }
+    if (finished !== guideFinished) {
+      finished = guideFinished;
+      viewChanged = true;
+    }
     const look = input.readLook();
     const stick = input.readMove();
     const jump = input.takeJump();
@@ -276,6 +328,10 @@ export const startVillage = async ({
       // 손으로 둘러본 뒤 자동 회전이 다시 시작될 때까지의 시간은 쉬는 중에도 흐릅니다.
       follow.idle += delta;
     }
+    if (rabbit && !rabbit(delta, finished || !nearGuide(walker), isReducedMotion)) {
+      rabbit = undefined;
+      shadowAge = AMBIENT_SHADOW_INTERVAL;
+    }
     observatory?.update(delta, isReducedMotion);
     bird?.update(delta, isReducedMotion, time === 'evening', sound.birdLevel);
     const ready = avatar.walk(walker, delta, isReducedMotion, bench.pose);
@@ -303,14 +359,10 @@ export const startVillage = async ({
     }
     steps = taken;
     entrance = findEntrance(walker, entrance);
-    const nextAction = entrance ?? (ready ? bench.action() : null);
+    const nextAction = entrance ?? (nearGuide(walker) ? 'guide' : ready ? bench.action() : null);
     if (nextAction !== action) {
       action = nextAction;
       onEntrance(action);
-    }
-    if (!hasStepped && speedOf(walker) > 1) {
-      hasStepped = true;
-      onFirstStep();
     }
   });
   app.once('postrender', onReady);
