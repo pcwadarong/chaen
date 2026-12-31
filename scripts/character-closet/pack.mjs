@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -13,6 +13,7 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 
 const source = new URL('../../assets-src/character/', import.meta.url);
 const partDirectory = new URL('../../public/models/closet/v3/', import.meta.url);
+const hairDirectory = new URL('../v4/', partDirectory);
 const destination = new URL('../../public/models/closet/v1/', import.meta.url);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
   'meshopt.decoder': MeshoptDecoder,
@@ -98,6 +99,7 @@ const splitParts = async (bytes, base) => {
       .filter(n => n.getMesh())
       .map(n => partId(n.getName())),
   );
+  await mkdir(hairDirectory, { recursive: true });
   for (const id of ids) {
     const doc = await readModel(bytes);
     const root = doc.getRoot();
@@ -118,7 +120,8 @@ const splitParts = async (bytes, base) => {
       if (ext.extensionName.startsWith('KHR_materials_') && !ext.listProperties().length)
         ext.dispose();
     }
-    await writeFile(new URL(id + '.glb', partDirectory), await io.writeBinary(doc));
+    const directory = id.startsWith('H') ? hairDirectory : partDirectory;
+    await writeFile(new URL(id + '.glb', directory), await io.writeBinary(doc));
   }
 };
 

@@ -7,6 +7,7 @@ import { useTranslations } from 'use-intl';
 import {
   closetAssets,
   eyeColors,
+  hairAssets,
   hairColors,
   isOnePiece,
   type Look,
@@ -317,7 +318,7 @@ const partImage = (slot: Slot, id: Look[Slot]) => {
     const version = slot === 'top' && !(id === 'B1' || id === 'C3' || id === 'D3') ? 'v2' : 'v3';
     return '/models/closet/' + version + '/thumbs/' + slot + '-' + id;
   }
-  return (slot === 'hair' ? '/models/closet/v2' : closetAssets) + '/thumbs/' + id;
+  return (slot === 'hair' ? hairAssets : closetAssets) + '/thumbs/' + id;
 };
 const page = css({
   position: 'fixed',
