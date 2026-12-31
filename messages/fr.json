@@ -480,6 +480,15 @@
     "sit": "S’asseoir",
     "stand": "Se lever",
     "jump": "Sauter",
+    "guide": {
+      "read": "Lire le panneau",
+      "title": "Guide du village",
+      "keys": "Pour marcher, utilisez les flèches ou les touches ZQSD. Devant une porte, appuyez sur E pour entrer.",
+      "touch": "Marchez avec le joystick en bas à gauche. À la porte, touchez « Entrer ».",
+      "office": "Dans le menu, « CV » vous mène au bureau.",
+      "menu": "Voir le menu",
+      "close": "Reculer du panneau"
+    },
     "unavailable": "Le village 3D ne peut pas s’ouvrir sur cet appareil. Vous pouvez entrer directement ici",
     "places": {
       "gallery": "Galerie",

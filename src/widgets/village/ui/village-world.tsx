@@ -1,12 +1,11 @@
 'use client';
 
-import React, { type ComponentProps, useCallback, useEffect, useState } from 'react';
+import React, { type ComponentProps, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { css } from 'styled-system/css';
 import { useTranslations } from 'use-intl';
 
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
-import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
 import { findReadingHref } from '@/entities/scene/model/site-menu';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
@@ -14,7 +13,6 @@ import { SceneFoot } from '@/entities/scene/ui/scene-foot';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { SceneSettings } from '@/entities/scene/ui/scene-settings';
 import { sceneTabItemClass, sceneTabRowClass } from '@/entities/scene/ui/scene-tab-class';
-import { WalkHint } from '@/entities/scene/ui/walk-hint';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
@@ -31,6 +29,7 @@ import { villageSound } from '@/widgets/village/model/village-sound';
 import { PlaceEntrance } from '@/widgets/village/ui/place-entrance';
 import { VillageDirectory } from '@/widgets/village/ui/village-directory';
 import { VillageGuestbookDialog } from '@/widgets/village/ui/village-guestbook-dialog';
+import { VillageGuide } from '@/widgets/village/ui/village-guide';
 import { VillageCover } from '@/widgets/village/ui/village-picture';
 
 const VillageCanvas = clientOnly(() =>
@@ -44,6 +43,8 @@ const VillageCanvas = clientOnly(() =>
 const BleedingCanvas = (props: Omit<ComponentProps<typeof VillageCanvas>, 'bleed'>) => (
   <VillageCanvas {...props} bleed={useSceneBleed()} />
 );
+
+type VillagePanel = 'guestbook' | 'guide' | 'guideMenu' | 'settings';
 
 type VillageWorldProps = {
   /** 주소의 `?time=`으로 때를 골라도 되는지입니다. */
@@ -69,14 +70,14 @@ export const VillageWorld = ({
   const isWebglAvailable = useSceneWebglAvailability();
   const isReducedMotion = usePrefersReducedMotion();
   const [input] = useState(createWalkInput);
-  const [isGuestbookOpen, setIsGuestbookOpen] = useState(false);
+  const [panel, setPanel] = useState<VillagePanel | null>(null);
+  const [guideFinished, setGuideFinished] = useState(false);
+  const guideButton = useRef<HTMLButtonElement>(null);
   const [isReady, setIsReady] = useState(false);
-  const [entrance, setEntrance] = useState<VillagePlaceId | BenchAction | null>(null);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isHintShown, dismissHint] = useWalkHint(isReady);
+  const [entrance, setEntrance] = useState<VillagePlaceId | BenchAction | 'guide' | null>(null);
   const [arrival, setArrival] = useState<VillageArrival | null>(null);
   const closet = useSceneCloset(initialCloset, true);
-  const isPaused = isGuestbookOpen || isSettingsOpen || !!closet.portrait;
+  const isPaused = panel !== null || !!closet.portrait;
   const pathname = usePathname();
   const router = useRouter();
   const query = useSearchParams()[0].toString();
@@ -97,18 +98,28 @@ export const VillageWorld = ({
     input.release();
     input.takeJump();
   }, [input]);
+  /** 캔버스의 안내판을 직접 눌러도 닫은 뒤 같은 읽기 버튼으로 돌아옵니다. */
+  const readGuide = useCallback(() => {
+    stopWalking();
+    guideButton.current?.focus({ preventScroll: true });
+    setPanel('guide');
+  }, [stopWalking]);
+  /** 게시판 앞에서 방명록을 펼칩니다. */
   const openGuestbook = () => {
     stopWalking();
-    setIsGuestbookOpen(true);
+    setPanel('guestbook');
   };
+  /** 안내판에서 연 메뉴를 닫을 때만 토끼를 출발시킵니다. */
   const handleSettings = useCallback(
     (isOpen: boolean) => {
       stopWalking();
-      setIsSettingsOpen(isOpen);
+      if (!isOpen && panel === 'guideMenu') setGuideFinished(true);
+      setPanel(isOpen ? 'settings' : null);
     },
-    [stopWalking],
+    [panel, stopWalking],
   );
-  const closeGuestbook = useCallback(() => setIsGuestbookOpen(false), []);
+  /** 읽던 안내판이나 방명록을 닫고 다시 걷습니다. */
+  const closePanel = useCallback(() => setPanel(null), []);
   const handleReady = useCallback(() => setIsReady(true), []);
 
   const unavailable = <VillageDirectory />;
@@ -127,7 +138,8 @@ export const VillageWorld = ({
             isPaused={isPaused}
             isReducedMotion={isReducedMotion}
             onEntrance={setEntrance}
-            onFirstStep={dismissHint}
+            guideFinished={guideFinished}
+            onReadGuide={readGuide}
             onReady={handleReady}
           />
         ) : null}
@@ -140,6 +152,7 @@ export const VillageWorld = ({
               readingHref={findReadingHref(new URLSearchParams(query).get('from'), '/')}
               settings={
                 <SceneSettings
+                  isMenuOpen={panel === 'guideMenu'}
                   onOpenChange={handleSettings}
                   sound={villageSound}
                   onCustomize={() => {
@@ -160,16 +173,18 @@ export const VillageWorld = ({
                 )),
               )}
             </nav>
-            <SceneFoot isCovered={isGuestbookOpen}>
+            <SceneFoot isCovered={panel === 'guestbook' || panel === 'guide'}>
               {isReady && entrance ? (
                 <PlaceEntrance
                   isPaused={isPaused}
                   key={typeof entrance === 'string' ? entrance : 'bench'}
                   onOpenGuestbook={guestbook ? openGuestbook : undefined}
-                  placeId={entrance}
+                  placeId={
+                    entrance === 'guide'
+                      ? { label: 'guide.read', act: readGuide, ref: guideButton }
+                      : entrance
+                  }
                 />
-              ) : isHintShown ? (
-                <WalkHint />
               ) : null}
             </SceneFoot>
             {isReady ? (
@@ -195,8 +210,11 @@ export const VillageWorld = ({
           </>
         )}
       </section>
-      {isGuestbookOpen && (
-        <VillageGuestbookDialog onClose={closeGuestbook}>{guestbook}</VillageGuestbookDialog>
+      {panel === 'guide' && (
+        <VillageGuide onClose={closePanel} onMenu={() => setPanel('guideMenu')} />
+      )}
+      {panel === 'guestbook' && (
+        <VillageGuestbookDialog onClose={closePanel}>{guestbook}</VillageGuestbookDialog>
       )}
     </SceneErrorBoundary>
   );

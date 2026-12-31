@@ -480,6 +480,15 @@
     "sit": "Sit down",
     "stand": "Stand up",
     "jump": "Jump",
+    "guide": {
+      "read": "Read the sign",
+      "title": "Village guide",
+      "keys": "Use WASD or the arrow keys to walk. Press E at a door to step inside.",
+      "touch": "Gently push the joystick at the bottom left to walk. Tap Enter at a door.",
+      "office": "Pick Resume in the menu to hop straight to the office door.",
+      "menu": "View menu",
+      "close": "Step back from the sign"
+    },
     "unavailable": "The 3D village cannot open on this device. You can go straight in from here",
     "places": {
       "gallery": "Gallery",

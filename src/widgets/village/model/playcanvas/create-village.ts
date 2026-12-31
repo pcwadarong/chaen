@@ -27,6 +27,7 @@ import {
   createGroundTexture,
 } from '@/widgets/village/model/playcanvas/create-ground';
 import { createRiver } from '@/widgets/village/model/playcanvas/create-river';
+import { createGuideRabbit } from '@/widgets/village/model/playcanvas/guide-rabbit';
 import type { VillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
 import { loadVillageShapes } from '@/widgets/village/model/playcanvas/load-village-shapes';
 import { heightAt } from '@/widgets/village/model/village-ground';
@@ -72,7 +73,7 @@ const createPlainMaterial = (usesFog: boolean) => {
  */
 const lightWorkshopLamps = (root: Entity, mood: VillageMood) => {
   if (!mood.lamp) return;
-  const shells = ['studio', 'office-shell'].flatMap(name => {
+  const shells = ['studio', 'office-shell', 'office-door'].flatMap(name => {
     const node = root.findByName(name);
     return node instanceof Entity ? (node.render?.meshInstances ?? []) : [];
   });
@@ -234,6 +235,8 @@ export const createVillage = async (
     // 대체 게시판은 지붕 모양이 달라 양발이 떠 보입니다.
     bird: exterior.placed.has('board') ? createBoardBird(app, painted) : null,
     camera,
+    /** 첫 입구를 그릴 때만 토끼의 메시를 올립니다. */
+    makeRabbit: (model: Entity) => createGuideRabbit(app, model, painted, ground),
     river,
     /** 캐릭터의 발밑에 옅은 그늘을 깝니다. 없으면 땅에서 떠 보입니다. */
     shadeFeet: (walker?: Walker) =>

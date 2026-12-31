@@ -15,6 +15,7 @@ import { placeLeaves } from '@/widgets/village/model/village-leaves';
 import {
   BOARD_PERCH,
   fromPlace,
+  GUIDE_SIGN,
   LAMP_HEIGHT,
   type Tree,
   VILLAGE_BOUNDS,
@@ -231,6 +232,59 @@ const BUILDERS: Record<VillagePlaceId, Builder> = {
   lab: buildLab,
   office: buildOffice,
   studio: buildAtelier,
+};
+
+/** 이정표와 같은 목재로 만든 어귀의 안내판입니다. 둥근 테두리와 네 나사를 한 번에 묶습니다. */
+const addGuideSign = (put: Put) => {
+  const brass = { color: '#e9ab48', finish: 'brass' } as const;
+  const wood = { color: WOOD, surface: 'wood' } as const;
+  /** 네 모서리마다 사분원을 세 구간으로 나눠 앞판과 틀의 곡률을 맞춥니다. */
+  const plaque = (width: number, height: number, radius: number, depth: number) => {
+    const outline: [number, number][] = [];
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j <= 3; j++) {
+        const angle = ((i + j / 3) * Math.PI) / 2;
+        outline.push([
+          (i === 0 || i === 3 ? 1 : -1) * (width / 2 - radius) + radius * Math.cos(angle),
+          (i < 2 ? 1 : -1) * (height / 2 - radius) + radius * Math.sin(angle),
+        ]);
+      }
+    }
+    return extrude(outline, depth);
+  };
+  /** 발자국은 앞면에 인쇄하므로 옆면과 나무에 묻히는 뒷면을 만들지 않습니다. */
+  const printFace = (width: number, height: number): Shape => {
+    const outline = archOutline(width, height);
+    return {
+      positions: outline.flatMap(([x, y]) => [x, y, 0]),
+      normals: outline.flatMap(() => [0, 0, 1]),
+      indices: outline.slice(2).flatMap((_, i) => [0, i + 1, i + 2]),
+    };
+  };
+  put(box(0.2, 0.52, 0.13, 0.018), { at: [0, -0.12, 0], ...wood });
+  put(plaque(GUIDE_SIGN.halfX * 2, 0.59, 0.14, 0.15), { at: [0, 0.6, 0], ...wood });
+  put(plaque(0.77, 0.46, 0.09, 0.026), { at: [0, 0.6, 0.078], color: '#ffe5ae' });
+  put(post(0.063, 0.04), { at: [0, 0.907, 0], ...brass });
+  put(ball(0.071, 7), { at: [0, 0.971, 0], ...brass });
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1])
+      put(ball(0.025, 4), {
+        at: [side * 0.322, 0.6 + end * 0.169, 0.091],
+        scale: [1, 1, 0.6],
+        ...brass,
+      });
+    // 신발의 앞코와 굽 사이로 바탕이 보이도록 따로 찍습니다.
+    const print = { color: '#254c33', turn: [0, 0, -18] } as const;
+    put(printFace(0.119, 0.172), {
+      ...print,
+      at: [side * 0.098, 0.58 + side * 0.05, 0.095],
+    });
+    put(printFace(0.104, 0.085), {
+      ...print,
+      turn: [0, 0, 162],
+      at: [side * 0.098 - 0.008, 0.555 + side * 0.05, 0.095],
+    });
+  }
 };
 
 /** 길이 갈리는 곳의 이정표입니다. */
@@ -501,6 +555,7 @@ export const addVillageBuildings = (
       glow(shape, { ...placement, color: windowColor }),
     );
   });
+  addGuideSign(putAt(solid, GUIDE_SIGN.x, GUIDE_SIGN.z, 1, GUIDE_SIGN.turn));
   addSignpost(putAt(solid, VILLAGE_SIGNPOST.x, VILLAGE_SIGNPOST.z));
   VILLAGE_LAMPS.forEach(({ x, z }) => addLamp(putAt(solid, x, z), putAt(light, x, z)));
   VILLAGE_TREES.forEach((tree, index) => addTree(putAt(solid, tree.x, tree.z), tree, index));

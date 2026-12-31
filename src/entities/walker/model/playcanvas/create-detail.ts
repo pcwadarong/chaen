@@ -140,6 +140,7 @@ ${MOSS}
 uniform sampler2D uPainting;
 uniform sampler2D uKinds;
 uniform vec3 uWalker;
+uniform vec3 uGuide;
 void getAlbedo() {
   vec2 at = vPositionW.xz;
   vec3 grass = readDetail(at / ${SURFACE_SIZE.grass.toFixed(2)}, 0.);
@@ -157,6 +158,11 @@ void getAlbedo() {
   float plaza = vVertexColor.a;
   /* 뛰어오르면 발밑의 그늘이 옅어집니다. */
   float foot = (1. - smoothstep(.08, .38, distance(at, uWalker.xz))) * .8 * max(0., 1. - abs(uWalker.y - vPositionW.y) * 1.6);
+  /* 토끼가 있을 때만 나무 그늘 속에서도 네 발이 닿는 자리를 남깁니다. */
+  if (uGuide.z > 0.) {
+    vec2 delta = at - uGuide.xy;
+    foot = max(foot, (1. - smoothstep(.0025, .070, dot(delta, delta))) * uGuide.z);
+  }
   dDetail = mix(mix(grass, dirt, dirtMask), stone, plaza);
   /* 광장은 메시의 색, 풀과 길은 바닥 그림의 색을 씁니다. */
   vec3 base = mix(texture(uPainting, grassUv).rgb, vVertexColor.rgb, plaza);
@@ -318,6 +324,7 @@ export const createDetail = (
     if (ground) {
       material.setParameter('uKinds', ground.kinds);
       material.setParameter('uPainting', ground.painting);
+      material.setParameter('uGuide', [0, 0, 0]);
     }
     material.update();
   };
