@@ -36,6 +36,14 @@ export const tintSkin = (pixels: Uint8ClampedArray, shade: Exclude<Look['skinCol
   }
 };
 
+// peach-honey 원본의 1024² 좌표입니다. 홍채, 흰자, 속눈썹과 함박웃음의 치아는 제외합니다.
+const skinRegions = [
+  [512, 0, 512, 512], // 얼굴, 눈꺼풀과 팔다리
+  [128, 512, 256, 352], // 눈썹과 입술 선
+  [0, 864, 128, 160], // 눈 아래 선과 쌍꺼풀. ‘오!’의 혀도 쌍꺼풀 색을 씁니다.
+  [448, 864, 64, 160], // ‘오!’의 입 안
+] as const;
+
 /** 홍채와 피부는 한 아틀라스를 공유합니다. 바뀐 영역만 원본에서 다시 읽어 색이 누적되지 않게 합니다. */
 const createFaceDye = (material: MeshStandardMaterial) => {
   const map = material.map!;
@@ -68,14 +76,17 @@ const createFaceDye = (material: MeshStandardMaterial) => {
       eye = eyeColor;
     }
     if (skin !== skinColor) {
-      // 오른쪽 위 사분면에 얼굴과 눈꺼풀, 모든 의상에서 드러나는 피부가 함께 들어 있습니다.
-      const w = width / 2,
-        h = height / 2;
-      context.drawImage(original, w, 0, w, h, w, 0, w, h);
-      if (skinColor !== 'peach') {
-        const region = context.getImageData(w, 0, w, h);
-        tintSkin(region.data, skinColor);
-        context.putImageData(region, w, 0);
+      for (const [left, top, sizeX, sizeY] of skinRegions) {
+        const x = Math.round((width * left) / 1024),
+          y = Math.round((height * top) / 1024);
+        const w = Math.round((width * sizeX) / 1024),
+          h = Math.round((height * sizeY) / 1024);
+        context.drawImage(original, x, y, w, h, x, y, w, h);
+        if (skinColor !== 'peach') {
+          const region = context.getImageData(x, y, w, h);
+          tintSkin(region.data, skinColor);
+          context.putImageData(region, x, y);
+        }
       }
       skin = skinColor;
     }
