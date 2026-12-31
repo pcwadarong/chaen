@@ -5,6 +5,7 @@ import {
   post,
   type ShapeBatch,
 } from '@/entities/walker/model/playcanvas/shape-batch';
+import { LAB_STAIRS } from '@/widgets/project-lab/model/lab-walk';
 
 const GOLD = { color: '#e7a444', finish: 'brass' } as const;
 const GREEN = '#31584b';
@@ -42,32 +43,35 @@ export const addLabPlatform = (batch: ShapeBatch) => {
     ),
     { at: center, surface: 'wood', color: '#d68b50' },
   );
-  for (let i = 0; i < 3; i++) {
-    const height = (i + 1) * 0.3;
-    const front = 0.3 - i * 0.53;
+  const { count, rise, run, curve, width, lip } = LAB_STAIRS;
+  const board = 0.065;
+  const panel = rise - board + 0.025;
+  for (let i = 0; i < count; i++) {
+    const height = (i + 1) * rise;
+    const front = LAB_STAIRS.front - i * run;
     const depth = front + 1.38;
     // 난간의 원호를 따라 계단의 앞코만 둥글게 내밉니다.
     const tread = (width: number, lip: number, h: number) =>
       extrude(
         [
           [-width, depth],
-          ...Array.from({ length: 13 }, (_, i) => {
-            const t = i / 6 - 1;
-            return [t * width, 0.18 * t * t - lip] as const;
+          ...Array.from({ length: 9 }, (_, i) => {
+            const t = i / 4 - 1;
+            return [t * width, curve * t * t - lip] as const;
           }),
           [width, depth],
         ],
         h,
         0.024,
       );
-    batch.add(tread(1.025, 0, 0.255), {
-      at: [X, height - 0.1725, front],
+    batch.add(tread(1.025, 0, panel), {
+      at: [X, height - rise + panel / 2, front],
       turn: [-90, 0, 0],
       color: '#9e572f',
       surface: 'wood',
     });
-    batch.add(tread(1.06, 0.04, 0.085), {
-      at: [X, height - 0.0425, front],
+    batch.add(tread(width, lip, board), {
+      at: [X, height - board / 2, front],
       turn: [-90, 0, 0],
       color: '#d7894e',
       surface: 'wood',

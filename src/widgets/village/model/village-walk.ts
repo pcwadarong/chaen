@@ -1,5 +1,6 @@
 import {
   createWalker,
+  DEFAULT_WALK,
   stepWalker,
   type Walker,
   type WalkGround,
@@ -10,10 +11,11 @@ import { VILLAGE_SPAWN } from '@/widgets/village/model/village-map';
 import { pushOut } from '@/widgets/village/model/village-solids';
 
 export const BODY_RADIUS = 0.32;
-/** 1초에 키(1.45m)의 3배를 걷고 5.3배를 뜁니다. 캐릭터의 키가 바뀌면 보폭과 함께 맞춥니다. */
+/** 달리기로 넘어갈 때만 중간 보폭을 사용합니다. */
 export const VILLAGE_PACE = {
-  run: { speed: 7.7, stride: 2.86 },
-  walk: { speed: 4.4, stride: 2.24 },
+  run: { speed: 7.7, stride: 3.3 },
+  walk: DEFAULT_WALK,
+  jog: { speed: 4.4, stride: 2.24 },
 } as const;
 const VILLAGE_GROUND: WalkGround = { floorAt, pushOut, radius: BODY_RADIUS, waterDepthAt };
 

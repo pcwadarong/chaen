@@ -1,6 +1,6 @@
 import { type Doorway, keepOnFloor } from '@/entities/walker/model/doorway';
 import { DESK_HEIGHT } from '@/entities/walker/model/figure-dimensions';
-import type { Spot, WalkGround } from '@/entities/walker/model/walk';
+import { DEFAULT_WALK, type Spot, type WalkGround } from '@/entities/walker/model/walk';
 
 export type OfficeStation = 'resume' | 'printer';
 export type PrinterState = 'idle' | 'printing' | 'ready';
@@ -29,7 +29,8 @@ export const OFFICE_ENTRY = { heading: Math.PI, x: 0, z: 2.18 };
 /** 마을로 나가는 문간입니다. 기본 구도에서 문턱이 보이는 자리에서 시작합니다. */
 export const OFFICE_DOORWAY: Doorway = { from: 2.7, halfX: 0.65, to: 3.7, x: 0 };
 export const OFFICE_PACE = {
-  walk: { speed: 2.35, stride: 1.74 },
+  walk: DEFAULT_WALK,
+  jog: { speed: 2.35, stride: 1.44 },
   run: { speed: 4.1, stride: 2.3 },
 };
 /** 양쪽 탁자와 책상 사이의 틈은 몸보다 좁아 앞쪽 모서리를 따라 걷습니다. 오른쪽은 서랍장 바로 앞까지 들어갑니다. */

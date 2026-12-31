@@ -1,7 +1,19 @@
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
-import type { Walker, WalkGround } from '@/entities/walker/model/walk';
+import {
+  DEFAULT_WALK,
+  type Walker,
+  type WalkGround,
+  type WalkPace,
+} from '@/entities/walker/model/walk';
 import type { LobbyDoorAccess, LobbySpec } from '@/widgets/gallery-room/model/lobby';
 import { createRoomGround } from '@/widgets/gallery-room/model/room-walk';
+
+/** 매표대와 문손잡이는 마을 크기라 로비에선 전시실의 0.8배 축소 없이 걷습니다. */
+export const LOBBY_PACE: WalkPace = {
+  walk: DEFAULT_WALK,
+  jog: { speed: 2.6, stride: 1.52 },
+  run: { speed: 4.5, stride: 2.5 },
+};
 
 /** 가까이 있어 바로 쓸 수 있는 것입니다. 관은 그 관의 문입니다. */
 export type LobbyNearby = 'booth' | GalleryHallId | null;
@@ -19,9 +31,6 @@ const BOOTH_REACH = 1.1;
 const STICKINESS = 0.15;
 /** 관에서 나와 서는 자리입니다. 뒷벽에서 이만큼 앞입니다. */
 const DOORSTEP = 1.1;
-/** 한 단을 오르는 동안 처음 이만큼은 평평합니다. 발이 단의 모서리에 묻히지 않습니다. */
-const TREAD = 0.3;
-
 /**
  * 로비의 바닥입니다. 계단은 단마다 부드럽게 올라, 걸을 때 화면이 튀지 않습니다.
  *
@@ -48,12 +57,8 @@ export const createLobbyGround = (
       if (z <= top) return count * rise;
       if (Math.abs(x) > halfWidth) return 0;
 
-      // 첫 단의 한 칸 앞에서 발을 들기 시작합니다. 단에 닿을 때는 이미 그 높이입니다.
-      const climbed = Math.min(count, Math.max(0, (foot - z) / run + 1));
-      const step = Math.floor(climbed);
-      const lift = Math.max(0, (climbed - step - TREAD) / (1 - TREAD));
-
-      return (step + lift * lift * (3 - 2 * lift)) * rise;
+      // 단마다 가감속하면 머리와 카메라가 보폭과 다른 박자로 흔들려 일정한 기울기로 잇습니다.
+      return Math.min(count, Math.max(0, (foot - z) / run + 1)) * rise;
     },
   };
 };

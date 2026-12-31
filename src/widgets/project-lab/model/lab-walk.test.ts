@@ -38,7 +38,7 @@ describe('연구실 안에서 걷기', () => {
     (x, id) => {
       const w = createWalker({ x, z: 2.8, heading: Math.PI }, 0);
       const walk = (z: number) => {
-        for (let i = 0; i < 180; i++)
+        for (let i = 0; i < (5 / LAB_PACE.walk.speed) * 60; i++)
           stepWalker(
             w,
             { isRunning: false, jump: false, move: { x: 0, z } },
@@ -92,3 +92,22 @@ it('축소한 책상 옆 통로에는 안내가 없고 오른쪽 노트 앞에�
   expect(nearbyStation({ x: 3.5, z: front })).toBeNull();
   expect(nearbyStation({ x: 2.1, z: front })).toBe('notes');
 });
+
+it.each([false, true])(
+  '관측대를 오르내릴 때 달리기 여부(%s)와 무관하게 발이 한 단씩 튀지 않아야 한다',
+  isRunning => {
+    const w = createWalker({ x: -3.12, z: 1.2, heading: Math.PI }, 0);
+    for (const z of [-1, 1]) {
+      let slope = 0;
+      for (let i = 0; i < 200 && (z < 0 ? w.z > -1.7 : w.z < 1.2); i++) {
+        const before = w.y;
+        stepWalker(w, { isRunning, jump: false, move: { x: 0, z } }, 1 / 60, LAB_GROUND, LAB_PACE);
+        expect(w.isGrounded).toBe(true);
+        expect(Math.abs(w.y - before)).toBeLessThan(isRunning ? 0.065 : 0.02);
+        slope = Math.max(slope, -z * w.incline);
+      }
+      expect(slope).toBeGreaterThan(0.45);
+      expect(w.y).toBeCloseTo(z < 0 ? 0.9 : 0);
+    }
+  },
+);

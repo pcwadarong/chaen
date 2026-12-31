@@ -5,6 +5,8 @@ export type Spot = { x: number; z: number };
 export type Walker = Spot & {
   /** 걸은 거리로 돌린 걸음의 위상입니다. 시간으로 돌리면 발이 미끄러집니다. */
   gait: number;
+  /** 진행 방향으로 1m당 오르는 높이입니다. 내리막은 음수입니다. */
+  incline: number;
   heading: number;
   isGrounded: boolean;
   /** 눌린 점프를 기억하는 남은 시간입니다. 땅에 닿기 직전에 눌러도 뜁니다. */
@@ -27,6 +29,7 @@ export type WalkInput = {
 
 /** 걷고 뛰는 빠르기(m/s)와, 그때 두 걸음에 나아가는 거리(m)입니다. 보폭이 짧으면 같은 빠르기에도 발을 종종거립니다. */
 export type WalkPace = {
+  jog: { speed: number; stride: number };
   run: { speed: number; stride: number };
   walk: { speed: number; stride: number };
 };
@@ -41,6 +44,9 @@ export type WalkGround = {
   /** 물에 잠긴 깊이(m)입니다. 물이 없는 곳이면 뺍니다. */
   waterDepthAt?: (x: number, z: number, y: number) => number;
 };
+
+/** 한 걸음 41cm, 분당 약 179보입니다. 작은 방에서는 캐릭터와 같은 배율로 줄입니다. */
+export const DEFAULT_WALK = { speed: 1.22, stride: 0.82 } as const;
 
 /** 걸어서 오르내리는 턱의 높이(m)입니다. 이보다 높으면 뛰어올라야 합니다. */
 export const STEP_UP = 0.3;
@@ -75,6 +81,7 @@ export const createWalker = (
   y: number,
 ): Walker => ({
   gait: 0,
+  incline: 0,
   heading,
   isGrounded: true,
   jumpWait: 0,
@@ -111,7 +118,7 @@ export const stepWalker = (
   input: WalkInput,
   elapsed: number,
   ground: WalkGround,
-  { run, walk }: WalkPace,
+  { run, walk, jog }: WalkPace,
 ) => {
   const delta = Math.min(elapsed, MAX_DELTA);
   if (delta <= 0) return;
@@ -119,7 +126,10 @@ export const stepWalker = (
   const { velocity } = walker;
   /** 물에 잠긴 만큼 줄어드는 몫입니다. */
   const drag = (left: number) => 1 - (1 - left) * walker.wade;
-  const speed = (input.isRunning ? run : walk).speed * drag(WADE.speed);
+  // 방향을 오래 눌러도 계속 걷습니다. Shift나 스틱 끝 입력으로만 달리며 중간 보폭은 가감속에 씁니다.
+  // 낮은 단 앞에서 제자리로 뛰어도 착지 전에 몸 반경만큼 전진할 수 있게 공중 조작에 여유를 둡니다.
+  const walkingSpeed = walker.isGrounded ? walk.speed : (walk.speed + jog.speed) / 2;
+  const speed = (input.isRunning ? run.speed : walkingSpeed) * drag(WADE.speed);
   const response = 1 - Math.exp(-(walker.isGrounded ? GROUND_RESPONSE : AIR_RESPONSE) * delta);
   velocity.x += (input.move.x * speed - velocity.x) * response;
   velocity.z += (input.move.z * speed - velocity.z) * response;
@@ -163,9 +173,16 @@ export const stepWalker = (
   // 단 끝에서 발을 내디디면 내려앉지 않고 떨어집니다.
   if (walker.isGrounded && floor < walker.y - STEP_UP) walker.isGrounded = false;
 
+  // 바닥의 연속된 오르내림만 걸음에 반영합니다. 수직 턱과 점프는 계단으로 보지 않습니다.
+  const slope = pace > TURN_FROM ? (floor - walker.y) / moved : 0;
+  const grade = Math.abs(slope) >= 0.15 && Math.abs(slope) <= 0.8 ? slope : 0;
+  walker.incline = walker.isGrounded ? walker.incline + (grade - walker.incline) * response : 0;
+
   if (walker.isGrounded) {
-    const rush = Math.min(1, Math.max(0, (pace - walk.speed) / (run.speed - walk.speed)));
-    const stride = (walk.stride + (run.stride - walk.stride) * rush) * drag(WADE.stride);
+    const from = pace <= jog.speed ? walk : jog;
+    const to = pace <= jog.speed ? jog : run;
+    const rush = Math.min(1, Math.max(0, (pace - from.speed) / (to.speed - from.speed)));
+    const stride = (from.stride + (to.stride - from.stride) * rush) * drag(WADE.stride);
     walker.gait += (moved / stride) * Math.PI * 2;
     walker.y = floor;
     walker.wade = wadeOf(walker, ground);
