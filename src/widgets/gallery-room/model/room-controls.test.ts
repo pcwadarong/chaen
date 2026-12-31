@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FIGURE } from '@/entities/walker/model/figure-dimensions';
 import { createWalker, stepWalker } from '@/entities/walker/model/walk';
+import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
 import {
   createRoomControls,
   type RoomControlsProps,
@@ -151,6 +152,29 @@ describe('createRoomControls', () => {
     expect(controls.step(1 / 60, false).lampsChanged).toBe(true);
     expect(controls.step(1 / 60, false).lampsChanged).toBe(false);
   });
+
+  it.each(Object.values(ROOM_SPECS))(
+    '$hall에 들어서거나 안쪽으로 걸어가도 인물의 화면 높이와 내려다보는 각도가 로비와 비슷해야 한다',
+    spec => {
+      for (const [width, height, fraction] of [
+        [1200, 700, 0.28],
+        [390, 844, 0.22],
+      ]) {
+        const walker: { x: number; z: number } = { ...spec.walk.spawn };
+        const { controls } = setup({ spec, reducedMotion: true }, height, width, walker);
+        for (const z of [walker.z, 0, -1]) {
+          walker.z = z;
+          const { pose, fov } = controls.step(1 / 60, false, z <= 0);
+          const lens = { fov, aspect: width / height };
+          const feet = projectPoint(pose, lens, [walker.x, 0, z]);
+          const head = projectPoint(pose, lens, [walker.x, 1.4 * ROOM_FIGURE_SCALE, z]);
+          expect(Math.abs(feet.y - head.y - fraction)).toBeLessThan(0.03);
+          expect(Math.asin(pose.back[1])).toBeCloseTo(WALK_CAMERA.pitch);
+        }
+        controls.destroy();
+      }
+    },
+  );
 
   it('처음 걸으면 전경에서 더 가까이 다가가고, 멈췄다 다시 걸어도 거리가 유지돼야 한다', () => {
     const { controls } = setup();

@@ -153,7 +153,7 @@ export const startLab = async (
     lamps,
     isCovered,
     props: room.props,
-    limits: { pitch: LAB_ENTRY.pitch, maxYaw: 0.58, vertical: [0.025, 0.94], zoom: [0.84, 3.55] },
+    limits: { pitch: LAB_ENTRY.pitch, maxYaw: 0.58, vertical: [0.025, 0.94], zoom: [0.5, 3.55] },
     mode: () => (getProps().atDesk ? 'desk' : 'walk'),
     pick: ray => pickLab(ray, getProps().atDesk, getProps().disks.length),
     onPick: target => getProps().onPick(target),

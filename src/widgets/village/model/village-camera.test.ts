@@ -1,6 +1,7 @@
 /* @vitest-environment node */
 
 import { toGround } from '@/entities/walker/model/walk';
+import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
 import {
   createFollowCamera,
   dragCamera,
@@ -44,6 +45,28 @@ describe('stepCamera', () => {
 
     expect(position.z).toBeGreaterThan(walker.z + 4);
     expect(position.y).toBeGreaterThan(walker.y + 1);
+  });
+
+  it('광장에서 바라보는 방향이 달라도 로비처럼 같은 거리와 각도에서 캐릭터를 따라가야 한다', () => {
+    const { above, ahead, distance, pitch } = WALK_CAMERA;
+    for (const heading of [Math.PI, Math.PI / 2]) {
+      const walker = { ...createVillageWalker(), heading };
+      const eye = stepCamera(createFollowCamera(walker), walker, FRAME, false);
+      expect(eye.pitch).toBeCloseTo(pitch);
+      expect(eye.y - walker.y).toBeCloseTo(above + distance * Math.sin(pitch));
+      expect(Math.hypot(eye.x - walker.x, eye.z - walker.z)).toBeCloseTo(
+        distance * Math.cos(pitch) - ahead,
+      );
+    }
+  });
+
+  it('광장에서 최대로 당겨도 가로 화면 아래에 발이 잘리지 않아야 한다', () => {
+    const walker = createVillageWalker();
+    const camera = createFollowCamera(walker);
+    zoomCamera(camera, 10);
+    const eye = stepCamera(camera, walker, FRAME, false);
+    const bottom = Math.atan2(eye.y - walker.y, eye.z - walker.z) - eye.pitch;
+    expect(bottom).toBeLessThan((WALK_CAMERA.fov.landscape * Math.PI) / 360);
   });
 
   /** 갤러리 뒤에서 북쪽을 보는 사람입니다. 남쪽에 있는 카메라를 건물이 가립니다. */

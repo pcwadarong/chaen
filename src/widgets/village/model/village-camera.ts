@@ -1,5 +1,6 @@
 import { dragRadians, KEY_TURN_SPEED, KEY_ZOOM_SPEED } from '@/entities/walker/model/camera-input';
 import { shortestTurn, speedOf, type Walker } from '@/entities/walker/model/walk';
+import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import { isCovered } from '@/widgets/village/model/village-solids';
 import { VILLAGE_PACE } from '@/widgets/village/model/village-walk';
@@ -22,9 +23,10 @@ export type FollowCamera = {
 
 type Point = { x: number; y: number; z: number };
 
-/** 바라보는 높이입니다. 캐릭터의 머리쯤입니다. */
-const LOOK_HEIGHT = 1.25;
-const START = { pitch: 0.2, zoom: 8 } as const;
+// 로비는 발보다 앞을 보고 마을은 제자리에서 한 바퀴 돕니다.
+// 로비의 시선이 캐릭터 바로 위를 지나는 점을 회전 중심으로 잡으면 카메라 자리가 같습니다.
+const LOOK_HEIGHT = WALK_CAMERA.above + WALK_CAMERA.ahead * Math.tan(WALK_CAMERA.pitch);
+const START_DISTANCE = WALK_CAMERA.distance - WALK_CAMERA.ahead / Math.cos(WALK_CAMERA.pitch);
 const PITCH = { max: 1.15, min: 0.04 } as const;
 const ZOOM = { max: 13, min: 3.2 } as const;
 const HEIGHT_RESPONSE = 7;
@@ -55,11 +57,11 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 export const createFollowCamera = (walker: Walker): FollowCamera => ({
   idle: Number.POSITIVE_INFINITY,
   lift: null,
-  pitch: START.pitch,
+  pitch: WALK_CAMERA.pitch,
   settled: 0,
   targetY: walker.y,
   yaw: walker.heading - Math.PI,
-  zoom: START.zoom,
+  zoom: START_DISTANCE,
 });
 
 /** 손으로 끈 만큼 둘레를 돕니다. */
@@ -156,7 +158,9 @@ export const stepCamera = (
     ((walker.isGrounded ? walker.y : Math.min(walker.y, camera.targetY)) - camera.targetY) *
     (1 - Math.exp(-HEIGHT_RESPONSE * delta));
 
-  const target = { x: walker.x, y: camera.targetY + LOOK_HEIGHT, z: walker.z };
+  // 확대하면 발이 잘리지 않게 로비처럼 시선을 조금 내립니다.
+  const close = Math.max(0, (START_DISTANCE - camera.zoom) / (START_DISTANCE - ZOOM.min));
+  const target = { x: walker.x, y: camera.targetY + LOOK_HEIGHT - 0.42 * close, z: walker.z };
   const wanted = findPitch(camera, target) - camera.pitch;
   camera.lift ??= wanted;
   const isRising = wanted > camera.lift;

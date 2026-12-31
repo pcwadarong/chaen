@@ -31,6 +31,7 @@ import { deskBatch, mountPart } from '@/entities/walker/model/playcanvas/room-pa
 import { addRoomPlant } from '@/entities/walker/model/playcanvas/room-plant';
 import { createRoomSurface } from '@/entities/walker/model/playcanvas/room-surface';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
+import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import {
   nearbyStation,
@@ -219,7 +220,7 @@ export const startOffice = async (
     lamps,
     isCovered,
     props: actions,
-    limits: { pitch: 0.211, maxYaw: 0.42, vertical: [0.06, 0.89], zoom: [0.87, 2.88] },
+    limits: { pitch: WALK_CAMERA.pitch, maxYaw: 0.42, vertical: [0.06, 0.89], zoom: [0.55, 2.88] },
     mode: () => (getProps().station ? 'station' : 'walk'),
     pick: ray =>
       getProps().station ? undefined : interactive.find(([, box]) => box.intersectsRay(ray))?.[0],

@@ -190,17 +190,21 @@ test.describe('세로로 든 사무실', () => {
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           ),
       );
-    await page.touchscreen.tap(191, 436);
+    await page.touchscreen.tap(177, 405);
     const resume = page.getByRole('dialog', { name: '이력서' });
     await expect(resume).toBeVisible();
     // 휴대폰에서 이력서는 창이 아니라 한 페이지로 보여, X 대신 돌아가는 화살표가 있습니다.
     await resume.getByRole('button', { name: '돌아가기' }).tap();
     await expect(resume).toHaveCount(0);
     await settle();
-    await page.touchscreen.tap(27, 450);
+    // 기본 카메라는 인물을 따라갑니다. 시야를 넓혀 양쪽 탁자를 함께 보고 누릅니다.
+    await page.mouse.move(195, 340);
+    await page.mouse.wheel(0, 390);
+    await settle();
+    await page.touchscreen.tap(35, 425);
     await settle();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await page.touchscreen.tap(335, 401);
+    await page.touchscreen.tap(331, 395);
     const note = page.getByRole('status').filter({ hasText: '박채원' });
     await expect(note).toHaveCount(1);
     await settle();

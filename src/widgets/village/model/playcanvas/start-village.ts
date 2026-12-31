@@ -11,6 +11,7 @@ import { loadDetail } from '@/entities/walker/model/playcanvas/create-detail';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
 import { speedOf, toGround, type Walker } from '@/entities/walker/model/walk';
+import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { createVillage } from '@/widgets/village/model/playcanvas/create-village';
 import { loadVillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
@@ -37,8 +38,6 @@ import {
   VILLAGE_PACE,
 } from '@/widgets/village/model/village-walk';
 
-/** 세로 화면은 좁아, 옆 건물이 보이도록 더 넓게 봅니다. */
-const FOV = { landscape: 46, portrait: 56 } as const;
 /** 물에서 한 걸음과 뛰어내린 때의 물결이 퍼지는 거리(m)입니다. */
 const RIPPLE = { landing: 1.5, step: 0.85 } as const;
 
@@ -215,7 +214,8 @@ export const startVillage = async ({
       app.updateCanvasSize();
       const { clientHeight, clientWidth } = canvas;
       const visibleHeight = Math.max(1, clientHeight - bleed * 2);
-      const fov = clientWidth > visibleHeight ? FOV.landscape : FOV.portrait;
+      const fov =
+        clientWidth >= visibleHeight ? WALK_CAMERA.fov.landscape : WALK_CAMERA.fov.portrait;
       camera.camera.fov = widenFov(fov, clientHeight / visibleHeight);
       // 일시 정지 중에는 아래의 카메라 이동을 건너뛰므로 고정된 카메라로 배경만 맞춥니다.
       if (isPaused) {

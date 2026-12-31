@@ -1,6 +1,7 @@
 import { type Doorway, keepOnFloor } from '@/entities/walker/model/doorway';
 import { DESK_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { DEFAULT_WALK, type Spot, type WalkGround } from '@/entities/walker/model/walk';
+import { roomWalkView } from '@/entities/walker/model/walk-camera';
 
 export type OfficeStation = 'resume' | 'printer';
 export type PrinterState = 'idle' | 'printing' | 'ready';
@@ -89,7 +90,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 
 /**
  * `focus`가 1이면 프린터 앞에 섭니다.
- * 책상으로 가까이 가면 머리 너머로 책이 보이게 시점을 높이고, 벽 근처에서는 회전 반경 안에서 볼 수 있는 각도까지만 돕니다.
+ * 걸을 때는 로비처럼 수평에 가까운 구도를 유지하고, 벽 근처에서만 회전 반경을 제한합니다.
  */
 export const officeView = (
   walker: Spot,
@@ -97,44 +98,16 @@ export const officeView = (
   look: { yaw: number; pitch: number; zoom: number },
   focus: number,
 ) => {
-  const portrait = clamp((1.18 - aspect) / 0.72, 0, 1);
-  const follow = clamp(
-    Math.max((look.zoom - 1) * 0.91, Math.abs(look.yaw) * 2.14, (look.pitch - 0.211) * 1.64),
-    0,
-    1,
-  );
-  const approach = clamp((OFFICE_ENTRY.z - walker.z) / 1.28, 0, 1);
-  // 이력서 앞에서는 책과 캐릭터를 가까이 담고 옆 탁자와 프린터로 갈 때는 다시 넓게 봅니다.
-  const center = clamp((1.78 - Math.abs(walker.x)) / 0.84, 0, 1);
-  const progress = approach * center;
-  const close = progress * progress * (3 - 2 * progress) * (1 - follow);
+  const walk = roomWalkView(walker, aspect, look);
   const { printer } = OFFICE_PROPS;
   const [targetX, targetY, targetZ] = printer.at(0, 0.26, 0.066);
   const mix = (v: number, close: number) => v + (close - v) * focus;
-  // 세로에서는 양쪽 물건이 보이도록 높은 곳에서 내려다보고, 확대하면 다시 사람을 따라갑니다.
-  const wide = portrait * (1 - follow);
-  const distance = mix(
-    ((10.31 + wide * 3.31) * (1 - 0.13 * close)) / look.zoom,
-    printer.scale * Math.max(2.76, 2.05 / aspect),
-  );
-  const pitch = mix(
-    Math.min(0.99, look.pitch + 0.16 * wide + approach * (0.09 + 0.465 * center)),
-    0.358,
-  );
-  const desired = mix(look.yaw, -0.146);
-  const x = mix(walker.x * (0.31 + 0.69 * follow), targetX);
-  const y = mix(
-    1.34 -
-      0.32 * (1 - portrait) * (1 - follow) -
-      0.37 * follow -
-      0.265 * approach +
-      0.27 * follow * approach,
-    targetY - distance * 0.088,
-  );
-  const z = mix(
-    0.12 + (walker.z - OFFICE_ENTRY.z) * 0.46 + follow * (1.6 - 0.81 * approach),
-    targetZ,
-  );
+  const distance = mix(walk.distance, printer.scale * Math.max(2.76, 2.05 / aspect));
+  const pitch = mix(walk.pitch, 0.358);
+  const desired = mix(walk.yaw, -0.146);
+  const x = mix(walk.x, targetX);
+  const y = mix(walk.y, targetY - distance * 0.088);
+  const z = mix(walk.z, targetZ);
 
   const r = distance * Math.cos(pitch);
   const yaw = Math.asin(clamp(Math.sin(desired), (-4.52 - x) / r, (4.52 - x) / r));
@@ -144,6 +117,6 @@ export const officeView = (
     z: z + r * Math.cos(yaw),
     yaw,
     pitch,
-    fov: mix(32.1 + wide * 18.8, 33),
+    fov: mix(walk.fov, 33),
   };
 };

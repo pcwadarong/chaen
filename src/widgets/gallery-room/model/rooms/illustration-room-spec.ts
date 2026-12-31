@@ -1,4 +1,5 @@
 import { OAK_FLOOR, WINDOW_VIEWS } from '@/entities/scene/model/interior-maps';
+import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
 import { createWallLight } from '@/widgets/gallery-room/model/room-lights';
 import type { FrameStyle, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
@@ -100,7 +101,7 @@ export const ILLUSTRATION_ROOM_SPEC = {
     maxYaw: Math.PI / 6,
     minZoom: 0.72,
     near: 0.1,
-    pitch: (18 * Math.PI) / 180,
+    pitch: WALK_CAMERA.pitch,
   },
   /** 아치 너머 그림 앞에 서면 뒷벽이 가리므로, 방의 벽도 걷어냅니다. */
   cutsRoom: true,

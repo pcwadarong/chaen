@@ -1,3 +1,4 @@
+import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
 import type { FrameStyle, RoomSpec } from '@/widgets/gallery-room/model/room-spec';
 import { ROOM_POUF_SCALE } from '@/widgets/gallery-room/model/room-walk';
 import {
@@ -45,7 +46,7 @@ export const COMMERCIAL_ROOM_SPEC = {
     maxYaw: Math.PI / 6,
     minZoom: 0.72,
     near: 0.1,
-    pitch: (18 * Math.PI) / 180,
+    pitch: WALK_CAMERA.pitch,
   },
   fade: { y: [2.5, 3.6], z: [3.5, 6.1] },
   /** 둥근 진열대 위 피규어입니다. */
