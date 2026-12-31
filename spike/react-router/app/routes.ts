@@ -56,6 +56,7 @@ export default [
   route('api/tags', 'routes/api-tags.ts'),
   route(':locale', 'routes/locale-layout.tsx', [
     index('routes/home.tsx'),
+    route('character', 'routes/character.tsx'),
     route('articles', 'routes/articles.tsx'),
     route('articles/tag/:tag', 'routes/article-tag.tsx'),
     route('articles/:id', 'routes/article-detail.tsx'),

@@ -5,7 +5,7 @@ import { IntlProvider } from 'use-intl';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
 import { koMessages } from '@/i18n/testing/ko-messages';
 
-const state = vi.hoisted(() => ({ replace: vi.fn(), setTheme: vi.fn() }));
+const state = vi.hoisted(() => ({ open: vi.fn(), replace: vi.fn(), setTheme: vi.fn() }));
 
 vi.mock('@/i18n/navigation', () => ({
   usePathname: () => '/gallery',
@@ -23,9 +23,14 @@ describe('ScenePreferences', () => {
     vi.clearAllMocks();
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <ScenePreferences />
+        <ScenePreferences onCustomize={state.open} />
       </IntlProvider>,
     );
+  });
+
+  it('장면 설정에서 캐릭터 편집기를 열 수 있다', () => {
+    fireEvent.click(screen.getByRole('button', { name: koMessages.Closet.entry }));
+    expect(state.open).toHaveBeenCalledOnce();
   });
 
   it('다른 언어를 고르면, 보던 주소를 유지한 채 언어만 바꿔야 한다', () => {

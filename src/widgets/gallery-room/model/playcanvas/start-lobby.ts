@@ -1,10 +1,12 @@
 import { BoundingBox, type CameraComponent, Ray, Vec3 } from 'playcanvas';
 
+import { createRoomAvatar } from '@/entities/character/lib/playcanvas/room-avatar';
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import {
   createDrawnTexture,
   loadTextures,
 } from '@/entities/scene/model/playcanvas/load-room-files';
+import type { Portrait } from '@/entities/scene/model/portrait';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import {
@@ -32,6 +34,7 @@ import {
 import {
   createLobbyGround,
   findLobbyNearby,
+  LOBBY_PACE,
   type LobbyNearby,
   type LobbySpot,
 } from '@/widgets/gallery-room/model/lobby-walk';
@@ -54,6 +57,7 @@ const LABEL_PIXELS = 96;
 const LABEL_FONT = 'Georgia, "Times New Roman", serif';
 
 export type LobbyProps = {
+  portrait?: Portrait;
   /** 관마다 방문자에게 문이 어떤지입니다. */
   accessOf: (hallId: GalleryHallId) => LobbyDoorAccess;
   /** 막대 뒤로 위와 아래에 각각 더 그린 높이입니다. */
@@ -168,7 +172,7 @@ export const startLobby = async ({
   const closeness = { value: spot.isFollowed ? 1 : 0, velocity: 0 };
   let nearby: LobbyNearby = null;
   let hasLeft = false;
-  const stepWalk = createRoomWalkStep(walker, ground);
+  const stepWalk = createRoomWalkStep(walker, ground, LOBBY_PACE);
   /** 화면에서 민 방향을 땅의 방향으로 바꿀, 지금 카메라의 각도입니다. */
   let shownYaw = 0;
   const pointers = new Map<number, { x: number; y: number }>();
@@ -205,10 +209,21 @@ export const startLobby = async ({
     return { aspect: clientWidth / visibleHeight, stretch: clientHeight / visibleHeight };
   };
 
+  const avatar = createRoomAvatar({
+    ...lobby.avatar,
+    pace: LOBBY_PACE,
+    app,
+    camera: lobby.camera,
+    canvas,
+    invalidate,
+    signal,
+    walker,
+  });
   app.on('update', (delta: number) => {
     if (!isVisible()) return;
+    const { focusedIndex, isPaused, portrait, reducedMotion, targets } = getProps();
+    if (avatar.preview(portrait, reducedMotion)) return;
 
-    const { focusedIndex, isPaused, reducedMotion, targets } = getProps();
     const stick = input.readMove();
     const jump = input.takeJump() && !isPaused;
     const isWalking = !isPaused && (stick.x !== 0 || stick.y !== 0);
@@ -233,7 +248,8 @@ export const startLobby = async ({
       hasLeft = true;
       getProps().onExit();
     }
-    lobby.poseWalker(walker, delta, reducedMotion);
+    avatar.pose(delta, reducedMotion);
+    lobby.setFeet(walker);
     const nextNearby = findLobbyNearby(spec, walker, nearby);
     if (nextNearby !== nearby) {
       nearby = nextNearby;

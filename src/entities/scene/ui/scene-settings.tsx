@@ -94,6 +94,8 @@ export const SceneSettings = ({
         aria-labelledby={nameId}
         className={sceneIconButtonClass}
         onClick={event => {
+          // WebKit은 포인터로 누른 버튼에 초점을 주지 않아 창을 열기 전에 복귀 위치를 잡아 둡니다.
+          if (!isOpen) event.currentTarget.focus({ preventScroll: true });
           // 키보드로 누르면 `detail`이 0입니다.
           if (isOpen && event.detail > 0) {
             restoreFocusRef.current = false;

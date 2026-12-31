@@ -26,6 +26,7 @@ import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { RoomButtons } from '@/entities/walker/ui/room-buttons';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
+import { useSceneCloset } from '@/features/customize-character/ui/use-scene-closet';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
@@ -71,7 +72,9 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
   const [sound] = useState(createPrinterSound);
   const [controls, onReady] = useState<RoomActions>();
   const ready = controls !== undefined;
-  const [isSettingsOpen, setSettingsOpen] = useState(false);
+  const closet = useSceneCloset(false, true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const isSettingsOpen = settingsOpen || !!closet.portrait;
   const [isHintShown, dismissHint] = useWalkHint(ready);
   const action = useRef<HTMLButtonElement>(null);
   const [print, setPrint] = useState<PrinterState>('idle');
@@ -169,6 +172,7 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
   return (
     <>
       <OfficeCanvas
+        portrait={closet.portrait}
         {...{ input, station, print, note, bleed, reduced, isSettingsOpen, isLeaving }}
         onExit={leave}
         onReady={onReady}
@@ -179,6 +183,7 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
       />
       <div
         aria-hidden
+        hidden={!!closet.portrait}
         className={css({
           position: 'absolute',
           inset: '0',
@@ -187,13 +192,14 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
             '[linear-gradient(180deg,transparent 81%,rgba(35,13,6,.35)),radial-gradient(ellipse at center,transparent 44%,rgba(47,22,7,.18))]',
         })}
       />
+      {closet.editor}
       {(!ready || isLeaving) && (
         <SceneLoadingShell
           srLabel={t('loading')}
           className={css({ position: 'absolute', inset: '0' })}
         />
       )}
-      {!isLeaving && (
+      {!isLeaving && !closet.portrait && (
         <div className={overlay} inert={!!station && !isPrinter}>
           {isPrinter && (
             <p ref={spoken} role="status" tabIndex={-1} className={srOnlyClass}>
@@ -206,7 +212,12 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
             readingHref="/resume"
             settings={
               <SceneSettings canJump={false} onOpenChange={openSettings} sound={sound}>
-                <ScenePreferences />
+                <ScenePreferences
+                  onCustomize={() => {
+                    openSettings(false);
+                    closet.open();
+                  }}
+                />
               </SceneSettings>
             }
           />

@@ -399,7 +399,8 @@ test('연구실에서 책상 앞까지 걸어가 E를 누르면 디스켓을 고
   const computer = page.getByRole('button', { name: '컴퓨터 보기' });
   await expect(computer).toBeVisible({ timeout: 30000 });
   await page.keyboard.down('w');
-  await expect(computer).toContainText('E');
+  // 소프트웨어 렌더링에선 프레임당 이동량 제한으로 책상까지 걷는 시간이 길어집니다.
+  await expect(computer).toContainText('E', { timeout: 12_000 });
   await page.keyboard.up('w');
   await page.keyboard.press('e');
   await expect(page.getByRole('combobox', { name: '디스켓을 골라 주세요' })).toBeAttached();

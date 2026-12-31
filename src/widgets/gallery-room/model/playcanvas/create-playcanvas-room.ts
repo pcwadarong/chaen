@@ -25,7 +25,6 @@ import {
   VertexFormat,
 } from 'playcanvas';
 
-import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { toDoorwayUniform } from '@/entities/walker/model/playcanvas/doorway-fade';
 import { bindLeafSway, type LeafTarget } from '@/entities/walker/model/playcanvas/leaf-sway';
 import type { RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
@@ -33,6 +32,7 @@ import { RESPONSE, surfaceParams } from '@/entities/walker/model/playcanvas/surf
 import type { Walker } from '@/entities/walker/model/walk';
 import { addRoomLights } from '@/widgets/gallery-room/model/playcanvas/add-room-lights';
 import { FLAT_SHADER, type FlatPart } from '@/widgets/gallery-room/model/playcanvas/flat-shader';
+import { createGalleryAvatarOptions } from '@/widgets/gallery-room/model/playcanvas/gallery-avatar-options';
 import {
   createLitSurface,
   type LitPart,
@@ -60,7 +60,6 @@ import type {
   RoomTime,
 } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
-import { ROOM_FIGURE_SCALE, ROOM_PACE } from '@/widgets/gallery-room/model/room-walk';
 
 export type PlaycanvasRoom = ReturnType<typeof createPlaycanvasRoom>;
 
@@ -648,22 +647,8 @@ export const createPlaycanvasRoom = ({
   });
   root.addChild(camera);
 
-  // 캐릭터의 점은 화면에 보이는 색으로 칠해 두었습니다. 방의 모델은 선형 색입니다.
-  const walkerMaterial = createLitMaterial(['PRESENCE'], { usesVertexColor: true });
-  walkerMaterial.vertexColorGamma = true;
-  // 문간에서 바닥은 어두워져도 걷는 사람은 그대로 보입니다.
-  walkerMaterial.setDefine('FADE', false);
-  walkerMaterial.update();
-  const figure = createFigure(app, walkerMaterial, ROOM_PACE.run.speed);
-  (figure.root.findComponents('render') as RenderComponent[]).forEach(render => {
-    // 방의 그림자는 한 번만 그려 둡니다. 드리우게 하면 처음 선 자리에 그림자가 남습니다.
-    render.castShadows = false;
-    render.layers = [unreflected.id];
-  });
-  figure.root.setLocalScale(ROOM_FIGURE_SCALE, ROOM_FIGURE_SCALE, ROOM_FIGURE_SCALE);
-  root.addChild(figure.root);
   /** 그늘이 질 발밑입니다. */
-  const feet = { x: 0, z: 0 };
+  const feet = { x: 0, z: 0, editing: false };
 
   // 방의 바닥은 평평합니다.
   setShared('roomWalkerHeight', 0);
@@ -672,10 +657,12 @@ export const createPlaycanvasRoom = ({
     setShared('roomAppear', effects.appear);
     setShared('roomArtLight', effects.artLight);
     // 작품을 가까이 보는 중에 찍어도, 걷어낸 것까지 모두 비쳐야 합니다.
-    setShared('roomCut', isCapturing ? 0 : effects.cut);
+    setShared('roomCut', isCapturing || feet.editing ? 0 : effects.cut);
     setShared('roomFadeAmount', isCapturing ? 0 : 1);
     setShared('roomLinear', isCapturing ? 1 : 0);
-    setShared('roomWalker', [feet.x, feet.z, isCapturing ? 0 : effects.walker]);
+    // 작품 앞에서도 꾸미기 중에는 캐릭터가 보여야 합니다. 감상 시점의 효과는 그대로 둡니다.
+    const presence = feet.editing ? 1 : effects.walker;
+    setShared('roomWalker', [feet.x, feet.z, isCapturing ? 0 : presence]);
   };
   setEffects(true);
   scene.on(EVENT_PRERENDER, ({ entity }: CameraComponent) => setEffects(entity !== camera));
@@ -712,6 +699,7 @@ export const createPlaycanvasRoom = ({
   };
 
   return {
+    avatar: createGalleryAvatarOptions(device, unreflected.id, ['PRESENCE']),
     camera,
     effects,
     /** 켜 둔 조명의 밝기입니다. 켜고 끌 때 이 밝기와 꺼진 사이를 오갑니다. */
@@ -806,11 +794,9 @@ export const createPlaycanvasRoom = ({
     /** 장식에 입히는 자리인지 확인합니다. 장식이 놓이기 전에는 고를 수 없습니다. */
     hasSurface: (slotId: string) => surfaces.has(slotId),
 
-    /** 캐릭터를 걷는 사람의 자리와 자세에 맞춥니다. */
-    poseWalker: (walker: Walker, delta: number, isCalm: boolean) => {
-      figure.pose(walker, delta, isCalm);
-      figure.root.enabled = effects.walker > 0.01;
-      Object.assign(feet, { x: walker.x, z: walker.z });
+    /** 캐릭터와 그늘이 함께 나타나도록 발의 위치와 꾸미기 상태를 전합니다. */
+    setFeet: (walker: Walker, editing = false) => {
+      Object.assign(feet, { x: walker.x, z: walker.z, editing });
     },
 
     /** 켜고 끄는 등의 빛과 전구의 색을 지금 밝기에 맞춥니다. */

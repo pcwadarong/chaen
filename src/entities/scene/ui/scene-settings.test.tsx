@@ -94,6 +94,21 @@ describe('SceneSettings', () => {
     expect(change.mock.calls).toEqual([[true], [false]]);
   });
 
+  it('포인터로 열 때 버튼에 초점이 잡히지 않는 브라우저도 Escape로 닫으면 메뉴로 돌아와야 한다', async () => {
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <SceneSettings />
+      </IntlProvider>,
+    );
+    const trigger = screen.getByRole('button', { name: /설정/ });
+    fireEvent.click(trigger, { detail: 1 });
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true),
+    );
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('메뉴를 누르면, 창을 닫아 이어서 걸을 수 있어야 한다', () => {
     const change = vi.fn();
     open({ onOpenChange: change });

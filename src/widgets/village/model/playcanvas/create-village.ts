@@ -232,14 +232,25 @@ export const createVillage = async (
   }
   root.addChild(camera);
 
-  const figure = createFigure(app, painted, VILLAGE_PACE.run.speed);
-  root.addChild(figure.root);
+  let fallback: ReturnType<typeof createFigure> | undefined;
 
   return {
     // 대체 게시판은 지붕 모양이 달라 양발이 떠 보입니다.
     bird: exterior.placed.has('board') ? createBoardBird(app, painted) : null,
     camera,
-    figure,
+    /** 모델을 받지 못한 경우에만 간이 캐릭터를 만들고, 본체가 도착하면 없앱니다. */
+    fallbackPose: (needed: boolean, walker: Walker, delta: number, reduced: boolean) => {
+      if (!needed) {
+        fallback?.root.destroy();
+        fallback = undefined;
+        return;
+      }
+      if (!fallback) {
+        fallback = createFigure(app, painted, VILLAGE_PACE.run.speed);
+        root.addChild(fallback.root);
+      }
+      fallback.pose(walker, delta, reduced);
+    },
     river,
     /** 캐릭터의 발밑에 옅은 그늘을 깝니다. 없으면 땅에서 떠 보입니다. */
     shadeFeet: ({ x, y, z }: Walker) => ground.setParameter('uWalker', [x, y, z]),

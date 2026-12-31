@@ -1,4 +1,5 @@
 import { lampBrightness, stepLampPhase } from '@/entities/scene/model/lamp-fade';
+import type { Portrait } from '@/entities/scene/model/portrait';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import {
   dragRadians,
@@ -52,6 +53,7 @@ export type RoomEffects = {
 };
 
 export type RoomControlsProps = {
+  portrait?: Portrait;
   activeIndex: number;
   /** 브라우저 막대 뒤를 채우려고 캔버스의 위와 아래에 더 그린 높이입니다. */
   bleed: number;

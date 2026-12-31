@@ -6,6 +6,7 @@ import { useTranslations } from 'use-intl';
 import { SceneAction, SceneNotice } from '@/entities/scene/ui/scene-foot';
 import { useRouter } from '@/i18n/navigation';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
+import type { BenchAction } from '@/widgets/village/model/village-bench';
 import { PLACE_ENTRIES } from '@/widgets/village/model/village-entrance';
 import type { VillagePlaceId } from '@/widgets/village/model/village-map';
 
@@ -14,8 +15,8 @@ type PlaceEntranceProps = {
   isPaused?: boolean;
   /** 마을 안에서 방명록을 열 수 있을 때만 넘깁니다. */
   onOpenGuestbook?: () => void;
-  /** 문 앞에 서 있는 건물입니다. */
-  placeId: VillagePlaceId;
+  /** 건물의 문 앞에서는 장소를, 벤치 앞에서는 자세에 맞는 행동을 받습니다. */
+  placeId: VillagePlaceId | BenchAction;
 };
 
 /**
@@ -24,30 +25,37 @@ type PlaceEntranceProps = {
 export const PlaceEntrance = ({ isPaused, onOpenGuestbook, placeId }: PlaceEntranceProps) => {
   const t = useTranslations('Village');
   const router = useRouter();
-  const guestbookRef = useRef<HTMLButtonElement>(null);
-  const entry = PLACE_ENTRIES[placeId];
+  const actionRef = useRef<HTMLButtonElement>(null);
+  const bench = typeof placeId === 'object' ? placeId : null;
+  const entry = typeof placeId === 'string' ? PLACE_ENTRIES[placeId] : null;
 
   // 그린 뒤에 들으면, 느린 기기에서는 버튼이 보여도 잠깐 키를 놓칩니다.
   useLayoutEffect(() => {
-    if (!entry || isPaused) return;
+    if ((!entry && !bench) || isPaused) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
       // 한글 자판에서도 되도록 글자가 아닌 자리로 찾습니다.
       if (event.code !== 'KeyE' || isTypingTarget(event.target)) return;
       if (isInModal(event.target)) return;
-      if (guestbookRef.current) guestbookRef.current.click();
-      else router.push(entry.href);
+      if (actionRef.current) actionRef.current.click();
+      else if (entry) router.push(entry.href);
     };
     window.addEventListener('keydown', handleKeyDown);
 
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [entry, isPaused, router]);
+  }, [bench, entry, isPaused, router]);
 
+  if (bench)
+    return (
+      <SceneAction onAct={bench.act} ref={actionRef}>
+        {t(bench.label)}
+      </SceneAction>
+    );
   if (!entry) return <SceneNotice>{t('locked')}</SceneNotice>;
   if (entry.id === 'guest' && onOpenGuestbook)
     return (
-      <SceneAction onAct={onOpenGuestbook} opensDialog ref={guestbookRef}>
+      <SceneAction onAct={onOpenGuestbook} opensDialog ref={actionRef}>
         {t('links.guest')}
       </SceneAction>
     );

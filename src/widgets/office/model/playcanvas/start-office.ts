@@ -8,13 +8,14 @@ import {
   Vec3,
 } from 'playcanvas';
 
+import { createRoomAvatar } from '@/entities/character/lib/playcanvas/room-avatar';
 import { resolveDayTime } from '@/entities/scene/model/day-time';
 import { INTERIOR_MAPS, WINDOW_VIEWS } from '@/entities/scene/model/interior-maps';
 import { loadTextures } from '@/entities/scene/model/playcanvas/load-room-files';
+import type { Portrait } from '@/entities/scene/model/portrait';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { isSteppingOut } from '@/entities/walker/model/doorway';
-import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { bindLeafSway } from '@/entities/walker/model/playcanvas/leaf-sway';
 import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
@@ -52,6 +53,7 @@ import { addOfficeProps, OFFICE_LAMPS } from '@/widgets/office/model/playcanvas/
 import { addOfficeWalls } from '@/widgets/office/model/playcanvas/office-walls';
 
 export type OfficeProps = {
+  portrait?: Portrait;
   input: WalkInputSource;
   isLeaving: boolean;
   isSettingsOpen: boolean;
@@ -185,8 +187,6 @@ export const startOffice = async (
   app.root.addChild(camera);
   const lens = camera.camera!;
   const walker = createWalker(OFFICE_ENTRY, 0);
-  const figure = createFigure(app, painted, OFFICE_PACE.run.speed);
-  app.root.addChild(figure.root);
   const { input } = getProps();
 
   let hasLeft = false;
@@ -243,6 +243,18 @@ export const startOffice = async (
     { once: true },
   );
   app.once('postrender', () => getProps().onReady(controls.actions));
+  const avatar = createRoomAvatar({
+    app,
+    canvas,
+    camera,
+    walker,
+    signal,
+    pace: OFFICE_PACE,
+    fallbackMaterial: painted,
+    invalidate: () => {
+      refreshScene = true;
+    },
+  });
   app.on('update', (elapsed: number) => {
     const scene = getProps();
     const { station, print, reduced, bleed, isSettingsOpen, isLeaving } = scene;
@@ -250,6 +262,7 @@ export const startOffice = async (
       refreshScene = true;
       return;
     }
+    if (avatar.preview(scene.portrait, scene.reduced)) return;
     // 설정 창을 닫은 뒤 남은 속도로 문간까지 미끄러지지 않게 합니다.
     if (isSettingsOpen && !last?.isSettingsOpen) {
       input.release();
@@ -315,9 +328,8 @@ export const startOffice = async (
         scene.onNearby(next);
       }
     }
-    if (!station && (step || refreshScene)) figure.pose(walker, dt, reduced);
     refreshScene = false;
-    figure.root.enabled = controls.look.focus < 0.24;
+    avatar.pose(dt, reduced, controls.look.focus < 0.24);
     const height = Math.max(1, canvas.clientHeight - 2 * bleed);
     const aspect = Math.max(0.31, canvas.clientWidth / height);
     const view = officeView(walker, aspect, controls.look, controls.look.focus);

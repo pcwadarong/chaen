@@ -18,7 +18,6 @@ import {
 } from 'playcanvas';
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
-import { createFigure } from '@/entities/walker/model/playcanvas/create-figure';
 import { toDoorwayUniform } from '@/entities/walker/model/playcanvas/doorway-fade';
 import { bindLeafSway } from '@/entities/walker/model/playcanvas/leaf-sway';
 import { createSwing, type RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
@@ -27,6 +26,7 @@ import type { Walker } from '@/entities/walker/model/walk';
 import type { LobbyDoorAccess, LobbySpec } from '@/widgets/gallery-room/model/lobby';
 import { addRoomLights } from '@/widgets/gallery-room/model/playcanvas/add-room-lights';
 import { FLAT_SHADER, type FlatPart } from '@/widgets/gallery-room/model/playcanvas/flat-shader';
+import { createGalleryAvatarOptions } from '@/widgets/gallery-room/model/playcanvas/gallery-avatar-options';
 import {
   createLitSurface,
   type LitPart,
@@ -35,7 +35,6 @@ import { createRoomContact } from '@/widgets/gallery-room/model/playcanvas/room-
 import { createRoomReflection } from '@/widgets/gallery-room/model/playcanvas/room-reflection';
 import type { LinearColor, RoomMood, RoomTime } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
-import { ROOM_PACE } from '@/widgets/gallery-room/model/room-walk';
 
 /** 로비는 위아래를 어둠으로 덮지 않고 문간 옆만 자릅니다. 덮는 구간은 보이지 않는 먼 곳에 둡니다. */
 const NO_FADE = [100, 101, 100, 101];
@@ -357,19 +356,6 @@ export const createLobby = ({
   });
   root.addChild(camera);
 
-  const walkerMaterial = createLit([]);
-  // 캐릭터의 점은 화면에 보이는 색으로 칠해 두었습니다. 로비의 모델은 선형 색입니다.
-  walkerMaterial.vertexColorGamma = true;
-  // 문간에서 바닥은 어두워져도 걷는 사람은 그대로 보입니다.
-  walkerMaterial.setDefine('FADE', false);
-  walkerMaterial.update();
-  const figure = createFigure(app, walkerMaterial, ROOM_PACE.run.speed);
-  (figure.root.findComponents('render') as RenderComponent[]).forEach(render => {
-    // 그림자는 한 번만 그려 둡니다. 드리우게 하면 처음 선 자리에 그림자가 남습니다.
-    render.castShadows = false;
-    render.layers = [unreflected.id];
-  });
-  root.addChild(figure.root);
   /** 그늘이 질 발밑입니다. */
   const feet = { x: 0, y: 0, z: 0 };
   /** 이보다 카메라에 가까운 샹들리에를 걷어냅니다. */
@@ -389,14 +375,14 @@ export const createLobby = ({
 
   return {
     props,
+    avatar: createGalleryAvatarOptions(device, unreflected.id, []),
     camera,
     /** 다음 프레임에 바닥에 비칠 로비를 찍습니다. */
     captureReflection: reflection.capture,
     /** 다음 프레임에 그림자를 다시 드리웁니다. */
     castShadows,
-    /** 캐릭터를 선 자리에 놓고 걷는 자세를 맞춥니다. */
-    poseWalker: (walker: Walker, delta: number, isCalm: boolean) => {
-      figure.pose(walker, delta, isCalm);
+    /** 로비 계단과 위층에서도 캐릭터 발밑에 그늘을 드리웁니다. */
+    setFeet: (walker: Walker) => {
       Object.assign(feet, { x: walker.x, y: walker.y, z: walker.z });
     },
     /** 2층에서 화면을 가리지 않게 걷어낸 샹들리에는 누르지 못하게 합니다. */
