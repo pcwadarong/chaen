@@ -1,3 +1,5 @@
+import { PRINTER_CALL } from '@/widgets/office/model/office';
+
 /** 종이를 끌어가는 롤러와 마지막 걸쇠의 소리입니다. 첫 사용자 입력에서만 장치를 열고 닫을 때 재생도 멈춥니다. */
 export const createPrinterSound = () => {
   let context: AudioContext | undefined;
@@ -35,12 +37,37 @@ export const createPrinterSound = () => {
     source.connect(context.destination);
     source.start();
   };
+  /**
+   * 처음 들어왔을 때 짧게 세 번 울려 프린터를 알립니다. 주소로 바로 들어와 아직 아무것도 누르지 않았으면
+   * 브라우저가 소리를 막으므로 장치를 열지 않습니다.
+   */
+  const call = () => {
+    if (!isOn || !navigator.userActivation?.hasBeenActive) return;
+    enable();
+    if (!context) return;
+    const from = context.currentTime + 0.02;
+    const { beats } = PRINTER_CALL;
+    for (const [index, beat] of beats.entries()) {
+      const at = from + (beat - beats[0]) / 1000;
+      const length = index === beats.length - 1 ? 0.16 : 0.08;
+      const tone = new OscillatorNode(context, { type: 'triangle', frequency: 1760 });
+      const gain = new GainNode(context, { gain: 0 });
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(0.09, at + 0.008);
+      gain.gain.setValueAtTime(0.09, at + length - 0.03);
+      gain.gain.linearRampToValueAtTime(0, at + length);
+      tone.connect(gain).connect(context.destination);
+      tone.start(at);
+      tone.stop(at + length);
+    }
+  };
   /** 창을 닫거나 소리를 끄면 남은 롤러 소리와 장치를 함께 정리합니다. */
   const dispose = () => {
     void context?.close().catch(() => {});
     context = undefined;
   };
   return {
+    call,
     enable,
     play,
     dispose,

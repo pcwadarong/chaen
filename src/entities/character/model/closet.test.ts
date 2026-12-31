@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import {
   defaultLook,
@@ -158,4 +158,45 @@ it('머리와 눈 색상은 독립적으로 저장하고 없는 색상만 원래
     hairColor: 'natural',
     eyeColor: 'natural',
   });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.resetModules();
+});
+
+/** 처음 고른 모습을 모듈이 기억하므로 방문마다 모듈을 새로 읽습니다. */
+const visit = async (localStorage: Pick<Storage, 'getItem' | 'setItem'>) => {
+  vi.resetModules();
+  vi.stubGlobal('window', { localStorage });
+  return (await import('@/entities/character/model/closet')).openLook;
+};
+
+it('저장한 모습이 없으면 무작위로 골라 저장하고 다음 방문에도 같은 모습으로 연다', async () => {
+  const data = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+  };
+  vi.spyOn(Math, 'random').mockReturnValue(0.99);
+  const first = (await visit(storage))();
+  vi.restoreAllMocks();
+  expect(first).not.toEqual(defaultLook);
+  expect(first).toMatchObject({ hairColor: 'honey', eyeColor: 'hazel' });
+  expect((await visit(storage))()).toEqual(first);
+});
+
+it('이미 저장한 모습이 있으면 무작위로 바꾸지 않는다', async () => {
+  const setItem = vi.fn();
+  const openLook = await visit({ getItem: () => '{"hair":"H03"}', setItem });
+  expect(openLook()).toEqual({ ...defaultLook, hair: 'H03' });
+  expect(setItem).not.toHaveBeenCalled();
+});
+
+it('저장소가 막혀 있어도 한 번 고른 모습은 장소를 옮기는 동안 바뀌지 않는다', async () => {
+  const deny = () => {
+    throw Error();
+  };
+  const openLook = await visit({ getItem: deny, setItem: deny });
+  expect(openLook()).toBe(openLook());
 });

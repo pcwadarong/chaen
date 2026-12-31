@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { defaultLook, type Look, readLook, saveLook } from '@/entities/character/model/closet';
+import { defaultLook, type Look, openLook, saveLook } from '@/entities/character/model/closet';
 
 /** 현재 기록에서 다시 편집하면 이후 기록을 버립니다. 저장된 조합은 실행 취소와 별도로 보관합니다. */
 export const useCloset = () => {
@@ -10,7 +10,7 @@ export const useCloset = () => {
   const [saveFailed, setSaveFailed] = useState(false);
   const look = history[cursor];
   useEffect(() => {
-    const initial = readLook();
+    const initial = openLook();
     setHistory([initial]);
     setSaved(initial);
   }, []);

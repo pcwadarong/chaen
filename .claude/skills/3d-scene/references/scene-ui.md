@@ -13,14 +13,14 @@
 
 ## 어디에 무엇을 두나
 
-| 자리         | 두는 것                                                                                  | 부품                                                      |
-| ------------ | ---------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| 왼쪽 위      | 로고 `CHAEN`. 누르면 마을 광장으로 간다. 가까이 들여다볼 때만 물러나는 화살표가 대신한다 | `BrandLogo`, `SceneBar`의 `back`, `SceneBackCorner`       |
-| 오른쪽 위    | 메뉴, `3D / Lo-fi` 토글, 설정 순서. 좁은 화면은 토글과 햄버거만                          | `SceneBar`, `SceneModeToggle`, `SceneSettings`            |
-| 아래 가운데  | 앞에 있는 것으로 할 일이나 안내 중 **하나만**                                            | `SceneFoot` 안에 `SceneAction`, `SceneNotice`, `WalkHint` |
-| 아래 양옆    | 조이스틱과 점프. 터치로 쓰는 기기에서만                                                  | `WalkStick`                                               |
-| 설정 창      | 좁은 화면의 메뉴, 소리(소리가 나는 장면만), 화질, 언어, 테마, 조작법 순서                | `SceneSettings` 안에 `MenuGrid`, `ScenePreferences`       |
-| 방 앞쪽 바닥 | 밖으로 나가는 문간                                                                       | `Doorway`, `isSteppingOut`, `useSceneExit`                |
+| 자리         | 두는 것                                                                                         | 부품                                                      |
+| ------------ | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| 왼쪽 위      | 로고 `CHAEN`. 누르면 마을 광장으로 간다. 가까이 들여다볼 때만 물러나는 화살표가 대신한다        | `BrandLogo`, `SceneBar`의 `back`, `SceneBackCorner`       |
+| 오른쪽 위    | 메뉴, `3D / Lo-fi` 토글, 설정 순서. 좁은 화면은 토글과 햄버거만                                 | `SceneBar`, `SceneModeToggle`, `SceneSettings`            |
+| 아래 가운데  | 앞에 있는 것으로 할 일이나 안내 중 **하나만**                                                   | `SceneFoot` 안에 `SceneAction`, `SceneNotice`, `WalkHint` |
+| 아래 양옆    | 조이스틱과 점프. 터치로 쓰는 기기에서만                                                         | `WalkStick`                                               |
+| 설정 창      | 좁은 화면의 메뉴, 캐릭터 꾸미기, 조작법, 소리(소리가 나는 장면만), 화질, 언어와 테마 한 줄 순서 | `SceneSettings` 안에 `MenuGrid`, `ScenePreferences`       |
+| 방 앞쪽 바닥 | 밖으로 나가는 문간                                                                              | `Doorway`, `isSteppingOut`, `useSceneExit`                |
 
 ## 메뉴
 

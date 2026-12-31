@@ -321,17 +321,19 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
           isSceneless={!hasScene}
           readingHref={{ pathname: '/gallery', query: { reading: '1' } }}
           settings={
-            <SceneSettings isSceneless={!hasScene} onOpenChange={handleSettings}>
-              <ScenePreferences
-                onCustomize={
-                  hasScene
-                    ? () => {
-                        handleSettings(false);
-                        closet.open();
-                      }
-                    : undefined
-                }
-              />
+            <SceneSettings
+              isSceneless={!hasScene}
+              onOpenChange={handleSettings}
+              onCustomize={
+                hasScene
+                  ? () => {
+                      handleSettings(false);
+                      closet.open();
+                    }
+                  : undefined
+              }
+            >
+              <ScenePreferences isCompact />
             </SceneSettings>
           }
         />

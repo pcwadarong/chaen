@@ -2,6 +2,14 @@ import { expect, test } from '@playwright/test';
 
 test.use({ viewport: { width: 390, height: 844 }, contextOptions: { reducedMotion: 'reduce' } });
 
+/** 처음 온 사람의 모습은 무작위라, 고를 파츠와 겹치거나 하의가 잠기지 않게 기본 모습에서 시작합니다. */
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => {
+    if (localStorage.getItem('chaen.character.v1') === null)
+      localStorage.setItem('chaen.character.v1', '{}');
+  }),
+);
+
 test('캐릭터를 저장하면 바로 마을로 돌아가고 다시 꾸미기를 열면 저장한 조합이 복원된다', async ({
   page,
 }) => {
@@ -77,7 +85,7 @@ test('저장에 실패해도 편집을 이어갈 수 있고 변경을 버리기�
   await button('저장 안 하고 나가기').click();
   await expect(page).toHaveURL(/\/ko$/);
   await expect(button('메뉴')).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('chaen.character.v1'))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('chaen.character.v1'))).toBe('{}');
 });
 
 test('의상을 불러오지 못하면 저장을 막고 다시 시도해서 미리보기가 준비되면 저장을 허용한다', async ({

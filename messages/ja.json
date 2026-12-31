@@ -362,6 +362,8 @@
     "menu": "画面メニュー",
     "settings": "設定",
     "sound": "サウンド",
+    "soundHelpLabel": "音が聞こえませんか？",
+    "soundHelp": "サウンドをオンにしても聞こえないときは、スマートフォンのマナーモードと音量を確認してください。",
     "autoQuality": "画質を自動調整",
     "quality": "画質",
     "qualities": {

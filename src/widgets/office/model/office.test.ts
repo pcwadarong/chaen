@@ -5,6 +5,7 @@ import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { DESK_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { createWalker, stepWalker } from '@/entities/walker/model/walk';
 import {
+  callLight,
   nearbyStation,
   noteDistance,
   OFFICE_DOORWAY,
@@ -13,6 +14,7 @@ import {
   OFFICE_PACE,
   OFFICE_PROPS,
   officeView,
+  PRINTER_CALL,
   printerFrame,
   stepLift,
 } from '@/widgets/office/model/office';
@@ -103,6 +105,14 @@ it('프린터는 종이가 나오는 동안만 다음 갱신을 기다려야 한
   expect(printerFrame('printing', 200, false).active).toBe(true);
   expect(printerFrame('printing', 1800, false).active).toBe(false);
   expect(printerFrame('printing', 0, true).active).toBe(false);
+});
+
+it('처음 들어오면 프린터의 불은 세 번 켜지고 마지막에는 켜진 채로 남아야 한다', () => {
+  const lights = Array.from({ length: 300 }, (_, i) => callLight(i * 10));
+  const turnedOn = lights.filter((led, i) => led === 'green' && lights[i - 1] === 'off');
+  expect(lights[0]).toBe('off');
+  expect(turnedOn).toHaveLength(3);
+  expect(callLight(PRINTER_CALL.end)).toBe('green');
 });
 
 it.each([390 / 844, 844 / 390, 16 / 10])(

@@ -61,6 +61,25 @@ describe('SceneSettings', () => {
     expect(sound.getAttribute('aria-checked')).toBe('true');
   });
 
+  it('소리가 안 들리는 까닭은, 도움말을 눌렀을 때만 보이고 소리는 그대로여야 한다', () => {
+    const setOn = vi.fn();
+    open({ sound: { isOn: () => true, setOn } });
+    const help = screen.getByText(koMessages.Scene.soundHelp);
+    expect(help.hidden).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: koMessages.Scene.soundHelpLabel }));
+
+    expect(help.hidden).toBe(false);
+    expect(setOn).not.toHaveBeenCalled();
+  });
+
+  it('캐릭터가 있는 장면이라면, 설정에서 꾸미기를 열 수 있어야 한다', () => {
+    const customize = vi.fn();
+    open({ onCustomize: customize });
+    fireEvent.click(screen.getByRole('button', { name: koMessages.Closet.entry }));
+
+    expect(customize).toHaveBeenCalledOnce();
+  });
+
   it('소리가 없는 장면이라면, 소리 스위치가 없어야 한다', () => {
     open();
 

@@ -65,6 +65,21 @@ export const printerFrame = (state: PrinterState, ms: number, reduced: boolean) 
   return { progress, led, active } as const;
 };
 
+/** 들어온 뒤 프린터가 부르는 때(ms)입니다. 불이 켜질 때마다 소리도 한 번 납니다. 마지막에는 켜진 채로 둡니다. */
+export const PRINTER_CALL = { beats: [800, 960, 1120], gap: 80, end: 1200 } as const;
+
+/**
+ * 처음 들어온 사람에게 프린터를 알리는 표시등입니다.
+ *
+ * @param ms 장면이 보인 뒤 지난 시간입니다.
+ */
+export const callLight = (ms: number) => {
+  const { beats, gap } = PRINTER_CALL;
+  const last = beats.filter(beat => ms >= beat).at(-1);
+  if (last === undefined) return 'off';
+  return last === beats.at(-1) || ms < last + gap ? 'green' : 'off';
+};
+
 /** 종이가 배출구를 다 빠져나오면 알리는 시간입니다. */
 export const PRINT_MS = 1500;
 /** 뽑은 종이를 들거나 내려놓는 시간(초)입니다. */

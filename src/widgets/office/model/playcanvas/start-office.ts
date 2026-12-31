@@ -17,6 +17,7 @@ import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { isSteppingOut } from '@/entities/walker/model/doorway';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
+import { ROOM_BACKGROUND } from '@/entities/walker/model/playcanvas/doorway-fade';
 import { bindLeafSway } from '@/entities/walker/model/playcanvas/leaf-sway';
 import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
 import {
@@ -24,7 +25,6 @@ import {
   type RoomActions,
 } from '@/entities/walker/model/playcanvas/room-controls';
 import { loadRoomDetail } from '@/entities/walker/model/playcanvas/room-detail';
-import { ROOM_BACKGROUND } from '@/entities/walker/model/playcanvas/room-floor';
 import { createBulbMaterial, createRoomLamps } from '@/entities/walker/model/playcanvas/room-lamps';
 import { createSlide, type RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
 import { deskBatch, mountPart } from '@/entities/walker/model/playcanvas/room-parts';
@@ -34,6 +34,7 @@ import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/m
 import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import {
+  callLight,
   nearbyStation,
   noteDistance,
   OFFICE_DOORWAY,
@@ -43,6 +44,7 @@ import {
   OFFICE_PROPS,
   type OfficeStation,
   officeView,
+  PRINTER_CALL,
   printerFrame,
   type PrinterState,
   stepLift,
@@ -68,6 +70,8 @@ export type OfficeProps = {
   onExit: () => void;
   onReady: (actions: RoomActions) => void;
   onFirstStep: () => void;
+  /** 들어온 뒤 프린터의 불이 깜빡이기 시작할 때 한 번 부릅니다. */
+  onCall: () => void;
   onNearby: (id: OfficeStation | null) => void;
   onPick: (id: OfficeStation) => void;
   /** 들어 올린 종이 바깥을 누르면 부릅니다. */
@@ -207,6 +211,8 @@ export const startOffice = async (
   let last: OfficeProps | undefined;
   let start = 0;
   let printing = false;
+  let calledFor = 0;
+  let hasPrinted = false;
   let fed = 0;
   let lift = 0;
   const held = new Vec3();
@@ -286,6 +292,17 @@ export const startOffice = async (
       // 물러난 뒤에도 뽑은 종이는 배출구에 남아 있습니다.
       if (print !== 'idle') fed = frame.progress;
       if (props.update(fed, frame.led)) app.renderNextFrame = true;
+    }
+    // 한 번 뽑아 본 뒤에는 더 부르지 않습니다.
+    if (print !== 'idle') hasPrinted = true;
+    if (!hasPrinted) {
+      const before = calledFor;
+      calledFor = Math.min(PRINTER_CALL.end, calledFor + dt * 1000);
+      const [first] = PRINTER_CALL.beats;
+      if (before < first && calledFor >= first) scene.onCall();
+      // 동작 줄이기에서는 깜빡이지 않고 바로 켭니다.
+      if (props.update(fed, callLight(reduced ? PRINTER_CALL.end : calledFor)))
+        app.renderNextFrame = true;
     }
     const stick = input.readMove();
     const walking = Boolean(stick.x || stick.y);
