@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
 import {
+  closetModel,
   closetModels,
   defaultLook,
   parts,
@@ -281,4 +282,21 @@ it('피부색이 없는 이전 착장이나 유효하지 않은 색은 기존 �
       hair: 'H17',
     });
   }
+});
+
+it('입장할 때 미리 받는 모델은 실제로 입힐 몸과 선택한 옷, 헤어, 장식만 한 번씩 포함해야 한다', () => {
+  const look = {
+    ...defaultLook,
+    top: 'A1',
+    shoe: 'A1',
+    hair: 'H18',
+    head: 'none',
+    glasses: 'G02',
+  } as const;
+  expect(closetModels(look).map(id => closetModel(id).url)).toEqual([
+    '/models/closet/v3/base.glb',
+    '/models/closet/v1/A1.glb',
+    '/models/closet/v4/H18.glb',
+    '/models/closet/v3/G02.glb',
+  ]);
 });

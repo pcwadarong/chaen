@@ -146,6 +146,15 @@ export const closetModels = (look: Look) => [
 
 export const closetAssets = '/models/closet/v1';
 export const hairAssets = '/models/closet/v4';
+
+/** 미리 받을 때와 옷을 입힐 때 같은 경로를 써서 브라우저가 요청을 공유합니다. */
+export const closetModel = (id: string) => {
+  const kind = id === '00' ? 'base' : /^[HGPT]/.test(id) ? 'accessory' : 'outfit';
+  const directory =
+    kind === 'outfit' ? closetAssets : id.startsWith('H') ? hairAssets : '/models/closet/v3';
+  return { kind, url: directory + '/' + (kind === 'base' ? 'base' : id) + '.glb' } as const;
+};
+
 const storageKey = 'chaen.character.v1';
 const slots = Object.keys(choices) as (keyof Look)[];
 

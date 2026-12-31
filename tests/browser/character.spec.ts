@@ -133,6 +133,35 @@ test('저장에 실패해도 편집을 이어갈 수 있고 변경을 버리기�
   expect(await page.evaluate(() => localStorage.getItem('chaen.character.v1'))).toBe('{}');
 });
 
+test('새 머리 모델을 기다리면 선택한 항목만 로딩을 알리고 적용된 뒤에 저장할 수 있다', async ({
+  page,
+}) => {
+  let finish!: () => void;
+  const paused = new Promise<void>(resolve => {
+    finish = resolve;
+  });
+  await page.route('**/H18.glb', async route => {
+    await paused;
+    await route.continue();
+  });
+  await page.goto('/ko/character');
+  const save = page.getByRole('button', { name: '저장하기' });
+  const hair = page.getByRole('button', { name: '올백 포니테일' });
+  await expect(save).toBeEnabled({ timeout: 30000 });
+  try {
+    await hair.click();
+    await expect(hair).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('button[aria-busy=true]')).toHaveCount(1);
+    await expect(page.getByRole('status').filter({ hasText: '불러오는 중' })).toBeAttached();
+    await expect(save).toBeDisabled();
+  } finally {
+    finish();
+  }
+  await expect(save).toBeEnabled({ timeout: 30000 });
+  await expect(hair).not.toHaveAttribute('aria-busy', 'true');
+  await expect(hair).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('의상을 불러오지 못하면 저장을 막고 다시 시도해서 미리보기가 준비되면 저장을 허용한다', async ({
   page,
 }) => {
