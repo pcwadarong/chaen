@@ -1,5 +1,8 @@
 import {
+  CAMPFIRE,
   LEDGE_STAIRS,
+  PHOTO_BOOTH,
+  toPlace,
   VILLAGE_LEDGES,
   VILLAGE_PATHS,
   VILLAGE_PLACES,
@@ -23,6 +26,8 @@ const distanceTo = (
 
 /** 풀만 있는 자리인지 봅니다. */
 export const isMeadow = (spot: Spot) =>
+  Math.hypot(spot.x - CAMPFIRE.x, spot.z - CAMPFIRE.z) > 2.6 &&
+  Math.hypot(spot.x - PHOTO_BOOTH.x, spot.z - PHOTO_BOOTH.z) > 1.9 &&
   Math.hypot(spot.x - VILLAGE_PLAZA.x, spot.z - VILLAGE_PLAZA.z) > VILLAGE_PLAZA.radius + 0.4 &&
   findRiver(spot).distance > VILLAGE_RIVER.halfWidth + 1.9 &&
   VILLAGE_PATHS.every(({ points, width }) =>
@@ -36,10 +41,10 @@ export const isMeadow = (spot: Spot) =>
       spot.z > front + (Math.abs(spot.x - x) < stairHalfWidth + 0.5 ? LEDGE_STAIRS.run : 0) + 0.3 ||
       spot.z < front - 1.3,
   ) &&
-  VILLAGE_PLACES.every(
-    ({ size, x, z }) =>
-      Math.abs(spot.x - x) > size.halfX + 0.5 || Math.abs(spot.z - z) > size.halfZ + 0.5,
-  );
+  VILLAGE_PLACES.every(place => {
+    const { x, z } = toPlace(place, spot);
+    return Math.abs(x) > place.size.halfX + 0.5 || Math.abs(z) > place.size.halfZ + 0.5;
+  });
 
 const CLUSTERS = [
   [-2.56, 14.45],

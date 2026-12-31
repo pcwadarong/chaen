@@ -1,3 +1,4 @@
+import { SEAT_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { STEP_UP } from '@/entities/walker/model/walk';
 import { pushOffBox, pushOffCircle } from '@/entities/walker/model/walk-solids';
 import { keepOffRails } from '@/widgets/village/model/village-bridges';
@@ -5,10 +6,15 @@ import { floorAt, stairAt } from '@/widgets/village/model/village-floor';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import { type Leaf, LEAF_REACH, placeLeaves } from '@/widgets/village/model/village-leaves';
 import {
+  CAMP_LOGS,
+  CAMPFIRE,
+  fromPlace,
   GALLERY_RAILS,
   LEDGE_DEPTH,
   LEDGE_STAIRS,
+  PHOTO_BOOTH,
   PLAZA_FURNITURE,
+  toPlace,
   TREE_HEIGHT,
   VILLAGE_BENCHES,
   VILLAGE_BOUNDS,
@@ -16,6 +22,7 @@ import {
   VILLAGE_LEDGES,
   VILLAGE_PLACES,
   VILLAGE_SIGNPOST,
+  VILLAGE_SPAWN,
   VILLAGE_TREES,
   type VillagePlace,
 } from '@/widgets/village/model/village-map';
@@ -25,7 +32,14 @@ import { RIVER_ROCKS } from '@/widgets/village/model/village-rocks';
 /** 걸어서 지나갈 수 없는 것입니다. `top`은 땅에서 잰 높이이고, 카메라를 가리는지 볼 때 씁니다. */
 export type Solid = Spot &
   (
-    | { halfX: number; halfZ: number; kind: 'box'; roof: VillagePlace['roof']; top: number }
+    | {
+        halfX: number;
+        halfZ: number;
+        kind: 'box';
+        turn: number;
+        roof: VillagePlace['roof'];
+        top: number;
+      }
     | {
         /** 나뭇잎이나 이정표의 판과, 그것이 기둥에서 가장 멀리 나온 거리입니다. 그 밑은 트여 있습니다. */
         crown?: {
@@ -49,8 +63,31 @@ const SIGN_BOARDS = {
 
 export const VILLAGE_SOLIDS: readonly Solid[] = [
   ...VILLAGE_PLACES.map(
-    ({ height, roof, size, x, z }): Solid => ({ ...size, kind: 'box', roof, top: height, x, z }),
+    ({ height, roof, size, turn, x, z }): Solid => ({
+      ...size,
+      kind: 'box',
+      roof,
+      top: height,
+      turn,
+      x,
+      z,
+    }),
   ),
+  { kind: 'box', turn: 0, ...PHOTO_BOOTH, roof: { ...PHOTO_BOOTH, from: PHOTO_BOOTH.top } },
+  { kind: 'circle', ...CAMPFIRE, top: 1.2 },
+  // 통나무의 양 끝과 가운데를 감싸되, 모닥불 앞쪽으로 걸어 들어올 공간은 남깁니다.
+  ...CAMP_LOGS.flatMap(({ x, z, turn }) => {
+    const angle = (turn * Math.PI) / 180;
+    return [-0.55, 0, 0.55].map(
+      (offset): Solid => ({
+        kind: 'circle',
+        radius: 0.29,
+        top: SEAT_HEIGHT,
+        x: x + Math.cos(angle) * offset,
+        z: z - Math.sin(angle) * offset,
+      }),
+    );
+  }),
   { crown: SIGN_BOARDS, kind: 'circle', radius: 0.2, top: 2.4, ...VILLAGE_SIGNPOST },
   ...PLAZA_FURNITURE.map((item): Solid => ({ kind: 'circle', ...item })),
   ...VILLAGE_LAMPS.map((lamp): Solid => ({ kind: 'circle', radius: 0.1, top: 2.3, ...lamp })),
@@ -99,7 +136,8 @@ const keepOffLedges = (spot: Spot, radius: number, reach: number) =>
  * @returns 서 있을 수 있는 자리입니다.
  */
 export const pushOut = ({ x, z }: Spot, radius: number, y = floorAt(x, z)): Spot => {
-  const spot = { x, z };
+  // 시작선 뒤로도 길과 나무를 그리되, 걷거나 점프해서 넘어갈 수는 없습니다.
+  const spot = { x, z: Math.min(z, VILLAGE_SPAWN.z) };
 
   // 벤치에서 밀려난 몸이 옆 화분에 다시 겹칠 수 있습니다. 자리가 그대로면 한 번에 끝냅니다.
   for (let pass = 0; pass < MAX_PUSHES; pass += 1) {
@@ -107,7 +145,14 @@ export const pushOut = ({ x, z }: Spot, radius: number, y = floorAt(x, z)): Spot
     const beforeZ = spot.z;
     for (const solid of VILLAGE_SOLIDS) {
       if (solid.kind === 'circle') pushOffCircle(spot, solid, radius);
-      else pushOffBox(spot, solid, radius);
+      else if (!solid.turn) pushOffBox(spot, solid, radius);
+      else {
+        // 건물 기준에서 가장 가까운 벽으로 민 뒤, 실제로 밀린 경우에만 마을 좌표로 되돌립니다.
+        const local = toPlace(solid, spot);
+        const { x, z } = local;
+        pushOffBox(local, { x: 0, z: 0, halfX: solid.halfX, halfZ: solid.halfZ }, radius);
+        if (x !== local.x || z !== local.z) Object.assign(spot, fromPlace(solid, local));
+      }
     }
     if (Math.abs(spot.x - beforeX) + Math.abs(spot.z - beforeZ) < 1e-7) break;
   }
@@ -139,9 +184,10 @@ export const isCovered = (x: number, y: number, z: number) => {
 
   return VILLAGE_SOLIDS.some(solid => {
     // 땅의 높이를 재는 일이 무거워, 옆으로 벗어난 것부터 거릅니다.
-    const awayX = Math.abs(x - solid.x);
-    const awayZ = Math.abs(z - solid.z);
     if (solid.kind === 'box') {
+      const local = toPlace(solid, { x, z });
+      const awayX = Math.abs(local.x);
+      const awayZ = Math.abs(local.z);
       const { roof, top } = solid;
       if (awayX >= roof.halfX || awayZ >= roof.halfZ) return false;
       const above = y - heightAt(solid.x, solid.z);
@@ -151,7 +197,7 @@ export const isCovered = (x: number, y: number, z: number) => {
     }
 
     const { crown } = solid;
-    if (!crown || Math.hypot(awayX, awayZ) > crown.reach) return false;
+    if (!crown || Math.hypot(x - solid.x, z - solid.z) > crown.reach) return false;
     const above = y - heightAt(solid.x, solid.z);
 
     return crown.leaves.some(

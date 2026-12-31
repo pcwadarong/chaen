@@ -227,16 +227,19 @@ test('마을에서 걷던 중 E로 벤치에 앉으면 키를 놓고 다시 E를
   page,
 }) => {
   test.slow();
-  await page.goto('/ko');
+  // 광장에서 오른쪽 아래 벤치까지 카메라를 고정한 채 대각선으로 걷습니다.
+  await page.goto('/ko/test/village?time=morning&at=plaza');
   await expect(page.getByText('점프', { exact: true })).toBeAttached({ timeout: 30000 });
   const sit = page.getByRole('button', { name: /앉기/ });
   const stand = page.getByRole('button', { name: /일어나기/ });
   await page.keyboard.down('d');
+  await page.keyboard.down('s');
   try {
     await expect(sit).toBeVisible({ timeout: 45000 });
     await page.keyboard.press('e');
     await expect(stand).toBeVisible({ timeout: 10000 });
   } finally {
+    await page.keyboard.up('s');
     await page.keyboard.up('d');
   }
   await page.keyboard.press('e');

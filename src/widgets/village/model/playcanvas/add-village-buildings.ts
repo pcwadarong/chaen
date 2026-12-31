@@ -1,3 +1,5 @@
+import { Quat } from 'playcanvas';
+
 import {
   archOutline,
   ball,
@@ -12,6 +14,7 @@ import { heightAt } from '@/widgets/village/model/village-ground';
 import { placeLeaves } from '@/widgets/village/model/village-leaves';
 import {
   BOARD_PERCH,
+  fromPlace,
   LAMP_HEIGHT,
   type Tree,
   VILLAGE_BOUNDS,
@@ -375,12 +378,15 @@ const createTrunk = () => {
 };
 
 const TRUNK = createTrunk();
+const DISTANT_TRUNK = cone(0.25, 0.138, 2.2, 10);
+/** 한 번 만든 가지를 잎 덩이까지 늘려 줄기와 함께 정적 메시에 합칩니다. */
+const BRANCH = cone(0.117, 0.063, 1, 7);
 
 /** 아래쪽 잎 덩이마다 굵은 가지를 하나씩 뻗고, 줄기는 뿌리 쪽으로 넓어집니다. */
 const addTree = (put: Put, { scale, x, z }: Tree, index: number) => {
   const colors = LEAVES[index % LEAVES.length];
   const isFar = Math.hypot(x - VILLAGE_BOUNDS.x, z - VILLAGE_BOUNDS.z) > VILLAGE_BOUNDS.radius;
-  put(isFar ? cone(0.25, 0.138, 2.2, 10) : TRUNK, {
+  put(isFar ? DISTANT_TRUNK : TRUNK, {
     at: [0, isFar ? 1.02 * scale : 0, 0],
     turn: [0, index * 137, 0],
     color: DARK_WOOD,
@@ -393,9 +399,10 @@ const addTree = (put: Put, { scale, x, z }: Tree, index: number) => {
       const rise = dy - scale * 0.89;
       const angle = (Math.atan2(dx, dz) * 180) / Math.PI;
       const tilt = (Math.atan2(Math.hypot(dx, dz), rise) * 180) / Math.PI;
-      put(cone(scale * 0.117, scale * 0.063, Math.hypot(dx, rise, dz), 7), {
+      put(BRANCH, {
         at: [dx / 2, dy - rise / 2, dz / 2],
         color: DARK_WOOD,
+        scale: [scale, Math.hypot(dx, rise, dz), scale],
         surface: 'wood',
         turn: [tilt, angle, 0],
       });
@@ -456,25 +463,41 @@ export const addVillageBuildings = (
   windowColor: string,
 ) => {
   /** 그 자리의 땅을 원점으로 삼아 놓습니다. */
-  const putAt =
-    (batch: Pick<ShapeBatch, 'add'>, x: number, z: number, factor = 1): Put =>
-    (shape, { at = [0, 0, 0], scale = 1, ...placement }) =>
+  const putAt = (
+    batch: Pick<ShapeBatch, 'add'>,
+    x: number,
+    z: number,
+    factor = 1,
+    turn = 0,
+  ): Put => {
+    const floor = heightAt(x, z);
+    const rotation = turn ? new Quat().setFromEulerAngles(0, turn, 0) : null;
+    return (shape, { at = [0, 0, 0], scale = 1, ...placement }) => {
+      const position = fromPlace({ x, z, turn }, { x: at[0] * factor, z: at[2] * factor });
+      if (rotation) {
+        // 망원경처럼 이미 기울어진 부품도 건물 전체와 함께 돌립니다.
+        const local = new Quat().setFromEulerAngles(...(placement.turn ?? ([0, 0, 0] as const)));
+        const angles = local.mul2(rotation, local).getEulerAngles();
+        placement.turn = [angles.x, angles.y, angles.z];
+      }
       batch.add(shape, {
         ...placement,
-        at: [at[0] * factor + x, at[1] * factor + heightAt(x, z), at[2] * factor + z],
+        at: [position.x, at[1] * factor + floor, position.z],
         scale:
           typeof scale === 'number'
             ? scale * factor
             : [scale[0] * factor, scale[1] * factor, scale[2] * factor],
       });
+    };
+  };
 
-  VILLAGE_PLACES.forEach(({ id, x, z, scale }) => {
+  VILLAGE_PLACES.forEach(({ id, x, z, scale, turn }) => {
     if (placed.has(id)) {
       if (id === 'board') addBoardFeet(putAt(solid, x, z));
       return;
     }
-    const glow = putAt(light, x, z, scale);
-    BUILDERS[id](putAt(solid, x, z, scale), (shape, placement) =>
+    const glow = putAt(light, x, z, scale, turn);
+    BUILDERS[id](putAt(solid, x, z, scale, turn), (shape, placement) =>
       glow(shape, { ...placement, color: windowColor }),
     );
   });

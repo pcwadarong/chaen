@@ -10,9 +10,14 @@ import {
 import { floorAt, waterDepthAt } from '@/widgets/village/model/village-floor';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import {
+  CAMP_LOGS,
+  CAMPFIRE,
+  fromPlace,
   LEDGE_DEPTH,
   LEDGE_STAIRS,
+  PHOTO_BOOTH,
   PLAZA_FURNITURE,
+  toPlace,
   VILLAGE_BENCHES,
   VILLAGE_BOUNDS,
   VILLAGE_LAMPS,
@@ -23,6 +28,7 @@ import {
   VILLAGE_SIGNPOST,
   VILLAGE_SPAWN,
   VILLAGE_TREES,
+  type VillagePlace,
 } from '@/widgets/village/model/village-map';
 import {
   findRiver,
@@ -31,13 +37,106 @@ import {
   WATER_MESH_HALF_WIDTH,
 } from '@/widgets/village/model/village-river';
 import { besideRiver } from '@/widgets/village/model/village-rocks';
-import { isCovered, pushOut } from '@/widgets/village/model/village-solids';
+import { isCovered, pushOut, VILLAGE_SOLIDS } from '@/widgets/village/model/village-solids';
+import { BODY_RADIUS as BODY } from '@/widgets/village/model/village-walk';
 
-const BODY = 0.32;
 const isInside = ({ x, z }: { x: number; z: number }) =>
   Math.hypot(x - VILLAGE_BOUNDS.x, z - VILLAGE_BOUNDS.z) < VILLAGE_BOUNDS.radius;
 
+/** 건물이 돌아간 방향을 따라 바닥 네 모서리의 월드 좌표를 구합니다. */
+const placeCorners = (place: VillagePlace) =>
+  [-1, 1].flatMap(sideX =>
+    [-1, 1].map(sideZ =>
+      fromPlace(place, { x: sideX * place.size.halfX, z: sideZ * place.size.halfZ }),
+    ),
+  );
+
+/** 출발점을 지나는 굽은 길을 찾습니다. */
+const entrancePath = () => {
+  const approach = VILLAGE_PATHS.find(({ points, width }) =>
+    points.some(([x, z]) => Math.hypot(x - VILLAGE_SPAWN.x, z - VILLAGE_SPAWN.z) < width / 2),
+  );
+  assert.isDefined(approach);
+  return approach;
+};
+
 describe('배치', () => {
+  it('사무실과 아틀리에는 오른쪽 길로, 연구실은 왼쪽 광장으로 입구가 열려야 한다', () => {
+    for (const place of VILLAGE_PLACES) {
+      const front = fromPlace(place, { x: 0, z: 1 });
+      const side = { office: 1, studio: 1, lab: -1, gallery: 0, board: 0 }[place.id];
+      expect(Math.sign(front.x - place.x), place.id).toBe(side);
+      expect(front.z).toBeGreaterThan(place.z);
+    }
+  });
+
+  it('같은 반경에서 아틀리에 주변과 갤러리 뒤쪽은 광장보다 나무가 많아야 한다', () => {
+    const studio = VILLAGE_PLACES.find(place => place.id === 'studio')!;
+    const gallery = VILLAGE_PLACES.find(place => place.id === 'gallery')!;
+    /** 광장 두 개 폭 안에 들어오는 나무를 세어 지역별 밀도를 비교합니다. */
+    const grove = (center: { x: number; z: number }) =>
+      VILLAGE_TREES.filter(
+        tree => Math.hypot(tree.x - center.x, tree.z - center.z) <= VILLAGE_PLAZA.radius * 2,
+      );
+    const plaza = grove(VILLAGE_PLAZA);
+    expect(grove(studio).length).toBeGreaterThan(plaza.length);
+    expect(grove(gallery).filter(tree => tree.z < gallery.z).length).toBeGreaterThan(plaza.length);
+  });
+
+  it('광장 왼쪽 아래 어귀에서 시작하면 왼편에 사무실이 있고 흙길은 시작선 뒤로도 이어져야 한다', () => {
+    const office = VILLAGE_PLACES.find(place => place.id === 'office')!;
+    expect(office.x).toBeLessThan(VILLAGE_SPAWN.x);
+    expect(office.z).toBeLessThan(VILLAGE_SPAWN.z);
+    expect(VILLAGE_SPAWN.x).toBeLessThan(VILLAGE_PLAZA.x);
+    expect(VILLAGE_SPAWN.z).toBeGreaterThan(VILLAGE_PLAZA.z + VILLAGE_PLAZA.radius);
+    expect(entrancePath().points.some(([, z]) => z > VILLAGE_SPAWN.z)).toBe(true);
+  });
+
+  it('어귀의 굽은 길 양옆에는 시작점 가까이 가로수가 이어져야 한다', () => {
+    const { points, width } = entrancePath();
+    const sides = { left: 0, right: 0 };
+    for (const { x, z } of VILLAGE_TREES) {
+      if (z < VILLAGE_SPAWN.z - 4 || z > VILLAGE_SPAWN.z + 5) continue;
+      // 길이 굽어도 줄기와 같은 z에서 길의 중심을 찾아 좌우를 구분합니다.
+      const index = points.findIndex(([, end], i) => i > 0 && points[i - 1][1] >= z && end < z);
+      if (index < 0) continue;
+      const [ax, az] = points[index - 1];
+      const [bx, bz] = points[index];
+      const offset = x - (ax + ((z - az) / (bz - az)) * (bx - ax));
+      if (Math.abs(offset) < width / 2 || Math.abs(offset) > 3.5) continue;
+      sides[offset < 0 ? 'left' : 'right'] += 1;
+    }
+    expect(sides.left).toBeGreaterThanOrEqual(2);
+    expect(sides.right).toBeGreaterThanOrEqual(2);
+  });
+
+  it('광장에서 북쪽을 보면 다리 양 끝과 계단, 갤러리 정문이 한 줄에 있어야 한다', () => {
+    const gallery = VILLAGE_PLACES.find(place => place.id === 'gallery')!;
+    const [bridge] = VILLAGE_BRIDGES;
+    for (const end of [-1, 1]) {
+      const { x, z } = fromBridge(bridge, { along: end * bridge.halfLength, side: 0 });
+      expect(x).toBeCloseTo(VILLAGE_PLAZA.x);
+      expect(z).toBeLessThan(VILLAGE_PLAZA.z);
+      expect(z).toBeGreaterThan(gallery.z);
+    }
+    expect(LEDGE_STAIRS.x).toBeCloseTo(VILLAGE_PLAZA.x);
+    expect(fromPlace(gallery, { x: gallery.door.x, z: gallery.size.halfZ }).x).toBeCloseTo(
+      VILLAGE_PLAZA.x,
+    );
+  });
+
+  it('아틀리에 쪽 강가에는 모닥불이 있고 방명록과 연구실 사이에는 포토부스가 있어야 한다', () => {
+    const studio = VILLAGE_PLACES.find(place => place.id === 'studio')!;
+    const board = VILLAGE_PLACES.find(place => place.id === 'board')!;
+    const lab = VILLAGE_PLACES.find(place => place.id === 'lab')!;
+    expect(CAMPFIRE.x).toBeGreaterThan(studio.x);
+    expect(CAMPFIRE.x).toBeLessThan(VILLAGE_PLAZA.x);
+    expect(findRiver(studio).z).toBeLessThan(studio.z);
+    expect(board.x).toBeGreaterThan(VILLAGE_PLAZA.x);
+    expect(PHOTO_BOOTH.x).toBeGreaterThan(board.x);
+    expect(PHOTO_BOOTH.x).toBeLessThan(lab.x);
+  });
+
   it('갤러리 위 계단에서 양옆 난간은 통과할 수 없고 가운데 카펫은 걸어갈 수 있어야 한다', () => {
     const { front, stairHalfWidth, top } = VILLAGE_LEDGES.find(ledge => ledge.landing)!;
     const z = front + LEDGE_STAIRS.run / 2;
@@ -52,36 +151,88 @@ describe('배치', () => {
   });
 
   it('광장에서 모든 건물까지, 걸어서 오래 걸리지 않아야 한다', () => {
-    VILLAGE_PLACES.forEach(({ size, x, z }) => {
-      const front = { x, z: z + size.halfZ };
+    VILLAGE_PLACES.forEach(place => {
+      const front = fromPlace(place, { x: place.door.x, z: place.size.halfZ });
 
       // 초속 4m로 걸어 6초 안입니다.
       expect(Math.hypot(front.x - VILLAGE_PLAZA.x, front.z - VILLAGE_PLAZA.z)).toBeLessThan(24);
     });
   });
 
-  it('건물과 나무, 등은 물에 잠기지 않아야 한다', () => {
-    const corners = VILLAGE_PLACES.flatMap(({ size, x, z }) =>
-      [-1, 1].flatMap(sideX =>
-        [-1, 1].map(sideZ => ({ x: x + sideX * size.halfX, z: z + sideZ * size.halfZ })),
-      ),
-    );
+  it('건물과 나무, 등, 강변의 소품은 물에 잠기지 않아야 한다', () => {
+    const corners = VILLAGE_PLACES.flatMap(placeCorners);
 
-    [...corners, ...VILLAGE_TREES, ...VILLAGE_LAMPS].forEach(spot =>
-      expect(findRiver(spot).distance).toBeGreaterThan(VILLAGE_RIVER.halfWidth + 0.5),
-    );
+    const spots = [
+      ...corners,
+      ...VILLAGE_TREES,
+      ...VILLAGE_LAMPS,
+      PHOTO_BOOTH,
+      CAMPFIRE,
+      ...CAMP_LOGS,
+    ];
+    for (const spot of spots) {
+      expect(findRiver(spot).distance, `(${spot.x}, ${spot.z})`).toBeGreaterThan(
+        VILLAGE_RIVER.halfWidth + 0.5,
+      );
+    }
+  });
+
+  it('마을 안쪽 나무는 외곽 경계를 따라 걷는 사람과 겹치지 않아야 한다', () => {
+    const { x, z, radius } = VILLAGE_BOUNDS;
+    for (const tree of VILLAGE_TREES) {
+      const gap = radius - Math.hypot(tree.x - x, tree.z - z);
+      if (gap < 0 || tree.z > VILLAGE_SPAWN.z) continue;
+      const trunk = VILLAGE_SOLIDS.find(solid => solid.x === tree.x && solid.z === tree.z);
+      assert(trunk?.kind === 'circle');
+      expect.soft(gap, `(${tree.x}, ${tree.z})`).toBeGreaterThanOrEqual(trunk.radius + BODY);
+    }
   });
 
   it('등과 의자, 나무는, 벽과의 사이로 사람이 지나갈 만큼 떨어져야 한다', () => {
     // 가까우면 한쪽에서 밀려난 사람이 다른 쪽 벽으로 들어갑니다. 나무 둥치와 의자의 반지름까지 넉넉히 잡습니다.
     [...VILLAGE_LAMPS, ...VILLAGE_BENCHES, ...VILLAGE_TREES, VILLAGE_SIGNPOST].forEach(spot =>
-      VILLAGE_PLACES.forEach(({ size, x, z }) => {
-        const gapX = Math.max(0, Math.abs(spot.x - x) - size.halfX);
-        const gapZ = Math.max(0, Math.abs(spot.z - z) - size.halfZ);
+      VILLAGE_PLACES.forEach(place => {
+        const { id, size } = place;
+        const { x, z } = toPlace(place, spot);
+        const gapX = Math.max(0, Math.abs(x) - size.halfX);
+        const gapZ = Math.max(0, Math.abs(z) - size.halfZ);
 
-        expect(Math.hypot(gapX, gapZ)).toBeGreaterThan(BODY * 2 + 0.7);
+        expect(Math.hypot(gapX, gapZ), `${id} 옆 (${spot.x}, ${spot.z})`).toBeGreaterThan(
+          BODY * 2 + 0.7,
+        );
       }),
     );
+  });
+
+  it.each(VILLAGE_PLACES)('$id 쪽 샛길은 문 앞까지 점프 없이 걸어갈 수 있어야 한다', place => {
+    const path = VILLAGE_PATHS.find(({ points, width }) => {
+      const [[ax, az], [bx, bz]] = points.slice(-2);
+      const start = toPlace(place, { x: ax, z: az });
+      const end = toPlace(place, { x: bx, z: bz });
+      // 문 앞에서 바로 걸어 나와도 마지막 구간 내내 몸이 길 안쪽에 남아야 합니다.
+      const front = place.size.halfZ + BODY;
+      return (
+        start.z > front &&
+        end.z <= front &&
+        [start, end].every(({ x }) => Math.abs(x - place.door.x) + BODY <= width / 2)
+      );
+    });
+
+    assert.isDefined(path);
+    // 길 끝은 벽 안에 놓일 수도 있어 문턱에서 몸 반경만큼 떨어진 자리까지만 걷습니다.
+    const door = fromPlace(place, { x: place.door.x, z: place.size.halfZ + BODY });
+    const route = [...path.points.slice(0, -1), [door.x, door.z]];
+    route.slice(1).forEach(([x, z], i) => {
+      const [ax, az] = route[i];
+      const samples = Math.ceil(Math.hypot(x - ax, z - az) / BODY);
+      let previous = floorAt(ax, az);
+      for (let step = 1; step <= samples; step++) {
+        const t = step / samples;
+        const floor = floorAt(ax + (x - ax) * t, az + (z - az) * t);
+        expect(Math.abs(floor - previous)).toBeLessThanOrEqual(STEP_UP);
+        previous = floor;
+      }
+    });
   });
 
   it('길은, 다리를 지나 모든 건물 앞까지 막히지 않아야 한다', () => {
@@ -91,7 +242,7 @@ describe('배치', () => {
         const [nextX, nextZ] = points[index + 1];
         for (let step = 0; step < 1; step += 0.1) {
           const spot = { x: x + (nextX - x) * step, z: z + (nextZ - z) * step };
-          if (!isInside(spot)) return;
+          if (!isInside(spot) || spot.z > VILLAGE_SPAWN.z) continue;
           const pushed = pushOut(spot, BODY);
 
           expect(Math.hypot(pushed.x - spot.x, pushed.z - spot.z)).toBeLessThan(0.6);
@@ -112,15 +263,32 @@ describe('heightAt', () => {
   });
 
   it('건물이 선 자리와 광장은, 벽이 뜨거나 묻히지 않게 평평해야 한다', () => {
-    VILLAGE_PLACES.forEach(({ floor, size, x, z }) =>
-      [-1, 1].forEach(sideX =>
-        [-1, 1].forEach(sideZ =>
-          expect(heightAt(x + sideX * size.halfX, z + sideZ * size.halfZ)).toBeCloseTo(floor, 1),
-        ),
+    VILLAGE_PLACES.forEach(place =>
+      placeCorners(place).forEach(({ x, z }) =>
+        expect(heightAt(x, z), place.id).toBeCloseTo(place.floor, 1),
       ),
     );
-    expect(heightAt(VILLAGE_SPAWN.x, VILLAGE_SPAWN.z)).toBeCloseTo(VILLAGE_PLAZA.floor);
+    const { x, z, radius, floor } = VILLAGE_PLAZA;
+    expect(heightAt(x, z)).toBeCloseTo(floor);
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * Math.PI) / 4;
+      expect(
+        heightAt(x + Math.cos(angle) * radius * 0.8, z + Math.sin(angle) * radius * 0.8),
+      ).toBeCloseTo(floor);
+    }
   });
+
+  it.each([
+    { id: 'studio', steps: 2 },
+    { id: 'gallery', steps: 6 },
+  ])(
+    '$id 문 앞은 광장보다 한 번에 오를 수 있는 단차의 $steps배 이상 높아야 한다',
+    ({ id, steps }) => {
+      const place = VILLAGE_PLACES.find(place => place.id === id)!;
+      const door = fromPlace(place, { x: place.door.x, z: place.size.halfZ + BODY });
+      expect(floorAt(door.x, door.z) - VILLAGE_PLAZA.floor).toBeGreaterThanOrEqual(steps * STEP_UP);
+    },
+  );
 
   it('물의 가장자리까지, 땅이 물보다 낮아야 한다', () => {
     RIVER_LINE.filter(isInside).forEach(({ flow, level, x, z }) =>
@@ -203,16 +371,28 @@ describe('다리', () => {
 });
 
 describe('pushOut', () => {
-  it('광장 소품은 발이 통과하지 않고 어귀에서 다리로 가는 가운데 길은 비워야 한다', () => {
+  it('포토부스와 모닥불, 통나무가 있는 곳에는 몸이 파고들지 않아야 한다', () => {
+    for (const { x, z } of [PHOTO_BOOTH, CAMPFIRE, ...CAMP_LOGS]) {
+      const pushed = pushOut({ x, z }, BODY);
+      expect(Math.hypot(pushed.x - x, pushed.z - z)).toBeGreaterThan(BODY);
+    }
+  });
+
+  it('광장 소품은 통과하지 않고 광장에서 방명록과 다리로 가는 길은 트여 있어야 한다', () => {
     for (const item of PLAZA_FURNITURE) {
       const moved = pushOut({ x: item.x + 0.02, z: item.z }, BODY);
       expect(Math.hypot(moved.x - item.x, moved.z - item.z)).toBeGreaterThanOrEqual(
         item.radius + BODY - 1e-6,
       );
     }
-    // 처음 선 곳에서 왼쪽 위로 곧장 걸으면 게시판이 나옵니다.
-    for (let t = 0; t <= 5.5; t += 0.25) {
-      const spot = { x: VILLAGE_SPAWN.x - t, z: VILLAGE_SPAWN.z - t };
+    // 광장에서 방명록 문 앞까지 걸어갑니다.
+    const board = VILLAGE_PLACES.find(place => place.id === 'board')!;
+    for (let step = 0; step <= 20; step += 1) {
+      const t = step / 20;
+      const spot = {
+        x: VILLAGE_PLAZA.x + (board.x - VILLAGE_PLAZA.x) * t,
+        z: VILLAGE_PLAZA.z + (board.z + board.size.halfZ + 1 - VILLAGE_PLAZA.z) * t,
+      };
       expect(pushOut(spot, BODY)).toEqual(spot);
     }
     for (let z = 1; z <= 11; z += 0.25) {
@@ -224,13 +404,16 @@ describe('pushOut', () => {
     expect(pushOut(VILLAGE_SPAWN, BODY)).toEqual(VILLAGE_SPAWN);
   });
 
-  it('건물의 앞벽으로 들어가면, 옆으로는 그대로 두고 벽 앞으로만 밀어내야 한다', () => {
-    const [{ size, x, z }] = VILLAGE_PLACES;
-    const spot = pushOut({ x: x + 1, z: z + size.halfZ - 0.1 }, BODY);
+  it.each(VILLAGE_PLACES)(
+    '$id 앞벽으로 들어가면, 벽을 따라 미끄러지지 않고 수직으로 밀려나야 한다',
+    place => {
+      const inside = fromPlace(place, { x: 1, z: place.size.halfZ - 0.1 });
+      const spot = toPlace(place, pushOut(inside, BODY));
 
-    expect(spot.x).toBe(x + 1);
-    expect(spot.z).toBeCloseTo(z + size.halfZ + BODY);
-  });
+      expect(spot.x).toBeCloseTo(1, 8);
+      expect(spot.z).toBeCloseTo(place.size.halfZ + BODY, 8);
+    },
+  );
 
   it('등의 한가운데에 서더라도, 밖으로 나와야 한다', () => {
     const [lamp] = VILLAGE_LAMPS;
@@ -274,14 +457,13 @@ describe('isCovered', () => {
   });
 
   it('벽 밖으로 나온 지붕 속이면 가린 것이고, 그 처마 밑이면 트인 것이어야 한다', () => {
-    VILLAGE_PLACES.filter(({ roof, size }) => roof.halfX > size.halfX).forEach(
-      ({ floor, roof, x, z }) => {
-        const eaves = x + roof.halfX - 0.02;
+    VILLAGE_PLACES.filter(({ roof, size }) => roof.halfX > size.halfX).forEach(place => {
+      const { floor, roof } = place;
+      const { x, z } = fromPlace(place, { x: roof.halfX - 0.02, z: 0 });
 
-        expect(isCovered(eaves, floor + roof.from + 0.1, z)).toBe(true);
-        expect(isCovered(eaves, floor + 1.25, z)).toBe(false);
-      },
-    );
+      expect(isCovered(x, floor + roof.from + 0.1, z), place.id).toBe(true);
+      expect(isCovered(x, floor + 1.25, z), place.id).toBe(false);
+    });
   });
 
   it('나뭇잎 속이면 가린 것이고, 잎 밑의 줄기 옆이면 트인 것이어야 한다', () => {

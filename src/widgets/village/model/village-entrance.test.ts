@@ -1,30 +1,35 @@
 /* @vitest-environment node */
 
 import { findEntrance, PLACE_ENTRIES, PLACE_PAGES } from '@/widgets/village/model/village-entrance';
-import { VILLAGE_PLACES, VILLAGE_SPAWN } from '@/widgets/village/model/village-map';
+import {
+  fromPlace,
+  VILLAGE_PLACES,
+  VILLAGE_PLAZA,
+  VILLAGE_SPAWN,
+  type VillagePlace,
+} from '@/widgets/village/model/village-map';
 import { pushOut } from '@/widgets/village/model/village-solids';
 import { BODY_RADIUS } from '@/widgets/village/model/village-walk';
 
 /** 문에서 `ahead`만큼 앞으로 나온 자리입니다. */
-const inFrontOf = ({ door, size, x, z }: (typeof VILLAGE_PLACES)[number], ahead: number) => ({
-  x: x + door.x,
-  z: z + size.halfZ + ahead,
-});
+const inFrontOf = (place: VillagePlace, ahead: number) =>
+  fromPlace(place, { x: place.door.x, z: place.size.halfZ + ahead });
 
 describe('findEntrance', () => {
-  // 건물 이름이 바뀌어도 기존 길에서 도착하는 곳과 이용할 수 있는 페이지는 그대로입니다.
   it.each([
     {
       direction: '동쪽',
-      spot: { x: 21.1, z: 4.4 },
       id: 'lab',
       entry: '/project?lab=1',
       paths: ['/project', '/articles'],
     },
-    { direction: '북동쪽', spot: { x: 13.5, z: -10.5 }, id: 'studio', entry: undefined, paths: [] },
+    { direction: '서쪽', id: 'studio', entry: undefined, paths: [] },
   ] as const)(
-    '$direction 길의 기존 입구에서는 $id 건물로 들어가고, 글 화면에서는 그 건물의 페이지를 모두 열 수 있어야 한다',
-    ({ spot, id, entry, paths }) => {
+    '$direction 길의 $id 문 앞에서는 해당 건물을 안내하고 글 화면의 연결 페이지를 유지해야 한다',
+    ({ id, entry, paths }) => {
+      const place = VILLAGE_PLACES.find(place => place.id === id)!;
+      const spot = inFrontOf(place, 1.5);
+      expect(Math.sign(spot.x - VILLAGE_PLAZA.x)).toBe(id === 'lab' ? 1 : -1);
       expect(pushOut(spot, BODY_RADIUS)).toEqual(spot);
       expect(findEntrance(spot, null)).toBe(id);
       expect(PLACE_ENTRIES[id]?.href).toBe(entry);
@@ -33,7 +38,8 @@ describe('findEntrance', () => {
   );
 
   it('아틀리에가 작아지면 문 앞에 새로 생긴 공간까지 걸어가서 안내를 받을 수 있어야 한다', () => {
-    const spot = { x: 12.7, z: -11.4 };
+    const studio = VILLAGE_PLACES.find(place => place.id === 'studio')!;
+    const spot = fromPlace(studio, { x: studio.door.x, z: 3.1 });
 
     expect(pushOut(spot, BODY_RADIUS)).toEqual(spot);
     expect(findEntrance(spot, null)).toBe('studio');
@@ -47,9 +53,8 @@ describe('findEntrance', () => {
   });
 
   it.each(VILLAGE_PLACES)('$id 건물 뒤라면, 들어갈 수 없어야 한다', place => {
-    const { size, x, z } = place;
-
-    expect(findEntrance({ x: x + place.door.x, z: z - size.halfZ - 0.5 }, null)).toBeNull();
+    const behind = fromPlace(place, { x: place.door.x, z: -place.size.halfZ - 0.5 });
+    expect(findEntrance(behind, null)).toBeNull();
   });
 
   it('갤러리 정면에서는 중앙문 앞에서만 입장을 안내하고 양쪽 창 앞에서는 안내하지 않아야 한다', () => {
@@ -69,11 +74,13 @@ describe('findEntrance', () => {
     expect(findEntrance(VILLAGE_SPAWN, null)).toBeNull();
   });
 
-  it('문 앞의 경계에 서 있다면, 들어온 건물의 안내가 그대로 남아야 한다', () => {
-    const [place] = VILLAGE_PLACES;
-    const edge = inFrontOf(place, 2.5);
+  it.each(VILLAGE_PLACES)(
+    '$id 문 앞의 경계라면, 들어온 건물의 안내가 그대로 남아야 한다',
+    place => {
+      const edge = inFrontOf(place, 2.5);
 
-    expect(findEntrance(edge, null)).toBeNull();
-    expect(findEntrance(edge, place.id)).toBe(place.id);
-  });
+      expect(findEntrance(edge, null)).toBeNull();
+      expect(findEntrance(edge, place.id)).toBe(place.id);
+    },
+  );
 });

@@ -5,18 +5,18 @@ test.use({ viewport: { height: 360, width: 640 } });
 
 /** 프레임 속도와 무관하게 게시판 앞 안내가 뜨는 순간 멈춥니다. */
 const walkToBoard = async (page: Page) => {
-  // 카메라가 캐릭터를 따라 돌지 않게 하고 광장에서 왼쪽 위로 걷습니다.
+  // 카메라가 캐릭터를 따라 돌지 않게 하고 광장에서 오른쪽 위로 걷습니다.
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/ko/test/village?time=morning');
+  await page.goto('/ko/test/village?time=morning&at=plaza');
   // 불러오는 화면은 첫 장면이 그려지면 사라집니다. 그 전에 누른 키는 듣지 않습니다.
   await expect(page.locator('section canvas')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Loading 3D scene')).toHaveCount(0, { timeout: 30_000 });
   const entrance = page.getByRole('button', { name: '방명록 보기' });
-  await page.keyboard.down('ArrowLeft');
+  await page.keyboard.down('ArrowRight');
   await page.keyboard.down('ArrowUp');
   await expect(entrance).toBeVisible({ timeout: 30_000 });
   await page.keyboard.up('ArrowUp');
-  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.up('ArrowRight');
   return entrance;
 };
 

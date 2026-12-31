@@ -2,24 +2,51 @@
 
 import { toGround } from '@/entities/walker/model/walk';
 import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
+import { findArrivalSpot } from '@/widgets/village/model/village-arrival';
 import {
   createFollowCamera,
   dragCamera,
   lookWithKeys,
+  resolveVillageFrame,
   stepCamera,
   zoomCamera,
 } from '@/widgets/village/model/village-camera';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import { placeLeaves } from '@/widgets/village/model/village-leaves';
-import { VILLAGE_PLACES, VILLAGE_TREES } from '@/widgets/village/model/village-map';
+import {
+  fromPlace,
+  toPlace,
+  VILLAGE_PLACES,
+  VILLAGE_TREES,
+} from '@/widgets/village/model/village-map';
 import { isCovered } from '@/widgets/village/model/village-solids';
 import {
   BODY_RADIUS,
   createVillageWalker,
+  stepInVillage,
   VILLAGE_PACE,
 } from '@/widgets/village/model/village-walk';
 
 const FRAME = 1 / 60;
+
+describe('resolveVillageFrame', () => {
+  it('막대 뒤까지 그려 캔버스가 세로로 길어져도 보이는 화면이 가로면 첫 구도가 같아야 한다', () => {
+    const visible = resolveVillageFrame(900, 600, 0);
+    const extended = resolveVillageFrame(900, 936, 168);
+
+    expect(extended.pitch).toBe(visible.pitch);
+    expect(extended.yaw).toBe(visible.yaw);
+    expect(extended.fov).toBeGreaterThan(visible.fov);
+    expect(visible.fov).toBeCloseTo(WALK_CAMERA.fov.landscape);
+  });
+
+  it('세로 화면에서는 이장실 쪽을 향하고 세로 시야각을 사용해야 한다', () => {
+    const portrait = resolveVillageFrame(390, 844, 0);
+
+    expect(portrait.yaw).toBeGreaterThan(0);
+    expect(portrait.fov).toBeCloseTo(WALK_CAMERA.fov.portrait);
+  });
+});
 
 describe('toGround', () => {
   it('화면 위로 밀면, 카메라가 보는 쪽으로 가야 한다', () => {
@@ -31,6 +58,25 @@ describe('toGround', () => {
     expect(turned.x).toBeCloseTo(-1);
     expect(turned.z).toBeCloseTo(0);
   });
+
+  it.each(['office', 'lab'] as const)(
+    '%s 앞에 도착해 화면 위로 걸으면 문 중앙에서 멈춰야 한다',
+    id => {
+      const place = VILLAGE_PLACES.find(place => place.id === id)!;
+      const walker = createVillageWalker(findArrivalSpot(id));
+      const camera = createFollowCamera(walker);
+      const seconds = 2 / VILLAGE_PACE.walk.speed;
+      for (let frame = 0; frame < seconds / FRAME; frame += 1) {
+        const move = toGround(camera.yaw, { x: 0, y: 1 });
+        stepInVillage(walker, { isRunning: false, jump: false, move }, FRAME);
+        stepCamera(camera, walker, FRAME, true);
+      }
+
+      const local = toPlace(place, walker);
+      expect(local.x).toBeCloseTo(place.door.x);
+      expect(local.z).toBeCloseTo(place.size.halfZ + BODY_RADIUS);
+    },
+  );
 
   it('화면 오른쪽으로 밀면, 카메라의 오른쪽으로 가야 한다', () => {
     expect(toGround(0, { x: 1, y: 0 }).x).toBeCloseTo(1);
@@ -50,7 +96,7 @@ describe('stepCamera', () => {
   it('광장에서 바라보는 방향이 달라도 로비처럼 같은 거리와 각도에서 캐릭터를 따라가야 한다', () => {
     const { above, ahead, distance, pitch } = WALK_CAMERA;
     for (const heading of [Math.PI, Math.PI / 2]) {
-      const walker = { ...createVillageWalker(), heading };
+      const walker = createVillageWalker({ ...findArrivalSpot('plaza'), heading });
       const eye = stepCamera(createFollowCamera(walker), walker, FRAME, false);
       expect(eye.pitch).toBeCloseTo(pitch);
       expect(eye.y - walker.y).toBeCloseTo(above + distance * Math.sin(pitch));
@@ -61,7 +107,7 @@ describe('stepCamera', () => {
   });
 
   it('광장에서 최대로 당겨도 가로 화면 아래에 발이 잘리지 않아야 한다', () => {
-    const walker = createVillageWalker();
+    const walker = createVillageWalker(findArrivalSpot('plaza'));
     const camera = createFollowCamera(walker);
     zoomCamera(camera, 10);
     const eye = stepCamera(camera, walker, FRAME, false);
@@ -91,28 +137,27 @@ describe('stepCamera', () => {
     });
   });
 
-  it('벽에 붙어 처마 밑에 서도, 카메라에서 캐릭터까지 트여 있어야 한다', () => {
-    VILLAGE_PLACES.forEach(({ size, x, z }) => {
-      const spot = { x, z: z - size.halfZ - BODY_RADIUS };
-      const walker = {
-        ...createVillageWalker(),
+  it.each(VILLAGE_PLACES)(
+    '$id 뒷벽의 처마 밑에 서도, 카메라에서 캐릭터까지 트여 있어야 한다',
+    place => {
+      const spot = fromPlace(place, { x: 0, z: -place.size.halfZ - BODY_RADIUS });
+      const walker = createVillageWalker({
         ...spot,
-        heading: Math.PI,
-        y: heightAt(spot.x, spot.z),
-      };
+        heading: Math.PI + (place.turn * Math.PI) / 180,
+      });
       const eye = stepCamera(createFollowCamera(walker), walker, FRAME, true);
       const head = walker.y + 1.25;
 
       for (let share = 0.05; share <= 1; share += 0.05)
         expect(
           isCovered(
-            x + (eye.x - x) * share,
+            spot.x + (eye.x - spot.x) * share,
             head + (eye.y - head) * share,
             spot.z + (eye.z - spot.z) * share,
           ),
         ).toBe(false);
-    });
-  });
+    },
+  );
 
   it('건물 뒤로 들어가면 바로 바뀌지 않고 이어서 올라가고, 나오면 고른 각도로 돌아와야 한다', () => {
     const open = createVillageWalker();

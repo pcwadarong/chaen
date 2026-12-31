@@ -5,6 +5,7 @@ import type { ShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch'
 import { addVillageNature } from '@/widgets/village/model/playcanvas/add-village-nature';
 import { POLLEN, SHRUB, WILDFLOWER } from '@/widgets/village/model/playcanvas/roadside';
 import { heightAt } from '@/widgets/village/model/village-ground';
+import { VILLAGE_PLAZA, VILLAGE_SPAWN } from '@/widgets/village/model/village-map';
 import { isMeadow, MEADOW_ROCKS } from '@/widgets/village/model/village-meadow';
 import { RIVER_ROCKS } from '@/widgets/village/model/village-rocks';
 
@@ -12,8 +13,8 @@ describe('산책길 가장자리', () => {
   it('바위와 그늘이 공유하는 자리는 길과 건물, 광장, 물가를 비워 두어야 한다', () => {
     expect(MEADOW_ROCKS.length).toBeGreaterThan(0);
     expect(MEADOW_ROCKS.every(rock => isMeadow(rock) && rock.size > 0)).toBe(true);
-    expect(isMeadow({ x: 0, z: 6 })).toBe(false);
-    expect(isMeadow({ x: -0.6, z: 15 })).toBe(false);
+    expect(isMeadow(VILLAGE_PLAZA)).toBe(false);
+    expect(isMeadow(VILLAGE_SPAWN)).toBe(false);
   });
   it('수면이 끝나는 강둑에서도 돌 밑면은 지형에 닿아야 한다', () => {
     const rocks = new Map(RIVER_ROCKS.map(rock => [rock.x, rock]));

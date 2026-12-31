@@ -15,8 +15,9 @@ import {
 const standAt = (x: number, z: number) => ({ x, y: floorAt(x, z), z });
 
 describe('footingAt', () => {
-  it('처음 서는 광장이라면, 돌로 알려야 한다', () => {
-    expect(footingAt(standAt(VILLAGE_SPAWN.x, VILLAGE_SPAWN.z))).toBe('stone');
+  it('어귀의 흙길은 잔디 발소리가 나고 광장에 들어서면 돌 발소리로 바뀌어야 한다', () => {
+    expect(footingAt(standAt(VILLAGE_SPAWN.x, VILLAGE_SPAWN.z))).toBe('grass');
+    expect(footingAt(standAt(VILLAGE_PLAZA.x, VILLAGE_PLAZA.z))).toBe('stone');
   });
 
   it('광장을 벗어난 풀밭이라면, 잔디로 알려야 한다', () => {

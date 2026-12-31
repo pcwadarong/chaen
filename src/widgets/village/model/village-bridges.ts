@@ -1,12 +1,12 @@
 import { heightAt } from '@/widgets/village/model/village-ground';
+import { VILLAGE_PLAZA } from '@/widgets/village/model/village-map';
 import type { Spot } from '@/widgets/village/model/village-river';
 
 /** 다리입니다. `turn`은 건너는 방향이고, 0이면 남북, 90이면 동서입니다(°). */
 export type Bridge = Spot & { halfLength: number; halfWidth: number; turn: number };
 
 export const VILLAGE_BRIDGES: readonly Bridge[] = [
-  { halfLength: 4, halfWidth: 1.25, turn: 12, x: -0.2, z: -5.2 },
-  { halfLength: 4, halfWidth: 1.1, turn: 90, x: 11.1, z: 6.2 },
+  { halfLength: 4, halfWidth: 1.25, turn: 0, x: VILLAGE_PLAZA.x, z: -4.5 },
 ];
 
 /** 다리 가운데가 양 끝보다 솟은 높이(m)입니다. */

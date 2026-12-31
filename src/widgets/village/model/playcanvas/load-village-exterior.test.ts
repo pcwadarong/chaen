@@ -8,7 +8,7 @@ import { assert, describe, expect, it, vi } from 'vitest';
 
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
 import { loadVillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
-import { VILLAGE_PLACES } from '@/widgets/village/model/village-map';
+import { fromPlace, VILLAGE_PLACES } from '@/widgets/village/model/village-map';
 
 vi.mock('@/shared/lib/playcanvas/load-model', () => ({ loadModel: vi.fn() }));
 
@@ -142,7 +142,7 @@ describe('마을 외관', () => {
     }
   });
 
-  it('두 파일을 함께 받아 압축 좌표를 복원하고 아틀리에만 바닥을 기준으로 90% 크기로 놓아야 한다', async () => {
+  it('두 파일의 압축 좌표를 바닥 중심에서 회전하고 아틀리에만 90% 크기로 놓아야 한다', async () => {
     const files = new Map([
       [gallery, createModel('gallery', 'board')],
       [workshops, createModel('lab', 'studio', 'office')],
@@ -163,9 +163,11 @@ describe('마을 외관', () => {
       assert.isDefined(place);
       const position = node.getPosition();
       const scale = place.id === 'studio' ? 0.9 : 1;
-      expect(position.x).toBeCloseTo(place.x + 0.25 * scale);
+      const center = fromPlace(place, { x: 0.25 * scale, z: -0.5 * scale });
+      expect(node.getLocalEulerAngles().y).toBeCloseTo(place.turn);
+      expect(position.x).toBeCloseTo(center.x);
       expect(position.y).toBeCloseTo(place.floor + scale);
-      expect(position.z).toBeCloseTo(place.z - 0.5 * scale);
+      expect(position.z).toBeCloseTo(center.z);
       expect(node.getLocalScale().toArray()).toEqual([2 * scale, 2 * scale, 2 * scale]);
     }
   });

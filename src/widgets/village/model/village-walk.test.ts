@@ -1,6 +1,7 @@
 /* @vitest-environment node */
 
 import { speedOf, type Walker, type WalkInput } from '@/entities/walker/model/walk';
+import { findArrivalSpot } from '@/widgets/village/model/village-arrival';
 import { fromBridge, toBridge, VILLAGE_BRIDGES } from '@/widgets/village/model/village-bridges';
 import { floorAt } from '@/widgets/village/model/village-floor';
 import { LEDGE_STAIRS, VILLAGE_LEDGES, VILLAGE_PLACES } from '@/widgets/village/model/village-map';
@@ -25,8 +26,17 @@ const walk = (walker: Walker, input: WalkInput, seconds: number) => {
 };
 
 describe('stepInVillage', () => {
-  it('방향키만 계속 누르면 같은 방향으로 걷는 속도와 보폭을 유지해야 한다', () => {
+  it('어귀에서 뒤로 걸어도 시작선을 넘지 않고 마을 안쪽으로는 걸어갈 수 있어야 한다', () => {
     const walker = createVillageWalker();
+    const { z } = walker;
+    walk(walker, { ...STILL, move: { x: 0, z: 1 } }, 1);
+    expect(walker.z).toBeCloseTo(z);
+    walk(walker, NORTH, 1);
+    expect(walker.z).toBeLessThan(z - 1);
+  });
+
+  it('방향키만 계속 누르면 같은 방향으로 걷는 속도와 보폭을 유지해야 한다', () => {
+    const walker = createVillageWalker(findArrivalSpot('plaza'));
     const from = walker.z;
     const east = { ...STILL, move: { x: 1, z: 0 } };
     walk(walker, east, 0.4);
@@ -78,7 +88,7 @@ describe('stepInVillage', () => {
   });
 
   it('다리를 건너 언덕을 오르면, 발이 늘 바닥에 닿아 있어야 한다', () => {
-    const walker = createVillageWalker();
+    const walker = createVillageWalker(findArrivalSpot('plaza'));
     const seconds = (walker.z - VILLAGE_LEDGES[0].front) / VILLAGE_PACE.walk.speed;
     for (let second = 0; second < seconds; second += 1) {
       walk(walker, NORTH, 1);
@@ -104,12 +114,12 @@ describe('stepInVillage', () => {
 
   it('벽에 막히면, 뚫지 않고 걸음도 멈춰야 한다', () => {
     const [{ size, z }] = VILLAGE_PLACES;
-    const walker = createVillageWalker();
+    const walker = createVillageWalker(findArrivalSpot('plaza'));
     walk(walker, { ...NORTH, isRunning: true }, 12);
     const { gait } = walker;
     walk(walker, NORTH, 0.5);
 
-    expect(walker.z).toBeGreaterThan(z + size.halfZ);
+    expect(walker.z).toBeCloseTo(z + size.halfZ + BODY_RADIUS);
     expect(speedOf(walker)).toBeLessThan(0.05);
     expect(walker.gait - gait).toBeLessThan(0.1);
   });

@@ -16,9 +16,11 @@ const LEAF = [
  * 바깥 언덕의 나무에는 큰 잎만 남깁니다. 두 모양을 미리 만들어 모든 나무가 나눠 씁니다.
  */
 const createTreeCrown = (isFar: boolean) => {
-  const { positions, normals, indices } = ball(0.846, isFar ? 5 : 6);
+  // 속잎은 틈으로만 보여 두 거리 모두 48면으로 채웁니다.
+  const { positions, normals, indices } = ball(0.846, 4);
   const shades = Array<number>(positions.length / 3).fill(0.84);
-  const count = isFar ? 68 : 166;
+  // 잎 수를 줄인 만큼 한 장의 면적을 넓혀 잎 덩이의 윤곽과 겹침을 유지합니다.
+  const count = isFar ? 32 : 100;
   const step = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < count; i += 1) {
     const y = ((i + 0.5) * 2) / count - 1;
@@ -28,7 +30,7 @@ const createTreeCrown = (isFar: boolean) => {
     // 이웃한 잎들이 함께 위아래로 물결치되 각각의 잎 끝은 따로 드러납니다.
     const wave = r * Math.sin(i * step * 4 + y * 6);
     const reach = 0.867 + wave * 0.026 + scatter(i, 1) * 0.087;
-    const size = (isFar ? 0.289 : 0.177) * (0.77 + scatter(i, 2) * 0.42);
+    const size = (isFar ? 0.425 : 0.229) * (0.77 + scatter(i, 2) * 0.42);
     const skew = (scatter(i, 3) - 0.5) * 2.35;
     const brightness = 0.93 + scatter(i, 4) * 0.31 + (reach - 0.9) * 0.58;
     const start = positions.length / 3;

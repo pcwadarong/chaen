@@ -4,14 +4,12 @@ import { createAvatar } from '@/entities/character/lib/playcanvas/avatar';
 import type { DayTime } from '@/entities/scene/model/day-time';
 import { createPortraitCamera } from '@/entities/scene/model/playcanvas/portrait-camera';
 import type { Portrait } from '@/entities/scene/model/portrait';
-import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { listenLook } from '@/entities/walker/model/listen-look';
 import { loadDetail } from '@/entities/walker/model/playcanvas/create-detail';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
 import { speedOf, toGround, type Walker } from '@/entities/walker/model/walk';
-import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { createVillage } from '@/widgets/village/model/playcanvas/create-village';
 import { loadVillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
@@ -23,6 +21,7 @@ import {
   createFollowCamera,
   dragCamera,
   lookWithKeys,
+  resolveVillageFrame,
   stepCamera,
   zoomCamera,
 } from '@/widgets/village/model/village-camera';
@@ -43,7 +42,7 @@ const RIPPLE = { landing: 1.5, step: 0.85 } as const;
 
 /**
  * 떠날 때 서 있던 자리와 그 앞의 건물입니다. 다른 페이지에 다녀와도 거기서 이어 걷습니다.
- * 새로고침하면 광장에서 시작합니다.
+ * 새로고침하면 가로수길에서 시작합니다.
  */
 let left: { entrance: VillagePlaceId | null; walker: Walker } | undefined;
 
@@ -138,6 +137,16 @@ export const startVillage = async ({
   let entrance = left?.entrance ?? null;
   let action: VillagePlaceId | BenchAction | null = entrance;
   const follow = createFollowCamera(walker);
+  // 메뉴 이동과 실내 복귀는 각 문을 바라보던 방향을 유지합니다.
+  if (!left) {
+    const { pitch, yaw } = resolveVillageFrame(
+      canvas.clientWidth,
+      canvas.clientHeight,
+      getProps().bleed,
+    );
+    follow.pitch = pitch;
+    follow.yaw = yaw;
+  }
   const stopLook = listenLook(canvas, {
     onDrag: (deltaX, deltaY) => {
       if (getProps().isPaused) return;
@@ -183,6 +192,8 @@ export const startVillage = async ({
     viewChanged = true;
     Object.assign(walker, createVillageWalker(findArrivalSpot(arrival.stop)));
     Object.assign(follow, createFollowCamera(walker));
+    // 광장 중앙에서는 다리 너머 갤러리의 반원창까지 담습니다.
+    if (arrival.stop === 'plaza') follow.pitch = 0.05;
     steps = countSteps();
     sound.setCreekDistance(findRiver(walker).distance);
   };
@@ -213,10 +224,7 @@ export const startVillage = async ({
       // 렌더 단계까지 기다리면 시야 판정에 회전 전 화면 비율이 쓰입니다.
       app.updateCanvasSize();
       const { clientHeight, clientWidth } = canvas;
-      const visibleHeight = Math.max(1, clientHeight - bleed * 2);
-      const fov =
-        clientWidth >= visibleHeight ? WALK_CAMERA.fov.landscape : WALK_CAMERA.fov.portrait;
-      camera.camera.fov = widenFov(fov, clientHeight / visibleHeight);
+      camera.camera.fov = resolveVillageFrame(clientWidth, clientHeight, bleed).fov;
       // 일시 정지 중에는 아래의 카메라 이동을 건너뛰므로 고정된 카메라로 배경만 맞춥니다.
       if (isPaused) {
         updateVisibility(camera.camera.camera);

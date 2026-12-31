@@ -1,5 +1,9 @@
 import {
+  CAMPFIRE,
   LEDGE_DEPTH,
+  PHOTO_BOOTH,
+  STUDIO_FLOOR,
+  toPlace,
   VILLAGE_BOUNDS,
   VILLAGE_LEDGES,
   VILLAGE_PLACES,
@@ -19,6 +23,11 @@ const BANK = { height: 0.55, slope: 0.46, inner: 0.78, outer: 2, reach: 6 } as c
 const RIVER_DEPTH = 0.27;
 /** 건물과 광장 둘레를 고르는 폭(m)입니다. */
 const PAD = { flat: 1.1, fade: 2.6 } as const;
+const PADS = [
+  ...VILLAGE_PLACES,
+  { ...PHOTO_BOOTH, turn: 0, floor: VILLAGE_PLAZA.floor, size: PHOTO_BOOTH },
+  { ...CAMPFIRE, turn: 0, floor: STUDIO_FLOOR, size: { halfX: 1.25, halfZ: 0.75 } },
+];
 
 /** `from`에서 0, `to`에서 1이 되도록 부드럽게 잇습니다. */
 const ramp = (from: number, to: number, value: number) => {
@@ -30,7 +39,10 @@ const mix = (from: number, to: number, amount: number) => from + (to - from) * a
 
 /** 손대지 않은 땅입니다. 북쪽으로 갈수록 높고, 곳곳이 완만하게 오르내립니다. */
 const shapeWild = ({ x, z }: Spot) => {
-  const slope = 0.7 + 1.9 * ramp(-7, -14, z);
+  const north = 0.7 + 2.8 * ramp(-7, -16, z);
+  // 갈림길에서 서쪽으로 돌아갈 때부터 천천히 올라, 문 앞에서는 평탄해집니다.
+  const studio = ramp(-9, -19, x) * ramp(9, 0, z) * ramp(-12, -5, z);
+  const slope = mix(north, STUDIO_FLOOR, studio);
   const swell =
     0.42 * Math.sin(x * 0.31 + 0.6) * Math.cos(z * 0.27 - 0.4) +
     0.2 * Math.sin(x * 0.62 - z * 0.45 + 2);
@@ -39,7 +51,7 @@ const shapeWild = ({ x, z }: Spot) => {
   // 남쪽 언덕은 낮춰, 뒤로 물러난 카메라가 땅에 묻히지 않게 합니다.
   const lift = 0.2 + 0.8 * ramp(14, -18, z);
 
-  return slope + swell + ramp(VILLAGE_BOUNDS.radius + 1, 50, away) * hills * lift;
+  return slope + swell * (1 - studio) + ramp(VILLAGE_BOUNDS.radius + 1, 50, away) * hills * lift;
 };
 
 /**
@@ -58,7 +70,7 @@ const shapeLedges = ({ x, z }: Spot, height: number) => {
   });
   const amount =
     (1 - ramp(0, 5, beyond)) *
-    (1 - ramp(first.front + 1.2, first.front + 3, z)) *
+    (1 - ramp(first.front + 1.2, first.front + 3.9, z)) *
     ramp(-18, -15.6, z);
 
   return mix(height, tier, amount);
@@ -73,10 +85,12 @@ const shapeGround = (x: number, z: number) => {
   const bank = river.level + BANK.height;
   let height = mix(bank, shapeWild({ x, z }), ramp(BANK.outer, BANK.reach, fromWater));
 
-  VILLAGE_PLACES.forEach(({ floor, size, x: placeX, z: placeZ }) => {
+  PADS.forEach(pad => {
+    const { floor, size } = pad;
+    const local = toPlace(pad, { x, z });
     const away = Math.hypot(
-      Math.max(0, Math.abs(x - placeX) - size.halfX),
-      Math.max(0, Math.abs(z - placeZ) - size.halfZ),
+      Math.max(0, Math.abs(local.x) - size.halfX),
+      Math.max(0, Math.abs(local.z) - size.halfZ),
     );
     height = mix(floor, height, ramp(PAD.flat, PAD.fade, away));
   });

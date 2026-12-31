@@ -66,7 +66,7 @@ describe('나뭇잎 덩어리', () => {
     },
   );
 
-  it('가까운 나무는 한 덩이에 작은 겉잎이 100장 이상이면서 삼각형 600개를 넘지 않아야 한다', () => {
+  it('가까운 나무는 한 덩이에 작은 겉잎이 100장 이상이면서 삼각형 380개를 넘지 않아야 한다', () => {
     const { indices } = CLOSE_CROWN;
     // 삼각형 순서와 관계없이 정점을 공유하는 면을 한 장으로 셉니다.
     const patch = new Map<number, Set<number>>();
@@ -76,6 +76,10 @@ describe('나뭇잎 덩어리', () => {
       shared.forEach(index => patch.set(index, shared));
     }
     expect(new Set(patch.values()).size).toBeGreaterThan(100);
-    expect(indices.length / 3).toBeLessThanOrEqual(600);
+    expect(indices.length / 3).toBeLessThanOrEqual(380);
+  });
+
+  it('언덕의 나무와 관목이 공유하는 먼 잎 덩이는 삼각형 160개를 넘지 않아야 한다', () => {
+    expect(DISTANT_CROWN.indices.length / 3).toBeLessThanOrEqual(160);
   });
 });
