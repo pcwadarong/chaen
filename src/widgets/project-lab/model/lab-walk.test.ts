@@ -85,3 +85,10 @@ it('의자 앞에 다가가면 좌판 밖에서 멈추고, 앉을 자리는 상�
   expect(z - (DESK.z + 3.3 * DESK.scale)).toBeGreaterThanOrEqual(LAB_GROUND.radius);
   expect(nearbyStation(stopped)).toBe('desk');
 });
+
+it('축소한 책상 옆 통로에는 안내가 없고 오른쪽 노트 앞에서는 기록을 열 수 있어야 한다', () => {
+  const front = DESK.z + 3.3 * DESK.scale + LAB_GROUND.radius;
+  expect(nearbyStation({ x: -0.8, z: front })).toBeNull();
+  expect(nearbyStation({ x: 3.5, z: front })).toBeNull();
+  expect(nearbyStation({ x: 2.1, z: front })).toBe('notes');
+});

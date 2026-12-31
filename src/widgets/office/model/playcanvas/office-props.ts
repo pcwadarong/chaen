@@ -18,15 +18,23 @@ import { createTwinkle, type RoomProp } from '@/entities/walker/model/playcanvas
 import {
   type DeskBatch,
   deskBatch,
+  fillet,
   mountPart,
 } from '@/entities/walker/model/playcanvas/room-parts';
 import { lathe, type Point, RAD } from '@/entities/walker/model/playcanvas/room-shapes';
 import { ball, extrude } from '@/entities/walker/model/playcanvas/shape-batch';
+import { OFFICE_PROPS } from '@/widgets/office/model/office';
 import { type OfficeNote, printNote } from '@/widgets/office/model/playcanvas/office-note';
+
+const { lamp: stand, game, printer: print } = OFFICE_PROPS;
 
 /** 첫 칸은 스탠드, 그 다음은 시계 양옆의 벽등입니다. */
 export const OFFICE_LAMPS: readonly RoomLamp[] = [
-  { at: [-1.045, 1.49, -0.086], center: [-0.99, 1.39, -0.086], half: [0.34, 0.42, 0.21] },
+  {
+    at: stand.at(0.15, 0.594, 0),
+    center: stand.at(0.05, 0.49, 0),
+    half: stand.size(0.42, 0.42, 0.21),
+  },
   ...[-1, 1].map(
     (side): RoomLamp => ({ at: [side * 1.19, 2.452, -1.988], half: [0.225, 0.265, 0.22] }),
   ),
@@ -34,7 +42,17 @@ export const OFFICE_LAMPS: readonly RoomLamp[] = [
 const BRASS = { color: '#e9a440', finish: 'brass' } as const;
 const IVORY = '#f3daaf';
 const PAPER = '#ffefc9';
-const PRINT = [2.42, 1.23, -1.43] as const;
+type Parts = Pick<DeskBatch, 'add'>;
+
+/** 고정 부품은 정점을 합칠 때 배치하므로 소품마다 별도의 그리기 호출이 생기지 않습니다. */
+const fitted = (batch: DeskBatch, item: typeof stand): Parts => ({
+  add: (shape, { at = [0, 0, 0], scale = 1, ...paint }) =>
+    batch.add(shape, {
+      ...paint,
+      at: item.at(...at),
+      scale: typeof scale === 'number' ? scale * item.scale : item.size(...scale),
+    }),
+});
 /** 들어 올린 종이의 밝기입니다. */
 const HELD_LIGHT = 0.96;
 const SHEET = [0.457, 0.45] as const;
@@ -42,7 +60,7 @@ type Shape = Parameters<DeskBatch['add']>[0];
 type Paint = Pick<Parameters<DeskBatch['add']>[1], 'color' | 'finish'>;
 
 /** 기울어진 표지와 게임기에 붙은 조각을 방의 고정 메시 안에 함께 담습니다. */
-const pose = (batch: DeskBatch, origin: Point, angles: Point) => {
+const pose = (batch: Parts, origin: Point, angles: Point) => {
   const rotation = new Quat().setFromEulerAngles(...angles);
   /** 면의 방향과 위치에 같은 회전을 적용합니다. */
   return (shape: Shape, offset: Point, paint: string | Paint, tilt?: Point) => {
@@ -86,11 +104,10 @@ const landscape = (
 };
 
 /** 경사진 독서대와 적갈색 가죽 표지, 두 장의 속지를 만들고 네 귀의 사진 고정대와 클립을 답니다. */
-const binder = (batch: DeskBatch) => {
+const binder = (batch: Parts) => {
   const tilt = 20,
     half = 0.466;
   const lift = half * Math.tan(tilt * RAD);
-  const bottom = DESK_HEIGHT + 0.016;
   batch.add(
     extrude(
       [
@@ -102,9 +119,9 @@ const binder = (batch: DeskBatch) => {
       1.46,
       0.022,
     ),
-    { at: [0, bottom, 0], turn: [0, -90, 0], surface: 'wood', color: '#b56a3c' },
+    { turn: [0, -90, 0], surface: 'wood', color: '#b56a3c' },
   );
-  const place = pose(batch, [0, bottom + 0.052 + lift, 0], [tilt - 90, 0, 0]);
+  const place = pose(batch, [0, 0.052 + lift, 0], [tilt - 90, 0, 0]);
   place(panel(1.38, 0.934, 0.057, 0.032), [0, 0, 0], '#793224');
   for (const sign of [-1, 1]) {
     place(panel(0.66, 0.893, 0.039, 0.012), [sign * 0.343, 0, 0.032], '#ac4a31');
@@ -144,8 +161,8 @@ const binder = (batch: DeskBatch) => {
 };
 
 /** 황동 펜촉과 몸통, 클립이 같은 축을 따라 놓입니다. */
-const pen = (batch: DeskBatch) => {
-  const put = pose(batch, [1.015, DESK_HEIGHT + 0.052, 0.04], [-90, -32, 0]);
+const pen = (batch: Parts) => {
+  const put = pose(batch, [0, 0.036, 0], [-90, -32, 0]);
   const center: Point = [0, 0, 0];
   put(
     lathe(
@@ -189,10 +206,7 @@ const pen = (batch: DeskBatch) => {
 };
 
 /** 연구실 녹색 유리 갓을 옆에서 받치도록 두 원호를 잇고, 전구는 고정된 발광 메시로 분리합니다. */
-const lamp = (batch: DeskBatch, light: DeskBatch) => {
-  const x = -1.045,
-    y = DESK_HEIGHT + 0.016,
-    z = -0.086;
+const lamp = (batch: Parts, light: Parts) => {
   batch.add(
     lathe(
       [
@@ -210,20 +224,20 @@ const lamp = (batch: DeskBatch, light: DeskBatch) => {
       ],
       18,
     ),
-    { at: [x, y, z], ...BRASS },
+    { ...BRASS },
   );
   const r = 0.255,
     dx = r * (1 - Math.sin(36 * RAD)),
     dy = r * Math.cos(36 * RAD);
-  const arm = x - 2 * dx,
-    hinge = y + 0.23 + 2 * dy;
+  const arm = -2 * dx,
+    hinge = 0.23 + 2 * dy;
   batch.add(loop(r, 0.026, 7, 36, 90), {
-    at: [x - r, y + 0.23, z],
+    at: [-r, 0.23, 0],
     turn: [-90, 0, 0],
     ...BRASS,
   });
   batch.add(loop(r, 0.026, 7, -144, -90), {
-    at: [arm + r, hinge, z],
+    at: [arm + r, hinge, 0],
     turn: [-90, 0, 0],
     ...BRASS,
   });
@@ -235,7 +249,7 @@ const lamp = (batch: DeskBatch, light: DeskBatch) => {
       ],
       8,
     ),
-    { at: [arm, hinge, z], ...BRASS },
+    { at: [arm, hinge, 0], ...BRASS },
   );
   batch.add(
     lathe(
@@ -249,9 +263,9 @@ const lamp = (batch: DeskBatch, light: DeskBatch) => {
       ],
       12,
     ),
-    { at: [arm, hinge + 0.074, z], turn: [0, 0, -90], ...BRASS },
+    { at: [arm, hinge + 0.074, 0], turn: [0, 0, -90], ...BRASS },
   );
-  const at: Point = [arm + 0.36, hinge - 0.016, z];
+  const at: Point = [arm + 0.36, hinge - 0.016, 0];
   const shade = lathe(
     [
       [0, 0, 0.65],
@@ -289,16 +303,12 @@ const lamp = (batch: DeskBatch, light: DeskBatch) => {
 };
 
 /** 기울인 화면과 십자 버튼을 같은 축으로 눕힙니다. 충전 독의 아래쪽과 버튼 뒷면은 열어 둡니다. */
-const consoleDock = (app: AppBase, parent: Entity, batch: DeskBatch): RoomProp => {
-  const x = -2.55,
-    y = 0.72,
-    z = 0.32;
+const consoleDock = (app: AppBase, parent: Entity, batch: Parts): RoomProp => {
   batch.add(panel(0.54, 0.355, 0.061, 0.135), {
-    at: [x, y, z],
     turn: [-90, 16, 0],
     color: '#e4472e',
   });
-  const base: Point = [x, y + 0.364, z - 0.085],
+  const base: Point = [0, 0.364, -0.085],
     turn: Point = [-13, 16, 0];
   const device = pose(batch, base, turn);
   device(panel(0.406, 0.563, 0.046), [0, 0, 0], '#a83928', [0, 180, 0]);
@@ -306,7 +316,7 @@ const consoleDock = (app: AppBase, parent: Entity, batch: DeskBatch): RoomProp =
   device(panel(0.408, 0.562, 0.044, 0.058), [0, 0, 0.049], '#fa5736');
   device(panel(0.343, 0.305, 0.033, 0.012), [0, 0.093, 0.107], '#3d322a');
   const picture = deskBatch();
-  landscape(pose(picture, base, turn), 0, 0.093, 0.12, 0.282, 0.238, true);
+  landscape(pose(fitted(picture, game), base, turn), 0, 0.093, 0.12, 0.282, 0.238, true);
   const screen = glow(app, parent, picture, 'console-screen', '#ffffff');
   const key = lathe(
     [
@@ -327,7 +337,8 @@ const consoleDock = (app: AppBase, parent: Entity, batch: DeskBatch): RoomProp =
     device(panel(0.046, 0.055, 0.007, 0.025), [-0.099, -0.139 + side * 0.041, 0.107], '#322b2a');
 
   const dock = new Entity('console-stars', app);
-  dock.setLocalPosition(...base);
+  dock.setLocalPosition(...game.at(...base));
+  dock.setLocalScale(game.scale, game.scale, game.scale);
   dock.setLocalEulerAngles(...turn);
   parent.addChild(dock);
   const paint = glowPaint('#fff3b8');
@@ -341,7 +352,10 @@ const consoleDock = (app: AppBase, parent: Entity, batch: DeskBatch): RoomProp =
   });
   return {
     name: 'gameConsole',
-    bounds: new BoundingBox(new Vec3(-2.55, 1.05, 0.32), new Vec3(0.299, 0.355, 0.238)),
+    bounds: new BoundingBox(
+      new Vec3(...game.at(0, 0.33, 0)),
+      new Vec3(...game.size(0.39, 0.39, 0.27)),
+    ),
     ...createTwinkle(stars, amount => {
       screen.emissiveIntensity = 1 + 0.6 * amount;
       screen.update();
@@ -401,9 +415,8 @@ const printer = (
   material: Material,
   trayLight: number,
 ) => {
-  const [x, y, z] = PRINT;
-  const place = pose(batch, PRINT, [0, 0, 0]);
-  batch.block([x, y + 0.19, z], [0.91, 0.38, 0.623], IVORY, 0.069);
+  const place = pose(fitted(batch, print), [0, 0, 0], [0, 0, 0]);
+  place(fillet([0.91, 0.38, 0.623], 0.069), [0, 0.19, 0], IVORY);
   place(panel(0.557, 0.093, 0.021, 0.007), [0, 0.38, -0.133], '#99643d', [-90, 0, 0]);
   place(panel(0.454, 0.235, 0.012, 0.012), [0, 0.448, -0.16], PAPER, [-19, 0, 0]);
   place(panel(0.454, 0.235, 0.012), [0, 0.448, -0.16], PAPER, [19, 180, 0]);
@@ -429,8 +442,8 @@ const printer = (
   place(panel(0.038, 0.009, 0.004), [0.364, 0.224, 0.331], '#875832');
 
   const indicator = deskBatch();
-  indicator.add(panel(0.107, 0.029, 0.014), {
-    at: [x - 0.035, y + 0.231, z + 0.341],
+  fitted(indicator, print).add(panel(0.107, 0.029, 0.014), {
+    at: [-0.035, 0.231, 0.341],
     color: '#ffffff',
   });
   const bulb = glow(app, parent, indicator, 'printer-light', STATUS.off);
@@ -445,6 +458,7 @@ const printer = (
     bounds.worldTransform = paper.getWorldTransform();
     return bounds.intersectsRay(ray);
   };
+  paper.setLocalScale(...print.size(1, 1, 1));
   const angle = 15;
   const flat = new Quat().setFromEulerAngles(angle - 90, 0, 0);
   const tray = new Vec3();
@@ -461,9 +475,11 @@ const printer = (
       last = progress;
       const feed = 0.34 * progress - 0.11;
       tray.set(
-        x - 0.035,
-        y + 0.122 - feed * Math.sin(angle * RAD),
-        z + 0.342 + feed * Math.cos(angle * RAD),
+        ...print.at(
+          -0.035,
+          0.122 - feed * Math.sin(angle * RAD),
+          0.342 + feed * Math.cos(angle * RAD),
+        ),
       );
       paper.setLocalPosition(tray);
     }
@@ -501,18 +517,18 @@ export const addOfficeProps = (
   /** 배출구에 놓인 종이의 밝기입니다. 방의 밝기에 맞춥니다. */
   trayLight = HELD_LIGHT,
 ) => {
-  batch.add(panel(2.68, 1.122, 0.075, 0.016), {
+  batch.add(panel(2.29, 0.96, 0.075, 0.016), {
     at: [0, DESK_HEIGHT, 0],
     turn: [-90, 0, 0],
     color: '#627140',
   });
-  binder(batch);
-  pen(batch);
+  binder(fitted(batch, OFFICE_PROPS.resume));
+  pen(fitted(batch, OFFICE_PROPS.pen));
   const light = deskBatch();
   for (const bulb of [1, 2])
     light.add(ball(0.154, 10), { at: OFFICE_LAMPS[bulb].at, color: '#fff2ba', bulb });
-  lamp(batch, light);
-  const toy = consoleDock(app, parent, batch);
+  lamp(fitted(batch, stand), fitted(light, stand));
+  const toy = consoleDock(app, parent, fitted(batch, game));
   mountPart(app, parent, 'desk-lights', light.build(app.graphicsDevice), bulbs, false);
   return { ...printer(app, parent, batch, material, trayLight), toy };
 };

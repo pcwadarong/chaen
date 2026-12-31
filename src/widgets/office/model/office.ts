@@ -1,8 +1,29 @@
 import { type Doorway, keepOnFloor } from '@/entities/walker/model/doorway';
+import { DESK_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import type { Spot, WalkGround } from '@/entities/walker/model/walk';
 
 export type OfficeStation = 'resume' | 'printer';
 export type PrinterState = 'idle' | 'printing' | 'ready';
+/** 받침에 닿는 점을 기준으로 모형과 선택 영역, 확대 카메라에 같은 배율을 적용합니다. */
+const place = (x: number, y: number, z: number, scale: number) => ({
+  scale,
+  /** 받침에서의 상대 거리를 방 안의 위치로 바꿉니다. */
+  at: (dx: number, dy: number, dz: number) =>
+    [x + dx * scale, y + dy * scale, z + dz * scale] as const,
+  /** 서로 다른 축의 폭과 높이를 한 번만 줄입니다. */
+  size: (w: number, h: number, d: number) => [w * scale, h * scale, d * scale] as const,
+});
+
+const pad = DESK_HEIGHT + 0.016;
+export const DRAWER_HEIGHT = 0.98;
+export const OFFICE_PROPS = {
+  resume: place(0, pad, 0, 0.63),
+  lamp: place(-0.87, pad, -0.086, 0.7),
+  pen: place(0.72, pad, 0.04, 0.57),
+  game: place(-2.55, 0.72, 0.32, 0.6),
+  printer: place(2.42, DRAWER_HEIGHT, -1.43, 0.8),
+};
+
 /** 입장할 때는 문간에서 한 걸음 떨어져 책상을 봅니다. */
 export const OFFICE_ENTRY = { heading: Math.PI, x: 0, z: 2.18 };
 /** 마을로 나가는 문간입니다. 기본 구도에서 문턱이 보이는 자리에서 시작합니다. */
@@ -58,7 +79,9 @@ export const stepLift = (lift: number, isHeld: boolean, dt: number, reduced: boo
 /** 들어 올린 종이가 화면에 다 들어오는 거리입니다. 세로 화면은 너비에, 가로 화면은 높이에 맞춥니다. */
 export const noteDistance = (aspect: number, fov: number) => {
   const visible = 2 * Math.tan((fov * Math.PI) / 360);
-  return Math.max(0.46 / (0.86 * visible * aspect), 0.46 / (0.7 * visible));
+  return (
+    OFFICE_PROPS.printer.scale * Math.max(0.46 / (0.86 * visible * aspect), 0.46 / (0.7 * visible))
+  );
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -80,10 +103,15 @@ export const officeView = (
     1,
   );
   const approach = clamp((OFFICE_ENTRY.z - walker.z) / 1.28, 0, 1);
+  const { printer } = OFFICE_PROPS;
+  const [targetX, targetY, targetZ] = printer.at(0, 0.26, 0.066);
   const mix = (v: number, close: number) => v + (close - v) * focus;
   // 세로에서는 양쪽 물건이 보이도록 높은 곳에서 내려다보고, 확대하면 다시 사람을 따라갑니다.
   const wide = portrait * (1 - follow);
-  const distance = mix((10.31 + wide * 3.31) / look.zoom, Math.max(2.76, 2.05 / aspect));
+  const distance = mix(
+    (10.31 + wide * 3.31) / look.zoom,
+    printer.scale * Math.max(2.76, 2.05 / aspect),
+  );
   const pitch = mix(
     Math.min(
       0.99,
@@ -94,18 +122,18 @@ export const officeView = (
     0.358,
   );
   const desired = mix(look.yaw, -0.146);
-  const x = mix(walker.x * (0.31 + 0.69 * follow), 2.42);
+  const x = mix(walker.x * (0.31 + 0.69 * follow), targetX);
   const y = mix(
     1.34 -
       0.32 * (1 - portrait) * (1 - follow) -
       0.37 * follow -
       0.265 * approach +
       0.27 * follow * approach,
-    1.49 - distance * 0.088,
+    targetY - distance * 0.088,
   );
   const z = mix(
     0.12 + (walker.z - OFFICE_ENTRY.z) * 0.46 + follow * (1.6 - 0.81 * approach),
-    -1.364,
+    targetZ,
   );
 
   const r = distance * Math.cos(pitch);

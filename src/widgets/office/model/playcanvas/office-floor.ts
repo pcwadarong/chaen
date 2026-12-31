@@ -3,7 +3,7 @@ import type { AppBase, Entity, Texture } from 'playcanvas';
 import { addFloorLight } from '@/entities/walker/model/playcanvas/floor-light';
 import { addRoomFloor } from '@/entities/walker/model/playcanvas/room-floor';
 import { createShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
-import { OFFICE_DOORWAY } from '@/widgets/office/model/office';
+import { OFFICE_DOORWAY, OFFICE_PROPS } from '@/widgets/office/model/office';
 
 /** 둥근 모서리끼리 이어 러그의 솟은 가장자리와 금실 테두리에 같은 곡률을 줍니다. 바닥에 닿는 밑면은 비웁니다. */
 const rugMesh = () => {
@@ -82,8 +82,15 @@ export const officeFloor = (
     patch(-2.55, 0.32, 0.48, 0.365, 0.64);
     patch(-3.68, 0.815, 0.479, 0.374, 0.6);
     patch(0, -2.226, 0.817, 0.807, 0.57, false, 2.575, true);
-    patch(2.41, -1.43, 0.709, 0.428, 0.64, false, 1.233);
-    patch(-2.55, 0.32, 0.424, 0.243, 0.63, false, 0.724);
+    const { printer, game } = OFFICE_PROPS;
+    // 소품 바닥과 받침의 그늘이 함께 움직여 옆에서 봐도 공중에 뜨지 않습니다.
+    for (const [item, w, d, shade] of [
+      [printer, 0.709, 0.428, 0.64],
+      [game, 0.424, 0.243, 0.63],
+    ] as const) {
+      const [x, y, z] = item.at(0, 0, 0);
+      patch(x, z, w * item.scale, d * item.scale, shade, false, y + 0.003);
+    }
     for (const s of [-1, 1]) {
       patch(s * 1.19, -2.228, 0.604, 0.644, night ? 0.79 : 0.55, true, 2.452, true, s < 0 ? 1 : 2);
       patch(s * 1.19, -1.815, 0.302, 0.302, night ? 0.56 : 0.36, true, 2.452, true, s < 0 ? 1 : 2);

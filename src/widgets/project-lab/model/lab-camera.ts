@@ -1,5 +1,5 @@
 import type { Walker } from '@/entities/walker/model/walk';
-import { DESK, LAB_DOORWAY } from '@/widgets/project-lab/model/lab-walk';
+import { DESKTOP, LAB_DOORWAY } from '@/widgets/project-lab/model/lab-walk';
 
 export const LAB_ENTRY = { z: 1.58, pitch: 0.061 };
 type Look = { pitch: number; yaw: number; zoom: number };
@@ -35,21 +35,21 @@ export const resolveLabView = (
   // 근접 시 가로 화면에는 브라운관부터 꺼내기 버튼까지, 세로 화면에는 본체 양쪽 여백까지 담습니다.
   const t = monitor * monitor * (3 - 2 * monitor);
   const deskHeight = mix(Math.max(7.94, 8.36 / aspect), Math.max(4.86, 4.58 / aspect), t);
-  const deskDistance = (DESK.scale * deskHeight) / (2 * Math.tan((33 * Math.PI) / 360));
+  const deskDistance = (DESKTOP.scale * deskHeight) / (2 * Math.tan((33 * Math.PI) / 360));
   return {
     x: mix(
       walker.x * mix(0.17 + 0.68 * narrow, 1, follow),
-      DESK.x - DESK.scale * 1.41 * (1 - t),
+      DESKTOP.x - DESKTOP.scale * 1.41 * (1 - t),
       desk,
     ),
     y: mix(
       mix(2.51, 0.69, follow) + walker.y * 0.94,
-      DESK.y + DESK.scale * mix(1.95, 2.8, t),
+      DESKTOP.y + DESKTOP.scale * mix(1.95, 2.8, t),
       desk,
     ),
     z: mix(
       mix(-0.4 + walker.z * 0.24, walker.z, follow),
-      DESK.z + DESK.scale * mix(0.95, 0.219, t),
+      DESKTOP.z + DESKTOP.scale * mix(0.95, 0.219, t),
       desk,
     ),
     fov: mix(39 + narrow * 2, 33, desk),

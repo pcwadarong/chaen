@@ -8,7 +8,7 @@ import {
   resolveLabView,
   stepMonitorFocus,
 } from '@/widgets/project-lab/model/lab-camera';
-import { DESK, LAB_DOORWAY } from '@/widgets/project-lab/model/lab-walk';
+import { DESK, DESKTOP, LAB_DOORWAY } from '@/widgets/project-lab/model/lab-walk';
 import { isOnDesk } from '@/widgets/project-lab/model/playcanvas/lab-pick';
 
 const entrance = { x: 0, y: 0, z: LAB_ENTRY.z };
@@ -46,9 +46,9 @@ describe.each([16 / 9, 390 / 844])('연구실 화면 비율 %s', aspect => {
       const p = project(
         v,
         aspect,
-        DESK.x + (d.x - 0.68) * DESK.scale,
-        DESK.y + d.y * DESK.scale,
-        DESK.z + d.z * DESK.scale,
+        DESKTOP.x + (d.x - 0.68) * DESKTOP.scale,
+        DESKTOP.y + d.y * DESKTOP.scale,
+        DESKTOP.z + d.z * DESKTOP.scale,
       );
       expect(Math.abs(p.x)).toBeLessThan(0.99);
       expect(Math.abs(p.y)).toBeLessThan(0.77);
@@ -58,7 +58,13 @@ describe.each([16 / 9, 390 / 844])('연구실 화면 비율 %s', aspect => {
     const v = resolveLabView(entrance, aspect, look, 1, 1);
     /** 책상 좌표의 한 점을 실제 장면에 옮겨 화면에서의 위치를 구합니다. */
     const point = (x: number, y: number, z: number) =>
-      project(v, aspect, DESK.x + x * DESK.scale, DESK.y + y * DESK.scale, DESK.z + z * DESK.scale);
+      project(
+        v,
+        aspect,
+        DESKTOP.x + x * DESKTOP.scale,
+        DESKTOP.y + y * DESKTOP.scale,
+        DESKTOP.z + z * DESKTOP.scale,
+      );
     const center = point(0, 3.19, 0.219);
     expect(Math.abs(center.x)).toBeLessThan(0.02);
     expect(Math.abs(center.y)).toBeLessThan(0.22);
@@ -86,9 +92,9 @@ describe.each([16 / 9, 390 / 844])('연구실 화면 비율 %s', aspect => {
     /** 모니터의 앞면을 기준으로 시점에서 책상을 향해 광선을 쏩니다. */
     const ray = (x: number, y: number) => {
       const point = new Vec3(
-        DESK.x + x * DESK.scale,
-        DESK.y + y * DESK.scale,
-        DESK.z + 0.13 * DESK.scale,
+        DESKTOP.x + x * DESKTOP.scale,
+        DESKTOP.y + y * DESKTOP.scale,
+        DESKTOP.z + 0.13 * DESKTOP.scale,
       );
       return new Ray(eye, point.sub(eye).normalize());
     };
@@ -123,4 +129,12 @@ it('모니터에 다가가다 꺼내면 현재 위치에서 돌아서고 양 끝
 it('동작 줄이기를 켜면 삽입과 꺼내기 모두 한 프레임에 목표 시점에 도착해야 한다', () => {
   expect(stepMonitorFocus(0, true, 0, true)).toBe(1);
   expect(stepMonitorFocus(1, false, 0, true)).toBe(0);
+});
+
+it('상판에 놓인 CRT는 상판 높이 정도이고 키보드 앞에는 손을 놓을 여유가 있어야 한다', () => {
+  // 본체 상단은 모니터 중심 3.08에 반높이 1.4를 더한 지점입니다.
+  expect(4.48 * DESKTOP.scale).toBeLessThanOrEqual(DESK.y * 1.1);
+  const gap = DESK.z + 3.3 * DESK.scale - (DESKTOP.z + 2.225 * DESKTOP.scale);
+  expect(gap).toBeGreaterThan(0.08);
+  expect(gap).toBeLessThan(0.25);
 });

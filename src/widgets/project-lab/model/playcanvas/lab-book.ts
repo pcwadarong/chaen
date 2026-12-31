@@ -2,7 +2,7 @@ import { type AppBase, type CameraComponent, Entity, type Material, Quat, Vec3 }
 
 import { loop, panel } from '@/entities/walker/model/playcanvas/room-binder';
 import { deskBatch, mountPart } from '@/entities/walker/model/playcanvas/room-parts';
-import { DESK } from '@/widgets/project-lab/model/lab-walk';
+import { DESKTOP } from '@/widgets/project-lab/model/lab-walk';
 import {
   NOTEBOOK,
   type NotebookPage,
@@ -12,7 +12,7 @@ import { createSpread } from '@/widgets/project-lab/model/playcanvas/lab-paper';
 
 /** 단면과 접힌 책등을 포함한 실제 수첩을 책상 좌표에 올립니다. */
 const makeCover = (app: AppBase, desk: Entity, material: Material) => {
-  const pages = deskBatch(DESK.scale);
+  const pages = deskBatch(DESKTOP.scale);
   const { coverWidth, coverHeight, pageWidth, pageHeight } = NOTEBOOK;
   const turn = [-90, 0, 0] as const;
   pages.add(panel(coverWidth, coverHeight, 0.068, 0.214), { turn, color: '#89462d' });

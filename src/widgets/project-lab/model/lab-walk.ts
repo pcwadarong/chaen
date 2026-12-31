@@ -4,9 +4,16 @@ import type { Spot, WalkGround } from '@/entities/walker/model/walk';
 
 export type Station = 'scope' | 'desk' | 'notes';
 export const LAB_PACE = { walk: { speed: 2.6, stride: 1.74 }, run: { speed: 4.7, stride: 2.3 } };
-export const DESK = { x: 1.35, y: DESK_HEIGHT, z: -2.75, scale: 0.4 };
+export const DESK = { x: 1.35, y: DESK_HEIGHT, z: -2.42, scale: 0.3 };
+/** 상판 앞 모서리를 기준으로 본체·디스켓·노트와 이들을 바라보는 카메라를 함께 축소합니다. */
+const deviceScale = 0.2;
+export const DESKTOP = {
+  ...DESK,
+  z: DESK.z + 3.3 * (DESK.scale - deviceScale),
+  scale: deviceScale,
+};
 /** x, z와 반지름은 책상 모델 좌표이며 좌판 높이는 방 바닥을 기준으로 합니다. */
-export const STOOL = { x: 0.32, z: 4.05, radius: 0.76, height: SEAT_HEIGHT };
+export const STOOL = { x: 0.32, z: 4.15, radius: 0.76, height: SEAT_HEIGHT };
 /** 마을로 나가는 문간입니다. 러그의 앞쪽 끝을 조금 지나 시작합니다. */
 export const LAB_DOORWAY: Doorway = { from: 3.5, halfX: 0.65, to: 4.5, x: 0 };
 const PLATFORM_X = -3.12;
@@ -59,6 +66,6 @@ export const LAB_GROUND: WalkGround = { floorAt, pushOut, radius: 0.24 };
 /** 책상 오른쪽은 기록 노트 앞입니다. 계단 위에서는 접안렌즈를 먼저 고릅니다. */
 export const nearbyStation = ({ x, z }: Spot): Station | null => {
   if (z < 0.55 && Math.abs(x - PLATFORM_X) < 1.05) return 'scope';
-  if (z > 0.18 || x < -0.94 || x > 3.84) return null;
-  return x > 2.28 ? 'notes' : 'desk';
+  if (z > 0.18 || Math.abs(x - DESK.x) > 5 * DESK.scale + 0.4) return null;
+  return x > DESKTOP.x + 2.32 * DESKTOP.scale ? 'notes' : 'desk';
 };

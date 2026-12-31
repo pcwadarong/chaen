@@ -6,15 +6,19 @@ import {
   diskLayout,
   RACK_CENTER,
 } from '@/widgets/project-lab/model/disk-motion';
-import { DESK, type Station } from '@/widgets/project-lab/model/lab-walk';
+import { DESK, DESKTOP, type Station } from '@/widgets/project-lab/model/lab-walk';
 
 export type LabTarget = Station | number | 'eject' | 'open';
 
 /** 컴퓨터를 이루는 물체 중심과 크기를 방 좌표로 옮깁니다. 가까이에서만 디스켓 한 장씩 고릅니다. */
 const atDesk = (x: number, y: number, z: number, width: number, height: number, depth: number) =>
   new BoundingBox(
-    new Vec3(DESK.x + x * DESK.scale, DESK.y + y * DESK.scale, DESK.z + z * DESK.scale),
-    new Vec3(width, height, depth).mulScalar(DESK.scale / 2),
+    new Vec3(
+      DESKTOP.x + x * DESKTOP.scale,
+      DESKTOP.y + y * DESKTOP.scale,
+      DESKTOP.z + z * DESKTOP.scale,
+    ),
+    new Vec3(width, height, depth).mulScalar(DESKTOP.scale / 2),
   );
 const notes = atDesk(3.55, 0.33, 1.44, 2.45, 0.89, 2.2);
 const stations: [LabTarget, BoundingBox][] = [
@@ -34,7 +38,13 @@ const stations: [LabTarget, BoundingBox][] = [
       3.67 * DISK_SCALE,
     ),
   ],
-  ['desk', atDesk(0, -1.6, 0, 10, 3.2, 6.6)],
+  [
+    'desk',
+    new BoundingBox(
+      new Vec3(DESK.x, DESK.y / 2, DESK.z + 0.375 * DESK.scale),
+      new Vec3(5 * DESK.scale, DESK.y / 2, 2.925 * DESK.scale),
+    ),
+  ],
 ];
 const devices: [LabTarget, BoundingBox][] = [
   ['notes', notes],
@@ -45,19 +55,19 @@ const devices: [LabTarget, BoundingBox][] = [
 /** 디스켓이 서로 겹쳐 있어 앞쪽부터 기울어진 면과 광선의 실제 교점을 봅니다. */
 const pickDisk = (ray: Ray, count: number) => {
   const { origin: o, direction: d } = ray;
-  const scale = DESK.scale * DISK_SCALE;
+  const scale = DESKTOP.scale * DISK_SCALE;
   const { slots } = diskLayout(count);
   for (let i = slots.length - 1; i >= 0; i--) {
     const { x, y, z, pitch } = DISK_RACK[slots[i]];
     // 종이가 위로 오게 반 바퀴 돌린 뒤 라벨 표면까지의 두께를 더합니다.
     const slope = -Math.tan(pitch);
     const surface = (0.04 * scale) / Math.cos(pitch);
-    const dy = o.y - DESK.y - y * DESK.scale;
-    const t = (DESK.z + z * DESK.scale + surface - o.z + slope * dy) / (d.z - slope * d.y);
+    const dy = o.y - DESKTOP.y - y * DESKTOP.scale;
+    const t = (DESKTOP.z + z * DESKTOP.scale + surface - o.z + slope * dy) / (d.z - slope * d.y);
     if (
       t > 0 &&
       Math.abs(dy + t * d.y) < 0.69 * scale * Math.cos(pitch) &&
-      Math.abs(o.x + t * d.x - DESK.x - x * DESK.scale) < 0.71 * scale
+      Math.abs(o.x + t * d.x - DESKTOP.x - x * DESKTOP.scale) < 0.71 * scale
     )
       return i;
   }
