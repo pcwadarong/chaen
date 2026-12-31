@@ -8,6 +8,7 @@ import type { Portrait } from '@/entities/scene/model/portrait';
 import { sceneGlassPillClass } from '@/entities/scene/ui/scene-glass';
 import { createLivePreview } from '@/features/customize-character/model/live-preview';
 import { ClosetIcon } from '@/features/customize-character/ui/closet-icon';
+import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 
 /** 캔버스를 교체해 WebGL 컨텍스트를 복구하고 같은 선택으로 다시 요청합니다. */
 export const CharacterPreview = ({
@@ -16,19 +17,22 @@ export const CharacterPreview = ({
   zoom,
   setZoom,
   onReady,
+  onPending,
 }: {
   look: Look;
   portrait: Portrait;
   zoom: boolean;
   setZoom: (zoom: boolean) => void;
   onReady: (look: Look | null) => void;
+  onPending: (look: Look | null) => void;
 }) => {
   const t = useTranslations('Closet');
 
   const actorRef = useRef<HTMLDivElement>(null);
   const drag = useRef<number | null>(null);
   const [stage, setStage] = useState<ClosetScene>();
-  const [attempt, retry] = useState(0);
+  const [attempt, recreate] = useState(0);
+  const [request, retry] = useState(0);
   const [status, setStatus] = useState<'loading' | 'ready' | 'loadError'>('loading');
   useEffect(() => {
     let stopped = false;
@@ -67,7 +71,9 @@ export const CharacterPreview = ({
     if (!stage) return;
     let active = true;
     const timer = setTimeout(() => {
-      if (active) setStatus('loading');
+      if (!active) return;
+      setStatus('loading');
+      onPending(look);
     }, 180);
     void stage
       .apply(look)
@@ -85,12 +91,16 @@ export const CharacterPreview = ({
           }
         },
       )
-      .finally(() => clearTimeout(timer));
+      .finally(() => {
+        clearTimeout(timer);
+        if (active) onPending(null);
+      });
     return () => {
       active = false;
       clearTimeout(timer);
+      onPending(null);
     };
-  }, [look, stage, onReady]);
+  }, [look, stage, request, onReady, onPending]);
   useEffect(() => {
     stage?.focus(zoom);
   }, [stage, zoom]);
@@ -135,16 +145,20 @@ export const CharacterPreview = ({
         )}
       </div>
       {status !== 'ready' && (
-        <div role="status" className={cx(sceneGlassPillClass, statusClass)}>
+        <div
+          role="status"
+          className={status === 'loading' ? srOnlyClass : cx(sceneGlassPillClass, statusClass)}
+        >
           {t(status)}
           {status === 'loadError' && (
             <button
               type="button"
               className={css({ textDecoration: 'underline', cursor: 'pointer' })}
               onClick={() => {
-                setStage(undefined);
                 setStatus('loading');
-                retry(attempt + 1);
+                // 파츠 요청만 실패했다면 기존 모델을 남긴 채 다시 입힙니다.
+                if (stage) retry(request + 1);
+                else recreate(attempt + 1);
               }}
             >
               {t('retry')}

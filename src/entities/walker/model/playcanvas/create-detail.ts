@@ -139,7 +139,7 @@ ${DETAIL_SAMPLE}
 ${MOSS}
 uniform sampler2D uPainting;
 uniform sampler2D uKinds;
-uniform vec3 uWalker;
+uniform vec4 uWalker;
 uniform vec3 uGuide;
 void getAlbedo() {
   vec2 at = vPositionW.xz;
@@ -157,7 +157,8 @@ void getAlbedo() {
   float shade = groundMask.y;
   float plaza = vVertexColor.a;
   /* 뛰어오르면 발밑의 그늘이 옅어집니다. */
-  float foot = (1. - smoothstep(.08, .38, distance(at, uWalker.xz))) * .8 * max(0., 1. - abs(uWalker.y - vPositionW.y) * 1.6);
+  float radius = distance(at, uWalker.xz);
+  float foot = (1. - smoothstep(.08, .38, radius)) * .8 * max(0., 1. - abs(uWalker.y - vPositionW.y) * 1.6);
   /* 토끼가 있을 때만 나무 그늘 속에서도 네 발이 닿는 자리를 남깁니다. */
   if (uGuide.z > 0.) {
     vec2 delta = at - uGuide.xy;
@@ -167,6 +168,12 @@ void getAlbedo() {
   /* 광장은 메시의 색, 풀과 길은 바닥 그림의 색을 씁니다. */
   vec3 base = mix(texture(uPainting, grassUv).rgb, vVertexColor.rgb, plaza);
   dAlbedo = material_diffuse * withMoss(base, groundMask.x) * (1. + dDetail.z * mix(1.42, .92, plaza)) * mix(vec3(1.), vec3(.36, .33, .38), max(shade, foot));
+  /* 착장을 받는 중에도 이동을 따라가는 위치 표시를 땅에 함께 그립니다. */
+  if (uWalker.w > 0.) {
+    float ring = 1. - smoothstep(.012, .032, abs(radius - .23));
+    float center = 1. - smoothstep(.05, .07, radius);
+    dAlbedo = mix(dAlbedo, vec3(1., .92, .72), max(ring, center));
+  }
   dSurface = mix(mix(SURFACES[1], SURFACES[2], dirtMask), SURFACES[3], plaza);
 }
 `;

@@ -72,6 +72,7 @@ export const CharacterCloset = ({
     else close();
   };
   const [shown, setShown] = useState<Look | null>(null);
+  const [pending, setPending] = useState<Look | null>(null);
   const [slot, setSlot] = useState<ClosetSlot>('hair');
   const [zoom, setZoom] = useState(false);
   const category = categories.find(key => (groups[key] as readonly ClosetSlot[]).includes(slot))!;
@@ -153,6 +154,7 @@ export const CharacterCloset = ({
             portrait={portrait}
             look={look}
             onReady={setShown}
+            onPending={setPending}
             zoom={zoom}
             setZoom={setZoom}
           />
@@ -214,6 +216,8 @@ export const CharacterCloset = ({
               {Object.entries(palettes[colorSlot]).map(([id, color]) => {
                 const label = t('colors.' + id);
                 const selected = look[colorSlot] === id;
+                const applied = shown?.[colorSlot] === id;
+                const busy = selected && !applied && pending === look && !!shown;
                 return (
                   <button
                     key={id}
@@ -223,15 +227,18 @@ export const CharacterCloset = ({
                     aria-label={label}
                     title={label}
                     aria-pressed={selected}
+                    aria-busy={busy || undefined}
                     onClick={() => change({ ...look, [colorSlot]: id })}
                   >
                     <span
                       className={cx(sample, colorSlot === 'skinColor' && skinSample)}
                       style={{ '--swatch': color } as CSSProperties}
                     >
-                      {id === 'natural' ? (
+                      {busy ? (
+                        <span aria-hidden className={spinner} />
+                      ) : id === 'natural' ? (
                         <ClosetIcon name="undo" size={16} />
-                      ) : selected ? (
+                      ) : selected && applied ? (
                         <ClosetIcon name="check" size={17} />
                       ) : null}
                     </span>
@@ -244,6 +251,8 @@ export const CharacterCloset = ({
           {visibleSlot !== 'skin' &&
             parts[visibleSlot].map(id => {
               const selected = look[visibleSlot] === id;
+              const applied = shown?.[visibleSlot] === id;
+              const busy = selected && !applied && pending === look;
               const prefix =
                 visibleSlot === 'top'
                   ? 'O'
@@ -261,6 +270,7 @@ export const CharacterCloset = ({
                   disabled={!ready}
                   className={option}
                   aria-pressed={selected}
+                  aria-busy={busy || undefined}
                   onClick={() => change({ ...look, [visibleSlot]: id })}
                 >
                   <span className={tile}>
@@ -276,9 +286,13 @@ export const CharacterCloset = ({
                         alt=""
                       />
                     )}
-                    {selected && (
+                    {selected && (applied || busy) && (
                       <span className={badge}>
-                        <ClosetIcon name="check" size={16} />
+                        {busy ? (
+                          <span aria-hidden className={spinner} />
+                        ) : (
+                          <ClosetIcon name="check" size={16} />
+                        )}
                       </span>
                     )}
                   </span>
@@ -607,4 +621,14 @@ const badge = css({
   aspectRatio: '[1]',
   borderRadius: 'full',
   _tabletDown: { width: '[1.125rem]', right: '[.15rem]', top: '[.15rem]' },
+});
+
+const spinner = css({
+  width: '3',
+  aspectRatio: '[1]',
+  border: '[2px solid currentColor]',
+  borderTopColor: 'transparent',
+  borderRadius: 'full',
+  animation: 'spin',
+  _motionReduce: { animation: '[none]' },
 });

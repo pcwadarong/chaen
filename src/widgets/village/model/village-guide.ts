@@ -6,6 +6,16 @@ import { fromPlace, GUIDE_SIGN, VILLAGE_PLACES } from '@/widgets/village/model/v
 export const nearGuide = ({ x, z }: Spot) =>
   z >= GUIDE_SIGN.z - 0.5 && Math.hypot(x - GUIDE_SIGN.x, z - GUIDE_SIGN.z) < 3.25;
 
+/**
+ * 안내판을 읽을 수 있는 반경은 옆으로 한 걸음만 가도 벗어납니다.
+ * 캐릭터가 보인 뒤 안내를 마치거나 판을 지나 길 안쪽으로 두 걸음 더 가면 출발합니다.
+ */
+export const shouldDepart = ({ z }: Spot, ready: boolean, finished: boolean) =>
+  ready && (finished || z < GUIDE_SIGN.z - 2);
+
+// 대기 자세와 충돌이 같은 자리를 쓰도록 발밑을 기준으로 잡습니다.
+export const WAITING_RABBIT = { x: GUIDE_SIGN.x + 0.79, z: GUIDE_SIGN.z + 0.48, radius: 0.28 };
+
 const HOP = 0.46;
 
 /** 문이 경첩에서 출발하고 멈출 때 천천히 움직이도록 한 뜀을 기준으로 보간합니다. */
@@ -39,7 +49,7 @@ export const createRabbitJourney = () => {
   const door = (offset: number) =>
     fromPlace(office, { x: office.door.x + 0.28, z: office.size.halfZ + offset });
   const route = [
-    { x: GUIDE_SIGN.x + 0.79, z: GUIDE_SIGN.z + 0.48 },
+    WAITING_RABBIT,
     { x: -13.83, z: 17.14 },
     { x: -14.02, z: 16.19 },
     { x: -14.28, z: 15.27 },

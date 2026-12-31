@@ -9,10 +9,9 @@ import { createLegFit } from '@/entities/character/lib/closet-legs';
 import { createClosetMixer } from '@/entities/character/lib/closet-mixer';
 import { createWaistFit } from '@/entities/character/lib/closet-waist';
 import {
-  closetAssets,
+  closetModel,
   closetModels,
   defaultLook,
-  hairAssets,
   isOnePiece,
   type Look,
   parts,
@@ -155,10 +154,7 @@ export const createWardrobe = (sharedBones?: { pace: GaitPace; scale: number }) 
   const load = (id: string) => {
     const pending = cache.get(id);
     if (pending) return pending;
-    const kind = id === '00' ? 'base' : /^[HGPT]/.test(id) ? 'accessory' : 'outfit';
-    const directory =
-      kind === 'outfit' ? closetAssets : id.startsWith('H') ? hairAssets : '/models/closet/v3';
-    const url = directory + '/' + (kind === 'base' ? 'base' : id) + '.glb';
+    const { kind, url } = closetModel(id);
     const request = (kind === 'outfit' ? outfitLoader : loader)
       .loadAsync(url)
       .then(gltf => {

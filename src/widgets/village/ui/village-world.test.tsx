@@ -67,6 +67,13 @@ describe('VillageWorld', () => {
     navigation.replace.mockClear();
   });
 
+  it('시간대를 고르지 않았다면 관리자 권한이 뒤늦게 확인돼도 마을과 캐릭터를 다시 만들지 않아야 한다', () => {
+    vi.mocked(useSceneWebglAvailability).mockReturnValue(true);
+    const { rerender } = render(<VillageWorld canPickTime={false} />);
+    rerender(<VillageWorld canPickTime />);
+    expect(startVillage).toHaveBeenCalledTimes(1);
+  });
+
   it('3D를 쓸 수 없는 기기라면, 안내와 함께 모든 페이지로 가는 링크를 보여줘야 한다', () => {
     vi.mocked(useSceneWebglAvailability).mockReturnValue(false);
     render(<VillageWorld canPickTime={false} guestbook={<p>방명록 내용</p>} />);
@@ -172,20 +179,24 @@ describe('VillageWorld', () => {
     expect(navigation.replace).toHaveBeenCalledWith('/?time=night', { scroll: false });
   });
 
-  it('입구에서 E로 안내판을 읽고 닫으면, 토끼는 기다리고 초점은 읽기 버튼으로 돌아와야 한다', () => {
+  it('입구에서 E를 누르면 별도 안내 없이 메뉴가 열리고, 닫으면 토끼가 출발하고 초점은 읽기 버튼으로 돌아와야 한다', () => {
     const { getProps, onEntrance } = openVillage();
     expect(screen.queryByText('keyHint')).toBeNull();
     act(() => onEntrance('guide'));
     const read = screen.getByRole('button', { name: 'guide.read' });
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.keyDown(window, { code: 'KeyE', key: 'ㄷ' });
-    expect(screen.getByRole('dialog', { name: 'guide.title' })).toBeTruthy();
+    const menu = within(screen.getByRole('dialog', { name: 'menu' }));
+    expect(menu.queryByRole('heading', { name: 'guide.title' })).toBeNull();
+    expect(menu.queryByRole('button', { name: 'readerClose' })).toBeNull();
+    expect(menu.getByRole('button', { name: 'entry' })).toBeTruthy();
+    expect(getProps().guideFinished).toBe(false);
     expect(getProps().isPaused).toBe(true);
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(document.activeElement).toBe(read);
     expect(getProps().isPaused).toBe(false);
-    expect(getProps().guideFinished).toBe(false);
+    expect(getProps().guideFinished).toBe(true);
     act(() => onEntrance(null));
     expect(screen.queryByRole('button', { name: 'guide.read' })).toBeNull();
   });
@@ -197,14 +208,13 @@ describe('VillageWorld', () => {
     act(() => getProps().onReadGuide());
     expect(input.readMove().x).toBe(0);
     expect(input.takeJump()).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'guide.menu' }));
 
     const menu = screen.getByRole('dialog');
     const office = within(menu).getByRole('link', { name: 'resume' });
     expect(office.getAttribute('href')).toBe('/?at=office');
     expect(getProps().isPaused).toBe(true);
     expect(getProps().guideFinished).toBe(false);
-    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'menu' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(getProps().isPaused).toBe(false);
     expect(getProps().guideFinished).toBe(true);
