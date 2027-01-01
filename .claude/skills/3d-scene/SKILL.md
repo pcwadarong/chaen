@@ -1,6 +1,6 @@
 ---
 name: 3d-scene
-description: chaen의 3D 장면(홈 히어로, contact, 마을, 갤러리, 연구실)과 소품을 만들거나 고칠 때 쓴다. 이미지 시안, 재질 재사용, 나뭇결과 천, 가구 비례, 스타일 통일, 삼각형 최적화에 적용한다. "버벅여", "화질이 흐려", "폰이 뜨거워", "dpr", "LOD", "방 들어갈 때 멈춰", "장면 전환", "로딩이 길어", "빈 화면이 보여", "3D 화면 버튼", "3D UI", "안내 문구 위치", "PlayCanvas로 옮기자", "방이 어두워", "조명 바꿔줘" 같은 요청에 쓴다. 화질과 DPR, 렌더 루프 멈추기, 로딩, 장면 전환, 자원 해제, PlayCanvas 이전 때 지킬 것을 담고 있다. Canvas나 useFrame이 있는 파일을 바꾸기 전에 읽는다. GLB·텍스처 파일은 3d-gltf-pipeline, 로비를 굽는 일은 3d-baked-room을 쓴다.
+description: chaen의 3D 장면(마을, 갤러리, 사무실, 연구실)과 소품을 만들거나 고칠 때 쓴다. 이미지 시안, 재질 재사용, 나뭇결과 천, 가구 비례, 스타일 통일, 삼각형 최적화에 적용한다. "버벅여", "화질이 흐려", "폰이 뜨거워", "dpr", "LOD", "방 들어갈 때 멈춰", "장면 전환", "로딩이 길어", "빈 화면이 보여", "3D 화면 버튼", "3D UI", "안내 문구 위치", "방이 어두워", "조명 바꿔줘" 같은 요청에 쓴다. 화질과 DPR, 렌더 루프 멈추기, 로딩, 장면 전환, 자원 해제, PlayCanvas에서 지킬 것을 담고 있다. 캔버스나 PlayCanvas 코드가 있는 파일을 바꾸기 전에 읽는다. GLB·텍스처 파일은 3d-gltf-pipeline, 로비를 굽는 일은 3d-baked-room을 쓴다.
 ---
 
 # 3D 장면 제작과 실행
@@ -15,7 +15,7 @@ description: chaen의 3D 장면(홈 히어로, contact, 마을, 갤러리, 연�
 
 버튼, 안내, 창처럼 장면 위에 얹는 것을 만들거나 고치면 [3D 화면의 UI 규칙](references/scene-ui.md)을 먼저 읽는다.
 
-PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](references/playcanvas-migration.md)를 먼저 읽는다.
+장면은 모두 PlayCanvas로 그린다. 조명, 재질, 모델을 여는 코드를 고치면 [references/playcanvas-migration.md](references/playcanvas-migration.md)를 먼저 읽는다.
 
 마을·갤러리·연구실에서 의자나 책상을 만들거나 캐릭터 비율을 바꿀 때는 [3D 가구 치수](../../../AGENTS.md#3d-가구-치수)에 따라 골반과 어깨 높이로 좌판과 상판을 맞춘다.
 
@@ -43,26 +43,18 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 
 ## 지금 있는 캔버스
 
-| 캔버스                                              | DPR 상한                | 루프                                        | 그림자                    |
-| --------------------------------------------------- | ----------------------- | ------------------------------------------- | ------------------------- |
-| 홈 히어로 `home-hero-stage-canvas.tsx`              | stacked 1.25, wide 2    | always / never                              | wide만                    |
-| contact `contact-scene-canvas.tsx`                  | 좁으면 1.35, 넓으면 1.5 | always / never                              | 켬                        |
-| 갤러리 로비(PlayCanvas) `lobby-canvas.tsx`          | 1.75                    | demand / never                              | 천장빛과 볕, 한 번만 그림 |
-| 갤러리 방(코드로 만든 방) `gallery-room-canvas.tsx` | 1.75                    | always / never                              | 켬                        |
-| 갤러리 방(PlayCanvas) `lit-room-canvas.tsx`         | 1.75                    | demand / never                              | 천장빛과 볕, 한 번만 그림 |
-| 마을(PlayCanvas) `village-canvas.tsx`               | 1.75                    | 보이는 동안 매 프레임, 방명록이 열리면 멈춤 | 매 프레임                 |
-| 연구실(PlayCanvas) `lab-canvas.tsx`                 | 1.75                    | 바뀔 때만                                   | 바뀔 때만                 |
-
-홈에는 캔버스가 둘이고 같은 텍스처가 각각 GPU에 올라간다. 텍스처 하나를 더하면 두 배로 센다.
+| 캔버스                                      | DPR 상한 | 루프                                        | 그림자                    |
+| ------------------------------------------- | -------- | ------------------------------------------- | ------------------------- |
+| 갤러리 로비(PlayCanvas) `lobby-canvas.tsx`  | 1.75     | demand / never                              | 천장빛과 볕, 한 번만 그림 |
+| 갤러리 방(PlayCanvas) `lit-room-canvas.tsx` | 1.75     | demand / never                              | 천장빛과 볕, 한 번만 그림 |
+| 마을(PlayCanvas) `village-canvas.tsx`       | 1.75     | 보이는 동안 매 프레임, 방명록이 열리면 멈춤 | 매 프레임                 |
+| 연구실(PlayCanvas) `lab-canvas.tsx`         | 1.75     | 바뀔 때만                                   | 바뀔 때만                 |
 
 ## 화질과 DPR
 
-- 홈과 contact의 값은 `src/entities/scene/model/scene-render-quality.ts` 한 곳에 있다. 캔버스 파일에 숫자를 새로 적지 않는다. 걸어 다니는 장면(마을, 로비, PlayCanvas 전시실, 연구실)은 `scene-quality.ts`의 `followSceneQuality`가 배율을 정한다. 설정의 화질 단계를 따르고, 자동이면 느릴 때 단계를 내린다. 새로 걷는 장면도 이 함수를 부른다
-- **상한을 새로 정할 때는 배율이 아니라 픽셀 총량을 기준으로 한다.** 지금 값은 화면이 커져도 배율이 그대로라 큰 태블릿과 모니터에서 픽셀이 면적만큼 늘어난다. `Math.sqrt(최대 픽셀 / 화면 면적)`으로 줄이면 기기 종류로 나눌 때처럼 경계에서 화질이 뚝 떨어지지 않는다
-- 폭으로만 나눈 분기는 큰 태블릿을 데스크톱처럼 다룬다. wide 분기를 고치면 태블릿 세로와 가로를 같이 본다
+- 배율과 화소 상한은 `src/entities/scene/model/scene-render-quality.ts` 한 곳에 있다. 캔버스 파일에 숫자를 새로 적지 않는다. 걸어 다니는 장면(마을, 로비, 전시실, 사무실, 연구실)은 `scene-quality.ts`의 `followSceneQuality`가 배율을 정한다. 설정의 화질 단계를 따르고, 자동이면 느릴 때 단계를 내린다. 새로 걷는 장면도 이 함수를 부른다
+- **상한을 새로 정할 때는 배율이 아니라 픽셀 총량을 기준으로 한다.** `resolveScenePixelRatio`처럼 `Math.sqrt(최대 픽셀 / 화면 면적)`으로 줄이면 기기 종류로 나눌 때처럼 경계에서 화질이 뚝 떨어지지 않는다
 - 낮은 화질에서도 안티앨리어싱은 남긴다. 끄면 액자 테두리와 기타 줄 같은 얇은 선에 계단이 보인다
-- 아웃라인은 `outline-effect.tsx`가 `EffectComposer`로 그린다. 컴포저로 그리면 `<Canvas>`의 `antialias`가 적용되지 않아 `multisampling`을 따로 준다. 이 값을 빼면 데스크톱에서만 계단이 생긴다
-- 폰에서는 컴포저를 쓰지 않는다(`enableOutlineComposer: false`). 후처리를 더할 때도 이 구분을 지킨다
 
 ## 반복되는 물체와 거리
 
@@ -79,25 +71,24 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 
 ## 렌더 루프
 
-- 새 캔버스는 `useCanvasVisibilityFrameloop`(`src/shared/lib/three/use-render-when-visible.ts`)의 값을 `frameloop` **prop으로** 넘긴다. 안에서 `setFrameloop`을 부르면 다음 리렌더에서 prop 값으로 돌아간다
-- 계속 움직이는 장면은 always, 입력이 있을 때만 바뀌는 장면은 demand를 쓴다. 캐릭터 mixer나 gsap이 도는 장면을 demand로 바꿔도 매 프레임 다시 그려 이득이 없다
-- demand 장면은 값을 바꾼 쪽이 `invalidate()`를 부르고, 화면에 돌아올 때 한 번 그린다(`start-playcanvas-room.ts`의 `invalidate`)
+- 새 캔버스는 `useCanvasVisibilityFrameloop`(`src/shared/lib/dom/use-render-when-visible.ts`)로 보이는지 확인하고, 안 보이면 그리기와 캐릭터 갱신, 소리를 함께 멈춘다(`village-canvas.tsx`)
+- 계속 움직이는 장면은 보이는 동안 매 프레임 그리고, 입력이 있을 때만 바뀌는 장면은 바뀔 때만 그린다
+- 바뀔 때만 그리는 장면은 값을 바꾼 쪽이 `invalidate()`를 부르고, 화면에 돌아올 때 한 번 그린다(`start-playcanvas-room.ts`의 `invalidate`)
 - `frameloop`이 바뀌면 clock이 0부터 다시 시작한다. 경과 시간은 ref에 `Math.min(delta, 0.1)`로 쌓는다(`lobby-buildings.tsx`). 상한이 없으면 돌아온 첫 프레임에 크게 튄다
 - **이 훅은 화면 밖과 가려진 탭만 안다.** 전체 화면 대화상자나 메뉴가 캔버스를 덮어도 교차 상태는 보임이라 계속 그린다. 큰 덮는 화면을 더하면 실제로 덮인 동안만 멈추게 연결하고, 열리는 애니메이션이 끝나기 전에는 멈추지 않는다
 
 ## 로딩
 
 - [페이지 진입과 캐시](../../../AGENTS.md#페이지-진입과-캐시)를 따른다. 첫 장면에 필요한 모델과 텍스처는 병렬로 받고, 다른 방이나 열지 않은 노트 전용 에셋은 해당 화면을 열 때 요청한다. 장기 캐시하는 3D 파일은 [파일명 버전 규칙](../3d-gltf-pipeline/SKILL.md#step-6-캐시-버스팅--vn-파일명-버전)을 따른다.
-- 홈 GLB는 홈 라우트 그룹의 레이아웃에서만 미리 받는다(`scene-asset-preloader.tsx`). 루트 레이아웃에 두면 3D가 없는 페이지도 받고, 페이지 안에 두면 데이터 조회가 끝나야 시작한다
 - **엔진보다 먼저 받을 모델과 텍스처에 `<link rel="preload">`나 react-dom의 `preload`를 쓰지 않는다.** Safari는 아직 받는 중인 preload를 이어 쓰지 않고 같은 파일을 처음부터 다시 받는다. Chrome에서는 드러나지 않는다. `startFetch`로 받기 시작하고 로더가 `takeFetch`로 이어받는다(`early-fetch.ts`). 장면이 보인 뒤에 와도 되는 파일은 `low`로 시작한다
 - 여기서는 바이트만 받는다. KTX2를 풀려면 렌더러가 있어야 해서 파싱은 캔버스가 한다
-- "캔버스가 생김", "첫 프레임", "내용이 그려진 첫 프레임"은 다르다. 홈의 로딩 시간은 `scene-timing.ts`의 `scene:first-content-frame`으로 잰다. 첫 프레임은 빈 장면이다. 이 표시는 홈 히어로의 `SceneTimingProbe`만 찍고, 한 번 찍히면 다시 안 찍는다. 로비와 방은 표시를 따로 만들고, 다시 들어올 때마다 새로 찍어야 잴 수 있다
+- "캔버스가 생김", "첫 프레임", "내용이 그려진 첫 프레임"은 다르다. 첫 프레임은 빈 장면일 수 있으므로 로딩 시간은 내용이 그려진 프레임으로 잰다
 - **마을은 전체 스타일시트를 기다리지 않고 첫 화면을 그린다.** 서버가 만든 HTML에서 쓰인 클래스를 읽어 그 규칙만 HTML에 넣는다(`spike/react-router/app/first-paint`). 손으로 적는 목록이 없어 HUD를 고쳐도 따로 할 일은 없다. 화면을 이어받는 일은 전체 스타일이 온 뒤에 한다
 - **글이나 이미지가 거의 없는 로딩 화면은 Safari가 빈 화면으로 보고 스타일시트와 글꼴까지 기다린다.** 마을의 보이지 않는 48px 이미지(`village-world.tsx`의 `BLANK_IMAGE`)가 이를 막으므로 지우지 않는다. Chrome에서는 지워도 드러나지 않는다
 - **장면을 준비하는 중에 누른 링크가 준비보다 먼저 처리되게 한다.** 준비를 이어서 하면 느린 기기에서 이동이 몇 초씩 밀린다. 마을은 오래 걸리는 단계 사이에 `giveWay`로 브라우저에 차례를 넘기고, 떠나는 중이면 멈춘다(`start-village.ts`). `await`만으로는 차례가 넘어가지 않는다. 준비 단계를 더하면 그 사이에도 넣는다
 - 로딩 화면은 첫 화면에 필요한 것만 기다린다. 갤러리 방은 방만 기다리고, 장식과 작품은 나중에 나타난다. 새 에셋을 같은 Suspense 경계에 넣으면 그것까지 기다린다
 - 새 방은 모델과 텍스처를 나란히 받는다(`start-playcanvas-room.ts`의 `Promise.all`). 모델이 온 뒤에 텍스처를 부르면 두 번 기다린다
-- WebGL이 없거나 로드에 실패하면 글로 된 화면이 나온다(`useSceneWebglAvailability`, `RoomErrorBoundary`, `SceneBrowserFallback`). 새 장면도 같은 길을 만든다. 실패하면 로딩 화면이 영원히 남지 않는지 확인한다. 기기가 못 그리는 것과 파일을 못 받은 것은 다른 말로 알리고, 못 받았을 때는 다시 시도하는 버튼을 둔다(`village-directory.tsx`)
+- WebGL이 없거나 로드에 실패하면 글로 된 화면이 나온다(`useSceneWebglAvailability`, `SceneErrorBoundary`). 새 장면도 같은 길을 만든다. 실패하면 로딩 화면이 영원히 남지 않는지 확인한다. 기기가 못 그리는 것과 파일을 못 받은 것은 다른 말로 알리고, 못 받았을 때는 다시 시도하는 버튼을 둔다(`village-directory.tsx`)
 
 ## 장면 전환
 
@@ -121,11 +112,10 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 
 ## 자원
 
-- 씬 GLB는 `useSceneGltf` 하나로 연다. KTX2 로더와 디코더 경로가 여기 묶여 있다. `useGLTF`를 직접 부르면 텍스처가 안 풀리거나 외부 CDN을 부른다
 - 캐시된 GLB의 `scene`은 원본이다. clone해서 쓰고, 고칠 재질도 clone한다. 원본은 dispose하지 않는다. 다시 들어왔을 때 쓴다
 - 코드로 만든 지오메트리, 텍스처, 렌더 타깃은 만든 곳이 dispose한다(`use-canvas-texture.ts`). PlayCanvas 방은 앱을 지우면 함께 사라진다
 - 늦게 도착한 텍스처는 이미 떠났으면 바로 버린다(`hang-artworks.ts`의 `signal.aborted`)
-- GPU 컨텍스트를 잃었다가 되찾으면 three가 모델과 텍스처는 다시 올리지만, 실행 중에 찍은 반사는 비어 있다. 렌더 타깃을 만들면 `webglcontextrestored`에서 다시 찍는다
+- GPU 컨텍스트를 잃었다가 되찾으면 엔진이 모델과 텍스처는 다시 올리지만, 실행 중에 찍은 반사는 비어 있다. 렌더 타깃을 만들면 `webglcontextrestored`에서 다시 찍는다
 - PlayCanvas 재질의 조각은 `lit-surface.ts` 한 곳에서만 바꾼다. 엔진을 올리면 조각이 바뀌었는지 보고 `CHUNKS_VERSION`을 함께 올린다. 바탕색 조각(`diffusePS`)이 없거나 모양이 바뀌면 `createLitSurface`가 오류를 던져 방 대신 글 목록이 뜬다. 다른 조각이 바뀌면 오류 없이 효과만 빠질 수 있어 화면으로 확인한다
 
 ## 확인
@@ -133,7 +123,7 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 - [ ] 재사용한 재질과 새 예외를 구분했고, 공통 재질표의 기준 장면과 비교했다.
 - [ ] 항상 가려진 면과 불필요한 양면 렌더링을 걷어냈고, 같은 수 이하의 삼각형으로 형태를 더 잘 살릴 수 있는지 확인했다.
 - [ ] 디테일 구현 후 삼각형 최적화를 거쳤고 전경과 근접 화면, 본 화면과 그림자의 삼각형 수, 드로우콜을 전후로 비교했다.
-- [ ] 홈 히어로, contact, 마을, 갤러리, 연구실 중 바뀐 곳을 폰 폭, 태블릿 세로·가로, 넓은 화면에서 봤다
+- [ ] 마을, 갤러리, 사무실, 연구실 중 바뀐 곳을 폰 폭, 태블릿 세로·가로, 넓은 화면에서 봤다
 - [ ] 화면 밖으로 스크롤하거나 탭을 바꿨다 돌아왔을 때 빈 화면이나 튀는 동작이 없다
 - [ ] 다른 페이지로 갔다 돌아와도 캐릭터 애니메이션과 텍스처가 멀쩡하다
 - [ ] 성능을 주장하면 같은 장면에서 전후를 번갈아 세 번 재고, 기기와 화면 크기를 적었다

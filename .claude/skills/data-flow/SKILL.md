@@ -51,7 +51,7 @@ const { data, error, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfin
 
 - `queryFn`엔 반드시 `signal`을 받아 `fetch(url, { signal })`에 전달한다 — 수동 `AbortController`를 새로 만들지 않는다(React Query가 언마운트/키 변경 시 자동 취소).
 - 에러는 `error ? getErrorMessage(error) : null` 형태로 훅 반환값에 노출하고, 소비 컴포넌트는 이 필드만 본다.
-- 서버 시드가 없는(순수 상호작용성) 쿼리는 `enabled` 조건으로 필요 시점에만 조회한다(예: `use-home-hero-project-preview.ts`의 `enabled: resolvedInitialItems.length === 0`).
+- 서버 시드가 없는(순수 상호작용성) 쿼리는 `enabled` 조건으로 필요 시점에만 조회한다.
 
 **③ 소비 컴포넌트** — 훅의 반환 계약(필드명)만 보고 렌더한다. `isLoading`/`isFetchingNextPage`는 스켈레톤으로, `errorMessage`는 에러 UI로 매핑한다.
 

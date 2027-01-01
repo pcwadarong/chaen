@@ -16,42 +16,25 @@ chaen 런타임은 GLB 안의 메시/노드를 **정확한 이름 문자열로 �
 수정 대상 GLB가 아래 파일들이 참조하는 이름을 포함하는지 먼저 grep한다:
 
 ```bash
-grep -rn "laptop_screen\|frame_screen\|laptop_cover\|laptop_logo" src/
+grep -rnE "node.name|findByName" src/
 ```
 
 현재 알려진 이름 조회 지점 (파일별로 정확히 분리 — 어디를 고쳐야 하는지가 달라진다):
 
-| 파일                                                        | 조회하는 이름                                                                                                                                                                                                 | 용도                                          |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `entities/character/lib/use-character-materials.ts`         | `body` `face` / `brows` `eyebrow` `hair` / `inner` `neck_collar` `outer` `pants` `ribon` `sock` / `headphone_band` `headphone_housing` `headphone_pads` `heart` `laptop` `laptop_cover` `shoes` `shoes_strip` | ORM 텍스처 주입 (skin/hair/outfit/gear 4집합) |
-| ″                                                           | `laptop_screen`                                                                                                                                                                                               | 런타임 모니터 texture 주입                    |
-| `entities/character/model/prepare-character-instance.ts`    | `laptop` `laptop_screen` / `brows` `eyebrow` / `hair` / `outer` `pants` `ribon` / `heart`                                                                                                                     | contact 숨김·양면화·tint·초기 비표시          |
-| `entities/character/model/use-character-instance.ts`        | `heart` `laptop` `brows` `eyebrow` `face`                                                                                                                                                                     | node 참조 수집                                |
-| `entities/scene/lib/use-scene-prop-materials.ts`            | `frame_screen`                                                                                                                                                                                                | ORM 제외 + 액자 이미지 주입                   |
-| `widgets/village/model/playcanvas/load-village-exterior.ts` | `village_gallery.glb`의 `gallery`, `board`                                                                                                                                                                    | 갤러리와 방명록을 각각 마을에 배치            |
+| 파일                                                        | 조회하는 이름                                                                               | 용도                               |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `entities/character/lib/closet-rig.ts`                      | `FigureBase` / `top_linen` `top_tulip` / `bottom_shorts` `bottom_cuffed` / `shoes_chestnut` | 몸과 옷을 찾아 겹치는 자리를 맞춤  |
+| `entities/character/lib/closet-colors.ts`                   | `Hair_`, `Eyes_`로 시작하는 이름                                                            | 머리와 눈 색 바꾸기                |
+| `entities/character/lib/closet-gait.ts`, `closet-waist.ts`  | `root` `Hips` `Spine` `Chest` `Neck` `Head`와 좌우 다리 뼈                                  | 걸음과 허리 동작                   |
+| `widgets/village/model/playcanvas/load-village-exterior.ts` | `village_gallery.glb`의 `gallery`, `board`                                                  | 갤러리와 방명록을 각각 마을에 배치 |
 
 `widgets/gallery-room/model/playcanvas/create-playcanvas-room.ts`는 `wood__tex`, `wood__dtex`, `rug__tex`, `check__dtex`의 이름으로 전시실과 장식의 그림을 찾는다. `TEXCOORD_0`을 보존한다. 목재 원본의 `_LOD_UV`는 삼각형을 줄일 때만 쓰고 배포 전에 제거한다.
 
 마을 건물의 원본은 부품별 `exterior.*` 재질과 첫 번째 UV를 보존한다. [외관 마감 기준](../3d-scene/references/materials.md)에 따라 `scripts/optimize-rooms.mjs`가 같은 메시의 부품만 묶고 두 번째 UV에 마감 번호를 넣는다. 배포본의 이 UV와 벽등 밝기를 담은 정점 알파를 삭제하지 않는다.
 
-> **검증된 유령 이름 — 코드엔 있는데 GLB엔 없다.** 매칭이 안 되므로 동작에 영향은 없지만,
-> 이 목록을 근거로 "이 이름이 살아있으니 안전하다"고 판단하면 안 된다.
->
-> | 이름          | 있는 곳                                                                             |
-> | ------------- | ----------------------------------------------------------------------------------- |
-> | `laptop_logo` | `use-character-materials.ts`의 `GEAR_MESH_NAMES`                                    |
-> | `monitor`     | `prepare-character-instance.ts`의 `CONTACT_HIDDEN_NODE_NAMES`                       |
-> | `head`        | `use-character-instance.ts`의 `findCharacterNodeRefs` (`face` 폴백이 실제로 걸린다) |
+> **지금 불러오는 코드가 없는 파일:** `character.v4.glb`, `bass.v4.glb`, `sofa.v4.glb`, `table.v4.glb`와 `public/textures/*_ORM.v3.ktx2`. 옛 홈 히어로와 contact가 쓰던 것이다.
 
 **이 목록에 없는 새 메시 이름을 발견하면, 실제 소비 코드를 먼저 찾아 목록에 추가한 뒤 다음 단계로 간다.** 목록이 최신이 아닌 채로 최적화를 진행하지 않는다.
-
-현재 `character.glb`의 실제 mesh 노드 22개 (변환 후 이게 전부 남아야 한다):
-
-```
-eye_left  eye_right  hair  headphone_band  headphone_housing  headphone_pads
-body  brows  eyebrow  face  inner  neck_collar  outer  pants  ribon
-shoes  shoes_strip  sock  laptop_cover  laptop_screen  laptop  heart
-```
 
 ## Step 2: 절대 금지 함수 (모든 GLB 공통)
 
@@ -109,7 +92,5 @@ npx gltf-transform inspect <파일>.glb
 - [ ] normal map**과 ORM**을 ETC1S가 아니라 UASTC로 압축했는가?
 - [ ] 변환 후 모든 texture가 `image/ktx2`인지 확인했는가? (실패가 warn으로만 남고 통과한다)
 - [ ] transcoder/Draco 디코더를 `public/`에 self-host했는가? CDN을 참조하지 않는가?
-- [ ] `KTX2Loader` 인스턴스가 하나이고 `detectSupport`가 최초 1회만 도는가? 두 번째 캔버스는 검증만 하는가?
-- [ ] `useTexture` → `useKtx2Textures` 교체 후 UV 방향(`flipY`)과 `colorSpace`를 확인했는가?
 - [ ] VRAM **바이트**를 전후 측정했는가(`info.memory`는 개수다)? Safari에서 확인했는가?
 - [ ] 원본을 덮어쓰지 않고 `.vN` 접미사로 새 파일을 만들었는가? 참조하는 모든 경로를 갱신했는가?
