@@ -133,6 +133,31 @@ describe('GuestbookCorkBoard', () => {
     }
   });
 
+  it('손글씨체가 오기 전에 쪽지를 쓰기 시작했다면 쓰는 동안 글씨를 유지하고, 다시 쓸 때 손글씨로 바꿔야 한다', async () => {
+    let arrive!: () => void;
+    vi.mocked(loadHandwriting).mockReturnValue(new Promise(resolve => (arrive = resolve)));
+    serve(createThreads(0, 2));
+    await openBoard(false, false);
+    const write = () => {
+      fireEvent.click(screen.getByRole('button', { name: /writeNote/ }));
+      const dialog = within(screen.getByRole('dialog', { name: 'writeNote' }));
+      return dialog.getByRole<HTMLTextAreaElement>('textbox', {
+        name: 'composeContentLabel',
+      });
+    };
+    const content = write();
+    fireEvent.change(content, { target: { value: '쓰는 중' } });
+    const before = content.className;
+    await act(async () => arrive());
+    await screen.findByText('안부 0');
+    expect(content.value).toBe('쓰는 중');
+    expect(content.className).toBe(before);
+    expect(before).not.toContain('Ryurue');
+
+    fireEvent.keyDown(content, { key: 'Escape' });
+    expect(write().className).toContain('Ryurue');
+  });
+
   it('아직 안 받은 쪽지가 있다면, 넘길 때 받아서 이어 보여줘야 한다', async () => {
     serve(createThreads(0, 8), '8');
     await openBoard();

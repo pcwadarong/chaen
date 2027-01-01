@@ -55,6 +55,7 @@ export const GuestbookCorkBoard = () => {
   const isWaiting = isInitialLoading || (items.length > 0 && handwriting === 'waiting');
   const [openedId, setOpenedId] = useState<string | null>(null);
   const [isWriting, setIsWriting] = useState(false);
+  const [isWritingByHand, setIsWritingByHand] = useState(false);
   // 쪽이 아니라 글의 순서를 기억해, 화면을 돌려도 보던 쪽지가 남습니다.
   const [first, setFirst] = useState(0);
   const perPage = useNotesPerPage();
@@ -102,6 +103,11 @@ export const GuestbookCorkBoard = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isBoardInFront]);
 
+  /** 글씨체가 오기 전에 쓰기 시작했으면, 쓰는 도중에 바뀌지 않게 닫을 때까지 기본 글꼴로 둡니다. */
+  const openWriting = () => {
+    setIsWritingByHand(handwriting === 'hand');
+    setIsWriting(true);
+  };
   const closeWriting = () => {
     setIsWriting(false);
     setReplyTarget(null);
@@ -147,7 +153,7 @@ export const GuestbookCorkBoard = () => {
             previousLabel={t('previousNotes')}
           />
         ) : null}
-        <SceneAction onAct={() => setIsWriting(true)} opensDialog ref={writeRef}>
+        <SceneAction onAct={openWriting} opensDialog ref={writeRef}>
           {t('writeNote')}
         </SceneAction>
       </div>
@@ -176,7 +182,7 @@ export const GuestbookCorkBoard = () => {
             onReply={entry => {
               setOpenedId(null);
               setReplyTarget(entry);
-              setIsWriting(true);
+              openWriting();
             }}
             onRevealSecretSuccess={board.applyServerThreadEntry}
             reportLabel={t('report')}
@@ -199,7 +205,7 @@ export const GuestbookCorkBoard = () => {
           className={formClass}
           contentRef={contentRef}
           pickContentClass={content =>
-            handwriting === 'hand' ? pickComposeClass(content, locale) : undefined
+            isWritingByHand ? pickComposeClass(content, locale) : undefined
           }
           formAction={board.composeAction}
           hiddenFields={board.composeHiddenFields}
