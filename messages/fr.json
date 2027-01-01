@@ -500,6 +500,8 @@
       "read": "Lire le panneau"
     },
     "unavailable": "Le village 3D ne peut pas s’ouvrir sur cet appareil. Vous pouvez entrer directement ici",
+    "loadError": "Le village n’a pas pu se charger. Réessayez ou entrez directement ici",
+    "retry": "Réessayer",
     "places": {
       "gallery": "Galerie",
       "office": "Bureau",

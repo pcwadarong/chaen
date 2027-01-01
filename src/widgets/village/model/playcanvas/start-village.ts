@@ -226,7 +226,9 @@ export const startVillage = async ({
   const bench = createBenchVisit(walker);
   const portraitCamera = createPortraitCamera(app, canvas, camera, walker, sky, avatar.root);
   const start = { x: walker.x, z: walker.z };
-  let entrance = left?.entrance ?? null;
+  // 메뉴로 다른 건물을 골라 왔으면, 옮기기 전의 문을 알리지 않습니다.
+  const isLeaving = !!getProps().arrival && getProps().arrival !== handled;
+  let entrance = isLeaving ? null : (left?.entrance ?? null);
   let action: VillagePlaceId | BenchAction | 'guide' | null = entrance;
   const follow = createFollowCamera(walker);
   // 메뉴 이동과 실내 복귀는 각 문을 바라보던 방향을 유지합니다.

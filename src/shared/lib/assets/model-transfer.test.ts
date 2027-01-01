@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { startFetch } from '@/shared/lib/assets/early-fetch';
 import { modelTransferUrl, readPackedModel } from '@/shared/lib/assets/model-transfer';
 
 const url = '/models/closet/v5/base.glb';
@@ -28,6 +29,16 @@ it('개발 중이거나 압축 해제를 지원하지 않으면 원본만 요청
   vi.stubEnv('NODE_ENV', 'production');
   vi.stubGlobal('DecompressionStream', undefined);
   expect(modelTransferUrl(url)).toBe(url);
+});
+
+it('압축을 풀 수 없는 브라우저라면, 미리 받던 원본을 넘기고 받던 것이 없을 때만 기존 로더에 맡겨야 한다', async () => {
+  const bytes = Uint8Array.of(1, 2, 3);
+  const request = vi.fn(async () => new Response(bytes));
+  vi.stubGlobal('fetch', request);
+  startFetch(modelTransferUrl(url));
+  expect(await readPackedModel(url)).toEqual(bytes.buffer);
+  expect(await readPackedModel(url)).toBeNull();
+  expect(request).toHaveBeenCalledOnce();
 });
 
 it('압축본이 누락되면 원본을 사용하되 마을을 떠난 경우에는 요청을 중단해야 한다', async () => {

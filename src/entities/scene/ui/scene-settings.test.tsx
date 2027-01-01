@@ -132,7 +132,7 @@ describe('SceneSettings', () => {
     const change = vi.fn();
     open({ onOpenChange: change });
     const link = screen.getByRole('link', { name: '갤러리' });
-    expect(link.getAttribute('href')).toBe('/?at=gallery');
+    expect(link.getAttribute('href')).toBe('/?at=gallery&from=gallery');
     fireEvent.click(link);
 
     expect(screen.queryByRole('dialog')).toBeNull();

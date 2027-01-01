@@ -25,6 +25,7 @@ import {
   SURFACE_REFLECTION,
   surfaceParams,
 } from '@/entities/walker/model/playcanvas/surface-response';
+import { takeFetch } from '@/shared/lib/assets/early-fetch';
 
 /** 칸마다 둘레에 덧그려 둔 폭입니다. `scripts/build-village-detail.mjs`의 `GUTTER`와 같아야 합니다. */
 const DETAIL_GUTTER = 16;
@@ -197,7 +198,7 @@ void getAlbedo() {
 
 /** 회색으로 나란히 놓인 세 칸을 한 픽셀의 세 값으로 모읍니다. */
 const readLayers = async (signal: AbortSignal) => {
-  const response = await fetch(DETAIL_URL, { signal });
+  const response = await takeFetch(DETAIL_URL, signal);
   if (!response.ok) throw new Error(`${DETAIL_URL}: ${response.status}`);
   const image = await createImageBitmap(await response.blob());
   try {

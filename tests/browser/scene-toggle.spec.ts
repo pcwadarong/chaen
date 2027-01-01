@@ -1,5 +1,18 @@
 import { expect, test } from '@playwright/test';
 
+test('3D 메뉴에서 기록을 골랐다면, 주소에서 자리가 지워진 뒤에도 글 화면은 기록으로 열려야 한다', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await page
+    .getByRole('navigation', { name: '화면 메뉴' })
+    .getByRole('link', { name: '기록' })
+    .click();
+  await expect(page).toHaveURL(/\/ko\?from=articles$/);
+  await page.locator('a[data-reading="false"]').click();
+  await expect(page).toHaveURL(/\/ko\/articles$/);
+});
+
 for (const [name, page, scene] of [
   ['기록', '/ko/articles', /\/ko\/project\?lab=1&from=articles$/],
   // `at`은 그 자리에 서면 지워집니다.
