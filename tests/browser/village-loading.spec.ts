@@ -33,6 +33,28 @@ const holdRequests = async (page: Page, pattern: string | RegExp) => {
   return release;
 };
 
+test('홈 사진으로 들어가면 3D가 늦게 준비돼도 같은 사진이 먼저 확대되어야 한다', async ({
+  page,
+}) => {
+  const releaseCanvas = await holdRequests(page, canvasModule);
+  try {
+    await page.goto('/ko?reading=1');
+    const enter = page.getByRole('link', { name: '3D 마을로 들어가기' });
+    const photo = page.locator('main picture img');
+    const before = await photo.evaluate((img: HTMLImageElement) => ({
+      src: img.currentSrc,
+      width: img.getBoundingClientRect().width,
+    }));
+    await Promise.all([page.waitForRequest(canvasModule), enter.click()]);
+    await expect(photo).toHaveJSProperty('currentSrc', before.src);
+    await expect
+      .poll(() => photo.evaluate(img => img.getBoundingClientRect().width))
+      .toBeGreaterThan(before.width);
+  } finally {
+    releaseCanvas();
+  }
+});
+
 for (const [url, first] of [
   ['/ko', 'office'],
   ['/ko?at=gallery', 'gallery'],
