@@ -5,10 +5,18 @@ import { useTranslations } from 'use-intl';
 
 import { SceneAction, SceneNotice } from '@/entities/scene/ui/scene-foot';
 import { useRouter } from '@/i18n/navigation';
+import { isPlainClick } from '@/shared/lib/dom/is-plain-click';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import type { BenchAction } from '@/widgets/village/model/village-bench';
 import { PLACE_ENTRIES } from '@/widgets/village/model/village-entrance';
 import type { VillagePlaceId } from '@/widgets/village/model/village-map';
+
+/** 갤러리에서 새로고침한 뒤 뒤로 가도 돌아올 문을 찾도록 현재 마을의 방문 기록에만 표시합니다. */
+const markGalleryDoor = () => {
+  const url = new URL(window.location.href);
+  url.searchParams.set('at', 'gallery');
+  window.history.replaceState(window.history.state, '', url);
+};
 
 type PlaceEntranceProps = {
   /** 창이 열린 동안에는 E 키를 듣지 않습니다. */
@@ -43,7 +51,10 @@ export const PlaceEntrance = ({ isPaused, onOpenGuestbook, placeId }: PlaceEntra
       if (event.code !== 'KeyE' || isTypingTarget(event.target)) return;
       if (isInModal(event.target)) return;
       if (actionRef.current) actionRef.current.click();
-      else if (entry) router.push(entry.href);
+      else if (entry) {
+        if (entry.id === 'gallery') markGalleryDoor();
+        router.push(entry.href);
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
 
@@ -64,5 +75,14 @@ export const PlaceEntrance = ({ isPaused, onOpenGuestbook, placeId }: PlaceEntra
       </SceneAction>
     );
 
-  return <SceneAction href={entry.href}>{t(`links.${entry.id}`)}</SceneAction>;
+  return (
+    <SceneAction
+      href={entry.href}
+      onClick={event => {
+        if (entry.id === 'gallery' && isPlainClick(event)) markGalleryDoor();
+      }}
+    >
+      {t(`links.${entry.id}`)}
+    </SceneAction>
+  );
 };
