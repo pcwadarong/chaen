@@ -36,6 +36,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
+    setupFiles: ['./src/shared/lib/test/setup-blob-stream.ts'],
     maxWorkers: 1,
     // Node 25부터 켜진 내장 localStorage가 jsdom의 window.localStorage를 가립니다(파일 경로 없이 쓰면 undefined).
     poolOptions: {
