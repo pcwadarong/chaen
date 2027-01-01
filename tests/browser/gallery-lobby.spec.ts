@@ -3,14 +3,12 @@ import { expect, test } from '@playwright/test';
 test.use({ hasTouch: true, isMobile: true, viewport: { height: 844, width: 390 } });
 
 test.describe('갤러리 로비 브라우저 테스트', () => {
-  for (const early of [true, false]) {
-    test(`갤러리 새로고침 후 로비가 ${early ? '뜨기 전에' : '뜬 뒤에'} 뒤로 가면 갤러리 문 앞에 서야 한다`, async ({
-      page,
-    }) => {
+  for (const timing of ['스크립트가 오기 전에', '첫 렌더가 예약된 직후', '로비가 뜬 뒤에']) {
+    test(`갤러리 새로고침 후 ${timing} 뒤로 가면 갤러리 문 앞에 서야 한다`, async ({ page }) => {
       test.slow();
       await page.goto('/ko?at=gallery');
       const enter = page.getByRole('link', { name: '갤러리 들어가기' }).filter({ hasText: 'E' });
-      await expect(page).toHaveURL(/\/ko$/);
+      await expect(page).toHaveURL(/\/ko$/, { timeout: 30_000 });
       await expect(enter).toBeVisible({ timeout: 30_000 });
       await enter.tap();
       await expect(page).toHaveURL(/\/ko\/gallery$/, { timeout: 30_000 });
@@ -22,7 +20,7 @@ test.describe('갤러리 로비 브라우저 테스트', () => {
           errors.push(message.text());
         }
       });
-      if (early) {
+      if (timing === '스크립트가 오기 전에') {
         // 서버가 그린 로비만 보이고 앱은 아직 방문 기록을 읽지 못하는 순간에 돌아갑니다.
         let release!: () => void;
         const waiting = new Promise<void>(resolve => {
@@ -39,6 +37,31 @@ test.describe('갤러리 로비 브라우저 테스트', () => {
         } finally {
           release();
         }
+      } else if (timing === '첫 렌더가 예약된 직후') {
+        // React가 첫 작업을 예약한 뒤, 브라우저가 그 작업을 실행하기 직전에 뒤로 갑니다.
+        await page.addInitScript(() => {
+          if (location.pathname !== '/ko/gallery') return;
+          // React 스케줄러는 MessageChannel에 null을 보내 다음 작업을 시작합니다.
+          MessagePort.prototype.postMessage = new Proxy(MessagePort.prototype.postMessage, {
+            apply(send, port, args) {
+              if (args[0] !== null) return Reflect.apply(send, port, args);
+              MessagePort.prototype.postMessage = send;
+              performance.mark('render-queued');
+              window.addEventListener('popstate', () => Reflect.apply(send, port, args), {
+                once: true,
+              });
+            },
+          });
+        });
+        // 마을 응답이 늦어도 이전 문서에서 라우터 오류가 잠깐 나타나면 안 됩니다.
+        await page.route('**/ko?at=gallery', async route => {
+          if (route.request().isNavigationRequest())
+            await new Promise(resolve => setTimeout(resolve, 1000));
+          await route.continue();
+        });
+        await page.reload();
+        await page.waitForFunction(() => performance.getEntriesByName('render-queued').length > 0);
+        await page.goBack();
       } else {
         await page.reload();
         await expect(page.locator('section canvas')).toBeVisible({ timeout: 30_000 });

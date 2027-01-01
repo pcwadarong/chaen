@@ -1,16 +1,21 @@
-import { startTransition, StrictMode } from 'react';
+import { startTransition, StrictMode, use } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { HydratedRouter } from 'react-router/dom';
 
-// 뒤로 가서 새 문서를 기다리는 동안 이전 페이지의 스크립트가 도착할 수 있습니다.
-// 이때 이전 데이터로 새 주소를 그리면 라우터 오류 화면이 잠깐 나타납니다.
-if (!('__chaenLeaving' in window)) {
-  startTransition(() => {
-    hydrateRoot(
-      document,
-      <StrictMode>
-        <HydratedRouter />
-      </StrictMode>,
-    );
-  });
-}
+// 이동이 시작된 문서에서는 렌더를 재개하지 않고, 브라우저가 교체할 때까지 서버 화면을 유지합니다.
+const waitForDocumentReplacement = new Promise<never>(() => undefined);
+
+/** 작업을 예약한 뒤에도 뒤로 갈 수 있어 라우터가 처음 그려질 때 주소 이동 여부를 확인합니다. */
+const ClientRouter = () => {
+  if ('__chaenLeaving' in window) return use(waitForDocumentReplacement);
+  return <HydratedRouter />;
+};
+
+startTransition(() => {
+  hydrateRoot(
+    document,
+    <StrictMode>
+      <ClientRouter />
+    </StrictMode>,
+  );
+});
