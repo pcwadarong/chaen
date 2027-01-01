@@ -1,9 +1,9 @@
 /* pnpm run build:handwriting 으로 만든 파일입니다. 직접 고치지 마세요. */
 
 @font-face {
-  font-family: 'Ryurue';
+  font-family: 'Chaen Hand KO';
   font-display: swap;
-  src: url('/typography/ownglyph-ryurue.v1.woff2') format('woff2');
+  src: url('/typography/hand-ko.v1.woff2') format('woff2');
 }
 
 @font-face {

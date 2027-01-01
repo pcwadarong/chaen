@@ -1,0 +1,8 @@
+학교안심 칠판지우개 L (Hakgyoansim Chilpanjiugae TTF L, Version 1.00)
+Copyright © KERIS. All rights reserved. https://www.keris.or.kr/
+
+받은 곳: https://noonnu.cc/font_page/1475
+  https://cdn.jsdelivr.net/gh/projectnoonnu/2408-5@1.0/HakgyoansimChilpanjiugaeTTF-L.woff2
+
+눈누의 안내에는 웹사이트와 임베딩에 쓸 수 있고 SIL Open Font License를 따른다고 적혀 있다.
+배포처의 원문은 확인하지 못해, 파일을 나누거나 고치지 않고 받은 그대로 쓴다.

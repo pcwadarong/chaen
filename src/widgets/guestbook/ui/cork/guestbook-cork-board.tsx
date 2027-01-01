@@ -283,7 +283,13 @@ const composeHandClass: Record<Handwriting, string> = {
   ja: css({
     '&&&': { fontFamily: '[Chaen Hand JA, var(--fonts-sans-ja) !important]', fontSize: 'xl' },
   }),
-  ko: css({ '&&&': { fontFamily: '[Ryurue, var(--fonts-sans) !important]', fontSize: '2xl' } }),
+  ko: css({
+    '&&&': {
+      fontFamily: '[Chaen Hand KO, var(--fonts-sans) !important]',
+      fontSize: 'xl',
+      letterSpacing: '[-0.04em]',
+    },
+  }),
 };
 
 /** 보고 있는 언어의 손글씨로 받다가, 그 글씨체에 없는 글자를 쓰면 다 적을 수 있는 글씨체로 바꿉니다. */

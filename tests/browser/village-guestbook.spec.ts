@@ -79,11 +79,11 @@ test('손글씨체는 게시판 앞에 서면 받기 시작하고, 늦으면 기
   const waiting = new Promise<void>(resolve => {
     release = resolve;
   });
-  await page.route('**/typography/ownglyph-ryurue.*', async route => {
+  await page.route('**/typography/hand-ko.*', async route => {
     await waiting;
     await route.continue();
   });
-  const requested = page.waitForRequest('**/typography/ownglyph-ryurue.*');
+  const requested = page.waitForRequest('**/typography/hand-ko.*');
   await walkToBoard(page);
   // 아직 방명록을 열지 않았습니다.
   await requested;
@@ -94,8 +94,8 @@ test('손글씨체는 게시판 앞에 서면 받기 시작하고, 늦으면 기
   const note = dialog.getByText(entry.content);
   await expect(note).toBeVisible({ timeout: 30_000 });
   const before = await note.evaluate(node => getComputedStyle(node).fontFamily);
-  expect(before).not.toContain('Ryurue');
-  const arrived = page.waitForResponse('**/typography/ownglyph-ryurue.*');
+  expect(before).not.toContain('Chaen Hand');
+  const arrived = page.waitForResponse('**/typography/hand-ko.*');
   release();
   await arrived;
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -105,7 +105,7 @@ test('손글씨체는 게시판 앞에 서면 받기 시작하고, 늦으면 기
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await page.keyboard.press('e');
-  await expect(note).toHaveCSS('font-family', /Ryurue/, { timeout: 30_000 });
+  await expect(note).toHaveCSS('font-family', /Chaen Hand KO/, { timeout: 30_000 });
 });
 
 test.describe('모바일 게시판', () => {

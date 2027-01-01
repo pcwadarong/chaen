@@ -152,10 +152,10 @@ describe('GuestbookCorkBoard', () => {
     await screen.findByText('안부 0');
     expect(content.value).toBe('쓰는 중');
     expect(content.className).toBe(before);
-    expect(before).not.toContain('Ryurue');
+    expect(before).not.toContain('Hand_KO');
 
     fireEvent.keyDown(content, { key: 'Escape' });
-    expect(write().className).toContain('Ryurue');
+    expect(write().className).toContain('Hand_KO');
   });
 
   it('아직 안 받은 쪽지가 있다면, 넘길 때 받아서 이어 보여줘야 한다', async () => {

@@ -59,8 +59,10 @@ export const handwritingClass = cva({
         '&, & *': { fontFamily: '[Chaen Hand JA, var(--fonts-sans-ja) !important]' },
       },
       ko: {
-        '--hand': '1',
-        '&, & *': { fontFamily: '[Ryurue, var(--fonts-sans) !important]' },
+        '--hand': '0.86',
+        // 글자마다 옆이 넉넉한 글씨체라 조금 당겨 적습니다.
+        letterSpacing: '[-0.04em]',
+        '&, & *': { fontFamily: '[Chaen Hand KO, var(--fonts-sans) !important]' },
         // 한글이 낱말 중간에서 끊기지 않게 합니다.
         '&, &&& p': { wordBreak: 'keep-all' },
       },
