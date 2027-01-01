@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import {
   closetModel,
   closetModels,
+  closetThumbnail,
   defaultLook,
   parts,
   randomLook,
@@ -294,9 +295,39 @@ it('입장할 때 미리 받는 모델은 실제로 입힐 몸과 선택한 옷,
     glasses: 'G02',
   } as const;
   expect(closetModels(look).map(id => closetModel(id).url)).toEqual([
-    '/models/closet/v3/base.glb',
+    '/models/closet/v5/base.glb',
     '/models/closet/v1/A1.glb',
     '/models/closet/v4/H18.glb',
     '/models/closet/v3/G02.glb',
   ]);
+});
+
+it('무릎 가중치를 보정한 몸과 의상은 새 모델을 받고 모양이 그대로인 선택 이미지는 재사용한다', () => {
+  expect(closetModel('00')).toEqual({ kind: 'base', url: '/models/closet/v5/base.glb' });
+  for (const id of ['A3', 'B1', 'B2', 'B3', 'B4', 'C3', 'D1', 'D2', 'D3']) {
+    expect(closetModel(id)).toEqual({ kind: 'outfit', url: '/models/closet/v5/' + id + '.glb' });
+  }
+  for (const id of ['00', 'A3', 'B2', 'B3', 'D1'] as const) {
+    expect(closetThumbnail('top', id)).toBe('/models/closet/v2/thumbs/top-' + id + '.webp');
+    expect(closetThumbnail('bottom', id)).toBe('/models/closet/v3/thumbs/bottom-' + id + '.webp');
+  }
+});
+
+it('UV가 달라진 상의와 모자는 새 모델과 선택 이미지를 받으며 하의와 신발 이미지는 이전 캐시를 쓴다', () => {
+  for (const id of ['A2', 'A4', 'B4', 'D2'] as const) {
+    expect(closetModel(id)).toEqual({ kind: 'outfit', url: '/models/closet/v5/' + id + '.glb' });
+    expect(closetThumbnail('top', id)).toBe('/models/closet/v5/thumbs/top-' + id + '.webp');
+    expect(closetThumbnail('shoe', id)).toBe('/models/closet/v3/thumbs/shoe-' + id + '.webp');
+    if (id !== 'D2')
+      expect(closetThumbnail('bottom', id)).toBe('/models/closet/v3/thumbs/bottom-' + id + '.webp');
+  }
+  for (const id of ['T05', 'T06'] as const) {
+    expect(closetModel(id)).toEqual({ kind: 'accessory', url: '/models/closet/v5/' + id + '.glb' });
+    expect(closetThumbnail('head', id)).toBe('/models/closet/v5/thumbs/' + id + '.webp');
+  }
+  expect(closetModel('T04').url).toBe('/models/closet/v3/T04.glb');
+  expect(closetThumbnail('head', 'T04')).toBe('/models/closet/v1/thumbs/T04.webp');
+  expect(closetThumbnail('top', 'A1')).toBe('/models/closet/v2/thumbs/top-A1.webp');
+  expect(closetThumbnail('top', 'B1')).toBe('/models/closet/v3/thumbs/top-B1.webp');
+  expect(closetThumbnail('hair', 'H01')).toBe('/models/closet/v4/thumbs/H01.webp');
 });

@@ -132,7 +132,7 @@ export const defaultLook: Look = {
   skinColor: 'peach',
 };
 /** 원피스와 롱코트는 자락까지 한 벌로 렌더링합니다. 기존 하의 선택값은 그대로 둡니다. */
-export const isOnePiece = (top: Look['top']) => top === 'B1' || top === 'C3' || top === 'D3';
+export const isOnePiece = (top: Look[Slot]) => top === 'B1' || top === 'C3' || top === 'D3';
 export const wornBottom = ({ top, bottom }: Look) => (isOnePiece(top) ? top : bottom);
 
 /** 몸과 머리는 항상 한 개씩 받습니다. 한 파일에서 여러 부위를 입어도 한 번만 읽습니다. */
@@ -144,15 +144,32 @@ export const closetModels = (look: Look) => [
   ),
 ];
 
-export const closetAssets = '/models/closet/v1';
-export const hairAssets = '/models/closet/v4';
+const revisedFabric = new Set(['A2', 'A4', 'B4', 'D2', 'T05', 'T06']);
+const revisedKnees = new Set(['00', 'A3', 'B1', 'B2', 'B3', 'B4', 'C3', 'D1', 'D2', 'D3']);
 
-/** 미리 받을 때와 옷을 입힐 때 같은 경로를 써서 브라우저가 요청을 공유합니다. */
+/** 미리 받기와 실제 착용, 파츠 내보내기가 같은 모델 주소를 사용합니다. */
 export const closetModel = (id: string) => {
   const kind = id === '00' ? 'base' : /^[HGPT]/.test(id) ? 'accessory' : 'outfit';
-  const directory =
-    kind === 'outfit' ? closetAssets : id.startsWith('H') ? hairAssets : '/models/closet/v3';
-  return { kind, url: directory + '/' + (kind === 'base' ? 'base' : id) + '.glb' } as const;
+  let version = 'v3';
+  if (revisedFabric.has(id) || revisedKnees.has(id)) version = 'v5';
+  else if (id.startsWith('H')) version = 'v4';
+  else if (kind === 'outfit') version = 'v1';
+  return {
+    kind,
+    url: '/models/closet/' + version + '/' + (kind === 'base' ? 'base' : id) + '.glb',
+  } as const;
+};
+
+/** 같은 옷 파일의 하의와 신발은 기존 이미지를 재사용하고 UV가 바뀐 상의와 모자만 새로 받습니다. */
+export const closetThumbnail = (slot: Slot, id: Look[Slot]) => {
+  const outfit = slot === 'top' || slot === 'bottom' || slot === 'shoe';
+  const name = outfit ? slot + '-' + id : id;
+  let version = 'v1';
+  if ((slot === 'top' || slot === 'head') && revisedFabric.has(id)) version = 'v5';
+  else if (slot === 'hair') version = 'v4';
+  else if (slot === 'top' && !isOnePiece(id)) version = 'v2';
+  else if (outfit) version = 'v3';
+  return '/models/closet/' + version + '/thumbs/' + name + '.webp';
 };
 
 const storageKey = 'chaen.character.v1';
