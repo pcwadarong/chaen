@@ -40,8 +40,8 @@ const OUTPUTS = {
  * @type {Record<string, Record<string, string>>}
  */
 const PLACE_VERSIONS = {
-  village_gallery: { gallery: 'v2', board: 'v2' },
-  village_workshops: { office: 'v2', studio: 'v2', lab: 'v2' },
+  village_gallery: { gallery: 'v3', board: 'v2' },
+  village_workshops: { office: 'v3', studio: 'v3', lab: 'v3' },
 };
 
 /**
@@ -208,6 +208,9 @@ const writeVillagePlace = async (source, id, version) => {
   }
   if (scene.listChildren().length !== 1) throw new Error(`외관 노드 확인 필요: ${id}`);
   await document.transform(prune({ keepAttributes: true, keepLeaves: true }));
+  // 양자화로 새로 일치한 정점만 공유한다. 법선, 두 UV, 벽등 밝기 등 한 속성이라도 다르면 따로 남는다.
+  // 게시판은 이 단계를 거치면 gzip 전송량이 오히려 늘어난다.
+  if (id !== 'board') await document.transform(weld());
   const out = resolve(ROOT, `public/models/village_place_${id}.${version}.glb`);
   await io.write(out, document);
   console.log(`  ${id}: 삼각형 ${countTriangles(document)}, ${statSync(out).size}B`);

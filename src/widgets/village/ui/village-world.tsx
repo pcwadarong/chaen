@@ -17,7 +17,6 @@ import { closetModel, closetModels, openLook } from '@/entities/character/model/
 import { loadHandwriting, sampleHandwriting } from '@/entities/guestbook/lib/load-handwriting';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { resolveDayTime } from '@/entities/scene/model/day-time';
-import { INTERIOR_WOOD } from '@/entities/scene/model/interior-maps';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneEntry } from '@/entities/scene/ui/scene-entry';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
@@ -58,7 +57,6 @@ import { VillageCover } from '@/widgets/village/ui/village-picture';
 const VillageCanvas = clientOnly(() => {
   // 글로 보는 홈과 WebGL 미지원 기기에서는 받지 않습니다. 엔진을 받는 동안 재질과 착장도 준비합니다.
   startFetch(DETAIL_URL);
-  startFetch(INTERIOR_WOOD.path);
   // 착장은 마을이 보인 뒤에 와도 되므로 엔진과 건물에 회선을 양보합니다.
   for (const id of closetModels(openLook()))
     startFetch(modelTransferUrl(closetModel(id).url), 'low');

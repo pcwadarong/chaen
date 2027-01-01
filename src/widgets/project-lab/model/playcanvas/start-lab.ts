@@ -8,13 +8,13 @@ import type { Portrait } from '@/entities/scene/model/portrait';
 import { widenFov } from '@/entities/scene/model/scene-bleed';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { isSteppingOut } from '@/entities/walker/model/doorway';
+import { loadDetail } from '@/entities/walker/model/playcanvas/create-detail';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { ROOM_BACKGROUND } from '@/entities/walker/model/playcanvas/doorway-fade';
 import {
   bindRoomControls,
   type RoomActions,
 } from '@/entities/walker/model/playcanvas/room-controls';
-import { loadRoomDetail } from '@/entities/walker/model/playcanvas/room-detail';
 import { createBulbMaterial, createRoomLamps } from '@/entities/walker/model/playcanvas/room-lamps';
 import { createRoomSurface } from '@/entities/walker/model/playcanvas/room-surface';
 import { createWalker, speedOf, stepWalker, toGround } from '@/entities/walker/model/walk';
@@ -68,7 +68,7 @@ export const startLab = async (
   );
   const app = await createRoomApp(canvas, signal);
   const [detail, maps] = await Promise.all([
-    loadRoomDetail(signal),
+    loadDetail(signal),
     loadTextures(
       app.graphicsDevice,
       { ...INTERIOR_MAPS, backdrop: { color: true, path: WINDOW_VIEWS[time] } },
