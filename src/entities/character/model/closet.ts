@@ -145,15 +145,14 @@ export const closetModels = (look: Look) => [
 ];
 
 const revisedFabric = new Set(['A2', 'A4', 'B4', 'D2', 'T05', 'T06']);
-const revisedKnees = new Set(['00', 'A3', 'B1', 'B2', 'B3', 'B4', 'C3', 'D1', 'D2', 'D3']);
 
 /** 미리 받기와 실제 착용, 파츠 내보내기가 같은 모델 주소를 사용합니다. */
 export const closetModel = (id: string) => {
   const kind = id === '00' ? 'base' : /^[HGPT]/.test(id) ? 'accessory' : 'outfit';
   let version = 'v3';
-  if (revisedFabric.has(id) || revisedKnees.has(id)) version = 'v5';
+  if (kind === 'outfit' || id === 'H01' || id === 'H04') version = 'v6';
+  else if (kind === 'base' || revisedFabric.has(id)) version = 'v5';
   else if (id.startsWith('H')) version = 'v4';
-  else if (kind === 'outfit') version = 'v1';
   return {
     kind,
     url: '/models/closet/' + version + '/' + (kind === 'base' ? 'base' : id) + '.glb',

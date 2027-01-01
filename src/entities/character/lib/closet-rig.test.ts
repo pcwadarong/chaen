@@ -90,3 +90,41 @@ it('장식을 기다리는 사이 다른 옷으로 바꾸면 이전 장식은 �
   await wardrobe.apply(look);
   expect(changed).not.toHaveBeenCalled();
 });
+
+it('안경 요청과 재시도가 모두 실패해도 첫 D4 착장은 머리와 신발까지 갖춘 상태로 유지되어야 한다', async () => {
+  let attempts = 0;
+  const { wardrobe } = setup(async url => {
+    if (url.endsWith('/G02.glb')) {
+      attempts++;
+      throw new Error('안경 응답 실패');
+    }
+  });
+  const changed = vi.fn();
+  await wardrobe.apply(
+    {
+      ...defaultLook,
+      top: 'D4',
+      bottom: 'D4',
+      shoe: 'D4',
+      hair: 'H15',
+      head: 'none',
+      glasses: 'G02',
+    },
+    changed,
+  );
+  await vi.waitFor(() => expect(attempts).toBe(2), { timeout: 3000 });
+  expect(changed).not.toHaveBeenCalled();
+  const visible = wardrobe.models.flatMap(model =>
+    model.parts.filter(part => !part.hidden).map(part => part.node.name),
+  );
+  expect(visible).toEqual(
+    expect.arrayContaining([
+      'FigureBase',
+      'Hair_H15',
+      'top_linen',
+      'bottom_shorts',
+      'shoes_chestnut',
+    ]),
+  );
+  expect(visible.some(name => name.startsWith('G02'))).toBe(false);
+});
