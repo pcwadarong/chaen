@@ -62,9 +62,10 @@ export const SceneEntry = ({ ready = false, village = false, srLabel }: Props) =
 const coverClass = css({
   position: 'absolute',
   inset: '0',
-  // 헤더까지 함께 열되 키보드로 메뉴에 초점을 옮긴 경우에는 초점이 보이게 합니다.
+  // 키보드로 연 메뉴를 마우스로 누르면 :focus-visible이 먼저 풀립니다.
+  // 클릭이 끝나기 전에 덮개가 메뉴 위로 돌아오지 않도록 실제 초점도 확인합니다.
   zIndex: '11',
-  'html:has(:focus-visible) &': { zIndex: '1' },
+  'html:has(:focus-visible, nav :focus, header :focus) &': { zIndex: '1' },
   background: '[#10131d]',
   '&[data-ready=true]': {
     pointerEvents: 'none',
