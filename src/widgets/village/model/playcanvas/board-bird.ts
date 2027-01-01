@@ -193,7 +193,26 @@ const drawEyes = ({ add }: ReturnType<typeof createShapeData>) => {
   }
 };
 
-/** 움직임이 다른 세 부분만 나눠 그리고 몸통을 기울여도 두 발은 지붕 위에 고정합니다. */
+/** 몸통을 기울여도 두 발은 지붕 위에 고정합니다. */
+const drawFeet = ({ add }: ReturnType<typeof createShapeData>) => {
+  const { x, y, scale } = BOARD_PERCH;
+  for (const side of [-1, 1]) {
+    for (const toe of [-1, 0, 1]) {
+      add(ball(1, 4), {
+        at: [
+          x + scale * (0.055 + side * 0.053 + toe * 0.01),
+          y + scale * 0.035,
+          -(side * 0.094 + toe * 0.027) * scale,
+        ],
+        scale: [0.025 * scale, 0.041 * scale, (toe === 0 ? 0.094 : 0.085) * scale],
+        turn: [6, 66 + side * 9 + toe * 4, 0],
+        color: '#ef9f42',
+      });
+    }
+  }
+};
+
+/** 게시판의 실제 지붕이 도착하면 그 위에 새를 올립니다. */
 export const createBoardBird = (app: AppBase, material: Material) => {
   const board = VILLAGE_PLACES.find(place => place.id === 'board')!;
   /** 한 축을 중심으로 움직이는 부품을 묶어 마을의 공용 재질로 그립니다. */
@@ -213,6 +232,8 @@ export const createBoardBird = (app: AppBase, material: Material) => {
     parent.addChild(node);
     return node;
   };
+  const feet = part(app.root, 'bird-feet', drawFeet);
+  feet.setPosition(board.x, board.floor, board.z);
   const body = part(app.root, 'board-bird', drawBody);
   body.setPosition(board.x + BOARD_PERCH.x, board.floor + BOARD_PERCH.y + 0.014, board.z);
   const eyes = part(body, 'bird-eyes', drawEyes, false);
@@ -237,6 +258,7 @@ export const createBoardBird = (app: AppBase, material: Material) => {
   bounds.center.y += 0.35 * scale;
   /** 시야에서 벗어나면 몸통과 자식 부품, 그림자를 함께 끕니다. */
   const setVisible = (visible: boolean) => {
+    feet.enabled = visible;
     body.enabled = visible;
   };
 

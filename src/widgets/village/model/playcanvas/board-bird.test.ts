@@ -34,6 +34,7 @@ describe('방명록 지붕의 파랑새', () => {
       const updateView = createVillageView(bird);
       const world = app.scene.layers.getLayerById(LAYERID_WORLD)!;
       const body = app.root.findByName('board-bird')!;
+      const feet = app.root.findByName('bird-feet')!;
       const beak = body.findByName('bird-beak')!;
       const { x, y, z } = body.getPosition();
       const level = vi.fn(() => 0);
@@ -58,6 +59,7 @@ describe('방명록 지붕의 파랑새', () => {
       level.mockReturnValue(1);
       for (let i = 0; i < 120; i++) bird.update(1 / 60, false, false, level);
       expect(body.enabled).toBe(false);
+      expect(feet.enabled).toBe(body.enabled);
       expect(beak.enabled).toBe(false);
       expect(world.shadowCasters.some(mesh => mesh.node === body)).toBe(false);
       expect(body.getLocalRotation()).toEqual(rest);
@@ -66,6 +68,7 @@ describe('방명록 지붕의 파랑새', () => {
       view.setEulerAngles(0, 0, 0);
       updateView(camera);
       bird.update(0.01, false, false, level);
+      expect(feet.enabled).toBe(body.enabled);
       expect(beak.enabled).toBe(true);
       expect(world.shadowCasters.some(mesh => mesh.node === body)).toBe(true);
       expect(beak.getLocalEulerAngles().x).toBeCloseTo(boardBirdPose(0.02, 1, false).beak);

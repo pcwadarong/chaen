@@ -1,13 +1,9 @@
-import type { VillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
 import type {
   VillageShapeInput,
   VillageShapes,
 } from '@/widgets/village/model/playcanvas/village-shapes';
-import { EXTERIORS } from '@/widgets/village/model/village-exteriors';
 
-const expected = new Set(EXTERIORS.flatMap(({ ids }) => ids));
-
-/** 계산을 마치거나 마을을 떠나면 워커를 정리합니다. 워커 오류는 실제 배치가 정해진 뒤에 복구합니다. */
+/** 계산이 끝나거나 마을을 떠나면 워커를 정리합니다. 워커 오류는 메인 스레드에서 복구합니다. */
 const computeShapes = async (input: VillageShapeInput, signal: AbortSignal) => {
   signal.throwIfAborted();
   let worker: Worker | undefined;
@@ -35,27 +31,18 @@ const computeShapes = async (input: VillageShapeInput, signal: AbortSignal) => {
 
 /** 엔진이 도착하기 전에 마을을 떠나도 처리되지 않은 거절이 남지 않게 합니다. */
 export const prepareVillageShapes = (glow: string, signal: AbortSignal) =>
-  computeShapes({ placed: expected, glow }, signal).catch(() => null);
+  computeShapes({ glow }, signal).catch(() => null);
 
-/**
- * 외관을 받는 동안 모든 건물이 배치된 경우의 소품을 먼저 계산합니다.
- * 파일이 빠지면 대체 건물과 게시판 받침이 달라져 실제 배치로 다시 계산합니다.
- * 워커를 쓸 수 없을 때는 메인 스레드에서 최종 배치만 한 번 계산합니다.
- */
+/** 미리 만든 공용 소품과 건물별 기본 도형을 넘깁니다. 워커가 실패한 경우에만 직접 계산합니다. */
 export const loadVillageShapes = async (
-  exterior: Promise<Pick<VillageExterior, 'placed'>>,
   glow: string,
   signal: AbortSignal,
-  prepared = computeShapes({ placed: expected, glow }, signal),
+  prepared = computeShapes({ glow }, signal),
 ): Promise<VillageShapes> => {
-  const [{ placed }, shapes] = await Promise.all([exterior, prepared]);
+  const shapes = await prepared;
   signal.throwIfAborted();
-  if (shapes) {
-    if (placed.size === expected.size) return shapes;
-    const corrected = await computeShapes({ placed, glow }, signal);
-    if (corrected) return corrected;
-  }
+  if (shapes) return shapes;
   const { buildVillageShapes } = await import('@/widgets/village/model/playcanvas/village-shapes');
   signal.throwIfAborted();
-  return buildVillageShapes({ placed, glow });
+  return buildVillageShapes({ glow });
 };

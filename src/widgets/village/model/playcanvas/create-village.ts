@@ -34,7 +34,11 @@ import {
   type prepareVillageShapes,
 } from '@/widgets/village/model/playcanvas/load-village-shapes';
 import { heightAt } from '@/widgets/village/model/village-ground';
-import { LAMP_HEIGHT, VILLAGE_LAMPS } from '@/widgets/village/model/village-map';
+import {
+  LAMP_HEIGHT,
+  VILLAGE_LAMPS,
+  type VillagePlaceId,
+} from '@/widgets/village/model/village-map';
 import type { VillageMood } from '@/widgets/village/model/village-mood';
 
 const FAR = 220;
@@ -120,7 +124,7 @@ const createSkyMesh = (device: GraphicsDevice, [top, middle, horizon]: VillageMo
  * @param app 마을을 놓을 앱입니다.
  * @param mood 그릴 때의 하늘과 빛입니다.
  * @param loadingDetail 겉면의 결을 받는 요청입니다.
- * @param loadingExterior 건물별 외관을 받는 요청입니다. 없는 곳은 기본 도형으로 대신합니다.
+ * @param loadingExterior 첫 위치의 외관만 받는 요청입니다. 없는 곳은 기본 도형으로 대신합니다.
  * @param prepared 엔진을 불러오는 동안 시작한 소품 계산입니다.
  * @param signal 소품을 만드는 중 마을을 떠나면 계산을 취소합니다.
  * @returns 카메라, 카메라를 따라다닐 하늘, 캐릭터와 그 발밑의 그늘, 흐르는 강입니다.
@@ -135,11 +139,11 @@ export const createVillage = async (
 ) => {
   const { graphicsDevice: device, root, scene } = app;
   // 외관과 재질을 받는 동안 워커에서는 소품을 합치고 메인 스레드에서는 바닥을 만듭니다.
-  const shapes = loadVillageShapes(loadingExterior, mood.glow, signal, prepared);
+  const shapes = loadVillageShapes(mood.glow, signal, prepared);
   const kinds = createGroundKinds(device);
   const painting = createGroundTexture(device);
   const terrain = createGroundMesh(device);
-  const [exterior, { solid, light }, detail] = await Promise.all([
+  const [exterior, { solid, light, buildings }, detail] = await Promise.all([
     loadingExterior,
     shapes,
     loadingDetail,
@@ -171,20 +175,34 @@ export const createVillage = async (
   // 땅이 드리우는 그림자는 안 보이는데, 그리려면 삼각형 4만 개가 더 듭니다.
   addMesh('ground', terrain, ground, false);
 
-  exterior.models.forEach(model => root.addChild(model));
-  lightWorkshopLamps(root, mood);
-  // 벽등용 복사본까지 포함하되 여러 건물이 공유하는 원본에는 한 번만 입힙니다.
-  const paints = new Set<StandardMaterial>();
-  for (const model of exterior.models) {
+  const glowing = createPlainMaterial(true);
+  addMesh('buildings', buildShapeMesh(device, solid), painted, true);
+  addMesh('windows', buildShapeMesh(device, light), glowing, false);
+
+  // 실제 건물이 올 때까지 윤곽을 남깁니다. 먼저 받은 건물은 대체 메시를 GPU에 올리지 않습니다.
+  const placeholders = new Map<VillagePlaceId, Entity[]>();
+  for (const { id, solid: walls, light: windows } of buildings) {
+    if (exterior.id === id && exterior.model) continue;
+    const nodes = [addMesh(id + '-walls', buildShapeMesh(device, walls), painted, true)];
+    if (windows.indices.length)
+      nodes.push(addMesh(id + '-lights', buildShapeMesh(device, windows), glowing, false));
+    placeholders.set(id, nodes);
+  }
+
+  /** 같은 프레임에서 외관을 붙이고 그 자리의 대체 메시만 해제합니다. */
+  const attachExterior = (id: VillagePlaceId, model: Entity) => {
+    root.addChild(model);
+    lightWorkshopLamps(model, mood);
+    const paints = new Set<StandardMaterial>();
     for (const render of model.findComponents('render') as RenderComponent[]) {
       for (const { material } of render.meshInstances) {
         if (material instanceof StandardMaterial && material.name === 'paint') paints.add(material);
       }
     }
-  }
-  paints.forEach(applyExteriorPaint);
-  addMesh('buildings', buildShapeMesh(device, solid), painted, true);
-  addMesh('windows', buildShapeMesh(device, light), createPlainMaterial(true), false);
+    paints.forEach(applyExteriorPaint);
+    placeholders.get(id)?.forEach(node => node.destroy());
+    placeholders.delete(id);
+  };
 
   const river = createRiver(app, mood, [FOG.start, FOG.end]);
   root.addChild(river.water);
@@ -230,9 +248,11 @@ export const createVillage = async (
   root.addChild(camera);
 
   return {
-    // 대체 게시판은 지붕 모양이 달라 양발이 떠 보입니다.
-    bird: exterior.placed.has('board') ? createBoardBird(app, painted) : null,
+    attachExterior,
     camera,
+    exterior,
+    /** 대체 게시판은 지붕 모양이 달라 실제 지붕 위에만 새를 올립니다. */
+    makeBird: () => createBoardBird(app, painted),
     /** 첫 입구를 그릴 때만 토끼의 메시를 올립니다. */
     makeRabbit: (model: Entity) => createGuideRabbit(app, model, painted, ground),
     river,

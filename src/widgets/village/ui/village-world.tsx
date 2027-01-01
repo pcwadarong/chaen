@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -35,10 +36,14 @@ import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-mo
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import { clientOnly } from '@/shared/lib/react/client-only';
 import { prepareVillageShapes } from '@/widgets/village/model/playcanvas/load-village-shapes';
-import { isVillageStop, type VillageArrival } from '@/widgets/village/model/village-arrival';
+import {
+  isVillageStop,
+  lastVisit,
+  type VillageArrival,
+} from '@/widgets/village/model/village-arrival';
 import type { BenchAction } from '@/widgets/village/model/village-bench';
 import { PLACE_PAGES } from '@/widgets/village/model/village-entrance';
-import { EXTERIORS } from '@/widgets/village/model/village-exteriors';
+import { EXTERIORS, firstExterior } from '@/widgets/village/model/village-exteriors';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
 import { villageSound } from '@/widgets/village/model/village-sound';
@@ -48,9 +53,8 @@ import { VillageGuestbookDialog } from '@/widgets/village/ui/village-guestbook-d
 import { VillageCover } from '@/widgets/village/ui/village-picture';
 
 const VillageCanvas = clientOnly(() => {
-  // 글로 보는 홈과 WebGL 미지원 기기에서는 받지 않습니다. 엔진을 받는 동안 외관과 재질도 준비합니다.
+  // 글로 보는 홈과 WebGL 미지원 기기에서는 받지 않습니다. 엔진을 받는 동안 재질과 착장도 준비합니다.
   const files = [
-    ...EXTERIORS.map(({ path }) => modelTransferUrl(path)),
     DETAIL_URL,
     INTERIOR_WOOD.path,
     ...closetModels(openLook()).map(id => modelTransferUrl(closetModel(id).url)),
@@ -70,13 +74,15 @@ const BleedingCanvas = ({
   override: string | null;
 }) => {
   const [time] = useState(() => resolveDayTime(new Date().getHours(), override));
+  const [primary] = useState(() => firstExterior(props.arrival?.stop, lastVisit?.entrance));
   const pending = useRef<ReturnType<typeof prepareVillageShapes> | undefined>(undefined);
   // 캐시에서 바로 뜨는 캔버스의 첫 effect보다 먼저 워커를 시작합니다.
   useLayoutEffect(() => {
     const controller = new AbortController();
+    preload(modelTransferUrl(EXTERIORS[primary]), { as: 'fetch', crossOrigin: 'anonymous' });
     pending.current = prepareVillageShapes(VILLAGE_MOODS[time].glow, controller.signal);
     return () => controller.abort();
-  }, [time]);
+  }, [time, primary]);
   // 정점 배열을 장면에 넘긴 뒤에는 컴포넌트가 참조를 붙들지 않습니다.
   const takeShapes = useCallback(() => {
     const shapes = pending.current;
@@ -115,7 +121,6 @@ export const VillageWorld = ({
   const [panel, setPanel] = useState<VillagePanel | null>(null);
   const [guideFinished, setGuideFinished] = useState(false);
   const guideButton = useRef<HTMLButtonElement>(null);
-  const [isReady, setIsReady] = useState(false);
   const [entrance, setEntrance] = useState<VillagePlaceId | BenchAction | 'guide' | null>(null);
   const [arrival, setArrival] = useState<VillageArrival | null>(null);
   const closet = useSceneCloset(initialCloset, true);
@@ -163,7 +168,11 @@ export const VillageWorld = ({
   );
   /** 방명록을 닫고 다시 걷습니다. */
   const closePanel = useCallback(() => setPanel(null), []);
-  const handleReady = useCallback(() => setIsReady(true), []);
+  // 같은 시간대로 곧바로 돌아와도 새 캔버스가 첫 프레임을 그릴 때까지 기다립니다.
+  const scene = useMemo(() => ({ override }), [override]);
+  const [readyScene, setReadyScene] = useState<typeof scene>();
+  const isReady = readyScene === scene;
+  const handleReady = useCallback(() => setReadyScene(scene), [scene]);
 
   const unavailable = <VillageDirectory />;
 
@@ -176,8 +185,8 @@ export const VillageWorld = ({
           <BleedingCanvas
             arrival={arrival}
             portrait={closet.portrait}
-            key={override}
-            override={override}
+            key={scene.override}
+            override={scene.override}
             input={input}
             isPaused={isPaused}
             isReducedMotion={isReducedMotion}

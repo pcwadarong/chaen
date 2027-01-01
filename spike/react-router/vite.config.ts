@@ -95,7 +95,7 @@ const packVillageModels = (): Plugin => ({
   generateBundle() {
     if (this.environment.name !== 'client') return;
     const cwd = path.join(root, 'public');
-    for (const file of globSync(['models/village_*.glb', 'models/closet/*/*.glb'], { cwd })) {
+    for (const file of globSync(['models/village_place_*.glb', 'models/closet/*/*.glb'], { cwd })) {
       const source = gzipSync(readFileSync(path.join(cwd, file)));
       this.emitFile({ fileName: file + '.gz', source, type: 'asset' });
     }
