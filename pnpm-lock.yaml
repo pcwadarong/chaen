@@ -21,8 +21,8 @@ importers:
         specifier: 1.7.30
         version: 1.7.30(drizzle-orm@0.45.4(kysely@0.29.10))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@3.2.4)
       chaeditor:
-        specifier: 0.4.0
-        version: 0.4.0(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.5.0
+        version: 0.5.0(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       diff:
         specifier: ^9.0.0
         version: 9.0.0
@@ -1854,6 +1854,7 @@ packages:
 
   '@ungap/structured-clone@1.3.0':
     resolution: {integrity: sha512-WmoN8qaIAo7WTYWbAZuG8PYEhn5fkz7dZrqTBZ7dtt//lL2Gwms1IcnQ5yHqjDfX8Ft5j4YzDM23f87zBfDe9g==}
+    deprecated: Potential CWE-502 - Update to 1.3.1 or higher
 
   '@upsetjs/venn.js@2.0.0':
     resolution: {integrity: sha512-WbBhLrooyePuQ1VZxrJjtLvTc4NVfpOyKx0sKqioq9bX1C1m7Jgykkn8gLrtwumBioXIqam8DLxp88Adbue6Hw==}
@@ -2268,8 +2269,8 @@ packages:
   ccount@2.0.1:
     resolution: {integrity: sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg==}
 
-  chaeditor@0.4.0:
-    resolution: {integrity: sha512-YJkIuEPvIzhXSc416Tsz7nDn3zidMB85iPSAWBGxcuwgvunr//8C4ADaVGBQXfRnPg87zwqC5Qw09NZ9uHxxhg==}
+  chaeditor@0.5.0:
+    resolution: {integrity: sha512-unJxlZHier6UJVWBvMg4CIw2Xfc+p5apzSSzodK3MZp88iF0+WODB/YJNmJqYteaMoATDRFmVxYymWRoaH8vSw==}
     peerDependencies:
       react: ^19.0.0
       react-dom: ^19.0.0
@@ -8135,7 +8136,7 @@ snapshots:
 
   ccount@2.0.1: {}
 
-  chaeditor@0.4.0(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  chaeditor@0.5.0(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       katex: 0.16.44
       mdast-util-from-markdown: 2.0.3
