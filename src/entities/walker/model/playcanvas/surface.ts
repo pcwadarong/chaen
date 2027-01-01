@@ -14,7 +14,7 @@ export const SURFACE_SIZE: Record<Surface, number> = {
   wood: 1.5,
 };
 
-export const FINISHES = ['brass', 'cloth', 'glass', 'iron', 'leaf'] as const;
+export const FINISHES = ['brass', 'cloth', 'glass', 'iron', 'leaf', 'rawWood'] as const;
 export type Finish = (typeof FINISHES)[number];
 
 /** 알파 하위 5비트 중 0~15는 이끼의 농도, 16부터는 결 위에 입히는 마감입니다. */

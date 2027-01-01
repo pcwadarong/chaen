@@ -25,6 +25,7 @@ export const RESPONSE = {
   stone: { gloss: 0.34, specular: 0.036, sheen: 0.05, rim: 0.09 },
   plaster: { gloss: 0.2, specular: 0.023, sheen: 0.018, rim: 0.06 },
   wood: { gloss: 0.48, specular: 0.023, sheen: 0.07, rim: 0.1 },
+  rawWood: { gloss: 0.16, specular: 0.012, sheen: 0.009, rim: 0.028 },
   roof: { gloss: 0.62, specular: 0.036, sheen: 0.08, rim: 0.14 },
   brass: { gloss: 0.61, specular: 0.045, sheen: 0.52, rim: 0.14 },
   iron: { gloss: 0.56, specular: 0.041, sheen: 0.2, rim: 0.12 },

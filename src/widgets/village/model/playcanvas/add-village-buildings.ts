@@ -445,6 +445,7 @@ const addTree = (put: Put, { scale, x, z }: Tree, index: number) => {
     turn: [0, index * 137, 0],
     color: DARK_WOOD,
     surface: 'wood',
+    finish: 'rawWood',
     scale,
   });
   placeLeaves({ scale }, index).forEach(({ at, halfHeight, radius, tint }, group) => {
@@ -458,6 +459,7 @@ const addTree = (put: Put, { scale, x, z }: Tree, index: number) => {
         color: DARK_WOOD,
         scale: [scale, Math.hypot(dx, rise, dz), scale],
         surface: 'wood',
+        finish: 'rawWood',
         turn: [tilt, angle, 0],
       });
     }
