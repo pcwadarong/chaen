@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { css, cx } from 'styled-system/css';
 
 import type { Handwriting } from '@/entities/guestbook/lib/pick-handwriting';
-import { handwritingClass } from '@/entities/guestbook/ui/note-paper';
+import { handwritingClass, HandwritingContext } from '@/entities/guestbook/ui/note-paper';
 
 type GuestbookEntryTextProps = {
   /** 오른쪽 위에 놓는 메뉴입니다. */
@@ -31,31 +31,35 @@ export const GuestbookEntryText = ({
   dateTime,
   handwriting,
   isReply = false,
-}: GuestbookEntryTextProps) => (
-  <div className={cx(entryClass, isReply && replyClass)}>
-    <header className={metaClass}>
-      {authorUrl ? (
-        <a className={linkClass} href={authorUrl} rel="noreferrer noopener" target="_blank">
-          {authorName}
-        </a>
-      ) : (
-        <strong className={nameClass}>{authorName}</strong>
-      )}
-      <time className={dateClass} dateTime={dateTime}>
-        {dateText}
-      </time>
-      {action ? <div className={actionClass}>{action}</div> : null}
-    </header>
-    <div
-      className={cx(
-        bodyClass,
-        handwriting && handwritingClass({ script: handwriting, size: 'opened' }),
-      )}
-    >
-      {children}
+}: GuestbookEntryTextProps) => {
+  const isHandwritten = useContext(HandwritingContext);
+
+  return (
+    <div className={cx(entryClass, isReply && replyClass)}>
+      <header className={metaClass}>
+        {authorUrl ? (
+          <a className={linkClass} href={authorUrl} rel="noreferrer noopener" target="_blank">
+            {authorName}
+          </a>
+        ) : (
+          <strong className={nameClass}>{authorName}</strong>
+        )}
+        <time className={dateClass} dateTime={dateTime}>
+          {dateText}
+        </time>
+        {action ? <div className={actionClass}>{action}</div> : null}
+      </header>
+      <div
+        className={cx(
+          bodyClass,
+          isHandwritten && handwriting && handwritingClass({ script: handwriting, size: 'opened' }),
+        )}
+      >
+        {children}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const entryClass = css({ display: 'grid', gap: '1', minWidth: '0' });
 

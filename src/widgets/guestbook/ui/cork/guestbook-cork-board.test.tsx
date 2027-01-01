@@ -1,11 +1,16 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 
+import { loadHandwriting } from '@/entities/guestbook/lib/load-handwriting';
 import type { GuestbookEntry, GuestbookThreadItem } from '@/entities/guestbook/model/types';
 import { getGuestbookThreadsPage } from '@/features/guestbook-entry/api/get-guestbook-threads-page';
 import { submitGuestbookEntry } from '@/features/guestbook-entry/api/submit-guestbook-entry';
 import { GuestbookCorkBoard } from '@/widgets/guestbook/ui/cork/guestbook-cork-board';
 
+vi.mock('@/entities/guestbook/lib/load-handwriting', () => ({
+  loadHandwriting: vi.fn(async () => undefined),
+  sampleHandwriting: () => '가',
+}));
 const auth = vi.hoisted(() => ({ isAdmin: false }));
 vi.mock('@/shared/providers', () => ({ useAuth: () => auth }));
 vi.mock('use-intl', () => ({
@@ -56,22 +61,27 @@ const serve = (items: GuestbookThreadItem[], nextCursor: string | null = null) =
     ok: true,
   });
 
-/** 휴대폰인지 정하고 게시판을 엽니다. */
-const openBoard = async (isPhone = false) => {
+/** 휴대폰인지 정하고 게시판을 엽니다. 쪽지가 늦게 뜨는 것을 볼 때는 기다리지 않습니다. */
+const openBoard = async (isPhone = false, waitsForNotes = true) => {
   vi.stubGlobal('matchMedia', (query: string) => ({
     addEventListener: vi.fn(),
     matches: isPhone && query.includes('767px'),
     removeEventListener: vi.fn(),
   }));
   render(<GuestbookCorkBoard />);
-  await screen.findByRole('list');
+  if (waitsForNotes) await screen.findByRole('list');
 };
+
+/** 손글씨의 크기 비율(`--hand`)이 걸렸는지로 어떤 글씨로 적었는지 읽습니다. */
+const getComputedFont = (text: string) =>
+  /--hand/.test(screen.getByText(text).className) ? 'hand' : 'plain';
 
 const readNotes = () => screen.getAllByRole('listitem').map(note => note.textContent);
 
 describe('GuestbookCorkBoard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(loadHandwriting).mockResolvedValue(undefined);
     auth.isAdmin = false;
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -87,6 +97,40 @@ describe('GuestbookCorkBoard', () => {
     expect(screen.getByText(pages)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'nextNotes' }));
     expect(readNotes()[0]).toContain(`안부 ${perPage}`);
+  });
+
+  it('손글씨체가 오는 중이라면 쪽지 대신 불러오는 중이라고 알리고, 온 뒤에 손글씨로 보여줘야 한다', async () => {
+    let arrive!: () => void;
+    vi.mocked(loadHandwriting).mockReturnValue(new Promise(resolve => (arrive = resolve)));
+    serve(createThreads(0, 2));
+    await openBoard(false, false);
+    await waitFor(() => expect(loadHandwriting).toHaveBeenCalled());
+    expect(screen.getByRole('status').textContent).toBe('loading');
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(vi.mocked(loadHandwriting).mock.calls.at(-1)![0]).toEqual(
+      expect.arrayContaining(['안부 0', '손님1']),
+    );
+
+    await act(async () => arrive());
+    expect(getComputedFont('안부 0')).toBe('hand');
+  });
+
+  it('손글씨체가 3초 넘게 늦으면 기본 글꼴로 열고, 뒤늦게 와도 보는 동안에는 바꾸지 않아야 한다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let arrive!: () => void;
+      vi.mocked(loadHandwriting).mockReturnValue(new Promise(resolve => (arrive = resolve)));
+      serve(createThreads(0, 2));
+      await openBoard(false, false);
+      await waitFor(() => expect(loadHandwriting).toHaveBeenCalled());
+      await act(async () => vi.advanceTimersByTime(3000));
+      expect(getComputedFont('안부 0')).toBe('plain');
+
+      await act(async () => arrive());
+      expect(getComputedFont('안부 0')).toBe('plain');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('아직 안 받은 쪽지가 있다면, 넘길 때 받아서 이어 보여줘야 한다', async () => {

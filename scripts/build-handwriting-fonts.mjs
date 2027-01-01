@@ -12,7 +12,7 @@ const OUT_DIR = resolve(ROOT, 'public/typography');
 
 /**
  * 파일은 1년간 immutable로 캐시된다. 내용이 바뀌면 올리고
- * `src/entities/guestbook/ui/note-paper.tsx`의 `HANDWRITING_STYLESHEET_HREF`도 같이 올린다.
+ * `src/entities/guestbook/lib/load-handwriting.ts`의 `STYLESHEET_HREF`도 같이 올린다.
  */
 const VERSION = 'v1';
 
@@ -69,6 +69,7 @@ const emit = async ({ buffer, codes, family, name }) => {
 
 const run = async () => {
   // 한글 손글씨 원본(ownglyph-ryurue)은 남기고 이 스크립트가 만든 것만 지운다.
+  // 저작권 표기가 허가 없는 수정을 막아, 4MB라도 조각으로 나누지 않는다.
   for (const file of readdirSync(OUT_DIR))
     if (/^hand[-.].*\.(woff2|css)$/.test(file)) rmSync(resolve(OUT_DIR, file));
 
