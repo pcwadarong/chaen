@@ -41,7 +41,8 @@ const carve = (seed: number) => {
   const patch = points[4 * sides + ((seed * 5) % sides)];
   const reach = 0.65 + scatter(seed, 34) * 0.21;
   const surfaceMask: number[] = [];
-  const shape: Stone = { indices: [], positions: [], normals: [], shades };
+  const uvNormals: number[] = [];
+  const shape: Stone = { indices: [], positions: [], normals: [], shades, uvNormals };
   const smooth = points.map(() => new Vec3());
   const faces: { corners: number[]; normal: Vec3 }[] = [];
   /** 이웃한 면의 방향을 모아 모서리를 둥글게 다듬을 때 씁니다. */
@@ -69,6 +70,7 @@ const carve = (seed: number) => {
       surfaceMask.push(Math.max(0, 1 - point.distance(patch) / reach));
       shape.positions.push(point.x, point.y, point.z);
       shape.normals.push(softened.x, softened.y, softened.z);
+      uvNormals.push(normal.x, normal.y, normal.z);
     }
     for (let i = 1; i < corners.length - 1; i++)
       shape.indices.push(start, start + i, start + i + 1);

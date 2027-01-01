@@ -196,7 +196,11 @@ export const createVillage = async (
     const paints = new Set<StandardMaterial>();
     for (const render of model.findComponents('render') as RenderComponent[]) {
       for (const { material } of render.meshInstances) {
-        if (material instanceof StandardMaterial && material.name === 'paint') paints.add(material);
+        if (
+          material instanceof StandardMaterial &&
+          (material.name === 'paint' || material.name === 'exterior')
+        )
+          paints.add(material);
       }
     }
     paints.forEach(applyExteriorPaint);

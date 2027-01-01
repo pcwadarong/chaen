@@ -6,18 +6,16 @@ import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { type AppBase, type Entity, GraphNode } from 'playcanvas';
 import { assert, describe, expect, it, vi } from 'vitest';
 
+import { SURFACE_KINDS } from '@/entities/walker/model/playcanvas/surface';
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
 import { loadVillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
+import { EXTERIORS } from '@/widgets/village/model/village-exteriors';
 import { fromPlace, VILLAGE_PLACES } from '@/widgets/village/model/village-map';
 
 vi.mock('@/shared/lib/playcanvas/load-model', () => ({ loadModel: vi.fn() }));
 
 const app = {} as AppBase;
-const gallery = '/models/village_place_gallery.v1.glb';
-const boardPath = '/models/village_place_board.v1.glb';
-const officePath = '/models/village_place_office.v1.glb';
-const studio = '/models/village_place_studio.v1.glb';
-const lab = '/models/village_place_lab.v1.glb';
+const { gallery, board: boardPath, office: officePath, studio, lab } = EXTERIORS;
 
 /** Meshopt가 위치와 배율을 저장한 건물들을 한 파일로 묶습니다. */
 const createModel = (...ids: string[]) => {
@@ -131,6 +129,59 @@ describe('마을 외관', () => {
   });
 
   it.each([
+    [gallery, 'gallery'],
+    [lab, 'lab-shell'],
+    [studio, 'studio'],
+    [officePath, 'office-shell'],
+  ])(
+    '%s의 %s 외관을 한 번에 그려도 면마다 결 좌표와 재질 구분이 남아야 한다',
+    async (path, shell) => {
+      const nodes = await readModelNodes(path);
+      const parts = nodes
+        .find(node => node.getName() === shell)
+        ?.getMesh()
+        ?.listPrimitives();
+      const surfaces = parts?.filter(part => part.getMaterial()?.getName() === 'exterior');
+      assert.exists(surfaces);
+      expect(surfaces).toHaveLength(1);
+      const part = surfaces[0];
+      const tags = part.getAttribute('TEXCOORD_1');
+      const uv = part.getAttribute('TEXCOORD_0');
+      const indices = part.getIndices()?.getArray();
+      assert.exists(tags);
+      assert.exists(uv);
+      assert.exists(indices);
+      expect(uv.getCount()).toBe(tags.getCount());
+      const materials = new Set<string>();
+      const textured = new Set<string>();
+      const values = Array.from({ length: tags.getCount() }, (_, i) => {
+        const [layer, slot] = tags.getElement(i, [0, 0]).map(value => Math.round(value * 255));
+        materials.add(SURFACE_KINDS[slot]);
+        if (layer) textured.add(SURFACE_KINDS[layer]);
+        return layer * 256 + slot;
+      });
+      let mixed = 0,
+        collapsed = 0;
+      for (let i = 0; i < indices.length; i += 3) {
+        const first = values[indices[i]];
+        if (first !== values[indices[i + 1]] || first !== values[indices[i + 2]]) mixed++;
+        // 광택만 쓰는 부분은 좌표가 없어도 된다. 결을 쓰는 면의 세 점은 한 줄에 겹치면 안 된다.
+        if (first < 256) continue;
+        const [u, v] = uv.getElement(indices[i], [0, 0]);
+        const [x, y] = uv.getElement(indices[i + 1], [0, 0]);
+        const [a, b] = uv.getElement(indices[i + 2], [0, 0]);
+        if (Math.abs((x - u) * (b - v) - (a - u) * (y - v)) < 1e-14) collapsed++;
+      }
+      expect(mixed).toBe(0);
+      expect(collapsed).toBe(0);
+      expect(materials).toContain('brass');
+      expect(materials).toContain('glass');
+      expect(textured).toContain('wood');
+      expect(textured).toContain('plaster');
+    },
+  );
+
+  it.each([
     { place: '아틀리에', shell: 'studio', path: studio },
     { place: '사무실', shell: 'office-shell', path: officePath },
   ])(
@@ -141,7 +192,7 @@ describe('마을 외관', () => {
       const primitives = exterior?.getMesh()?.listPrimitives();
       assert.exists(primitives);
       expect(primitives).toHaveLength(1);
-      expect(primitives[0].getMaterial()?.getName()).toBe('paint');
+      expect(primitives[0].getMaterial()?.getName()).toBe('exterior');
       const colors = primitives[0].getAttribute('COLOR_0');
       assert.exists(colors);
       expect(colors.getType()).toBe('VEC4');
@@ -217,12 +268,7 @@ describe('마을 외관', () => {
       vi.mocked(loadModel).mockClear().mockResolvedValue(model);
       const signal = new AbortController().signal;
       const result = await loadVillageExterior(app, place.id, signal);
-      expect(loadModel).toHaveBeenCalledExactlyOnceWith(
-        app,
-        '/models/village_place_' + place.id + '.v1.glb',
-        signal,
-        null,
-      );
+      expect(loadModel).toHaveBeenCalledExactlyOnceWith(app, EXTERIORS[place.id], signal, null);
       expect(result.model).toBe(model);
       expect(result.id).toBe(place.id);
       const node = model.children[0];

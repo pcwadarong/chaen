@@ -2,16 +2,20 @@
 import {
   AppBase,
   AppOptions,
+  type Entity,
   NullGraphicsDevice,
   Quat,
   RenderComponentSystem,
   StandardMaterial,
+  Texture,
   Vec3,
 } from 'playcanvas';
 import { expect, it, onTestFinished } from 'vitest';
 
 import { deskBatch } from '@/entities/walker/model/playcanvas/room-parts';
+import { encodeSurface } from '@/entities/walker/model/playcanvas/surface';
 import { addOfficeProps } from '@/widgets/office/model/playcanvas/office-props';
+import { addOfficeWalls } from '@/widgets/office/model/playcanvas/office-walls';
 
 /** 실제 메시를 만들되 창이나 GPU가 필요 없는 방에서 위치를 확인하고 테스트가 끝나면 정리합니다. */
 const setupOffice = () => {
@@ -28,7 +32,7 @@ const setupOffice = () => {
   });
   const batch = deskBatch();
   const { update, hold } = addOfficeProps(app, app.root, batch, paint, paint);
-  return { app, batch, update, hold };
+  return { app, batch, update, hold, paint };
 };
 
 it('프린터가 출력하는 동안 용지는 배출구 앞으로 전진하고, 들었다 놓으면 배출구로, 새로 시작하면 원래 위치로 돌아와야 한다', () => {
@@ -78,4 +82,17 @@ it('탁자 위 게임기와 스탠드는 캐릭터의 눈높이 근처에 놓이
   expect(bookTop).toBeLessThan(1.23);
   update(1, 'green');
   expect(app.root.findByName('printout')!.getPosition().y).toBeLessThan(1.1);
+});
+
+it('사무실 문간 쪽으로 색이 흐려지는 옆벽에도 창 주변과 같은 회벽 결이 남아야 한다', () => {
+  const { app, paint } = setupOffice();
+  const garden = new Texture(app.graphicsDevice);
+  onTestFinished(() => garden.destroy());
+  addOfficeWalls(app, app.root, paint, garden);
+  const wall = app.root.findByName('office-side-walls') as Entity;
+  const colors: number[] = [];
+  wall.render!.meshInstances[0].mesh!.getColors(colors);
+  expect(new Set(colors.filter((_, index) => index % 4 === 3))).toEqual(
+    new Set([encodeSurface('plaster')]),
+  );
 });

@@ -184,7 +184,12 @@ export const addLabMount = (batch: ShapeBatch) => {
   const x = X + 0.11,
     y = 1.87,
     z = Z + 0.32;
-  batch.add(post(0.044, 0.35, 12), { at: [x, y, Z + 0.16], turn: [90, 0, 0], color: '#ad6d34' });
+  batch.add(post(0.044, 0.35, 12), {
+    at: [x, y, Z + 0.16],
+    turn: [90, 0, 0],
+    color: '#ad6d34',
+    finish: 'brass',
+  });
   batch.add(ring(0.142, 0.113, 0.052, 24), { at: [x, y, z], turn: [90, 0, 0], ...GOLD });
   for (let i = 0; i < 3; i++)
     batch.add(box(0.248, 0.019, 0.02, 0.004), { at: [x, y, z], turn: [0, 0, 60 * i], ...GOLD });
@@ -226,12 +231,12 @@ export const addLabTube = (batch: ShapeBatch) => {
         finish: 'brass',
       });
   }
-  for (const [y, r, h, color] of [
-    [-0.675, 0.15, 0.16, '#98734d'],
-    [-0.845, 0.123, 0.225, '#433931'],
-    [-0.96, 0.131, 0.057, '#342d30'],
-    [-0.989, 0.089, 0.008, '#9376ad'],
-    [4.37, 0.34, 0.04, '#4c9db4'],
+  for (const [y, r, h, color, finish] of [
+    [-0.675, 0.15, 0.16, '#98734d', 'brass'],
+    [-0.845, 0.123, 0.225, '#433931', undefined],
+    [-0.96, 0.131, 0.057, '#342d30', undefined],
+    [-0.989, 0.089, 0.008, '#9376ad', 'glass'],
+    [4.37, 0.34, 0.04, '#4c9db4', 'glass'],
   ] as const)
-    batch.add(post(r, h, 30), { at: [0, y, 0], color });
+    batch.add(post(r, h, 30), { at: [0, y, 0], color, finish });
 };

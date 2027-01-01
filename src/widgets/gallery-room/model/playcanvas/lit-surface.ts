@@ -6,6 +6,7 @@ import {
 } from 'playcanvas';
 
 import { SURFACE_REFLECTION } from '@/entities/walker/model/playcanvas/surface-response';
+import { WEAVE_SAMPLE } from '@/entities/walker/model/playcanvas/weave';
 import {
   ROOM_DECLARATION,
   ROOM_DISCARD,
@@ -70,6 +71,7 @@ const DECLARATION = /* glsl */ `
     uniform vec4 uWash;
   #endif
   #ifdef DETAIL
+    ${WEAVE_SAMPLE}
     uniform sampler2D uDetail;
     uniform vec3 uDetailScale;
   #endif
@@ -112,11 +114,7 @@ const ALBEDO = /* glsl */ `
     dAlbedo *= mix(texture2D(uFloor, vPositionW.xz / uTileMeters).rgb, uWash.rgb, uWash.a);
   #endif
   #ifdef DETAIL
-    /* 결은 방의 좌표에 맞춰, 면이 가장 많이 향한 축의 평면에 깝니다. */
-    vec3 facing = abs(normalize(cross(dFdx(vPositionW), dFdy(vPositionW))));
-    vec2 detailUv = facing.y > max(facing.x, facing.z) ? vPositionW.xz : facing.x > facing.z ? vPositionW.zy : vPositionW.xy;
-    float weave = texture2D(uDetail, detailUv * uDetailScale.x).r * uDetailScale.y;
-    dAlbedo *= mix(1., weave, uDetailScale.z);
+    dAlbedo *= readWeave(uDetail, uDetailScale, vPositionW);
   #endif
 }
 `;

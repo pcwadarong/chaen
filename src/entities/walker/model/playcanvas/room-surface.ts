@@ -1,4 +1,4 @@
-import { Color, type GraphicsDevice, StandardMaterial } from 'playcanvas';
+import { Color, type GraphicsDevice, StandardMaterial, type Texture } from 'playcanvas';
 
 import {
   createDetailMaps,
@@ -8,10 +8,14 @@ import {
 import type { RoomLamps } from '@/entities/walker/model/playcanvas/room-lamps';
 import { FINISH_TAG } from '@/entities/walker/model/playcanvas/surface';
 import { SURFACE_REFLECTION } from '@/entities/walker/model/playcanvas/surface-response';
+import { WEAVE_SAMPLE, WEAVE_SCALE } from '@/entities/walker/model/playcanvas/weave';
 
 /** 정점 마감 중 황동과 유리에만 창과 벽의 윤곽을 더합니다. */
 const PAINT = /* glsl */ `
 ${PROP_SAMPLE}
+${WEAVE_SAMPLE}
+uniform sampler2D uWeave;
+uniform vec3 uWeaveScale;
 uniform float uNight;
 float brass, glass;
 void getAlbedo() {
@@ -19,6 +23,7 @@ void getAlbedo() {
   brass = float(tag == ${FINISH_TAG.brass}.);
   glass = float(tag == ${FINISH_TAG.glass}.);
   dAlbedo = material_diffuse * vVertexColor.rgb * (1. + dDetail.z);
+  if (tag == ${FINISH_TAG.cloth}.) dAlbedo *= readWeave(uWeave, uWeaveScale, vPositionW);
 }
 `;
 
@@ -84,6 +89,7 @@ vec3 combineColor(vec3 albedo, vec3 sheenSpecularity, float clearcoatSpecularity
 export const createRoomSurface = (
   device: GraphicsDevice,
   detail: Detail,
+  weave: Texture,
   lamps: RoomLamps,
   night: boolean,
   intensity: number,
@@ -101,6 +107,8 @@ export const createRoomSurface = (
     'uLampLight',
     [r, g, b].map(channel => channel * intensity * (night ? 1.65 : 1.14)),
   );
+  material.setParameter('uWeave', weave);
+  material.setParameter('uWeaveScale', WEAVE_SCALE);
   material.setParameter('uNight', Number(night));
   material.setParameter('uLamps[0]', lamps.positions);
   material.setParameter('uLevels[0]', lamps.levels);

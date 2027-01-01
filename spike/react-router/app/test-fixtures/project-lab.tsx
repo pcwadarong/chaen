@@ -3,10 +3,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { WINDOW_VIEWS } from '@/entities/scene/model/interior-maps';
+import { ROOM_WEBP, WINDOW_VIEWS } from '@/entities/scene/model/interior-maps';
 import { ProjectLab } from '@/widgets/project-lab';
 
-const { morning, sunset, evening } = WINDOW_VIEWS;
+// 노트의 썸네일은 일반 Image로 읽으므로 창밖 배경을 굽기 전의 WebP를 씁니다.
+const morning = ROOM_WEBP[WINDOW_VIEWS.morning] ?? null;
+const sunset = ROOM_WEBP[WINDOW_VIEWS.sunset] ?? null;
+const evening = ROOM_WEBP[WINDOW_VIEWS.evening] ?? null;
+
 /** 두 펼침면을 채우는 글입니다. 여러 줄 제목과 썸네일이 없는 글을 함께 넣어 둡니다. */
 const NOTES = (
   [

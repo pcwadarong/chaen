@@ -12,8 +12,14 @@ import { fileURLToPath } from 'node:url';
 
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { meshopt, prune, unweld, weld } from '@gltf-transform/functions';
+import { joinPrimitives, meshopt, prune, unweld, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+
+import {
+  DETAIL_LAYERS,
+  EXTERIOR_UV_SPAN,
+  SURFACE_KINDS,
+} from '../src/entities/walker/model/playcanvas/surface.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUTPUTS = {
@@ -22,20 +28,20 @@ const OUTPUTS = {
   // 세 전시실이 돌려 쓰는 램프, 벽등, 화분, 의자, 방석이다. 놓는 자리는 방 정보의 `props`에 있다.
   gallery_props: 'v3',
   illustration_decor: 'v5',
-  illustration_room: 'v5',
+  illustration_room: 'v6',
   lobby: 'v7',
   photo_decor: 'v7',
-  photo_room: 'v9',
-  village_gallery: 'v8',
-  village_workshops: 'v4',
+  photo_room: 'v10',
+  village_gallery: 'v9',
+  village_workshops: 'v5',
 };
 
 /** 건물별로 캐시를 갱신한다. 앱의 village-exteriors.ts 경로도 함께 바꾼다.
  * @type {Record<string, Record<string, string>>}
  */
 const PLACE_VERSIONS = {
-  village_gallery: { gallery: 'v1', board: 'v1' },
-  village_workshops: { office: 'v1', studio: 'v1', lab: 'v1' },
+  village_gallery: { gallery: 'v2', board: 'v2' },
+  village_workshops: { office: 'v2', studio: 'v2', lab: 'v2' },
 };
 
 /**
@@ -100,7 +106,9 @@ const simplify = (primitive, target, keepSeams) => {
     return out;
   };
   const kept = Object.entries(ATTRIBUTE_WEIGHTS).flatMap(([name, weight]) => {
-    const accessor = primitive.getAttribute(name);
+    // 결을 다시 펼친 목재는 이전 UV로 감면 오차를 재야 모서리와 정점색이 그대로 남는다.
+    const accessor =
+      (name === 'TEXCOORD_0' && primitive.getAttribute('_LOD_UV')) || primitive.getAttribute(name);
     const size = name === 'TEXCOORD_0' ? 2 : 3;
     return accessor ? [{ data: toFloats(accessor, size), size, weight }] : [];
   });
@@ -128,6 +136,56 @@ const simplify = (primitive, target, keepSeams) => {
   indices.setArray(result);
 
   return error;
+};
+
+/**
+ * 원본에서 부품마다 나눈 재질을 같은 메시 안에서만 묶는다. UV0은 무늬의 자리,
+ * UV1은 무늬와 반사 표의 번호다. 정점 알파는 벽등의 밝기라 덮어쓰지 않는다.
+ * @param {import('@gltf-transform/core').Document} document
+ */
+const packExterior = document => {
+  const material = document.createMaterial('exterior').setMetallicFactor(0);
+  for (const mesh of document.getRoot().listMeshes()) {
+    const parts = mesh
+      .listPrimitives()
+      .filter(part => part.getMaterial()?.getName().startsWith('exterior.'));
+    if (!parts.length) continue;
+    for (const part of parts) {
+      const name = part.getMaterial()?.getName().slice('exterior.'.length);
+      // 형상으로 만든 기와와 색에 결이 구워진 문짝은 같은 광택만 주고 무늬를 겹치지 않는다.
+      const finish = name === 'tile' ? 'roof' : name === 'bakedWood' ? 'wood' : name;
+      const slot = SURFACE_KINDS.findIndex(kind => kind === finish);
+      const layer = DETAIL_LAYERS.findIndex(kind => kind === name) + 1;
+      const uv = part.getAttribute('TEXCOORD_0');
+      if (slot < 0 || !uv?.getArray())
+        throw new Error(`외관 재질 또는 UV 누락: ${mesh.getName()} ${name}`);
+      // 모델러의 반복 UV를 0~1로 옮겨 좌표당 2바이트에 담는다. 범위를 벗어나면 잘라내지 않는다.
+      const packed = Float32Array.from(uv.getArray(), value => {
+        const at = value / EXTERIOR_UV_SPAN + 0.5;
+        if (!(at >= 0 && at <= 1)) throw new Error(`외관 UV 범위 초과: ${name} ${value}`);
+        return at;
+      });
+      part.setAttribute('TEXCOORD_0', uv.clone().setArray(packed));
+      const tags = new Uint8Array(uv.getCount() * 2);
+      for (let i = 0; i < tags.length; i += 2) {
+        tags[i] = layer;
+        tags[i + 1] = slot;
+      }
+      const codes = document
+        .createAccessor()
+        .setType('VEC2')
+        .setArray(tags)
+        .setNormalized(true)
+        .setBuffer(uv.getBuffer());
+      part.setAttribute('TEXCOORD_1', codes).setMaterial(material);
+    }
+    // 문 경첩, 시계 바늘, 돔의 회전축과 별도 발광체는 그대로 둔다.
+    const rest = mesh.listPrimitives().filter(part => !parts.includes(part));
+    const shell = joinPrimitives(parts);
+    parts.forEach(part => part.dispose());
+    mesh.addPrimitive(shell);
+    rest.forEach(part => mesh.removePrimitive(part).addPrimitive(part));
+  }
 };
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
@@ -163,15 +221,17 @@ for (const [name, version] of Object.entries(OUTPUTS)) {
   if (requested && name !== requested) continue;
   const document = await io.read(resolve(ROOT, `assets-src/rooms/${name}.glb`));
   const before = countTriangles(document);
+  const exterior = name.startsWith('village_');
   document
     .getRoot()
     .listNodes()
     .forEach(node => {
       const primitives = node.getMesh()?.listPrimitives() ?? [];
       primitives.forEach(primitive => primitive.setAttribute('TEXCOORD_1', null));
-      if (!TEXTURED.test(node.getName()))
+      if (!exterior && !TEXTURED.test(node.getName()))
         primitives.forEach(primitive => primitive.setAttribute('TEXCOORD_0', null));
     });
+  if (exterior) packExterior(document);
   // 두 번째 UV의 이음매 때문에 갈라져 있던 점을 다시 붙인다.
   await document.transform(unweld(), weld());
   document
@@ -186,6 +246,7 @@ for (const [name, version] of Object.entries(OUTPUTS)) {
       mesh.listPrimitives().forEach(primitive => {
         const from = (primitive.getIndices()?.getCount() ?? 0) / 3;
         const error = simplify(primitive, TARGETS[name][key], key === 'C13_figure');
+        primitive.setAttribute('_LOD_UV', null);
         console.log(
           `  ${node.getName()}: ${from} → ${(primitive.getIndices()?.getCount() ?? 0) / 3} (오차 ${error.toFixed(4)})`,
         );
@@ -196,7 +257,11 @@ for (const [name, version] of Object.entries(OUTPUTS)) {
     weld(),
     // 그림은 앱이 입혀서 GLB만 보면 UV가 안 쓰이는 것처럼 보인다. 지우면 에러 없이 그림만 사라진다.
     prune({ keepAttributes: true, keepLeaves: true }),
-    meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
+    meshopt({
+      encoder: MeshoptEncoder,
+      level: 'medium',
+      ...(exterior ? { quantizeTexcoord: 16 } : {}),
+    }),
   );
   const out = resolve(ROOT, `public/models/${name}.${version}.glb`);
   await io.write(out, document);

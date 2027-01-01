@@ -76,6 +76,7 @@ export const addLabLibrary = (batch: ShapeBatch, movable: ShapeBatch) => {
     if (y > 3.9) bendCrown(shelf.positions);
     batch.add(shelf, { at: [0, y, 0], color: '#af6336', surface: 'wood' });
   }
+  // 녹색 판벽처럼 문짝과 세로대는 높이를 따라, 가로대와 굽은 호를 따라 결을 냅니다.
   // 굽도 책장 앞으로 빼서 밝은 마루 틈이 보이지 않게 합니다.
   batch.add(
     lathe(
@@ -87,12 +88,13 @@ export const addLabLibrary = (batch: ShapeBatch, movable: ShapeBatch) => {
       95,
       135,
     ),
-    { color: '#686e3e', surface: 'plaster' },
+    { color: '#686e3e', surface: 'wood', grainAxis: 'y' },
   );
   batch.add(ring(5.3, 5.04, 0.17, segments, 95, 135), {
     at: [0, 0.09, 0],
     color: '#545d37',
-    surface: 'plaster',
+    surface: 'wood',
+    grainAxis: 'x',
   });
   // 문짝과 장식 테두리도 아래장과 같은 중심을 쓰므로 호를 따라 고르게 들어갑니다.
   for (let i = 0; i < 4; i++) {
@@ -109,27 +111,30 @@ export const addLabLibrary = (batch: ShapeBatch, movable: ShapeBatch) => {
       a,
       b,
     );
-    batch.add(face, { color: '#757949', surface: 'plaster' });
+    batch.add(face, { color: '#757949', surface: 'wood', grainAxis: 'y' });
     for (const y of [0.258, 1.326])
       batch.add(ring(5.15, 5.063, 0.131, 5, a + 0.15, b - 0.15), {
         at: [0, y, 0],
         color: '#79824c',
-        surface: 'plaster',
+        surface: 'wood',
+        grainAxis: 'x',
       });
     for (const side of [a + 0.61, b - 0.61])
       batch.add(box(0.083, 1.002, 0.074, 0.011), {
         at: polar(5.1, side, 0.291),
         turn: [0, side, 0],
         color: '#778049',
-        surface: 'plaster',
+        surface: 'wood',
+        grainAxis: 'y',
       });
     const knob = i % 2 === 0 ? b - 1.6 : a + 1.6;
     batch.add(post(0.077, 0.036, 18), {
       at: polar(5.104, knob, 1.052),
       turn: [90, knob, 0],
       color: '#895323',
+      finish: 'brass',
     });
-    batch.add(ball(0.057, 8), { at: polar(5.063, knob, 1.052), color: '#e9ae4c' });
+    batch.add(ball(0.057, 8), { at: polar(5.063, knob, 1.052), color: '#e9ae4c', finish: 'brass' });
   }
   addShelfBooks(batch, movable);
 };

@@ -1,4 +1,5 @@
 import { SEAT_HEIGHT } from '@/entities/walker/model/figure-dimensions';
+import { lathe } from '@/entities/walker/model/playcanvas/room-shapes';
 import { ball, box, post, type ShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
 import { fieldstone } from '@/widgets/village/model/playcanvas/fieldstone';
 import { GARDEN_LEAF } from '@/widgets/village/model/playcanvas/garden-leaf';
@@ -90,16 +91,53 @@ const addBridge = (add: Add, bridge: Bridge) => {
 
   // 난간은 기둥 다섯 개를 잇고 이음새를 두 줄의 새끼줄로 감습니다.
   const span = (halfLength - 0.12) / 2;
-  const upright = post(0.102, 1, 10);
-  const cap = ball(0.106, 5);
+  // 같은 둘레에서 기둥과 마개를 잇습니다. 강에서 보이는 밑면만 막고 접합면은 비웁니다.
+  const radius = 0.102,
+    sides = 10,
+    capHeight = 0.0808;
+  const upright = lathe(
+    [
+      [0, -0.5],
+      [radius, -0.5],
+      [radius, 0.5],
+    ],
+    sides,
+  );
+  const cap = lathe(
+    [
+      [radius, 0],
+      [radius * Math.sqrt(0.75), capHeight * 0.5],
+      [radius * 0.5, capHeight * Math.sqrt(0.75)],
+      [0, capHeight],
+    ],
+    sides,
+  );
+  // 타원체 표면의 법선으로 빛을 잇고 극점에서도 결은 옆면을 따라 올립니다.
+  const capNormals = cap.positions.map((v, i) => (i % 3 === 1 ? v * (radius / capHeight) ** 2 : v));
+  const rounded = { ...cap, normals: capNormals, uvNormals: cap.normals };
   const binding = post(0.119, 0.045, 10);
   for (const side of [-halfWidth - 0.08, halfWidth + 0.08]) {
     for (let index = -2; index <= 2; index += 1) {
       const along = index * span;
       add(upright, { at: at(along, side, 0.26), color: RAIL, surface: 'wood' });
-      add(cap, { at: at(along, side, 0.756), color: '#bd7944', scale: [1, 0.8, 1] });
-      add(binding, { at: at(along, side, 0.59), color: '#e6bb7e', turn: [8, turn, 0] });
-      add(binding, { at: at(along, side, 0.67), color: '#ffdc9c', turn: [-10, turn, 0] });
+      add(rounded, {
+        at: at(along, side, 0.76),
+        surface: 'wood',
+        grainAxis: 'y',
+        color: '#bd7944',
+      });
+      add(binding, {
+        at: at(along, side, 0.59),
+        finish: 'cloth',
+        color: '#e6bb7e',
+        turn: [8, turn, 0],
+      });
+      add(binding, {
+        at: at(along, side, 0.67),
+        finish: 'cloth',
+        color: '#ffdc9c',
+        turn: [-10, turn, 0],
+      });
       if (index === 2) continue;
 
       // 난간의 양 끝이 바로 옆 기둥의 매듭에 닿도록 실제 높이 차로 기울입니다.
@@ -258,7 +296,12 @@ const addPlanters = (add: Add) => {
       const z = tub.z + Math.cos(angle) * r;
       const height = 0.305 - r * 0.39 + scatter(group, i) * 0.075;
       if (!tub.byBench) sprig(add, x, base - 0.01, z, i + group, 0.19);
-      add(stem, { at: [x, base + height * 0.5, z], scale: [1, height, 1], color: '#668639' });
+      add(stem, {
+        at: [x, base + height * 0.5, z],
+        scale: [1, height, 1],
+        finish: 'leaf',
+        color: '#668639',
+      });
       bloom(
         add,
         x,
@@ -312,11 +355,13 @@ const addRunner = (add: Add, top: number, z: number, depth: number, rise: number
   const { x } = LEDGE_STAIRS;
   add(box(2.22, rise + 0.018, depth + 0.06, 0.008), {
     at: [x, top - rise, z],
+    finish: 'cloth',
     color: '#b83224',
   });
   for (const side of [-1, 1]) {
     add(box(0.055, rise + 0.024, depth + 0.072, 0.004), {
       at: [x + side, top - rise, z],
+      finish: 'cloth',
       color: '#efb352',
     });
   }
@@ -423,8 +468,8 @@ const addGalleryRails = (add: Add, glow: Add) => {
         surface: 'stone',
       });
     }
-    add(post(0.15, 0.09), { at: [x, top + 0.46, front], color: '#d39636' });
-    add(post(0.08, 0.16), { at: [x, top + 0.55, front], color: '#e3ae48' });
+    add(post(0.15, 0.09), { at: [x, top + 0.46, front], finish: 'brass', color: '#d39636' });
+    add(post(0.08, 0.16), { at: [x, top + 0.55, front], finish: 'brass', color: '#e3ae48' });
     glow(ball(0.215), { at: [x, top + 0.78, front], color: '#fff2c2' });
     for (const [offset, depth, radius, tone] of [
       [0.75, 0.63, 0.48, 0],
@@ -524,6 +569,7 @@ const addFlowers = (add: Add) => {
         at: [x + dx / 2, ground + tall / 2, z + dz / 2],
         scale: [1, Math.hypot(tall, span), 1],
         turn: [lean, 90 - (angle * 180) / Math.PI, 0],
+        finish: 'leaf',
         color: '#62883b',
       });
       bloom(

@@ -256,13 +256,20 @@ const createBranch = () => {
   const positions = [0, 0.0625, 0];
   const normals = [0, 1, 0];
   const shades = [0.76];
+  const wrap = [0, 0];
   const indices: number[] = [];
   const sides = 8;
   for (let i = 0; i < sides; i++) {
     const angle = (TAU * i) / sides;
     const x = Math.sin(angle),
       z = Math.cos(angle);
+    // 단면과 껍질은 모서리의 위치와 조명만 공유합니다. 껍질은 둘레 절반에서 되접습니다.
+    const across = (Math.min(i, sides - i) * TAU * 0.076) / sides;
+    wrap.push(0.051 * z, 0.051 * x, across, 0.13, across, 0.116, across, 0);
     positions.push(
+      0.051 * x,
+      0.0625,
+      0.051 * z,
       0.051 * x,
       0.0625,
       0.051 * z,
@@ -273,18 +280,18 @@ const createBranch = () => {
       -0.0625,
       0.1 * z,
     );
-    normals.push(0, 1, 0, x, 0.42, z, x, 0.3, z);
-    shades.push(0.96, 0.54, 0.46);
-    const a = 1 + 3 * i,
-      b = 1 + 3 * ((i + 1) % sides);
+    normals.push(0, 1, 0, 0, 1, 0, x, 0.42, z, x, 0.3, z);
+    shades.push(0.96, 0.96, 0.54, 0.46);
+    const a = 1 + 4 * i,
+      b = 1 + 4 * ((i + 1) % sides);
     indices.push(0, a, b);
-    for (const offset of [0, 1]) {
+    for (const offset of [1, 2]) {
       const u = a + offset,
         v = b + offset;
       indices.push(u, u + 1, v, v, u + 1, v + 1);
     }
   }
-  return { positions, normals, indices, shades };
+  return { positions, normals, indices, shades, wrap, openWrap: true };
 };
 
 const branch = createBranch();
@@ -443,6 +450,7 @@ export const addFirepit = (add: Add, light: Add) => {
     ] as const;
     add(branch, {
       at,
+      grainAxis: 'y',
       turn: [54, log.turn + (i ? -22 : 25), 0],
       color: '#ffad65',
       finish: 'rawWood',

@@ -97,6 +97,7 @@ export const addLabGlobe = (app: AppBase, parent: Entity, shelf: ShapeBatch): Ro
       at: [pole.x, pole.y, pole.z],
       turn: [axis.x, axis.y, axis.z],
       color: '#ffcc68',
+      finish: 'brass',
     });
   }
   const base = [center.x, 2.329, center.z] as const;
@@ -127,7 +128,7 @@ export const addLabGlobe = (app: AppBase, parent: Entity, shelf: ShapeBatch): Ro
       ],
       20,
     ),
-    { at: base, color: '#d99d3c' },
+    { at: base, color: '#d99d3c', finish: 'brass' },
   );
 
   const sphere = new SphereGeometry({ radius, latitudeBands: 18, longitudeBands: 28 });

@@ -19,7 +19,6 @@ import {
   ShaderMaterial,
   StandardMaterial,
   Texture,
-  Vec2,
   Vec3,
   VertexBuffer,
   VertexFormat,
@@ -60,14 +59,14 @@ import type {
   RoomTime,
 } from '@/widgets/gallery-room/model/room-spec';
 import type { Point } from '@/widgets/gallery-room/model/room-view';
+import { texturedFinish } from '@/widgets/gallery-room/model/rooms/gallery-materials';
 
 export type PlaycanvasRoom = ReturnType<typeof createPlaycanvasRoom>;
 
 type Uniform = number | readonly number[] | Texture;
 type MaterialOptions = { color?: LinearColor; uniforms?: Readonly<Record<string, Uniform>> };
 type LitOptions = MaterialOptions & {
-  /** 바탕색에 곱하는 그림입니다. 명암만 담은 무늬면 `isValue`를 켭니다. */
-  map?: { isValue?: boolean; repeat?: number; texture: Texture };
+  map?: Texture;
   /** 모델의 점에 칠한 색을 곱합니다. */
   usesVertexColor?: boolean;
 };
@@ -229,15 +228,41 @@ export const createPlaycanvasRoom = ({
     const material = createLitSurface(device, ['FADE', ...parts]);
     material.diffuse = new Color(...color).gamma();
     material.diffuseVertexColor = usesVertexColor;
-    if (map) {
-      material.diffuseMap = map.texture;
-      material.diffuseMapChannel = map.isValue ? 'rrr' : 'rgb';
-      if (map.repeat) material.diffuseMapTiling = new Vec2(map.repeat, map.repeat);
-    }
+    if (map) material.diffuseMap = map;
     setUniforms(material, uniforms);
     material.update();
 
     return material;
+  };
+
+  /** 색 그림은 원래 UV로 읽고, 직조와 반사는 무늬가 없는 가구와 같은 설정을 씁니다. */
+  const createFinishedMaterial = (
+    parts: readonly LitPart[],
+    finish: RoomFinish | undefined,
+    options: LitOptions,
+  ) => {
+    if (!finish) return createLitMaterial(parts, options);
+    const { kind, detail } = finish;
+    if (detail && !maps[detail.map])
+      throw new Error(`칠 ${kind}의 무늬 ${detail.map}이(가) 없습니다.`);
+
+    return createLitMaterial([...parts, ...(detail ? ['DETAIL' as const] : []), 'SHEEN'], {
+      ...options,
+      uniforms: {
+        ...options.uniforms,
+        ...(detail
+          ? {
+              uDetail: maps[detail.map],
+              uDetailScale: [
+                detail.perMeter,
+                spec.assets.maps[detail.map].gain ?? 1,
+                detail.strength ?? 1,
+              ],
+            }
+          : {}),
+        uSurface: surfaceParams(kind),
+      },
+    });
   };
 
   /** 그림의 색에 점의 색을 곱한 재질을 만듭니다. */
@@ -246,67 +271,12 @@ export const createPlaycanvasRoom = ({
     soften: number | undefined,
     parts: readonly LitPart[],
     mapKey: string,
-  ) => {
-    const finish = mapKey === 'wood' ? 'wood' : mapKey === 'rug' ? 'cloth' : undefined;
-    return createLitMaterial(
-      [...(soften ? ['SOFTEN' as const] : []), ...(finish ? ['SHEEN' as const] : []), ...parts],
-      {
-        map: { texture },
-        uniforms: {
-          ...(soften ? { uSoften: soften } : {}),
-          ...(finish ? { uSurface: surfaceParams(finish) } : {}),
-        },
-        usesVertexColor: true,
-      },
+  ) =>
+    createFinishedMaterial(
+      [...parts, ...(soften ? ['SOFTEN' as const] : [])],
+      texturedFinish(mapKey),
+      { map: texture, uniforms: soften ? { uSoften: soften } : {}, usesVertexColor: true },
     );
-  };
-
-  /** 점의 색에 칠의 결과 윤기를 더한 재질을 만듭니다. */
-  const createFinishedMaterial = (
-    name: string,
-    { kind, detail }: RoomFinish,
-    {
-      color,
-      isOnWall = false,
-      appearsLater = false,
-      usesVertexColor = true,
-    }: {
-      color?: LinearColor;
-      isOnWall?: boolean;
-      appearsLater?: boolean;
-      usesVertexColor?: boolean;
-    } = {},
-  ) => {
-    if (detail && !maps[detail.map])
-      throw new Error(`칠 ${name}의 무늬 ${detail.map}이(가) 없습니다.`);
-
-    return createLitMaterial(
-      [
-        'CUTAWAY',
-        ...(isOnWall ? ['WALLSIDE' as const] : []),
-        ...(appearsLater ? ['APPEAR' as const] : []),
-        ...(detail ? ['DETAIL' as const] : []),
-        'SHEEN',
-      ],
-      {
-        color,
-        uniforms: {
-          ...(detail
-            ? {
-                uDetail: maps[detail.map],
-                uDetailScale: [
-                  detail.perMeter,
-                  spec.assets.maps[detail.map].gain ?? 1,
-                  detail.strength ?? 1,
-                ],
-              }
-            : {}),
-          uSurface: surfaceParams(kind),
-        },
-        usesVertexColor,
-      },
-    );
-  };
 
   /** 모델의 바닥색을 바탕으로 바닥 재질을 만듭니다. */
   const createFloorMaterial = (color: LinearColor) => {
@@ -425,9 +395,9 @@ export const createPlaycanvasRoom = ({
     const tintHex = findByPrefix(spec.tints, name);
     const tint = tintHex ? toLinear(tintHex) : undefined;
     const mapKey = resolveMapKey(name, '__tex');
-    // 단색 소파와 스툴도 정점색 방석과 같은 직물을 씁니다. 러그는 자체 UV를 유지합니다.
-    const isSeat = name.endsWith('__cloth') && !name.startsWith('rug');
-    const finishName = isSeat ? 'woven' : name.split('__')[1];
+    // 단색 소파, 스툴과 러그에는 정점색 대신 모델에 지정한 바탕색을 씁니다.
+    const isPlainCloth = name.endsWith('__cloth');
+    const finishName = isPlainCloth ? 'woven' : name.split('__')[1];
     const finish = finishName ? spec.finishes?.[finishName] : undefined;
     const isRoom = name.startsWith('room');
     const isFloor = name.startsWith('room__floor');
@@ -469,20 +439,15 @@ export const createPlaycanvasRoom = ({
         color: toLinear(glowColor),
       });
     else if (isFloor) meshInstance.material = createFloorMaterial(color);
-    else if (name.startsWith('rug__cloth')) {
-      const { gain = 1 } = spec.assets.maps.weave;
-      const [r, g, b] = tint ?? color;
-      meshInstance.material = createLitMaterial(['CUTAWAY', 'SHEEN', ...rugParts], {
-        uniforms: { uSurface: surfaceParams('cloth') },
-        color: [r * gain, g * gain, b * gain],
-        map: { isValue: true, repeat: 2.5, texture: maps.weave },
-      });
-    } else if (finish && finishName)
-      meshInstance.material = createFinishedMaterial(finishName, finish, {
-        color: tint ?? (isSeat ? color : undefined),
-        usesVertexColor: !isSeat,
-        isOnWall: name.startsWith('sconce'),
-      });
+    else if (finish)
+      meshInstance.material = createFinishedMaterial(
+        ['CUTAWAY', ...rugParts, ...(name.startsWith('sconce') ? ['WALLSIDE' as const] : [])],
+        finish,
+        {
+          color: tint ?? (isPlainCloth ? color : undefined),
+          usesVertexColor: !isPlainCloth,
+        },
+      );
     else if (mapKey && maps[mapKey])
       meshInstance.material = createTexturedMaterial(
         maps[mapKey],
@@ -694,7 +659,7 @@ export const createPlaycanvasRoom = ({
     }
 
     surface.mesh.material = paintArt(slotId, texture, () =>
-      createLitMaterial(['APPEAR', 'CUTAWAY'], { map: { texture } }),
+      createLitMaterial(['APPEAR', 'CUTAWAY'], { map: texture }),
     );
   };
 
@@ -741,7 +706,7 @@ export const createPlaycanvasRoom = ({
         } else if (figure && name === figure.mesh) {
           const [x, y, z] = figure.position;
           meshInstance.material = createLitMaterial([...parts, 'FIGURE_FILL'], {
-            map: { texture: decorMaps[figure.map] },
+            map: decorMaps[figure.map],
           });
           // 실제 모양은 가늘어 손가락으로 누르기 어려워, 둘레의 상자를 누르게 합니다.
           pickTargets.push({
@@ -760,9 +725,7 @@ export const createPlaycanvasRoom = ({
         else {
           const finishName = name.split('__')[1];
           const finish = spec.finishes?.[finishName];
-          meshInstance.material = finish
-            ? createFinishedMaterial(finishName, finish, { appearsLater: true })
-            : createLitMaterial(parts, { usesVertexColor: true });
+          meshInstance.material = createFinishedMaterial(parts, finish, { usesVertexColor: true });
         }
         if (!meshInstance.material || spec.hall !== 'illustration') return;
         // illustration_decor.v5의 꽃은 줄기와 함께 흔들고 매다는 끈은 고정합니다.
@@ -828,7 +791,7 @@ export const createPlaycanvasRoom = ({
       mesh.material = paintArt(slotId, texture, () =>
         slot?.style.backlit
           ? createBacklitMaterial(slot.style.backlit, texture)
-          : createLitMaterial(['WALLSIDE', 'CUTAWAY', 'ART'], { map: { texture } }),
+          : createLitMaterial(['WALLSIDE', 'CUTAWAY', 'ART'], { map: texture }),
       );
     },
   };

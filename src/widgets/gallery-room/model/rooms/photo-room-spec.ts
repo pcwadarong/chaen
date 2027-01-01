@@ -125,7 +125,7 @@ export const PHOTO_ROOM_SPEC = {
       model: '/models/photo_decor.v7.glb',
     },
     maps: { tile: GALLERY_MAPS.tile, weave: GALLERY_MAPS.weave, wood: GALLERY_MAPS.wood },
-    model: '/models/photo_room.v9.glb',
+    model: '/models/photo_room.v10.glb',
   },
   background: '#14151a',
   bounds: { back: BACK_WALL, height: 4.2, left: -3.8, right: 3.8 },

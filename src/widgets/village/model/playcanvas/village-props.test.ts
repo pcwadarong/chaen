@@ -9,10 +9,13 @@ import {
   type Surface,
   SURFACE_STRIDE,
 } from '@/entities/walker/model/playcanvas/surface';
+import { addVillageNature } from '@/widgets/village/model/playcanvas/add-village-nature';
 import { addFirepit } from '@/widgets/village/model/playcanvas/firepit';
+import { addFlowerTub, addSketchTable } from '@/widgets/village/model/playcanvas/plaza-furniture';
 import { addVillageProps } from '@/widgets/village/model/playcanvas/village-props';
+import { fromBridge, VILLAGE_BRIDGES } from '@/widgets/village/model/village-bridges';
 import { heightAt } from '@/widgets/village/model/village-ground';
-import { CAMP_LOGS, CAMPFIRE, PHOTO_BOOTH } from '@/widgets/village/model/village-map';
+import { CAMP_LOGS, CAMPFIRE, FLOWER_TUBS, PHOTO_BOOTH } from '@/widgets/village/model/village-map';
 
 const solid = createShapeData();
 const light = createShapeData();
@@ -174,4 +177,75 @@ describe('마을 야외 소품', () => {
     expect(Math.max(...wood)).toBeGreaterThan(Math.max(...coals));
     expect(coals).toHaveLength(light.data.positions.length / 3);
   });
+});
+
+it('장작과 통나무에 붙은 짧은 가지도 모든 면에서 결의 두 축이 살아 있어야 한다', () => {
+  const { add, data } = createShapeData();
+  addFirepit((shape, placement) => {
+    if (placement.surface === 'wood') add(shape, placement);
+  }, createShapeData().add);
+  const { uvs, indices } = data;
+  const areas: number[] = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const [a, b, c] = indices.slice(i, i + 3).map(v => v * 2);
+    areas.push(
+      Math.abs(
+        (uvs[b] - uvs[a]) * (uvs[c + 1] - uvs[a + 1]) -
+          (uvs[c] - uvs[a]) * (uvs[b + 1] - uvs[a + 1]),
+      ),
+    );
+  }
+  expect(Math.min(...areas)).toBeGreaterThan(1e-10);
+});
+
+it('광장 원탁과 꽃통은 목재와 금속 부속, 화분 흙의 재질이 구분돼야 한다', () => {
+  const finishes = new Set<string>();
+  const collect: Parameters<typeof addSketchTable>[0] = (_, { surface, finish }) => {
+    const material = finish ?? surface;
+    if (material) finishes.add(material);
+  };
+  addSketchTable(collect);
+  expect(finishes).toEqual(new Set(['wood', 'iron', 'brass', 'cloth', 'rawWood']));
+  finishes.clear();
+  addFlowerTub(collect, FLOWER_TUBS[0]);
+  expect(finishes).toEqual(new Set(['wood', 'iron', 'brass', 'dirt']));
+});
+
+it('다리의 난간 기둥과 나무 마개가 맞닿는 선은 틈새나 내부 면 없이 이어져야 한다', () => {
+  const bridge = VILLAGE_BRIDGES[0];
+  const center = fromBridge(bridge, { along: 0, side: bridge.halfWidth + 0.08 });
+  const wood = createShapeData();
+  addVillageNature(
+    {
+      add: (shape, placement) => {
+        const { at, surface } = placement;
+        if (surface === 'wood' && at && Math.hypot(at[0] - center.x, at[2] - center.z) < 0.01)
+          wood.add(shape, placement);
+      },
+    },
+    createShapeData(),
+  );
+  const { positions, indices, uvs } = wood.data;
+  // 경계의 위치가 같은 정점을 포개면 각 변을 두 면이 공유하고, 두 부품이 하나의 닫힌 겉면이 됩니다.
+  const edges = new Map<string, number>();
+  /** 이음새의 중복 정점에서 소수점 이하 오차만 무시합니다. */
+  const vertex = (i: number) =>
+    positions
+      .slice(i * 3, i * 3 + 3)
+      .map(x => x.toFixed(6))
+      .join(',');
+  for (let i = 0; i < indices.length; i += 3) {
+    const tri = indices.slice(i, i + 3);
+    const [a, b, c] = tri.map(v => v * 2);
+    const area =
+      (uvs[b] - uvs[a]) * (uvs[c + 1] - uvs[a + 1]) - (uvs[c] - uvs[a]) * (uvs[b + 1] - uvs[a + 1]);
+    expect(Math.abs(area)).toBeGreaterThan(1e-9);
+    for (let j = 0; j < 3; j++) {
+      const key = [vertex(tri[j]), vertex(tri[(j + 1) % 3])].sort().join('/');
+      edges.set(key, (edges.get(key) ?? 0) + 1);
+    }
+  }
+  expect(new Set(edges.values())).toEqual(new Set([2]));
+  const vertices = new Set(indices.map(vertex));
+  expect(vertices.size - edges.size + indices.length / 3).toBe(2);
 });

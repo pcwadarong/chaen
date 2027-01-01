@@ -122,7 +122,7 @@ export const startOffice = async (
     app.renderNextFrame = true;
   });
   bindHalos(lamps.levels);
-  const painted = createRoomSurface(device, detail, lamps, night, night ? 0.32 : 0.135);
+  const painted = createRoomSurface(device, detail, maps.weave, lamps, night, night ? 0.32 : 0.135);
   app.scene.ambientLight = new Color().fromString(night ? '#77748f' : '#b9aca2');
   const sun = new Entity('office-sun', app);
   sun.addComponent('light', {

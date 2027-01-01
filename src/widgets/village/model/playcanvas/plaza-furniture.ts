@@ -54,6 +54,7 @@ const addSketchbook = (add: Add, x: number, y: number, z: number) => {
   );
   add(box(0.022, 0.009, 0.095, 0.003), {
     at: at(0.049, 0.035, 0.15),
+    finish: 'cloth',
     color: '#d15d48',
     turn: [0, angle, 0],
   });
@@ -64,6 +65,8 @@ const addSketchbook = (add: Add, x: number, y: number, z: number) => {
   });
   add(cone(0.013, 0, 0.044, 6), {
     at: at(-0.043, 0.074, 0.134),
+    surface: 'wood',
+    finish: 'rawWood',
     color: '#b27144',
     turn: [90, angle + 28, 0],
   });
@@ -77,7 +80,7 @@ export const addSketchTable = (add: Add) => {
   add(cone(0.29, 0.24, 0.094, 20), { at: [x, y + 0.045, z], finish: 'iron', color: iron });
   add(cone(0.167, 0.082, 0.17, 16), { at: [x, y + 0.174, z], finish: 'iron', color: iron });
   add(post(0.082, 0.39, 12), { at: [x, y + 0.431, z], finish: 'iron', color: iron });
-  add(post(0.102, 0.033, 16), { at: [x, y + 0.276, z], color: '#e9b864' });
+  add(post(0.102, 0.033, 16), { at: [x, y + 0.276, z], finish: 'brass', color: '#e9b864' });
   add(cone(0.085, 0.25, 0.135, 16), { at: [x, y + 0.592, z], finish: 'iron', color: iron });
   add(post(radius - 0.04, 0.067, 32), { at: [x, y + 0.662, z], color: '#9f5e31', surface: 'wood' });
   add(cone(radius, radius - 0.012, 0.072, 32), {
@@ -105,15 +108,16 @@ export const addFlowerTub = (add: Add, { x, z }: Spot) => {
   }
   for (const up of [0.083, 0.352]) {
     const radius = 0.365 + (up - 0.35) * 0.073;
-    add(post(radius, 0.051, 24), { at: [x, y + up, z], color: '#514d40' });
+    add(post(radius, 0.051, 24), { at: [x, y + up, z], finish: 'iron', color: '#514d40' });
     for (let i = 0; i < 6; i++) {
       const a = (i * Math.PI) / 3;
       add(ball(0.017, 3), {
         at: [x + radius * Math.sin(a), y + up, z + radius * Math.cos(a)],
+        finish: 'brass',
         color: '#e3b569',
       });
     }
   }
-  add(post(0.298, 0.052, 20), { at: [x, y + 0.367, z], color: '#62472b' });
+  add(post(0.298, 0.052, 20), { at: [x, y + 0.367, z], surface: 'dirt', color: '#62472b' });
   return y + 0.393;
 };

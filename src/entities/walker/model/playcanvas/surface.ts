@@ -18,6 +18,11 @@ export const SURFACE_SIZE: Record<Surface, number> = {
 };
 
 export const FINISHES = ['brass', 'cloth', 'glass', 'iron', 'leaf', 'rawWood'] as const;
+/** 외관 파일에서 공통 반사 표를 읽는 순서입니다. */
+export const SURFACE_KINDS = ['paint', ...DETAIL_LAYERS, ...FINISHES] as const;
+/** 외관 UV를 16비트 정수로 저장할 때 한 축에 담을 수 있는 반복 횟수입니다. */
+export const EXTERIOR_UV_SPAN = 16;
+
 export type Finish = (typeof FINISHES)[number];
 
 /** 알파 하위 5비트 중 0~15는 이끼의 농도, 16부터는 결 위에 입히는 마감입니다. */

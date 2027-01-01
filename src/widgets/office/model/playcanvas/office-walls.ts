@@ -89,21 +89,13 @@ const wallAt = (
   const n = Math.round(width / 0.234);
   // 높은 판벽은 양옆에만 모따기를 둔 열린 단면입니다. 위아래는 몰딩 속에 들어갑니다.
   const w = width / n / 2;
+  const inner = w - 0.009;
+  const edge = inner + Math.hypot(w - inner, 0.078 - 0.055);
+  const levels = [0.09, panel - 0.04];
   const slat = {
-    positions: [0.09, panel - 0.04].flatMap(y => [
-      -w,
-      y,
-      0.055,
-      -w + 0.009,
-      y,
-      0.078,
-      w - 0.009,
-      y,
-      0.078,
-      w,
-      y,
-      0.055,
-    ]),
+    positions: levels.flatMap(y => [-w, y, 0.055, -inner, y, 0.078, inner, y, 0.078, w, y, 0.055]),
+    wrap: levels.flatMap(y => [-edge, y, -inner, y, inner, y, edge, y]),
+    openWrap: true,
     normals: [0, 1].flatMap(() => [-0.75, 0, 0.66, 0, 0, 1, 0, 0, 1, 0.75, 0, 0.66]),
     indices: [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6],
     shades: [0.63, 0.76, 0.76, 0.63, 0.69, 1, 1, 0.69],
@@ -144,9 +136,21 @@ const casing = (border: (inset: number) => readonly (readonly [number, number])[
     [0, -0.124, 0.53],
   ];
   const loops = profile.map(([r]) => border(r));
+  // 직선과 아치 모두 창틀 가운데 선을 따라 결을 내고, 단면을 따라 모따기까지 잇습니다.
+  const path = border(profile[0][0] / 2);
+  const wrap: number[] = [],
+    distances = [0];
+  for (let i = 0; i < path.length; i++) {
+    const [x, y] = path[i],
+      [nextX, nextY] = path[(i + 1) % path.length];
+    distances.push(distances[i] + Math.hypot(nextX - x, nextY - y));
+  }
+  let depth = 0;
   for (let j = 1; j < profile.length; j++) {
     const prev = loops[j - 1],
       next = loops[j];
+    const dz = profile[j][1] - profile[j - 1][1];
+    const nextDepth = depth + Math.hypot(profile[j][0] - profile[j - 1][0], dz);
     for (let i = 0; i < prev.length; i++) {
       const k = (i + 1) % prev.length,
         base = positions.length / 3;
@@ -154,8 +158,7 @@ const casing = (border: (inset: number) => readonly (readonly [number, number])[
         b = prev[k],
         c = next[i];
       const dx = b[0] - a[0],
-        dy = b[1] - a[1],
-        dz = profile[j][1] - profile[j - 1][1];
+        dy = b[1] - a[1];
       const nx = dy * dz,
         ny = -dx * dz,
         nz = dx * (c[1] - a[1]) - dy * (c[0] - a[0]);
@@ -165,11 +168,13 @@ const casing = (border: (inset: number) => readonly (readonly [number, number])[
           positions.push(...loops[row][idx], profile[row][1]);
           normals.push(nx / len, ny / len, nz / len);
           shades.push(profile[row][2]);
+          wrap.push(distances[idx === i ? i : i + 1], row === j ? nextDepth : depth);
         }
       indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
     }
+    depth = nextDepth;
   }
-  return { positions, normals, indices, shades };
+  return { positions, normals, indices, shades, wrap };
 };
 
 /** 창틀과 독립된 두 면을 방 밖에 세웁니다. 지평선은 같은 높이에 있고 창 가까이 갈수록 더 넓게 보입니다. */
@@ -196,7 +201,7 @@ const windows = (app: AppBase, root: Entity, batch: DeskBatch, map: Texture) => 
     };
     const origin: Point = [s * 4.14, 0, -0.452];
     const { at, turn, beam } = wallAt(batch, origin, -s * 72, 3.79, outline(0.035));
-    batch.add(casing(outline), { at: origin, turn, color: wood, surface: 'wood' });
+    batch.add(casing(outline), { at: origin, turn, color: wood, surface: 'wood', grainAxis: 'x' });
     const offset = positions.length / 3;
     const garden = bookPose([s * 6.65, 0, -2.34], -s * 47);
     // 땅은 창 아래까지 완만하게 접어 내립니다. 내려다볼 때도 풀밭이 수직으로 늘어나지 않습니다.
@@ -371,7 +376,7 @@ export const addOfficeWalls = (
         ],
         18,
       ),
-      { at: [s * 1.19, 2.177, -2.239], turn: [90, 0, 0], color: '#bb722f' },
+      { at: [s * 1.19, 2.177, -2.239], turn: [90, 0, 0], color: '#bb722f', finish: 'brass' },
     );
     batch.block([s * 1.19, 2.221, -2.064], [0.065, 0.078, 0.194], brass, 0.018, 'brass');
     batch.block([s * 1.19, 2.275, -1.988], [0.063, 0.153, 0.069], brass, 0.018, 'brass');
@@ -396,7 +401,12 @@ export const addOfficeWalls = (
         normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
         indices: [0, 1, 2, 0, 2, 3],
       },
-      { at: [s * 4.721, 0, SIDE_WALL_BACK + half], turn: [0, -s * 90, 0], color: cream },
+      {
+        at: [s * 4.721, 0, SIDE_WALL_BACK + half],
+        turn: [0, -s * 90, 0],
+        color: cream,
+        surface: 'plaster',
+      },
     );
   }
   batch.add(extrude(archOutline(1.766, 1.276), 0.044, 0.011), {
@@ -411,7 +421,7 @@ export const addOfficeWalls = (
     color: '#8d5a34',
     surface: 'wood',
   });
-  batch.block([0, 10.72, -2.342], [10, 9.66, 0.104], wood);
+  batch.block([0, 10.72, -2.342], [10, 9.66, 0.104], wood, undefined, true);
   for (let i = 0; i < 6; i++)
     beam(0, 4.363 + i * 0.271, 0.129, 7.26, 0.274, 0.146, i % 2 ? wood : '#9d552c');
   windows(app, root, batch, map);

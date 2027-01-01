@@ -82,7 +82,7 @@ export const ILLUSTRATION_ROOM_SPEC = {
       weave: GALLERY_MAPS.weave,
       wood: GALLERY_MAPS.wood,
     },
-    model: '/models/illustration_room.v5.glb',
+    model: '/models/illustration_room.v6.glb',
   },
   /** 왼쪽 벽 창 너머의 풍경입니다. 그림의 지평선이 창턱 바로 위에 오게 세웁니다. */
   backdrop: {

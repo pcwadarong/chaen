@@ -1,12 +1,12 @@
 // @ts-check
-import { readdirSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { encodeToKTX2 } from 'ktx2-encoder';
 import sharp from 'sharp';
 
-import { UASTC_LINEAR_OPTIONS } from './ktx2-presets.mjs';
+import { ETC1S_COLOR_OPTIONS, UASTC_LINEAR_OPTIONS } from './ktx2-presets.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
@@ -27,6 +27,15 @@ const ORM_STEMS = ['gear_ORM', 'hair_ORM', 'outfit_ORM', 'room_ORM', 'skin_ORM']
  */
 const ORM_SIZE = 1024;
 
+/** 실내에서 공유하는 색상 맵만 변환하고 원본 WebP는 그대로 둡니다. */
+const ROOM_STEMS = [
+  'illustration_floor',
+  'illustration_window_dawn',
+  'illustration_window_morning',
+  'illustration_window_sunset',
+  'illustration_window_evening',
+];
+
 /**
  * 바이트 수를 사람이 읽기 쉬운 KB/MB 문자열로 변환한다.
  * @param {number} bytes - 대상 바이트 수
@@ -36,12 +45,12 @@ const formatSize = bytes =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(2)}MB` : `${(bytes / 1024).toFixed(1)}KB`;
 
 /**
- * PNG를 basis 인코더가 받는 32bit RGBA raster로 디코딩한다.
+ * PNG와 WebP를 basis 인코더가 받는 32bit RGBA raster로 디코딩한다.
  * alpha가 전부 불투명하면 인코더가 alpha 슬라이스를 만들지 않으므로(전송 후 BC3 대신 BC1),
  * 채널을 인위적으로 지우지 않고 원본 그대로 넘긴다.
  * `toColourspace('srgb')`가 먼저 필요하다 — grayscale ORM PNG는 sharp에서 1채널이라
  * `ensureAlpha()`만 걸면 2채널(gray+alpha)이 나오고, 인코더는 그걸 조용히 RGBA로 읽는다.
- * @param {Uint8Array} buffer - PNG 바이트
+ * @param {Uint8Array} buffer - 원본 이미지 바이트
  * @returns {Promise<{ data: Uint8Array, height: number, width: number }>} RGBA raster
  */
 const decodeImage = async buffer => {
@@ -58,13 +67,33 @@ const decodeImage = async buffer => {
   };
 };
 
+/** `pnpm optimize:textures rooms`는 창밖 풍경과 마루를 원래 해상도로 유지하고 sRGB 밉맵을 함께 굽습니다. */
+const encodeRooms = async () => {
+  for (const stem of ROOM_STEMS) {
+    const source = `${stem}.v2.webp`;
+    const target = `${stem}.v3.ktx2`;
+    const webp = readFileSync(resolve(OUT_DIR, source));
+    const ktx2 = await encodeToKTX2(new Uint8Array(webp), {
+      ...ETC1S_COLOR_OPTIONS,
+      imageDecoder: decodeImage,
+    });
+    writeFileSync(resolve(OUT_DIR, target), ktx2);
+    console.log(
+      `${source} -> ${target}  [ETC1S/sRGB]  ${formatSize(webp.byteLength)} -> ${formatSize(ktx2.byteLength)}`,
+    );
+  }
+};
+
 /**
- * assets-src/textures의 ORM PNG를 KTX2(UASTC, 선형)로 변환해 public/textures/*.v3.ktx2로 쓴다.
- * WebP는 파일만 줄이고 GPU에는 RGBA8로 올라가지만, KTX2는 GPU 압축 포맷 그대로 올라가
- * 파일과 VRAM이 함께 준다.
+ * 인수 없이 실행하면 기존 ORM PNG를 선형 UASTC로 변환합니다.
+ * rooms로 실행하면 창밖 풍경과 마루만 sRGB ETC1S로 변환합니다.
  * @returns {Promise<void>}
  */
 const run = async () => {
+  const requested = process.argv[2];
+  if (requested === 'rooms') return encodeRooms();
+  if (requested) throw new Error(`등록되지 않은 텍스처 묶음: ${requested}`);
+
   const pngStems = readdirSync(SRC_DIR)
     .filter(file => file.endsWith('.png'))
     .map(file => file.replace(/\.png$/, ''));

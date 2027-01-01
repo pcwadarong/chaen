@@ -5,6 +5,10 @@ import path from 'node:path';
 
 import { SHARED_PROPS_MODEL } from '@/widgets/gallery-room/model/playcanvas/place-props';
 import type { RoomSpec } from '@/widgets/gallery-room/model/room-spec';
+import {
+  GALLERY_FINISHES,
+  texturedFinish,
+} from '@/widgets/gallery-room/model/rooms/gallery-materials';
 import { ROOM_SPECS } from '@/widgets/gallery-room/model/rooms/room-specs';
 
 type GltfJson = {
@@ -125,4 +129,11 @@ it('가구의 직물을 공유해도 커머셜은 빛을 반사하는 대리석 
   expect(commission.floor.kind).toBe('reflective');
   expect(commission.assets.maps[commission.floor.map].path).toContain('gallery_tile.');
   expect(illustration.assets.maps[illustration.floor.map].path).toContain('illustration_floor.');
+});
+
+it('실내의 직물은 체크와 러그의 색 그림이 있어도 공통 짜임을 쓰고 목재에는 짜임을 입히지 않아야 한다', () => {
+  expect(texturedFinish('check')).toEqual(GALLERY_FINISHES.woven);
+  expect(texturedFinish('rug')).toEqual(GALLERY_FINISHES.woven);
+  expect(texturedFinish('wood')).toEqual({ kind: 'wood' });
+  expect(texturedFinish('figure')).toBeUndefined();
 });

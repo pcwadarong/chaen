@@ -35,6 +35,12 @@ type Shape = {
   surfaceMask?: readonly number[];
   /** 둥근 도형에서 겉면을 펼친 자리(m)입니다. 평평한 도형은 면의 방향으로 구합니다. */
   wrap?: number[];
+  /** 열린 원호는 이음새를 맞출 필요가 없으므로 펼친 길이를 그대로 둡니다. */
+  openWrap?: boolean;
+  /** 원통의 분할 수입니다. 옆면의 이음새와 평평한 양 끝을 구분합니다. */
+  roundSides?: number;
+  /** 조명은 매끄럽게 잇되, 무늬를 투영할 때는 한 면 안에서 같은 방향을 씁니다. */
+  uvNormals?: number[];
 };
 
 type Placement = {
@@ -43,6 +49,8 @@ type Placement = {
   color: string;
   /** 입힐 결입니다. 없으면 매끈합니다. */
   surface?: Surface;
+  /** 원점에서 떨어진 목재 등 긴 축을 추정하기 어려운 경우 결이 흐르는 축을 지정합니다. */
+  grainAxis?: 'x' | 'y' | 'z';
   /** 실내외에서 같은 마감 번호를 씁니다. 이끼가 있는 도형과는 구분합니다. */
   finish?: Finish;
   /** 발광 메시 전용 스위치 번호입니다. 지정하지 않으면 항상 켜집니다. */
@@ -60,8 +68,14 @@ const readGeometry = ({ indices, normals, positions }: Geometry): Shape => ({
 });
 
 /** 둥근 도형입니다. 둘레와 높이에 맞춰 겉면을 펼쳐 둡니다. */
-const readRound = (geometry: Geometry, around: number, along: number): Shape => ({
+const readRound = (
+  geometry: Geometry,
+  around: number,
+  along: number,
+  roundSides?: number,
+): Shape => ({
   ...readGeometry(geometry),
+  roundSides,
   wrap: Array.from(geometry.uvs ?? [], (value, index) => value * (index % 2 ? along : around)),
 });
 
@@ -83,6 +97,7 @@ export const post = (radius: number, height: number, sides = 10) =>
     new CylinderGeometry({ capSegments: sides, height, heightSegments: 1, radius }),
     Math.PI * 2 * radius,
     height,
+    sides,
   );
 
 /** 가운데가 원점인 원뿔입니다. 윗면을 남기면 화분처럼 됩니다. */
@@ -91,6 +106,7 @@ export const cone = (baseRadius: number, peakRadius: number, height: number, sid
     new ConeGeometry({ baseRadius, capSegments: sides, height, heightSegments: 1, peakRadius }),
     Math.PI * 2 * baseRadius,
     height,
+    sides,
   );
 
 /** 모서리를 깎는 폭(m)입니다. 얇은 물건은 두께에 맞춰 덜 깎습니다. */
@@ -110,7 +126,8 @@ export const extrude = (
   bevel = BEVEL,
 ) => {
   const rims = new Set<number>();
-  const shape: Shape = { indices: [], normals: [], positions: [], rims };
+  const uvNormals: number[] = [];
+  const shape: Shape = { indices: [], normals: [], positions: [], rims, uvNormals };
   const half = depth / 2;
   const sides = outline.map(([x, y], index) => {
     const [nextX, nextY] = outline[(index + 1) % outline.length];
@@ -132,11 +149,15 @@ export const extrude = (
     const [a, b, c] = corners.map(({ point }) => new Vec3(...point));
     const facing = new Vec3().cross(b.sub(a), c.sub(a));
     const wanted = corners.reduce((sum, { normal }) => sum.add(new Vec3(...normal)), new Vec3());
-    const ordered = facing.dot(wanted) < 0 ? [...corners].reverse() : corners;
+    const reverse = facing.dot(wanted) < 0;
+    const ordered = reverse ? [...corners].reverse() : corners;
+    if (reverse) facing.mulScalar(-1);
     const start = shape.positions.length / 3;
     ordered.forEach(({ normal, point }, index) => {
       shape.positions.push(...point);
       shape.normals.push(...normal);
+      if (isRim) uvNormals.push(facing.x, facing.y, facing.z);
+      else uvNormals.push(...normal);
       if (isRim) rims.add(start + index);
     });
     for (let index = 1; index < ordered.length - 1; index += 1)
@@ -252,7 +273,16 @@ export const createShapeData = (modelScale = 1) => {
   /** 도형 하나를 놓습니다. */
   const add = (
     shape: Shape,
-    { at = [0, 0, 0], color, scale = 1, surface, finish, bulb, turn = [0, 0, 0] }: Placement,
+    {
+      at = [0, 0, 0],
+      color,
+      scale = 1,
+      surface,
+      grainAxis: grain,
+      finish,
+      bulb,
+      turn = [0, 0, 0],
+    }: Placement,
   ) => {
     const size = typeof scale === 'number' ? ([scale, scale, scale] as const) : scale;
     const rotation = new Quat().setFromEulerAngles(...turn);
@@ -263,19 +293,30 @@ export const createShapeData = (modelScale = 1) => {
     const code =
       bulb !== undefined ? bulb + 1 : encodeSurface(surface) + (finish ? FINISH_TAG[finish] : 0);
     const point = new Vec3();
+    const projection = new Vec3();
     const local = new Vec3();
     const tile = surface ? SURFACE_SIZE[surface] / modelScale : 1;
     // 같은 결이 나란히 되풀이되지 않게, 도형마다 다른 자리에서 시작합니다.
     const shift = (start * 0.618) % 1;
     // 나뭇결은 가장 긴 쪽으로 흐릅니다. 결 텍스처에서는 가로 방향입니다.
-    const axis = surface === 'wood' ? grainAxis(shape.positions, size) : undefined;
+    const axis = surface === 'wood' ? (grain ?? grainAxis(shape.positions, size)) : undefined;
     const across = new Vec3(),
       along = new Vec3();
     let girth = 0;
-    if (shape.wrap)
+    if (shape.wrap && !shape.openWrap)
       for (let i = 0; i < shape.wrap.length; i += 2) girth = Math.max(girth, shape.wrap[i]);
     const wrapped = girth * Math.max(size[0], size[2]);
-    const around = girth ? (Math.max(1, Math.round(wrapped / tile)) * tile) / girth : 0;
+    const around = girth
+      ? (Math.max(1, Math.round(wrapped / tile)) * tile) / girth
+      : Math.max(size[0], size[2]);
+    // 가는 봉에 한 장을 강제로 감으면 결이 촘촘해집니다. 반대쪽 꼭짓점에서 되접어
+    // 시작점으로 돌아옵니다. 홀수 각기둥도 한 면 한가운데서 무늬가 접히지 않습니다.
+    const sides = shape.roundSides;
+    const uvNormals = shape.uvNormals ?? shape.normals;
+    const fold =
+      sides && girth && axis === 'y' && wrapped < (tile * 2) / 3
+        ? Math.floor(sides / 2) / sides
+        : 0;
 
     for (let index = 0; index < shape.positions.length; index += 3) {
       point.set(shape.positions[index], shape.positions[index + 1], shape.positions[index + 2]);
@@ -291,16 +332,36 @@ export const createShapeData = (modelScale = 1) => {
       point.normalize();
       const vertex = index / 3;
       let wide: number, tall: number, isTurned: boolean;
-      if (shape.wrap) {
+      if (sides && uvNormals[index] === 0 && uvNormals[index + 2] === 0) {
+        // 원탁 상판은 두께나 둘레와 관계없이 판재와 같은 간격으로 결을 입힙니다.
+        wide = local.x;
+        tall = -point.y * local.z;
+        isTurned = axis === 'z';
+      } else if (shape.wrap) {
         // 둘레에 결이 딱 맞게 들어가야 뒤쪽에 이어 붙인 줄이 생기지 않습니다.
         wide = shape.wrap[vertex * 2] * around;
+        if (fold) {
+          const t = shape.wrap[vertex * 2] / girth;
+          wide = Math.min(t / fold, (1 - t) / (1 - fold)) * wrapped * 0.5;
+        }
         tall = shape.wrap[vertex * 2 + 1] * size[1];
         isTurned = axis === 'y';
       } else {
         // 경사를 따라 펼칩니다. 꼭짓점마다 벡터를 새로 만들지 않습니다.
-        if (Math.abs(point.y) > 0.95) across.set(1, 0, 0);
-        else across.set(point.z, 0, -point.x).normalize();
-        along.cross(point, across);
+        const face = shape.uvNormals;
+        const normal =
+          face && surface
+            ? projection
+                .set(face[index] / size[0], face[index + 1] / size[1], face[index + 2] / size[2])
+                .normalize()
+            : point;
+        if (Math.abs(normal.y) > 0.95) across.set(1, 0, 0);
+        else across.set(normal.z, 0, -normal.x).normalize();
+        along.cross(normal, across);
+        if (Math.abs(normal.y) > 0.95) {
+          along.normalize();
+          across.cross(along, normal);
+        }
         wide = local.dot(across);
         tall = local.dot(along);
         isTurned = axis !== undefined && Math.abs(along[axis]) > Math.abs(across[axis]);
