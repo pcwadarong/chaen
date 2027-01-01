@@ -8,6 +8,17 @@ const sharedFiles = [
 ];
 const places = ['office', 'gallery', 'lab', 'board', 'studio'];
 
+/** 장면이 준비될 때까지 같은 그림을 다시 요청하거나 다른 장면의 그림까지 받는지 확인합니다. */
+const observeEntryImages = (page: Page) => {
+  const requests: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    const image = path.match(/^\/textures\/entry-([\w-]+)\.v\d+\.webp$/);
+    if (image) requests.push(image[1]);
+  });
+  return requests;
+};
+
 /** 해시와 버전이 달라도 요청 순서와 파일별 요청 횟수를 확인합니다. */
 const observeVillageFiles = (page: Page) => {
   const requests: string[] = [];
@@ -33,9 +44,51 @@ const holdRequests = async (page: Page, pattern: string | RegExp) => {
   return release;
 };
 
-test('홈 사진으로 들어가면 3D가 늦게 준비돼도 같은 사진이 먼저 확대되어야 한다', async ({
+for (const scene of [
+  {
+    name: '마을',
+    url: '/ko',
+    module: canvasModule,
+    images: [expect.stringMatching(/^village-/)],
+    action: '안내판 읽기',
+  },
+  {
+    name: '연구실',
+    url: '/ko/test/project-lab',
+    module: '**/assets/lab-canvas-*.js',
+    images: ['lab', 'lab-soft'],
+    action: '컴퓨터 보기',
+  },
+]) {
+  test(`${scene.name}에 직접 들어가면 해당 장면의 그림만 먼저 받고 조작할 수 있을 때 로딩 안내가 사라져야 한다`, async ({
+    page,
+  }) => {
+    test.slow();
+    await page.setViewportSize({ width: 640, height: 360 });
+    const images = observeEntryImages(page);
+    const status = page.getByRole('status');
+    const releaseCanvas = await holdRequests(page, scene.module);
+    try {
+      await Promise.all([
+        page.waitForRequest(scene.module),
+        page.goto(scene.url, { waitUntil: 'domcontentloaded' }),
+      ]);
+      await expect(status).toBeVisible();
+      await expect.poll(() => [...images].sort()).toEqual(scene.images);
+    } finally {
+      releaseCanvas();
+    }
+    await expect(page.getByRole('button', { name: scene.action })).toBeVisible({ timeout: 30_000 });
+    await expect(status).toBeHidden();
+    await expect(page.locator('[data-entry]')).toHaveCount(0);
+    expect([...images].sort()).toEqual(scene.images);
+  });
+}
+
+test('홈 사진으로 들어가면 새 그림을 받지 않고 같은 사진이 먼저 확대되어야 한다', async ({
   page,
 }) => {
+  const images = observeEntryImages(page);
   const releaseCanvas = await holdRequests(page, canvasModule);
   try {
     await page.goto('/ko?reading=1');
@@ -50,6 +103,7 @@ test('홈 사진으로 들어가면 3D가 늦게 준비돼도 같은 사진이 �
     await expect
       .poll(() => photo.evaluate(img => img.getBoundingClientRect().width))
       .toBeGreaterThan(before.width);
+    expect(images).toHaveLength(0);
   } finally {
     releaseCanvas();
   }

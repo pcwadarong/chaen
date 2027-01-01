@@ -50,6 +50,7 @@ import { resolveVillageSeason } from '@/widgets/village/model/village-season';
 import { villageSound } from '@/widgets/village/model/village-sound';
 import { PlaceEntrance } from '@/widgets/village/ui/place-entrance';
 import { VillageDirectory } from '@/widgets/village/ui/village-directory';
+import { VillageEntry } from '@/widgets/village/ui/village-entry';
 import { VillageGuestbookDialog } from '@/widgets/village/ui/village-guestbook-dialog';
 import { VillageCover } from '@/widgets/village/ui/village-picture';
 
@@ -68,21 +69,10 @@ const VillageCanvas = clientOnly(() => {
  * 브라우저 막대 뒤까지 그리는 마을입니다. 스크롤을 가운데에 붙들기 때문에 3D를 그리는 동안에만 둡니다.
  * 목록이 대신 보일 때도 붙들면 아래쪽 링크까지 내려갈 수 없습니다.
  */
-const BleedingCanvas = ({
-  override,
-  seasonOverride,
-  ...props
-}: Omit<ComponentProps<typeof VillageCanvas>, 'bleed' | 'time' | 'season' | 'takeShapes'> & {
-  override: string | null;
-  seasonOverride: string | null;
-}) => {
-  const [{ time, season }] = useState(() => {
-    const now = new Date();
-    return {
-      time: resolveDayTime(now.getHours(), override),
-      season: resolveVillageSeason(now.getMonth() + 1, seasonOverride),
-    };
-  });
+const BleedingCanvas = (
+  props: Omit<ComponentProps<typeof VillageCanvas>, 'bleed' | 'takeShapes'>,
+) => {
+  const { time, season } = props;
   const [primary] = useState(() => firstExterior(props.arrival?.stop, lastVisit?.entrance));
   const pending = useRef<ReturnType<typeof prepareVillageShapes> | undefined>(undefined);
   // 캐시에서 바로 뜨는 캔버스의 첫 effect보다 먼저 워커를 시작합니다.
@@ -101,15 +91,7 @@ const BleedingCanvas = ({
     pending.current = undefined;
     return shapes;
   }, []);
-  return (
-    <VillageCanvas
-      {...props}
-      bleed={useSceneBleed()}
-      time={time}
-      season={season}
-      takeShapes={takeShapes}
-    />
-  );
+  return <VillageCanvas {...props} bleed={useSceneBleed()} takeShapes={takeShapes} />;
 };
 
 type VillagePanel = 'guestbook' | 'guideMenu' | 'settings';
@@ -190,8 +172,15 @@ export const VillageWorld = ({
   );
   /** 방명록을 닫고 다시 걷습니다. */
   const closePanel = useCallback(() => setPanel(null), []);
+  const sceneKey = JSON.stringify([override, seasonOverride]);
+  const scene = useMemo(() => {
+    const now = new Date();
+    return {
+      time: resolveDayTime(now.getHours(), override),
+      season: resolveVillageSeason(now.getMonth() + 1, seasonOverride),
+    };
+  }, [override, seasonOverride]);
   // 같은 시간대로 곧바로 돌아와도 새 캔버스가 첫 프레임을 그릴 때까지 기다립니다.
-  const scene = useMemo(() => ({ override, seasonOverride }), [override, seasonOverride]);
   const [readyScene, setReadyScene] = useState<typeof scene>();
   const isReady = readyScene === scene;
   const handleReady = useCallback(() => setReadyScene(scene), [scene]);
@@ -207,9 +196,9 @@ export const VillageWorld = ({
           <BleedingCanvas
             arrival={arrival}
             portrait={closet.portrait}
-            key={JSON.stringify(scene)}
-            seasonOverride={scene.seasonOverride}
-            override={scene.override}
+            key={`canvas-${sceneKey}`}
+            season={scene.season}
+            time={scene.time}
             input={input}
             isPaused={isPaused}
             isReducedMotion={isReducedMotion}
@@ -219,7 +208,17 @@ export const VillageWorld = ({
             onReady={handleReady}
           />
         ) : null}
-        {coverFrom === undefined ? null : <VillageCover from={coverFrom} isReady={isReady} />}
+        {coverFrom !== undefined ? (
+          <VillageCover from={coverFrom} isReady={isReady} />
+        ) : !closet.portrait && !initialCloset ? (
+          <VillageEntry
+            key={`entry-${sceneKey}`}
+            at={search.get('at')}
+            time={scene.time}
+            season={scene.season}
+            ready={isReady}
+          />
+        ) : null}
         {closet.portrait ? (
           closet.editor
         ) : (
@@ -263,26 +262,24 @@ export const VillageWorld = ({
                 />
               ) : null}
             </SceneFoot>
-            {isReady ? (
-              !isPaused && (
-                <>
-                  <WalkStick onMove={input.setStick} />
-                  <button
-                    className={jumpClass}
-                    // 손가락이 닿자마자 뜁니다. 키보드와 스크린리더의 누르기는 `detail`이 0입니다.
-                    onClick={event => {
-                      if (event.detail === 0) input.requestJump();
-                    }}
-                    onPointerDown={input.requestJump}
-                    type="button"
-                  >
-                    {t('jump')}
-                  </button>
-                </>
-              )
-            ) : (
-              <SceneLoadingShell className={loadingClass} />
-            )}
+            {isReady
+              ? !isPaused && (
+                  <>
+                    <WalkStick onMove={input.setStick} />
+                    <button
+                      className={jumpClass}
+                      // 손가락이 닿자마자 뜁니다. 키보드와 스크린리더의 누르기는 `detail`이 0입니다.
+                      onClick={event => {
+                        if (event.detail === 0) input.requestJump();
+                      }}
+                      onPointerDown={input.requestJump}
+                      type="button"
+                    >
+                      {t('jump')}
+                    </button>
+                  </>
+                )
+              : (coverFrom !== undefined || initialCloset) && <SceneLoadingShell isSubtle />}
           </>
         )}
       </section>
@@ -303,8 +300,6 @@ const worldClass = css({
   WebkitTouchCallout: 'none',
   background: '[#14151a]',
 });
-
-const loadingClass = css({ position: 'absolute', inset: '0', pointerEvents: 'none' });
 
 /* 터치로 쓰는 기기에서만 보입니다. 키보드에서는 스페이스로 뜁니다. */
 const jumpClass = css({
