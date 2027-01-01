@@ -5,9 +5,8 @@ import { css, cx } from 'styled-system/css';
 import { useTranslations } from 'use-intl';
 
 import {
-  closetAssets,
+  closetThumbnail,
   eyeColors,
-  hairAssets,
   hairColors,
   isOnePiece,
   type Look,
@@ -262,7 +261,6 @@ export const CharacterCloset = ({
                       ? 'S'
                       : '';
               const label = t(prefix + id);
-              const thumbnailPath = partImage(visibleSlot, id);
               return (
                 <button
                   key={id}
@@ -281,7 +279,7 @@ export const CharacterCloset = ({
                         className={thumbnail}
                         width={256}
                         height={256}
-                        src={thumbnailPath + '.webp'}
+                        src={closetThumbnail(visibleSlot, id)}
                         loading="lazy"
                         alt=""
                       />
@@ -326,14 +324,6 @@ export const CharacterCloset = ({
   );
 };
 
-/** 배포된 썸네일은 캐시가 길어 변경한 파츠의 주소만 새 버전을 사용합니다. */
-const partImage = (slot: Slot, id: Look[Slot]) => {
-  if (slot === 'top' || slot === 'bottom' || slot === 'shoe') {
-    const version = slot === 'top' && !(id === 'B1' || id === 'C3' || id === 'D3') ? 'v2' : 'v3';
-    return '/models/closet/' + version + '/thumbs/' + slot + '-' + id;
-  }
-  return (slot === 'hair' ? hairAssets : closetAssets) + '/thumbs/' + id;
-};
 const page = css({
   position: 'fixed',
   inset: '0',

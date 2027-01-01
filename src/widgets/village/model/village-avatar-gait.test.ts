@@ -8,11 +8,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { AVATAR_SCALE } from '@/entities/character/lib/avatar-motion';
 import { createStairPose, fitGait } from '@/entities/character/lib/closet-gait';
 import { createClosetMixer } from '@/entities/character/lib/closet-mixer';
+import { closetModel } from '@/entities/character/model/closet';
 import { VILLAGE_PACE } from '@/widgets/village/model/village-walk';
 
 /** 실제 배포본의 스킨과 키를 로드하되 Node에서 디코딩할 필요가 없는 재질은 빼 둡니다. */
 const loadFigure = async () => {
-  const glb = await readFile('public/models/closet/v3/base.glb');
+  const glb = await readFile('public' + closetModel('00').url);
   const end = 20 + glb.readUInt32LE(12);
   const json = JSON.parse(glb.toString('utf8', 20, end));
   for (const mesh of json.meshes)

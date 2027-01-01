@@ -10,11 +10,16 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { compactPrimitive, prune } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+import { closetModel } from '../../src/entities/character/model/closet.ts';
 
 const source = new URL('../../assets-src/character/', import.meta.url);
-const partDirectory = new URL('../../public/models/closet/v3/', import.meta.url);
-const hairDirectory = new URL('../v4/', partDirectory);
-const destination = new URL('../../public/models/closet/v1/', import.meta.url);
+/** 미리 불러올 때 쓰는 경로에 모델을 써서 캐시 버전이 어긋나지 않게 합니다. */
+const writeModel = async (id, bytes) => {
+  const file = new URL('../../public' + closetModel(id).url, import.meta.url);
+  await mkdir(new URL('.', file), { recursive: true });
+  await writeFile(file, bytes);
+};
+
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
   'meshopt.decoder': MeshoptDecoder,
   'meshopt.encoder': MeshoptEncoder,
@@ -87,7 +92,7 @@ const partId = name => {
   if (/^Hair_H\d{2}$/.test(name)) return name.slice(5);
   if (/^[GPT]\d{2} /.test(name)) return name.slice(0, 3);
   assert.match(name, /^(FigureBase|Brows_|Eyes_|Mouth_|bottom_|shoes_|top_)/);
-  return 'base';
+  return '00';
 };
 
 /** 모프 동작이 있는 머리만 자체 믹서를 쓰고 나머지 파츠는 실행 중 몸의 관절을 따라간다. */
@@ -99,13 +104,12 @@ const splitParts = async (bytes, base) => {
       .filter(n => n.getMesh())
       .map(n => partId(n.getName())),
   );
-  await mkdir(hairDirectory, { recursive: true });
   for (const id of ids) {
     const doc = await readModel(bytes);
     const root = doc.getRoot();
     const remove = new Set(root.listNodes().filter(n => n.getMesh() && partId(n.getName()) !== id));
     const animated =
-      id === 'base' ||
+      id === '00' ||
       root
         .listAnimations()
         .some(clip =>
@@ -120,8 +124,7 @@ const splitParts = async (bytes, base) => {
       if (ext.extensionName.startsWith('KHR_materials_') && !ext.listProperties().length)
         ext.dispose();
     }
-    const directory = id.startsWith('H') ? hairDirectory : partDirectory;
-    await writeFile(new URL(id + '.glb', directory), await io.writeBinary(doc));
+    await writeModel(id, await io.writeBinary(doc));
   }
 };
 
@@ -185,7 +188,7 @@ const build = async () => {
       assert.equal(root.listSkins()[0].listJoints().length, 58);
       assert.equal(root.listAnimations().length, 12);
       assert.deepEqual(pose(root), expectedPose, file + ' 관절 또는 동작 불일치');
-      await writeFile(new URL(file, destination), output);
+      await writeModel(season + number, output);
     }
 };
 if (import.meta.main) await build();

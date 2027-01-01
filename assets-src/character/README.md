@@ -38,9 +38,24 @@ GLB는 조합별 완성본이다. 현재 [내보내기](motion/export.py)는 얼
 
 이동 속도와 의자 위치는 [pack.mjs](motion/pack.mjs) 상단에 원본 배율로 기록했다. 걷기와 달리기는 제자리에서 재생되므로 장면에서 이동량을 적용한다.
 
+### 무릎을 굽혔을 때
+
+정강이 본(`Shin`)이 발목을 움직이고 보조 본(`Knee`)이 무릎 앞의 둥근 윤곽을 받친다. 오금은 깊게 굽혔을 때 허벅지 뒤와 종아리가 조금 겹쳐도 된다. 겹침을 전부 펴면 다리가 활처럼 휘고 접히는 지점이 흐려진다.
+
+[옆모습 비교](motion/knee-comparison.png)는 왼쪽부터 걷기, 달리기, 벤치에 앉기다. 위는 보정 전, 아래는 보정 후다. [착장별 확인](motion/knee-outfits.png)에서는 같은 자세에서 맨다리, 반바지, 롤업 청바지를 비교한다. 무릎 앞이 납작해지거나 피부가 옷을 뚫고 나오는지 확인한다.
+
 ## 마을 옷장 파일을 다시 만들 때
 
-몸과 얼굴, 헤어, 액세서리와 동작을 모두 담은 원본은 [wardrobe-set/base.glb](wardrobe-set/base.glb)다. 썸네일도 이 원본에서 만든다. `public/models/closet/v3/base.glb`에는 몸, 얼굴, 기본 옷과 동작만 들어간다. 헤어(H01~H19), 안경(G01~G05), 핀(P00~P02), 모자와 리본(T01~T06)은 선택한 것만 내려받도록 각각 독립된 파일로 나눈다. 헤어 모델과 선택 이미지는 `public/models/closet/v4/`와 그 안의 `thumbs/`를 쓴다.
+몸과 얼굴, 헤어, 액세서리와 동작을 모두 담은 원본은 [wardrobe-set/base.glb](wardrobe-set/base.glb)다. 얼굴과 헤어, 액세서리 선택 이미지도 이 원본에서 만든다. `public/models/closet/v5/base.glb`에는 몸, 얼굴, 기본 옷과 동작만 들어간다. 헤어(H01~H19), 안경(G01~G05), 핀(P00~P02), 모자와 리본(T01~T06)은 선택한 것만 내려받도록 각각 독립된 파일로 나눈다. 헤어 모델과 선택 이미지는 `public/models/closet/v4/`와 그 안의 `thumbs/`를 쓴다.
+
+UV를 수정한 모델을 다시 내보낼 때는 아래 사진의 아랫줄과 비교한다. 윗줄은 수정 전 모습이다.
+
+- [A2·B4·D2 인사 동작](wardrobe-set/sleeve-comparison.png)에서 니트의 어깨 무늬와 소매 안쪽 짜임, 셔츠의 옆구리 줄무늬를 확인한다. 상의 3벌과 A4의 원본은 `wardrobe-set/gallery-wardrobe.zip`에 들어 있다.
+- [A4 뒤 칼라와 T06·T05 모자](wardrobe-set/collar-hats-comparison.png)에서 칼라의 골과 비행모 가죽이 끊기지 않는지 확인한다. 모자 원본은 `wardrobe-set/base.glb`에 있다. 곰 귀 보닛은 앞단과 몸판에 각각 기존 꽈배기와 잔짜임 재질을 쓴다.
+
+무릎을 다시 손볼 때는 기본 착장과 D2의 롤업 청바지(`bottom_cuffed`), A3·B1·B2·B3·B4·C3·D1·D3에서 드러나는 다리(`FigureBase`)에도 반영한다.
+
+UV나 무릎을 보정한 모델과 UV가 바뀐 상의·모자 선택 이미지는 `public/models/closet/v5/`에 둔다. 하의와 신발 이미지는 기존 경로를 유지한다. [closet.ts](../../src/entities/character/model/closet.ts)의 `closetModel`과 `closetThumbnail`이 내보내기와 실제 착용에 쓰는 경로를 함께 정한다.
 
 저장소 루트에서 다음 순서로 실행한다.
 

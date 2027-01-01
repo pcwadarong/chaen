@@ -25,8 +25,8 @@ test('캐릭터를 저장하면 바로 마을로 돌아가고 다시 꾸미기�
   await expect(button('저장하기')).toBeEnabled({ timeout: 30000 });
   expect(models.sort()).toEqual([
     '/models/closet/v3/P00.glb',
-    '/models/closet/v3/base.glb',
     '/models/closet/v4/H01.glb',
+    '/models/closet/v5/base.glb',
   ]);
   await button('허니 블론드').press('Space');
   await button('올백 포니테일').click();

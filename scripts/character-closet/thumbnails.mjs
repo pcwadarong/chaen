@@ -4,13 +4,19 @@
  * --all이면 기존 얼굴, 장식, 헤어와 상의 선택 이미지도 함께 만든다.
  */
 import { mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import sharp from 'sharp';
+import {
+  closetModel,
+  closetThumbnail,
+  isOnePiece,
+  parts,
+} from '../../src/entities/character/model/closet.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const folder = root + 'public/models/closet/';
-const onePiece = ['B1', 'C3', 'D3'];
+const folder = root + 'public';
 
 /** 로더가 사용하는 로컬 모듈과 GLB에만 접근한다. */
 const routeAsset = async route => {
@@ -22,7 +28,8 @@ const routeAsset = async route => {
     });
   if (path === '/base.glb')
     return route.fulfill({ path: root + 'assets-src/character/wardrobe-set/base.glb' });
-  if (/^\/(S03|[ABCD][1-4])\.glb$/.test(path)) return route.fulfill({ path: folder + 'v1' + path });
+  const outfit = /^\/(S03|[ABCD][1-4])\.glb$/.exec(path);
+  if (outfit) return route.fulfill({ path: folder + closetModel(outfit[1]).url });
   if (/^\/(build|examples\/jsm)\//.test(path))
     return route.fulfill({ path: root + 'node_modules/three' + path });
   return route.abort();
@@ -187,53 +194,27 @@ const setup = async () => {
   };
 };
 
-/** 선택기와 같은 순서의 파일 코드를 생성한다. */
-const ids = (prefix, count) =>
-  Array.from({ length: count }, (_, i) => prefix + String(i + 1).padStart(2, '0'));
-await mkdir(folder + 'v3/thumbs', { recursive: true });
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage();
   await page.route('**/*', routeAsset);
   await page.goto('http://local.test/');
   await page.evaluate(setup);
-  const outfits = ['00', ...Array.from('ABCD', c => [1, 2, 3, 4].map(n => c + n)).flat()];
-  const items = outfits.map(outfit => ({ id: 'shoe', outfit }));
-  // D2의 하의는 기본 청바지와 같은 썸네일을 공유한다.
-  for (const outfit of outfits) {
-    if (outfit !== 'D2') items.push({ id: onePiece.includes(outfit) ? 'dress' : 'bottom', outfit });
-  }
-  items.push({ id: 'bottom', outfit: 'S03' });
-  if (process.argv.includes('--all')) {
-    await mkdir(folder + 'v1/thumbs', { recursive: true });
-    await mkdir(folder + 'v2/thumbs', { recursive: true });
-    await mkdir(folder + 'v4/thumbs', { recursive: true });
-    items.push(
-      ...ids('H', 19).map(id => ({ id, version: 'v4' })),
-      ...outfits
-        .filter(outfit => !onePiece.includes(outfit))
-        .map(outfit => ({ id: 'top', outfit, version: 'v2' })),
-    );
-    items.push(
-      ...[
-        ...ids('E', 12),
-        ...ids('B', 8),
-        ...ids('M', 8),
-        ...ids('G', 5),
-        'P00',
-        ...ids('P', 2),
-        ...ids('T', 6),
-      ].map(id => ({ id, version: 'v1' })),
-    );
-  }
-  for (const item of items) {
-    const { outfit, id, version = 'v3' } = item;
-    const name = outfit ? (id === 'dress' ? 'top' : id) + '-' + outfit : id;
-    const png = Buffer.from(await page.evaluate(code => window.capture(code), item), 'base64');
-    await sharp(png)
-      .resize(256)
-      .webp({ quality: 94, alphaQuality: 100 })
-      .toFile(folder + version + '/thumbs/' + name + '.webp');
+  const all = process.argv.includes('--all');
+  for (const [slot, choices] of Object.entries(parts)) {
+    for (const id of choices) {
+      if (id === 'none') continue;
+      const dress = slot === 'top' && isOnePiece(id);
+      if (!all && !dress && slot !== 'bottom' && slot !== 'shoe') continue;
+      const item =
+        slot === 'top' || slot === 'bottom' || slot === 'shoe'
+          ? { id: dress ? 'dress' : slot, outfit: id }
+          : { id };
+      const file = folder + closetThumbnail(slot, id);
+      await mkdir(dirname(file), { recursive: true });
+      const png = Buffer.from(await page.evaluate(code => window.capture(code), item), 'base64');
+      await sharp(png).resize(256).webp({ quality: 94, alphaQuality: 100 }).toFile(file);
+    }
   }
 } finally {
   await browser.close();

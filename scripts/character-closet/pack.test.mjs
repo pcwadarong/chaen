@@ -1,12 +1,26 @@
 // @vitest-environment node
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
+import { closetModel, closetThumbnail, parts } from '../../src/entities/character/model/closet.ts';
 import { packOutfit, readModel } from './pack.mjs';
 
 const sourceModel = new URL('../../assets-src/character/wardrobe-set/base.glb', import.meta.url);
-const baseModel = new URL('../../public/models/closet/v3/base.glb', import.meta.url);
+/** 실제 마을이 미리 받는 버전의 파일을 검증합니다. */
+const modelFile = id =>
+  new URL('../../public' + closetModel(id === 'base' ? '00' : id).url, import.meta.url);
+const baseModel = modelFile('base');
 
 const hairIds = ['H11', 'H12', 'H13', 'H14', 'H15', 'H16', 'H17', 'H18', 'H19'];
+
+it('옷장에서 고를 수 있는 파츠마다 해당 캐시 경로에 선택 이미지가 있어야 한다', async () => {
+  for (const [slot, choices] of Object.entries(parts)) {
+    for (const id of choices) {
+      if (id === 'none') continue;
+      const file = new URL('../../public' + closetThumbnail(slot, id), import.meta.url);
+      await access(file);
+    }
+  }
+});
 
 it('새 헤어는 기존 리그와 염색 재질을 공유하고 모자 다섯 종류에 맞춰 변형할 수 있어야 한다', async () => {
   const doc = await readModel(await readFile(sourceModel));
@@ -95,7 +109,7 @@ it('상의와 하의의 피부를 나눌 때 모든 착장의 삼각형은 한�
     ...Array.from('ABCD', season => [1, 2, 3, 4].map(n => season + n)).flat(),
   ];
   for (const id of outfits) {
-    const path = id === 'base' ? baseModel : new URL('../v1/' + id + '.glb', baseModel);
+    const path = modelFile(id);
     const doc = await readModel(await readFile(path));
     const skin = doc
       .getRoot()
@@ -117,7 +131,7 @@ it('상의와 하의의 피부를 나눌 때 모든 착장의 삼각형은 한�
   }
 });
 
-it('파츠를 분리하면 필요한 메시와 재질만 남고 관절, 변형, 동작과 머릿결 UV가 유지된다', async () => {
+it('파츠를 분리하면 필요한 메시와 재질만 남고 관절, 변형, 동작과 UV가 유지된다', async () => {
   const source = (await readModel(await readFile(sourceModel))).getRoot();
   const [rig] = source.listSkins();
   const remaining = new Map(
@@ -136,7 +150,7 @@ it('파츠를 분리하면 필요한 메시와 재질만 남고 관절, 변형, 
     for (let i = start; i <= end; i++) ids.push(type + String(i).padStart(2, '0'));
   }
   for (const id of ids) {
-    const file = new URL((id.startsWith('H') ? '../v4/' : '') + id + '.glb', baseModel);
+    const file = modelFile(id);
     const root = (await readModel(await readFile(file))).getRoot();
     const [skin] = root.listSkins();
     expect(
@@ -184,7 +198,7 @@ it('파츠를 분리하면 필요한 메시와 재질만 남고 관절, 변형, 
         const before = original.listPrimitives()[index];
         expect(part.listTargets(), name).toHaveLength(before.listTargets().length);
         expect(part.getMaterial().getName(), name).toBe(before.getMaterial().getName());
-        if (id.startsWith('H')) {
+        if (before.getAttribute('TEXCOORD_0')) {
           const uv = part.getAttribute('TEXCOORD_0').getArray();
           const sourceUV = before.getAttribute('TEXCOORD_0').getArray();
           expect(uv.length, name).toBe(sourceUV.length);
@@ -213,7 +227,7 @@ it('의상에 포함된 피부는 기본 몸의 재질과 같은 이름과 이�
   ];
   let original;
   for (const id of outfits) {
-    const path = id === 'base' ? baseModel : new URL('../v1/' + id + '.glb', baseModel);
+    const path = modelFile(id);
     const root = (await readModel(await readFile(path))).getRoot();
     const skin = root
       .listNodes()
