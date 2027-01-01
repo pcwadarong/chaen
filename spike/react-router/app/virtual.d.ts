@@ -5,6 +5,12 @@ declare module 'virtual:react-router/server-build' {
   export = build;
 }
 
+/** 배포 빌드의 공용 스타일시트입니다. 개발 서버에서는 null입니다. */
+declare module 'virtual:first-paint-styles' {
+  const styles: { href: string; rules: string } | null;
+  export default styles;
+}
+
 declare module '*.svg' {
   import type { FC, SVGProps } from 'react';
 
