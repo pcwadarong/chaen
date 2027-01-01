@@ -30,12 +30,13 @@ const MOBILE_USER_AGENT_PATTERN =
 
 /**
  * 다운로드 source가 기대하는 PDF kind와 일치하는지 확인합니다.
+ * 이력서 화면은 이력서와 포트폴리오를 함께 줍니다.
  */
 export const doesPdfDownloadSourceMatchKind = (
   source: PdfFileDownloadSource,
   kind: PdfFileKind,
 ): boolean => {
-  if (source === 'resume-page') return kind === 'resume';
+  if (source === 'resume-page') return true;
   if (source === 'project-page') return kind === 'portfolio';
 
   return false;

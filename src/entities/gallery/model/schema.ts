@@ -49,11 +49,25 @@ const galleryGrantSchema = z.object({
   hallId: z.enum(GALLERY_HALL_IDS),
 });
 
+/** 코드에 따로 붙인 PDF입니다. 이름은 관리자에게만 보이고, 받는 사람에게는 정해진 파일명으로 내려갑니다. */
+const ticketAttachmentSchema = z.object({
+  id: z.uuid(),
+  name: z.string().trim().min(1).max(200),
+});
+
+/** 값이 `null`인 문서는 누구에게나 같은 기본 파일을 줍니다. */
+const ticketDocumentsSchema = z.object({
+  portfolio: ticketAttachmentSchema.nullable(),
+  resume: ticketAttachmentSchema.nullable(),
+});
+
 /**
  * 관리자가 입력하는 코드 설정입니다. 만료일과 시간은 한국 기준이고, 시간이 없으면 그날 끝까지 유효합니다.
  * 시간은 나중에 추가되어, 이 값이 없는 기존 코드도 읽습니다.
  */
 export const galleryTicketSettingsSchema = z.object({
+  /** 이력서와 포트폴리오를 받을 수 있는지입니다. 나중에 추가되어, 이 값이 없는 기존 코드는 받을 수 없습니다. */
+  documents: ticketDocumentsSchema.nullable().default(null),
   enabled: z.boolean(),
   expiresOn: z.iso.date('만료일을 다시 확인해주세요.').nullable(),
   expiresTime: z
@@ -61,14 +75,36 @@ export const galleryTicketSettingsSchema = z.object({
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/, '시간을 다시 확인해주세요.')
     .nullable()
     .default(null),
-  grants: z.array(galleryGrantSchema).min(1, '볼 수 있는 관을 하나 이상 골라주세요.'),
+  /** 문서만 받는 코드는 비어 있습니다. */
+  grants: z.array(galleryGrantSchema),
   label: z.string().trim().min(1, '코드 이름을 입력해주세요.').max(60),
 });
 
+/** 작품도 문서도 열지 않는 코드를 막을 때 보여주는 문구입니다. */
+export const EMPTY_TICKET_MESSAGE = '볼 수 있는 관이나 받을 문서를 하나 이상 골라주세요.';
+
 /**
- * 코드에서 바꾼 값만 받습니다. `expiresTime`의 기본값을 벗기지 않으면, 보내지 않은 시간이 `null`로 저장됩니다.
+ * 코드로 열리는 것이 하나라도 있는지 확인합니다.
+ *
+ * @param ticket 확인할 코드 설정입니다.
+ * @returns 관이나 문서 중 하나라도 열면 true입니다.
+ */
+export const opensAnything = ({
+  documents,
+  grants,
+}: Pick<GalleryTicketSettings, 'documents' | 'grants'>): boolean =>
+  grants.length > 0 || documents !== null;
+
+export const galleryNewTicketSchema = galleryTicketSettingsSchema.refine(
+  opensAnything,
+  EMPTY_TICKET_MESSAGE,
+);
+
+/**
+ * 코드에서 바꾼 값만 받습니다. 기본값을 벗기지 않으면, 보내지 않은 시간과 문서가 `null`로 저장됩니다.
  */
 export const galleryTicketPatchSchema = galleryTicketSettingsSchema.partial().extend({
+  documents: galleryTicketSettingsSchema.shape.documents.unwrap().optional(),
   expiresTime: galleryTicketSettingsSchema.shape.expiresTime.unwrap().optional(),
 });
 
@@ -114,6 +150,8 @@ export type GalleryArtworkText = z.infer<typeof galleryArtworkTextSchema>;
 export type GalleryArtwork = z.infer<typeof galleryArtworkSchema>;
 export type GalleryPhoto = z.infer<typeof galleryPhotoSchema>;
 export type GalleryTicketSettings = z.infer<typeof galleryTicketSettingsSchema>;
+export type TicketDocuments = z.infer<typeof ticketDocumentsSchema>;
+export type TicketAttachment = z.infer<typeof ticketAttachmentSchema>;
 export type GalleryTicket = z.infer<typeof galleryTicketSchema>;
 export type GalleryPlacement = z.infer<typeof galleryPlacementSchema>;
 export type GalleryState = z.infer<typeof galleryStateSchema>;

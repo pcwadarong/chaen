@@ -67,6 +67,32 @@ export const describeGrants = (grants: GalleryTicket['grants']): string => {
 };
 
 /**
+ * 코드로 받을 수 있는 문서를 한 줄로 요약합니다. 따로 붙인 파일이 있으면 함께 적습니다.
+ *
+ * @param documents 코드의 문서 설정입니다.
+ * @returns 문서를 주지 않으면 빈 문자열입니다.
+ */
+const describeDocuments = (documents: GalleryTicket['documents']): string => {
+  if (!documents) return '';
+  const attachedCount = [documents.resume, documents.portfolio].filter(Boolean).length;
+
+  return attachedCount > 0 ? `이력서·포트폴리오(첨부 ${attachedCount}개)` : '이력서·포트폴리오';
+};
+
+/**
+ * 코드로 열리는 작품과 문서를 한 줄로 요약합니다.
+ *
+ * @param ticket 요약할 코드입니다.
+ * @returns 열리는 것이 없으면 그렇다고 알리는 문구입니다.
+ */
+export const describeTicket = ({
+  documents,
+  grants,
+}: Pick<GalleryTicket, 'documents' | 'grants'>): string =>
+  [describeGrants(grants), describeDocuments(documents)].filter(Boolean).join(', ') ||
+  '열리는 것 없음';
+
+/**
  * 코드로 볼 수 있는 작품만 전시 순서대로 고릅니다.
  */
 export const listGrantedWorks = (

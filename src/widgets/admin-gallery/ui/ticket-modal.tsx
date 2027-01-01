@@ -10,6 +10,7 @@ import {
   isShownHall,
 } from '@/entities/gallery/model/halls';
 import type { GalleryState, GalleryTicketSettings } from '@/entities/gallery/model/schema';
+import type { TicketFiles } from '@/features/manage-gallery/model/attach-ticket-files';
 import { pickTicketChanges } from '@/features/manage-gallery/model/patch-ticket';
 import type { GalleryNotice } from '@/features/manage-gallery/model/use-admin-gallery';
 import { type GalleryWork, WORK_HALL_LABELS } from '@/features/manage-gallery/model/works';
@@ -19,8 +20,16 @@ import { Input } from '@/shared/ui/input/input';
 import { LockSwitch } from '@/shared/ui/lock-switch/lock-switch';
 import { Modal } from '@/shared/ui/modal/modal';
 import { listGrantedWorks } from '@/widgets/admin-gallery/model/describe-ticket';
+import { DocumentsField } from '@/widgets/admin-gallery/ui/documents-field';
 import { ExpiryField, type ExpiryValue } from '@/widgets/admin-gallery/ui/expiry-field';
-import { fieldClass, fieldLabelClass, hintClass } from '@/widgets/admin-gallery/ui/field-styles';
+import {
+  fieldClass,
+  fieldLabelClass,
+  hallClass,
+  hallHeadClass,
+  hintClass,
+  pushClass,
+} from '@/widgets/admin-gallery/ui/field-styles';
 import { WorkImage } from '@/widgets/admin-gallery/ui/work-image';
 
 type TicketModalProps = {
@@ -34,8 +43,15 @@ type TicketModalProps = {
   /** 저장하지 못했을 때의 안내입니다. 화면의 알림은 이 창에 가려집니다. */
   notice: GalleryNotice | null;
   onClose: () => void;
-  /** 새 코드는 `settings`를, 고친 코드는 바꾼 항목만 담은 `changes`를 씁니다. */
-  onSubmit: (settings: GalleryTicketSettings, changes: Partial<GalleryTicketSettings>) => void;
+  /**
+   * 새 코드는 `settings`를, 고친 코드는 바꾼 항목만 담은 `changes`를 씁니다.
+   * `files`는 새로 고른 파일입니다. 창을 그냥 닫으면 버려지도록 저장할 때 올립니다.
+   */
+  onSubmit: (
+    settings: GalleryTicketSettings,
+    changes: Partial<GalleryTicketSettings>,
+    files: TicketFiles,
+  ) => void;
   state: GalleryState;
   works: readonly GalleryWork[];
 };
@@ -67,21 +83,29 @@ export const TicketModal = ({
     expiresTime: initialSettings.expiresTime,
   }));
   const [grants, setGrants] = useState(initialSettings.grants);
+  const [documents, setDocuments] = useState(initialSettings.documents);
+  const [files, setFiles] = useState<TicketFiles>({});
   const [appliedLoadCount, setAppliedLoadCount] = useState(loadCount);
-  // 관리자가 최신 내용을 불러왔을 때만 작품 목록을 바꿉니다. 적던 이름과 기한은 남깁니다.
+  // 관리자가 최신 내용을 불러왔을 때만 작품 목록과 문서를 바꿉니다. 적던 이름과 기한은 남깁니다.
   if (appliedLoadCount !== loadCount) {
     setAppliedLoadCount(loadCount);
+    const latestDocuments = latestSettings.documents;
     if (JSON.stringify(latestGrants) !== JSON.stringify(initialSettings.grants)) {
-      setInitialSettings({ ...initialSettings, grants: latestGrants });
       setGrants(latestGrants);
     }
+    if (JSON.stringify(latestDocuments) !== JSON.stringify(initialSettings.documents)) {
+      setDocuments(latestDocuments);
+      setFiles({});
+    }
+    setInitialSettings({ ...initialSettings, documents: latestDocuments, grants: latestGrants });
   }
   const labelRef = useRef<HTMLInputElement | null>(null);
   const workCount = listGrantedWorks(grants, works).length;
   // 갤러리에서 뺀 관의 허용은 저장 데이터에 남기되, 화면에 없으니 고른 것으로 치지 않습니다.
   const hasShownGrant = grants.some(({ hallId }) => isShownHall(hallId));
-  const changes = pickTicketChanges(initialSettings, { ...expiry, grants, label });
-  const isDirty = Object.keys(changes).length > 0;
+  const opensNothing = !hasShownGrant && !documents;
+  const changes = pickTicketChanges(initialSettings, { ...expiry, documents, grants, label });
+  const isDirty = Object.keys(changes).length > 0 || (!!documents && Object.keys(files).length > 0);
 
   /**
    * 한 관의 범위를 바꿉니다. `undefined`는 닫힘, `null`은 관 전체입니다.
@@ -106,7 +130,11 @@ export const TicketModal = ({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (isPending || isLoadingLatest) return;
-    onSubmit({ enabled: initialSettings.enabled, ...expiry, grants, label }, changes);
+    onSubmit(
+      { enabled: initialSettings.enabled, ...expiry, documents, grants, label },
+      changes,
+      files,
+    );
   };
 
   return (
@@ -153,10 +181,10 @@ export const TicketModal = ({
                   ) : null}
                 </div>
               ) : null}
-              {!hasShownGrant ? <p className={hintClass}>볼 수 있는 작품을 골라주세요</p> : null}
+              {opensNothing ? <p className={hintClass}>작품이나 문서를 골라주세요</p> : null}
               <Button
                 className={submitButtonClass}
-                disabled={isPending || isLoadingLatest || !hasShownGrant || isTicketExpired(expiry)}
+                disabled={isPending || isLoadingLatest || opensNothing || isTicketExpired(expiry)}
                 tone="primary"
                 type="submit"
                 variant="solid"
@@ -174,6 +202,14 @@ export const TicketModal = ({
             </div>
           </div>
           <div className={hallsClass}>
+            <DocumentsField
+              documents={documents}
+              files={files}
+              onChange={(nextDocuments, nextFiles) => {
+                setDocuments(nextDocuments);
+                setFiles(nextFiles);
+              }}
+            />
             {GALLERY_SHOWN_HALL_IDS.map(hallId => {
               const artworks = works.filter(work => work.hallId === hallId);
               const artworkIds = grants.find(grant => grant.hallId === hallId)?.artworkIds;
@@ -342,19 +378,6 @@ const hallsClass = css({
     borderTop: '[1px solid var(--colors-border)]',
   },
 });
-
-const hallClass = css({ display: 'grid', gap: '2' });
-
-const hallHeadClass = css({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '2.5',
-  minHeight: '11',
-  fontSize: 'sm',
-  '& b': { fontWeight: 'semibold' },
-});
-
-const pushClass = css({ ml: 'auto' });
 
 const thumbsClass = css({
   display: 'grid',

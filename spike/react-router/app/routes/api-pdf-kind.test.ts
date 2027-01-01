@@ -1,13 +1,13 @@
 import { vi } from 'vitest';
 
-import { readPdfFileResponse } from '@/entities/pdf-file/api/read-pdf-file';
+import { readGrantedDocument } from '@/features/document-access/api/read-granted-document';
 
 import { routeArgs } from '../test/route-args';
 
 import { loader } from './api-pdf-kind';
 
-vi.mock('@/entities/pdf-file/api/read-pdf-file', () => ({
-  readPdfFileResponse: vi.fn(),
+vi.mock('@/features/document-access/api/read-granted-document', () => ({
+  readGrantedDocument: vi.fn(),
 }));
 
 describe('api/pdf route', () => {
@@ -16,7 +16,7 @@ describe('api/pdf route', () => {
   });
 
   it('지원하는 PDF 종류면 파일을 내려보낸다', async () => {
-    vi.mocked(readPdfFileResponse).mockResolvedValue(new Response('pdf'));
+    vi.mocked(readGrantedDocument).mockResolvedValue(new Response('pdf'));
 
     const response = await loader(
       routeArgs(new Request('https://chaen.dev/api/pdf/resume'), {
@@ -26,7 +26,7 @@ describe('api/pdf route', () => {
       }),
     );
 
-    expect(readPdfFileResponse).toHaveBeenCalledWith({ kind: 'resume' });
+    expect(readGrantedDocument).toHaveBeenCalledWith('resume');
     expect(response.status).toBe(200);
   });
 
@@ -45,8 +45,8 @@ describe('api/pdf route', () => {
     });
   });
 
-  it('파일이 없으면 404를 반환한다', async () => {
-    vi.mocked(readPdfFileResponse).mockResolvedValue(null);
+  it('권한이나 파일이 없으면, 없는 종류와 같은 404를 반환해야 한다', async () => {
+    vi.mocked(readGrantedDocument).mockResolvedValue(null);
 
     const response = await loader(
       routeArgs(new Request('https://chaen.dev/api/pdf/portfolio'), {

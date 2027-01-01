@@ -23,8 +23,13 @@ import {
 } from '@/entities/walker/model/playcanvas/room-parts';
 import { lathe, type Point, RAD } from '@/entities/walker/model/playcanvas/room-shapes';
 import { ball, extrude } from '@/entities/walker/model/playcanvas/shape-batch';
-import { OFFICE_PROPS } from '@/widgets/office/model/office';
-import { type OfficeNote, printNote } from '@/widgets/office/model/playcanvas/office-note';
+import { NOTE_SHEET, OFFICE_PROPS } from '@/widgets/office/model/office';
+import {
+  noteSheet,
+  type OfficeNote,
+  printNote,
+  SHEET_COLOR,
+} from '@/widgets/office/model/playcanvas/office-note';
 
 const { lamp: stand, game, printer: print } = OFFICE_PROPS;
 
@@ -55,7 +60,6 @@ const fitted = (batch: DeskBatch, item: typeof stand): Parts => ({
 });
 /** 들어 올린 종이의 밝기입니다. */
 const HELD_LIGHT = 0.96;
-const SHEET = [0.457, 0.45] as const;
 type Shape = Parameters<DeskBatch['add']>[0];
 type Paint = Pick<Parameters<DeskBatch['add']>[1], 'color' | 'finish'>;
 
@@ -423,8 +427,8 @@ const printer = (
   const place = pose(fitted(batch, print), [0, 0, 0], [0, 0, 0]);
   place(fillet([0.91, 0.38, 0.623], 0.069), [0, 0.19, 0], IVORY);
   place(panel(0.557, 0.093, 0.021, 0.007), [0, 0.38, -0.133], '#99643d', [-90, 0, 0]);
-  place(panel(0.454, 0.235, 0.012, 0.012), [0, 0.448, -0.16], PAPER, [-19, 0, 0]);
-  place(panel(0.454, 0.235, 0.012), [0, 0.448, -0.16], PAPER, [19, 180, 0]);
+  place(panel(0.454, 0.235, 0.012, 0.012), [0, 0.448, -0.16], SHEET_COLOR, [-19, 0, 0]);
+  place(panel(0.454, 0.235, 0.012), [0, 0.448, -0.16], SHEET_COLOR, [19, 180, 0]);
   place(panel(0.678, 0.279, 0.029, 0.012), [-0.035, 0.175, 0.312], '#e5be87');
   place(panel(0.668, 0.271, 0.024, 0.009), [-0.035, 0.175, 0.324], '#f6dcb0');
   place(panel(0.56, 0.109, 0.017, 0.005), [-0.035, 0.114, 0.333], '#96663b');
@@ -453,11 +457,9 @@ const printer = (
   });
   const bulb = glow(app, parent, indicator, 'printer-light', STATUS.off);
   const output = deskBatch();
-  output.add(panel(...SHEET, 0.009, 0.008), { color: PAPER });
-  output.add(panel(...SHEET, 0.009), { color: PAPER, turn: [0, 180, 0] });
+  output.add(noteSheet(), { color: SHEET_COLOR });
   const paper = mountPart(app, parent, 'printout', output.build(app.graphicsDevice), material);
-  const front = 0.0085;
-  const bounds = new OrientedBox(undefined, new Vec3(SHEET[0] / 2, SHEET[1] / 2, front));
+  const bounds = new OrientedBox(undefined, new Vec3(NOTE_SHEET[0] / 2, NOTE_SHEET[1] / 2, 0.05));
   /** 종이를 들어 올리는 중에도 현재 위치와 기울기를 따라 인쇄면 안쪽을 구분합니다. */
   const isOnPaper = (ray: Ray) => {
     bounds.worldTransform = paper.getWorldTransform();
@@ -478,7 +480,8 @@ const printer = (
     if (progress === last && led === previous) return false;
     if (progress !== last) {
       last = progress;
-      const feed = 0.34 * progress - 0.11;
+      // 뽑기 전에는 프린터 속에 있고, 다 나와도 끝은 배출구에 물려 있습니다.
+      const feed = 0.438 * progress - 0.208;
       tray.set(
         ...print.at(
           -0.035,
@@ -506,7 +509,7 @@ const printer = (
   /** 처음 출력할 때 글을 한 번 인쇄합니다. */
   const write = (note: OfficeNote, requestRender: () => void) => {
     if (brighten) return;
-    brighten = printNote(app, paper, SHEET, { color: PAPER, front }, note, requestRender);
+    brighten = printNote(app, paper, note, requestRender);
     brighten(trayLight);
   };
   return { hold, isOnPaper, update, write };

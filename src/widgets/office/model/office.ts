@@ -3,7 +3,7 @@ import { DESK_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { DEFAULT_WALK, type Spot, type WalkGround } from '@/entities/walker/model/walk';
 import { roomWalkView } from '@/entities/walker/model/walk-camera';
 
-export type OfficeStation = 'resume' | 'printer';
+export type OfficeStation = 'resume' | 'printer' | 'documents';
 export type PrinterState = 'idle' | 'printing' | 'ready';
 /** 받침에 닿는 점을 기준으로 모형과 선택 영역, 확대 카메라에 같은 배율을 적용합니다. */
 const place = (x: number, y: number, z: number, scale: number) => ({
@@ -17,6 +17,13 @@ const place = (x: number, y: number, z: number, scale: number) => ({
 
 const pad = DESK_HEIGHT + 0.016;
 export const DRAWER_HEIGHT = 0.98;
+/** 서랍 한 줄의 높이입니다. */
+export const DRAWER_ROW = (DRAWER_HEIGHT - 0.226) / 3;
+/**
+ * 이력서와 포트폴리오가 든 칸입니다. 위에서 두 번째 줄, 왼쪽에서 세 번째입니다.
+ * 평소에는 `ajar`만큼 나와 있고, 누르면 `open`까지 나옵니다.
+ */
+export const DOCUMENT_DRAWER = { ajar: 0.24, open: 0.42, x: 3.015, y: 0.12 + DRAWER_ROW * 1.5 };
 export const OFFICE_PROPS = {
   resume: place(0, pad, 0, 0.63),
   lamp: place(-0.87, pad, -0.086, 0.7),
@@ -53,7 +60,7 @@ export const OFFICE_GROUND: WalkGround = {
 };
 /** 3D 물체를 직접 누르는 대신 가까운 물건을 키로 고를 수 있습니다. */
 export const nearbyStation = ({ x, z }: Spot): OfficeStation | null => {
-  if (x > 1.65 && z < 0.38) return 'printer';
+  if (x > 1.65 && z < 0.38) return x > 2.72 ? 'documents' : 'printer';
   return Math.abs(x) < 1.47 && z < 1.51 ? 'resume' : null;
 };
 /** 화면 밖에서 출력이 끝나도 돌아올 때 실제 상태로 즉시 맞춥니다. */
@@ -93,12 +100,43 @@ export const stepLift = (lift: number, isHeld: boolean, dt: number, reduced: boo
     : Math.max(0, lift - dt / LIFT_SECONDS.down);
 };
 
-/** 들어 올린 종이가 화면에 다 들어오는 거리입니다. 세로 화면은 너비에, 가로 화면은 높이에 맞춥니다. */
-export const noteDistance = (aspect: number, fov: number) => {
+/**
+ * 서랍이 나온 거리를 한 프레임만큼 옮깁니다. 동작 줄이기에서는 바로 자리를 잡습니다.
+ *
+ * @param offset 지금 나온 거리입니다.
+ * @param goal 나와야 할 거리입니다.
+ * @param dt 지난 시간(초)입니다.
+ * @param reduced 동작 줄이기를 켰는지입니다.
+ * @returns 새 거리입니다. 거의 닿으면 `goal`이 되어 화면을 더 그리지 않습니다.
+ */
+export const stepDrawer = (offset: number, goal: number, dt: number, reduced: boolean) => {
+  const next = goal + (offset - goal) * Math.exp(-7 * dt);
+  return reduced || Math.abs(next - goal) < 0.001 ? goal : next;
+};
+
+/** 프린터가 뽑는 A4 종이의 폭과 높이입니다. 프린터의 배율을 곱하기 전입니다. */
+export const NOTE_SHEET = [0.457, (0.457 * 297) / 210] as const;
+
+/**
+ * 들어 올린 종이를 둘 자리입니다. 세로 화면은 너비에, 가로 화면은 높이에 맞추고 위쪽 메뉴를 비킵니다.
+ * 눕힌 휴대폰은 높이에 맞추면 글이 너무 작아져, 글이 없는 종이 아래쪽을 화면 밖에 둡니다.
+ *
+ * @param aspect 화면의 가로 나누기 세로입니다.
+ * @param fov 세로 시야각입니다.
+ * @returns 카메라에서의 거리와, 화면 가운데에서 내릴 거리입니다.
+ */
+export const notePlace = (aspect: number, fov: number) => {
   const visible = 2 * Math.tan((fov * Math.PI) / 360);
-  return (
-    OFFICE_PROPS.printer.scale * Math.max(0.46 / (0.86 * visible * aspect), 0.46 / (0.7 * visible))
+  const [width, height] = NOTE_SHEET.map(side => side * OFFICE_PROPS.printer.scale);
+  const isShort = aspect > 1.9;
+  const distance = Math.max(
+    width / (0.92 * visible * aspect),
+    height / ((isShort ? 1.1 : 0.84) * visible),
   );
+  const tall = height / (visible * distance);
+  const top = isShort ? 0.13 : Math.max(0.11, (1 - tall) / 2);
+
+  return { distance, drop: (top + tall / 2 - 0.5) * visible * distance };
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));

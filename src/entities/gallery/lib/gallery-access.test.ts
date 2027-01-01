@@ -11,6 +11,7 @@ import type { GalleryTicket } from '@/entities/gallery/model/schema';
 
 const createTicket = (grants: GalleryTicket['grants']): GalleryTicket => ({
   code: 'ABCDE-FGHJK',
+  documents: null,
   enabled: true,
   expiresOn: null,
   expiresTime: null,

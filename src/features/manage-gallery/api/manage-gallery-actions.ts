@@ -16,16 +16,19 @@ import { createGallerySecret, createTicketCode } from '@/entities/gallery/lib/ga
 import { mergePhotos } from '@/entities/gallery/lib/merge-photos';
 import { GALLERY_HALL_IDS, type GalleryHallId } from '@/entities/gallery/model/halls';
 import {
+  EMPTY_TICKET_MESSAGE,
   GALLERY_UPLOAD_LIMIT,
   galleryArtworkTextSchema,
+  galleryNewTicketSchema,
   type GalleryPlacement,
   galleryPlacementSchema,
   type GalleryState,
   type GalleryTicket,
   galleryTicketPatchSchema,
-  galleryTicketSettingsSchema,
   type GalleryUploadTarget,
+  opensAnything,
   type SavedGalleryState,
+  type TicketDocuments,
 } from '@/entities/gallery/model/schema';
 import { GALLERY_STALE_CODE, GalleryStaleError } from '@/entities/gallery/model/stale-error';
 import { listPhotoFiles } from '@/entities/hero-photo/api/list-photo-files';
@@ -37,6 +40,7 @@ import {
 } from '@/entities/hero-photo/api/manage-photo-files';
 import { buildUnlockedPhotoPath } from '@/entities/hero-photo/lib/build-unlocked-photo-path';
 import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
+import { hasPdfAttachment, removePdfAttachments } from '@/entities/pdf-file/api/pdf-attachment';
 import { locales } from '@/i18n/routing';
 import {
   type ActionResult,
@@ -46,6 +50,7 @@ import {
 import { validateActionInput } from '@/shared/lib/action/validate-action-input';
 import { AdminAuthorizationError, requireAdmin } from '@/shared/lib/auth/require-admin';
 import { revalidatePath } from '@/shared/lib/cache/request-cache';
+import { runAfterResponse } from '@/shared/lib/http/run-after-response';
 import { buildLocalizedPathname } from '@/shared/lib/seo/metadata';
 
 const idSchema = z.object({ id: z.uuid() });
@@ -161,6 +166,47 @@ const runGalleryAction = <T>(
   });
 
 /**
+ * 코드에 붙인 파일의 id를 모읍니다.
+ */
+const listAttachmentIds = (tickets: readonly Pick<GalleryTicket, 'documents'>[]): string[] =>
+  tickets.flatMap(({ documents }) =>
+    [documents?.resume?.id, documents?.portfolio?.id].filter(id => id !== undefined),
+  );
+
+/**
+ * 코드에 적을 첨부 파일이 저장소에 있는지 확인합니다. 없는 채로 저장하면 받는 사람의 버튼만 조용히 사라집니다.
+ */
+const requireAttachments = async (documents: TicketDocuments | null | undefined) => {
+  const found = await Promise.all(
+    listAttachmentIds([{ documents: documents ?? null }]).map(hasPdfAttachment),
+  );
+  if (found.includes(false)) {
+    throw new GalleryRecoveryError('첨부한 파일을 찾지 못했어요. 파일을 다시 골라주세요.');
+  }
+};
+
+/**
+ * 코드 목록을 바꾸고, 어느 코드에도 남지 않은 첨부 파일을 지웁니다.
+ * 파일은 저장이 끝난 뒤에 지웁니다. 먼저 지우면 저장에 실패했을 때 코드만 남아 받을 파일이 없어집니다.
+ */
+const updateTickets = async (
+  update: (tickets: GalleryTicket[]) => GalleryTicket[],
+  expectedRevision?: number,
+): Promise<SavedGalleryState> => {
+  let previousIds: string[] = [];
+  const saved = await updateGalleryState(state => {
+    previousIds = listAttachmentIds(state.tickets);
+
+    return { ...state, tickets: update(state.tickets) };
+  }, expectedRevision);
+  const keptIds = new Set(listAttachmentIds(saved.tickets));
+  const droppedIds = previousIds.filter(id => !keptIds.has(id));
+  if (droppedIds.length > 0) runAfterResponse(() => removePdfAttachments(droppedIds));
+
+  return saved;
+};
+
+/**
  * 코드 하나만 바꾼 새 상태를 저장합니다.
  */
 const patchTicket = (
@@ -168,11 +214,15 @@ const patchTicket = (
   patch: Partial<GalleryTicket>,
   expectedRevision?: number,
 ): Promise<SavedGalleryState> =>
-  updateGalleryState(
-    state => ({
-      ...state,
-      tickets: state.tickets.map(ticket => (ticket.id === id ? { ...ticket, ...patch } : ticket)),
-    }),
+  updateTickets(
+    tickets =>
+      tickets.map(ticket => {
+        if (ticket.id !== id) return ticket;
+        const next = { ...ticket, ...patch };
+        if (!opensAnything(next)) throw new GalleryRecoveryError(EMPTY_TICKET_MESSAGE);
+
+        return next;
+      }),
     expectedRevision,
   );
 
@@ -191,31 +241,33 @@ export const setPhotoHall = async (input: unknown): GalleryActionResult =>
     updateGalleryState(state => ({ ...state, halls: { ...state.halls, photo } })),
   );
 
-/** 볼 수 있는 범위와 만료일을 가진 새 코드를 만듭니다. */
+/** 볼 수 있는 범위와 받을 문서, 만료일을 가진 새 코드를 만듭니다. */
 export const createTicket = async (input: unknown): GalleryActionResult =>
-  runGalleryAction(galleryTicketSettingsSchema, input, settings =>
-    updateGalleryState(state => ({
-      ...state,
-      tickets: [
-        {
-          ...settings,
-          code: createTicketCode(),
-          id: randomUUID(),
-          passSecret: createGallerySecret(),
-        },
-        ...state.tickets,
-      ],
-    })),
-  );
+  runGalleryAction(galleryNewTicketSchema, input, async settings => {
+    await requireAttachments(settings.documents);
+
+    return updateTickets(tickets => [
+      {
+        ...settings,
+        code: createTicketCode(),
+        id: randomUUID(),
+        passSecret: createGallerySecret(),
+      },
+      ...tickets,
+    ]);
+  });
 
 /**
- * 코드의 이름, 범위, 만료일, 사용 여부 중 받은 값만 바꿉니다. 이미 들어온 방문자에게도 바로 적용됩니다.
- * 범위는 목록을 통째로 바꾸므로, 화면이 최신 설정을 보고 있을 때만 저장합니다.
+ * 코드의 이름, 범위, 문서, 만료일, 사용 여부 중 받은 값만 바꿉니다. 이미 들어온 방문자에게도 바로 적용됩니다.
+ * 범위와 문서는 통째로 바꾸므로, 화면이 최신 설정을 보고 있을 때만 저장합니다.
  */
 export const updateTicket = async (input: unknown): GalleryActionResult =>
-  runGalleryAction(updateTicketSchema, input, ({ id, patch, revision }) =>
-    patchTicket(id, patch, patch.grants && revision),
-  );
+  runGalleryAction(updateTicketSchema, input, async ({ id, patch, revision }) => {
+    await requireAttachments(patch.documents);
+    const replacesWhole = patch.grants !== undefined || patch.documents !== undefined;
+
+    return patchTicket(id, patch, replacesWhole ? revision : undefined);
+  });
 
 /** 코드를 새로 만들고, 이전 코드로 들어온 방문자를 모두 내보냅니다. */
 export const reissueTicket = async (input: unknown): GalleryActionResult =>
@@ -223,13 +275,10 @@ export const reissueTicket = async (input: unknown): GalleryActionResult =>
     patchTicket(id, { code: createTicketCode(), passSecret: createGallerySecret() }),
   );
 
-/** 코드를 지웁니다. 이 코드로 들어온 방문자도 바로 볼 수 없습니다. */
+/** 코드와 코드에 붙인 파일을 지웁니다. 이 코드로 들어온 방문자도 바로 볼 수 없습니다. */
 export const deleteTicket = async (input: unknown): GalleryActionResult =>
   runGalleryAction(idSchema, input, ({ id }) =>
-    updateGalleryState(state => ({
-      ...state,
-      tickets: state.tickets.filter(ticket => ticket.id !== id),
-    })),
+    updateTickets(tickets => tickets.filter(ticket => ticket.id !== id)),
   );
 
 /** 올릴 작품마다 새 id와 저장 경로를 만듭니다. 파일은 브라우저가 줄여서 따로 올립니다. */
