@@ -1,7 +1,7 @@
 import { isbot } from 'isbot';
 import { renderToReadableStream } from 'react-dom/server';
 import { type EntryContext, type RouterContextProvider, ServerRouter } from 'react-router';
-import styles from 'virtual:first-paint-styles';
+import assets from 'virtual:first-paint-assets';
 
 import { locales } from '@/i18n/routing';
 
@@ -39,11 +39,16 @@ const handleRequest = async (
 
   if (isbot(request.headers.get('user-agent') ?? '')) await body.allReady;
   headers.set('Content-Type', 'text/html; charset=utf-8');
-  if (styles && isVillage(new URL(request.url))) {
+  if (assets && isVillage(new URL(request.url))) {
     // 쓰인 클래스를 모두 알아야 해서 다 그린 뒤에 보냅니다. 마을은 DB를 읽지 않아 기다릴 것이 없습니다.
     await body.allReady;
-    rules ??= JSON.parse(styles.rules) as StyleRule[];
-    const html = inlineFirstPaint(await new Response(body).text(), styles.href, rules);
+    rules ??= JSON.parse(assets.rules) as StyleRule[];
+    const html = inlineFirstPaint(
+      await new Response(body).text(),
+      assets.href,
+      rules,
+      assets.villageModules,
+    );
 
     return new Response(html, { headers, status: responseStatus });
   }

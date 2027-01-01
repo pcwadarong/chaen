@@ -8,7 +8,24 @@ import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-avai
 describe('useSceneWebglAvailability', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
+
+  it.each([true, false])(
+    '첫 화면에서 WebGL2 지원 여부를 %s로 확인했다면 첫 장면만 결과를 재사용해야 한다',
+    async available => {
+      vi.stubGlobal('__chaenWebgl2', available);
+      const probe = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+      const first = renderHook(() => useSceneWebglAvailability());
+      expect(first.result.current).toBe(available);
+      expect(probe).not.toHaveBeenCalled();
+      first.unmount();
+
+      const next = renderHook(() => useSceneWebglAvailability());
+      expect(next.result.current).toBe(false);
+      expect(probe).toHaveBeenCalledOnce();
+    },
+  );
 
   it('WebGL context를 만들 수 있을 때, useSceneWebglAvailability는 true를 반환해야 한다', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((contextId: string) =>
