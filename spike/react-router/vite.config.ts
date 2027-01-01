@@ -8,6 +8,8 @@ import { reactRouter } from '@react-router/dev/vite';
 import { defineConfig, type Plugin } from 'vite';
 import svgr from 'vite-plugin-svgr';
 
+import { splitStylesheet } from './app/first-paint/split-stylesheet.ts';
+
 const here = import.meta.dirname;
 const root = path.resolve(here, '../..');
 const shim = (name: string) => path.join(here, 'app/shims', name);
@@ -117,6 +119,30 @@ const staticHeaders = (): Plugin => ({
   },
 });
 
+/**
+ * 마을 HTML에 첫 화면의 스타일을 넣을 수 있게, 먼저 빌드한 브라우저용 스타일시트를 나눠 서버 코드에 넘깁니다.
+ * 개발 서버에는 합친 파일이 없어 비워 둡니다. 그때는 모든 스타일을 지금처럼 기다렸다가 그립니다.
+ */
+const firstPaintStyles = (): Plugin => ({
+  name: 'site-first-paint-styles',
+  resolveId: source => (source === 'virtual:first-paint-styles' ? `\0${source}` : null),
+  load(id) {
+    if (id !== '\0virtual:first-paint-styles') return null;
+    if (this.environment.mode !== 'build') return 'export default null;';
+
+    const { environments, root: base } = this.environment.getTopLevelConfig();
+    const cwd = path.resolve(base, environments.client.build.outDir);
+    const files = globSync('assets/root-*.css', { cwd });
+    if (files.length !== 1) {
+      this.error(`공용 스타일시트가 하나여야 합니다: ${cwd} ${files.join(', ') || '없음'}`);
+    }
+    const rules = splitStylesheet(readFileSync(path.join(cwd, files[0]), 'utf8'));
+
+    // 객체로 적으면 Worker가 시작할 때마다 전부 해석합니다. 글자로 두고 처음 쓸 때 풉니다.
+    return `export default ${JSON.stringify({ href: `/${files[0]}`, rules: JSON.stringify(rules) })};`;
+  },
+});
+
 /** `REPORT=1`일 때 브라우저용 파일마다 어떤 패키지가 얼마나 들었는지 적습니다. */
 const bundleReport = (): Plugin => ({
   name: 'spike-bundle-report',
@@ -194,6 +220,7 @@ export default defineConfig({
     reactRouter(),
     packVillageModels(),
     staticHeaders(),
+    firstPaintStyles(),
     bundleReport(),
   ],
   resolve: {

@@ -281,7 +281,10 @@ export const VillageWorld = ({
                 </>
               )
             ) : (
-              <SceneLoadingShell className={loadingClass} />
+              <>
+                <img alt="" className={firstPaintClass} src={BLANK_IMAGE} />
+                <SceneLoadingShell className={loadingClass} />
+              </>
             )}
           </>
         )}
@@ -302,6 +305,19 @@ const worldClass = css({
   userSelect: 'none',
   WebkitTouchCallout: 'none',
   background: '[#14151a]',
+});
+
+/**
+ * Safari는 글이나 이미지가 거의 없는 화면을 아직 빈 화면으로 보고, 막지 않게 둔 스타일시트까지 기다렸다 그립니다.
+ * 보이지 않는 이미지 하나면 바로 그립니다. 한 변이 32px보다 커야 내용으로 칩니다.
+ */
+const BLANK_IMAGE =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'/%3E";
+const firstPaintClass = css({
+  position: 'absolute',
+  width: '12',
+  height: '12',
+  pointerEvents: 'none',
 });
 
 const loadingClass = css({ position: 'absolute', inset: '0', pointerEvents: 'none' });
