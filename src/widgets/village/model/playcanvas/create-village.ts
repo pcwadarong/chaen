@@ -141,19 +141,22 @@ export const createVillage = async (
   loadingExterior: Promise<VillageExterior>,
   prepared: ReturnType<typeof prepareVillageShapes> | undefined,
   signal: AbortSignal,
+  giveWay: () => Promise<void>,
 ) => {
   const { graphicsDevice: device, root, scene } = app;
   // 외관과 재질을 받는 동안 워커에서는 소품을 합치고 메인 스레드에서는 바닥을 만듭니다.
   const shapes = loadVillageShapes({ glow: mood.glow, season }, signal, prepared);
   const kinds = createGroundKinds(device, season);
+  await giveWay();
   const painting = createGroundTexture(device, season);
+  await giveWay();
   const terrain = createGroundMesh(device);
   const [exterior, { solid, light, buildings }, detail] = await Promise.all([
     loadingExterior,
     shapes,
     loadingDetail,
   ]);
-  signal.throwIfAborted();
+  await giveWay();
   const painted = createPaintedMaterial();
   const { applyDetail, applyExteriorPaint } = createDetail(
     device,
@@ -218,6 +221,7 @@ export const createVillage = async (
     placeholders.delete(id);
   };
 
+  await giveWay();
   const river = createRiver(app, mood);
   root.addChild(river.water);
 
