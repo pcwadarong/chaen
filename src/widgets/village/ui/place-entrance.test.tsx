@@ -8,13 +8,20 @@ const push = vi.hoisted(() => vi.fn());
 vi.mock('use-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ prefetch: _prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) => (
-    <a {...props} />
+    <a
+      {...props}
+      onClick={event => {
+        props.onClick?.(event);
+        event.preventDefault();
+      }}
+    />
   ),
   useRouter: () => ({ push }),
 }));
 
 describe('PlaceEntrance', () => {
   beforeEach(() => push.mockClear());
+  afterEach(() => window.history.replaceState(null, '', '/'));
 
   it('연구실 문 앞이라면, 3D 연구실로 들어가는 버튼 하나만 있어야 한다', () => {
     render(<PlaceEntrance placeId="lab" />);
@@ -46,6 +53,28 @@ describe('PlaceEntrance', () => {
     fireEvent.keyDown(window, { code: 'KeyE' });
     expect(open).toHaveBeenCalledTimes(1);
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it.each(['링크', 'E 키'])(
+    '갤러리에 %s로 들어가면 뒤로 갈 마을 기록에 갤러리 앞 위치만 추가해야 한다',
+    via => {
+      const previous = { key: 'village', idx: 2 };
+      window.history.replaceState(previous, '', '/ko?time=night#home');
+      render(<PlaceEntrance placeId="gallery" />);
+      if (via === 'E 키') fireEvent.keyDown(window, { code: 'KeyE' });
+      else fireEvent.click(screen.getByRole('link', { name: 'links.gallery' }));
+
+      expect(window.location.search).toBe('?time=night&at=gallery');
+      expect(window.location.hash).toBe('#home');
+      expect(window.history.state).toEqual(previous);
+    },
+  );
+
+  it('갤러리를 새 탭으로 열면 현재 마을 주소는 그대로여야 한다', () => {
+    window.history.replaceState(null, '', '/ko');
+    render(<PlaceEntrance placeId="gallery" />);
+    fireEvent.click(screen.getByRole('link', { name: 'links.gallery' }), { metaKey: true });
+    expect(window.location.search).toBe('');
   });
 
   it('한글 자판이라도, E 자리의 키로 들어가야 한다', () => {

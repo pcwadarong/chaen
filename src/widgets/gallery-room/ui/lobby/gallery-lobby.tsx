@@ -13,6 +13,7 @@ import {
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { useSceneExit } from '@/entities/scene/lib/use-scene-exit';
 import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
+import { buildVillageHref } from '@/entities/scene/model/site-menu';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneAction, SceneFoot, SceneNotice } from '@/entities/scene/ui/scene-foot';
@@ -38,6 +39,9 @@ import {
 } from '@/widgets/gallery-room/model/lobby';
 import type { LobbyNearby } from '@/widgets/gallery-room/model/lobby-walk';
 import { LOBBY_SPEC } from '@/widgets/gallery-room/model/rooms/lobby-spec';
+
+// 로비에 바로 들어오거나 새로고침해도 두 출구 모두 갤러리 문 앞으로 이어집니다.
+const villageExit = buildVillageHref('gallery');
 
 const LobbyCanvas = clientOnly(() =>
   import('@/widgets/gallery-room/ui/lobby/lobby-canvas').then(module => module.LobbyCanvas),
@@ -71,7 +75,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
   const t = useTranslations('Gallery');
   const scene = useTranslations('Scene');
   const router = useRouter();
-  const [isLeaving, leave] = useSceneExit('/');
+  const [isLeaving, leave] = useSceneExit(villageExit);
   const isWebglAvailable = useSceneWebglAvailability();
   const reducedMotion = usePrefersReducedMotion();
   const bleed = useSceneBleed();
@@ -317,7 +321,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
         closet.editor
       ) : (
         <SceneBar
-          exit={{ href: '/', label: scene('leaveToVillage') }}
+          exit={{ href: villageExit, label: scene('leaveToVillage') }}
           isSceneless={!hasScene}
           readingHref={{ pathname: '/gallery', query: { reading: '1' } }}
           settings={

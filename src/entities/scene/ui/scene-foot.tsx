@@ -26,7 +26,12 @@ type SceneActionProps = {
   /** 할 일입니다. */
   children: ReactNode;
 } & (
-  | { href: ComponentProps<typeof Link>['href']; onAct?: undefined; ref?: undefined }
+  | {
+      href: ComponentProps<typeof Link>['href'];
+      onClick?: ComponentProps<typeof Link>['onClick'];
+      onAct?: undefined;
+      ref?: undefined;
+    }
   | { href?: undefined; onAct: () => void; opensDialog?: boolean; ref?: Ref<HTMLButtonElement> }
 );
 
@@ -48,7 +53,13 @@ export const SceneAction = (props: SceneActionProps) => {
       : undefined;
 
   return props.href !== undefined ? (
-    <Link aria-label={name} className={actionClass} href={props.href} prefetch={false}>
+    <Link
+      aria-label={name}
+      className={actionClass}
+      href={props.href}
+      onClick={props.onClick}
+      prefetch={false}
+    >
       {label}
     </Link>
   ) : (

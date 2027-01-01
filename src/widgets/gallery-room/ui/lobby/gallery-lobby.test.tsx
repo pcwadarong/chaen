@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'use-intl';
 
+import { buildVillageHref } from '@/entities/scene/model/site-menu';
 import { koMessages } from '@/i18n/testing/ko-messages';
 import { GalleryLobby, type GalleryLobbyHall } from '@/widgets/gallery-room/ui/lobby/gallery-lobby';
 import type { LobbyCanvasProps } from '@/widgets/gallery-room/ui/lobby/lobby-canvas';
@@ -202,12 +203,20 @@ describe('GalleryLobby', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('카펫을 밟고 앞으로 나가면, 버튼 없이 마을로 가야 한다', () => {
+  it('로비에 바로 들어오면 마을로 나가기 링크는 갤러리 문 앞으로 이어져야 한다', () => {
+    renderLobby();
+    expect(screen.getByRole('link', { name: '마을로 나가기' })).toHaveAttribute(
+      'href',
+      buildVillageHref('gallery'),
+    );
+  });
+
+  it('로비에서 카펫을 밟고 나가면 마을의 갤러리 문 앞으로 가야 한다', () => {
     renderLobby();
     React.act(() => canvas().onReady());
     React.act(() => canvas().onExit());
 
-    expect(state.push).toHaveBeenCalledWith('/');
+    expect(state.push).toHaveBeenCalledWith(buildVillageHref('gallery'));
   });
 
   it('관으로 들어가면, 뒤로 가기로 돌아와도 그 문 앞에 서게 주소에 관을 적어야 한다', () => {
