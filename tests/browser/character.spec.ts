@@ -32,18 +32,21 @@ test('캐릭터를 저장하면 바로 마을로 돌아가고 다시 꾸미기�
   await expect(button('저장하기')).toBeEnabled({ timeout: 30000 });
   expect(models.sort()).toEqual([
     '/models/closet/v3/P00.glb',
-    '/models/closet/v4/H01.glb',
-    '/models/closet/v5/base.glb',
+    '/models/closet/v6/H01.glb',
+    '/models/closet/v7/00.glb',
+    '/models/closet/v7/base.glb',
   ]);
   await button('허니 블론드').press('Space');
   await button('올백 포니테일').click();
   await expect(button('저장하기')).toBeEnabled({ timeout: 30000 });
-  expect(models.slice(3)).toEqual(['/models/closet/v4/H18.glb']);
+  expect(models.slice(4)).toEqual(['/models/closet/v4/H18.glb']);
   await button('얼굴').click();
   await button('파랑').click();
   await button('감은 눈').click();
   await expect(page.getByRole('group', { name: '눈 색상' })).toBeHidden();
   await button('동그란 눈').click();
+  await expect(button('저장하기')).toBeEnabled();
+  expect(models.slice(5)).toEqual(['/models/closet/v7/expressions.glb']);
   await expect(button('파랑')).toHaveAttribute('aria-pressed', 'true');
   await button('의상').click();
   await button('눈꽃 니트').click();

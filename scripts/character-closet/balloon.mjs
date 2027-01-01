@@ -10,8 +10,11 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { Matrix4 } from 'three';
+import { closetModel } from '../../src/entities/character/model/closet.ts';
 
-const folder = fileURLToPath(new URL('../../public/models/closet/v1/', import.meta.url));
+/** 양쪽 모델의 캐시 버전에 맞춰 같은 배포 경로에서 읽고 쓴다. */
+const modelPath = id =>
+  fileURLToPath(new URL('../../public' + closetModel(id).url, import.meta.url));
 const source = fileURLToPath(
   new URL('../../assets-src/character/wardrobe-set/S03.blend', import.meta.url),
 );
@@ -111,7 +114,7 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
   'meshopt.decoder': MeshoptDecoder,
   'meshopt.encoder': MeshoptEncoder,
 });
-const doc = await io.read(folder + 'A1.glb');
+const doc = await io.read(modelPath('A1'));
 const root = doc.getRoot();
 tailor(
   root,
@@ -139,4 +142,4 @@ assert.deepEqual(
     .sort(),
   ['FigureBase', 'bottom_shorts'],
 );
-await io.write(folder + 'S03.glb', doc);
+await io.write(modelPath('S03'), doc);

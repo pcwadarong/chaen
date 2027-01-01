@@ -33,10 +33,10 @@ it('여러 벌을 섞어도 피부는 한 번만 디코딩하고 옷을 벗어�
   const { wardrobe, decode } = setup();
   await wardrobe.apply({ ...defaultLook, top: 'D2', bottom: 'S03', shoe: 'A1' });
   const skins = wardrobe.models.flatMap(m => m.parts.filter(p => p.node.name === 'FigureBase'));
-  expect(skins).toHaveLength(4);
+  expect(skins).toHaveLength(3);
   expect(new Set(skins.map(mesh => mesh.material)).size).toBe(1);
-  // 몸과 기본 옷 4장, 단발 1장, 니트와 조끼 각 3장, 벌룬 팬츠 1장입니다.
-  expect(decode).toHaveBeenCalledTimes(12);
+  // 공용 피부 1장, 단발 1장, 니트와 조끼 각 3장, 벌룬 팬츠 1장입니다.
+  expect(decode).toHaveBeenCalledTimes(9);
   const skin = skins[0].material;
   const original = skin.image!;
   await wardrobe.apply(defaultLook);
@@ -89,4 +89,61 @@ it('장식을 기다리는 사이 다른 옷으로 바꾸면 이전 장식은 �
   // 같은 장식을 다시 선택해 앞선 요청이 끝날 때까지 기다립니다.
   await wardrobe.apply(look);
   expect(changed).not.toHaveBeenCalled();
+});
+
+it('안경 요청과 재시도가 모두 실패해도 첫 D4 착장은 머리와 신발까지 갖춘 상태로 유지되어야 한다', async () => {
+  let attempts = 0;
+  const { wardrobe } = setup(async url => {
+    if (url.endsWith('/G02.glb')) {
+      attempts++;
+      throw new Error('안경 응답 실패');
+    }
+  });
+  const changed = vi.fn();
+  await wardrobe.apply(
+    {
+      ...defaultLook,
+      top: 'D4',
+      bottom: 'D4',
+      shoe: 'D4',
+      hair: 'H15',
+      head: 'none',
+      glasses: 'G02',
+    },
+    changed,
+  );
+  await vi.waitFor(() => expect(attempts).toBe(2), { timeout: 3000 });
+  expect(changed).not.toHaveBeenCalled();
+  const visible = wardrobe.models.flatMap(model =>
+    model.parts.filter(part => !part.hidden).map(part => part.node.name),
+  );
+  expect(visible).toEqual(
+    expect.arrayContaining([
+      'FigureBase',
+      'Hair_H15',
+      'top_linen',
+      'bottom_shorts',
+      'shoes_chestnut',
+    ]),
+  );
+  expect(visible.some(name => name.startsWith('G02'))).toBe(false);
+});
+
+it('추가 표정과 기본 표정을 오가도 선택한 얼굴만 보이고 몸과 같은 피부 재질을 써야 한다', async () => {
+  const { wardrobe, decode } = setup();
+  const extra = { ...defaultLook, eyes: 'E01', brows: 'B02', mouth: 'M02' } as const;
+  for (const look of [extra, defaultLook, extra]) {
+    await wardrobe.apply(look);
+    const visible = wardrobe.models.flatMap(model => model.parts.filter(part => !part.hidden));
+    const face = visible.filter(part => /^(Eyes|Brows|Mouth)_/.test(part.node.name));
+    expect(face.map(p => p.node.name).sort()).toEqual(
+      look === extra
+        ? ['Brows_B_Lift', 'Eyes_A_Round', 'Mouth_Quiet']
+        : ['Brows_A_Round', 'Eyes_F1_Fox', 'Mouth_Laugh'],
+    );
+    const skin = visible.find(part => part.node.name === 'FigureBase')!;
+    expect(face.every(part => part.material === skin.material)).toBe(true);
+    expect(skin.material.image).toBeDefined();
+  }
+  expect(decode).toHaveBeenCalledTimes(5);
 });

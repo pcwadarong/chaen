@@ -104,7 +104,7 @@ const natural = new Color().fromString(hairColors.natural);
 /** 머리와 눈의 원본 재질을 찾아 착장 변경 때 같은 텍스처를 다시 씁니다. */
 export const createClosetColors = (parts: Pick<ClosetPart, 'node' | 'material'>[]) => {
   const hair = parts.find(p => p.node.name.startsWith('Hair_'))?.material;
-  const eyes = parts.find(p => p.node.name === 'Eyes_A_Round')?.material;
+  const eyes = parts.find(p => p.node.name.startsWith('Eyes_'))?.material;
   const dyeFace = eyes?.image ? createFaceDye(eyes) : undefined;
   if (!hair && !dyeFace) return;
   return ({ hairColor, eyeColor, skinColor }: Look) => {

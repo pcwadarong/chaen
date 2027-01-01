@@ -3,6 +3,7 @@ import { Vec3 } from 'playcanvas';
 import { createClosetTracks } from '@/entities/character/lib/closet-tracks';
 import {
   type ClosetModel,
+  type ClosetPart,
   createSkinReader,
 } from '@/entities/character/lib/playcanvas/closet-model';
 
@@ -16,10 +17,6 @@ export const createClosetMixer = (model: ClosetModel) => {
   const tracks = createClosetTracks(model);
   const actions = new Map(model.animations.map(clip => [clip.name, { clip, time: 0, weight: 0 }]));
   const { root } = model;
-  // 걸음에서 뛰기로 바뀔 때 두 회전 사이의 호가 바닥을 뚫을 수 있어, 섞이는 동안만 밑창을 확인합니다.
-  const shoe = actions.has('jog')
-    ? model.parts.find(part => part.node.name === 'shoes_chestnut')
-    : undefined;
   const vertex = new Vec3();
   const origin = root.getLocalPosition().clone();
   let lifted = false;
@@ -32,7 +29,7 @@ export const createClosetMixer = (model: ClosetModel) => {
   return {
     waveLength: actions.get('wave')!.clip.duration,
     /** 이동 거리가 정한 클립 시각을 따릅니다. delta가 0인 편집기에서는 한 자세만 즉시 보여 줍니다. */
-    pose: (requested: string, time: number, delta: number) => {
+    pose: (requested: string, time: number, delta: number, shoe?: ClosetPart) => {
       // 보폭을 조정한 조깅 클립은 본체에만 있습니다. 옷의 변형은 같은 길이의 원본 달리기 키를 씁니다.
       const name = requested === 'jog' && !actions.has('jog') ? 'run' : requested;
       if (current.clip.name !== name) {
@@ -66,13 +63,13 @@ export const createClosetMixer = (model: ClosetModel) => {
       }
       for (const action of active) tracks.add(action.clip, action.time, action.weight);
       tracks.apply();
-      if (!shoe) return;
       if (lifted) {
         root.setLocalPosition(origin);
         lifted = false;
       }
-      if (isGait(name) && active.size > 1) {
-        const readVertex = createSkinReader(shoe);
+      // 보행 전환 중 밑창이 땅을 뚫지 않도록 현재 신발의 정점에 공용 뼈의 자세를 적용합니다.
+      if (shoe && isGait(name) && active.size > 1) {
+        const readVertex = createSkinReader(shoe, model.parts[0].skin.bones);
         let correction = 0;
         for (let i = 0; i < shoe.positions.length / 3; i++)
           correction = Math.max(correction, -readVertex(i, vertex).y);

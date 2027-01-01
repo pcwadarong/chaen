@@ -1,13 +1,17 @@
 // @vitest-environment node
 import { access, readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
-import { closetModel, closetThumbnail, parts } from '../../src/entities/character/model/closet.ts';
+import {
+  closetModel,
+  closetThumbnail,
+  initialFaceNames,
+  parts,
+} from '../../src/entities/character/model/closet.ts';
 import { packOutfit, readModel } from './pack.mjs';
 
 const sourceModel = new URL('../../assets-src/character/wardrobe-set/base.glb', import.meta.url);
 /** 실제 마을이 미리 받는 버전의 파일을 검증합니다. */
-const modelFile = id =>
-  new URL('../../public' + closetModel(id === 'base' ? '00' : id).url, import.meta.url);
+const modelFile = id => new URL('../../public' + closetModel(id).url, import.meta.url);
 const baseModel = modelFile('base');
 
 const hairIds = ['H11', 'H12', 'H13', 'H14', 'H15', 'H16', 'H17', 'H18', 'H19'];
@@ -65,7 +69,7 @@ it('핀과 리본은 모든 재질에 새 헤어별 위치 보정이 들어 있�
 
 /** 테스트 기준이 되는 원본은 표정과 옷이 한 몸에 합쳐진 첫 번째 캐릭터다. */
 it('착장을 분리하면 몸과 코, 의상, 동작은 유지되고 따로 끼우는 입과 눈썹은 몸에서 빠진다', async () => {
-  const base = await readModel(await readFile(baseModel));
+  const base = await readModel(await readFile(sourceModel));
   const source = await readModel(
     await readFile(new URL('../../assets-src/character/motion/gallery-A.glb', import.meta.url)),
   );
@@ -75,6 +79,11 @@ it('착장을 분리하면 몸과 코, 의상, 동작은 유지되고 따로 끼
     .listJoints()
     .map(n => n.getName());
   const animation = before.listAnimations().map(a => a.getName());
+  const originalSkin = before
+    .listMaterials()
+    .find(material => material.getName() === 'Peach and honey')
+    .getBaseColorTexture()
+    .getImage();
   const result = (await readModel(await packOutfit(source, base))).getRoot();
   expect(
     result
@@ -92,6 +101,9 @@ it('착장을 분리하면 몸과 코, 의상, 동작은 유지되고 따로 끼
   ).toEqual(['FigureBase', 'bottom_cuffed', 'shoes_chestnut', 'top_tulip']);
   const body = result.listMeshes().find(m => m.getName() === 'FigureBase');
   expect(body.getExtras().parts).toEqual(['FigureBase', 'Nose']);
+  // 이 구형 원본은 현행 베이스와 이름만 같은 별도 피부 그림을 쓴다.
+  const image = body.listPrimitives()[0].getMaterial().getBaseColorTexture().getImage();
+  expect(Buffer.from(image).equals(originalSkin)).toBe(true);
   expect(body.listPrimitives()[0].getIndices().getCount()).toEqual(
     base
       .getRoot()
@@ -104,10 +116,7 @@ it('착장을 분리하면 몸과 코, 의상, 동작은 유지되고 따로 끼
 });
 
 it('상의와 하의의 피부를 나눌 때 모든 착장의 삼각형은 한쪽에만 속한다', async () => {
-  const outfits = [
-    'base',
-    ...Array.from('ABCD', season => [1, 2, 3, 4].map(n => season + n)).flat(),
-  ];
+  const outfits = ['00', ...Array.from('ABCD', season => [1, 2, 3, 4].map(n => season + n)).flat()];
   for (const id of outfits) {
     const path = modelFile(id);
     const doc = await readModel(await readFile(path));
@@ -131,6 +140,13 @@ it('상의와 하의의 피부를 나눌 때 모든 착장의 삼각형은 한�
   }
 });
 
+/** 표정을 분리해도 베이스에 모든 뼈의 이동과 회전 채널이 남는지 비교한다. */
+const bones = clip =>
+  clip
+    .listChannels()
+    .filter(ch => ch.getTargetPath() !== 'weights')
+    .map(ch => [ch.getTargetNode().getName(), ch.getTargetPath()]);
+
 it('파츠를 분리하면 필요한 메시와 재질만 남고 관절, 변형, 동작과 UV가 유지된다', async () => {
   const source = (await readModel(await readFile(sourceModel))).getRoot();
   const [rig] = source.listSkins();
@@ -140,7 +156,7 @@ it('파츠를 분리하면 필요한 메시와 재질만 남고 관절, 변형, 
       .filter(n => n.getMesh())
       .map(n => [n.getName(), n]),
   );
-  const ids = ['base'];
+  const ids = ['base', '00', 'expressions'];
   for (const [type, start, end] of [
     ['H', 1, 19],
     ['G', 1, 5],
@@ -161,10 +177,11 @@ it('파츠를 분리하면 필요한 메시와 재질만 남고 관절, 변형, 
       rig.getInverseBindMatrices().getArray(),
     );
     const nodes = root.listNodes().filter(n => n.getMesh());
-    const animated = ['base', 'H01', 'H04'].includes(id);
+    const animated = ['base', '00', 'expressions', 'H01', 'H04'].includes(id);
     const names = new Set(nodes.map(n => n.getName()));
     for (const clip of root.listAnimations()) {
       const original = source.listAnimations().find(a => a.getName() === clip.getName());
+      if (id === 'base') expect(bones(clip), clip.getName()).toEqual(bones(original));
       const weights = original
         .listChannels()
         .filter(ch => ch.getTargetPath() === 'weights' && names.has(ch.getTargetNode().getName()));
@@ -180,11 +197,16 @@ it('파츠를 분리하면 필요한 메시와 재질만 남고 관절, 변형, 
       root.listAnimations().map(a => a.getName()),
       id,
     ).toEqual(animated ? source.listAnimations().map(a => a.getName()) : []);
-    if (id !== 'base') expect(nodes, id).toHaveLength(id === 'H01' ? 3 : 1);
+    if (id === 'base') {
+      expect(names).toEqual(initialFaceNames);
+      expect(root.listTextures()).toHaveLength(1);
+    } else if (id === 'expressions') expect(root.listTextures()).toHaveLength(0);
+    else if (id === '00') expect(nodes).toHaveLength(4);
+    else expect(nodes, id).toHaveLength(id === 'H01' ? 3 : 1);
     for (const node of nodes) {
       const name = node.getName();
-      if (id === 'base')
-        expect(name).toMatch(/^(FigureBase|Brows_|Eyes_|Mouth_|bottom_|shoes_|top_)/);
+      if (id === 'base' || id === 'expressions') expect(name).toMatch(/^(Brows_|Eyes_|Mouth_)/);
+      else if (id === '00') expect(name).toMatch(/^(FigureBase|bottom_|shoes_|top_)/);
       else if (id === 'H01') expect(name).toMatch(/^Hair_(Back|Front|Sides)_Bob$/);
       else if (id === 'P00') expect(name).toBe('Hairpin_Poppy');
       else if (id.startsWith('H')) expect(name).toBe('Hair_' + id);
@@ -219,25 +241,44 @@ it('파츠를 분리하면 필요한 메시와 재질만 남고 관절, 변형, 
   expect([...remaining.keys()]).toEqual([]);
 });
 
-it('의상에 포함된 피부는 기본 몸의 재질과 같은 이름과 이미지여야 한 번만 디코딩해도 된다', async () => {
-  const outfits = [
-    'base',
-    'S03',
-    ...Array.from('ABCD', season => [1, 2, 3, 4].map(n => season + n)).flat(),
-  ];
-  let original;
-  for (const id of outfits) {
-    const path = modelFile(id);
-    const root = (await readModel(await readFile(path))).getRoot();
-    const skin = root
-      .listNodes()
-      .find(n => n.getName() === 'FigureBase')
-      .getMesh()
-      .listPrimitives()[0]
-      .getMaterial();
-    expect(skin.getName(), id).toBe('Peach and honey');
-    const bytes = Buffer.from(skin.getBaseColorTexture().getImage());
-    original ??= bytes;
-    expect(bytes.equals(original), id).toBe(true);
+/** 모프를 쓰지 않는 구간에도 믹서는 베이스와 같은 길이로 클립을 전환해야 한다. */
+const duration = clip =>
+  Math.max(...clip.listChannels().map(ch => ch.getSampler().getInput().getArray().at(-1)));
+
+it('의상과 추가 표정, 움직이는 머리는 공용 피부 그림과 뼈 동작을 덜어내도 모든 클립 길이가 같아야 한다', async () => {
+  const base = (await readModel(await readFile(baseModel))).getRoot();
+  const skinImage = base
+    .listMaterials()
+    .find(m => m.getName() === 'Peach and honey')
+    .getBaseColorTexture()
+    .getImage();
+  const durations = base.listAnimations().map(clip => [clip.getName(), duration(clip)]);
+  const outfits = [...new Set([...parts.top, ...parts.bottom])];
+  for (const id of [...outfits, 'expressions', 'H01', 'H04']) {
+    const root = (await readModel(await readFile(modelFile(id)))).getRoot();
+    if (outfits.includes(id)) {
+      const skin = root
+        .listNodes()
+        .find(n => n.getName() === 'FigureBase')
+        .getMesh()
+        .listPrimitives()[0];
+      expect(skin.getAttribute('TEXCOORD_0'), id).toBeTruthy();
+      expect(skin.getMaterial().getName(), id).toBe('Peach and honey');
+      expect(skin.getMaterial().getBaseColorTexture(), id).toBeNull();
+      expect(
+        root.listTextures().some(texture => Buffer.from(texture.getImage()).equals(skinImage)),
+        id,
+      ).toBe(false);
+    }
+    expect(
+      root.listAnimations().map(clip => [clip.getName(), duration(clip)]),
+      id,
+    ).toEqual(durations);
+    for (const clip of root.listAnimations()) {
+      if (clip.getName() === 'idle' && outfits.includes(id) && id !== '00') continue;
+      const channels = clip.listChannels();
+      const morphs = channels.filter(ch => ch.getTargetPath() === 'weights');
+      expect(channels.length, id + ' ' + clip.getName()).toBe(morphs.length || 1);
+    }
   }
 });

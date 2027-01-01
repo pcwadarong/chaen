@@ -210,7 +210,7 @@ it.each([
       shoe: set,
       skinColor: 'peach',
     });
-    expect(closetModels(look)).toHaveLength(look.top === '00' ? 3 : 4);
+    expect(closetModels(look)).toHaveLength(4);
     expect(openLook()).toEqual(look);
   },
 );
@@ -242,8 +242,8 @@ it('저장소가 막혀 있어도 한 번 고른 모습은 장소를 옮기는 �
   expect(openLook()).toBe(openLook());
 });
 
-it('기본 모습은 공용 몸체와 단발, 꽃핀만 요청해야 한다', () => {
-  expect(closetModels(defaultLook)).toEqual(['00', 'H01', 'P00']);
+it('기본 모습은 공용 몸체와 기본 옷, 단발, 꽃핀만 요청해야 한다', () => {
+  expect(closetModels(defaultLook)).toEqual(['base', '00', 'H01', 'P00']);
 });
 
 it('원피스와 같은 신발은 한 번만 요청하며 가려진 하의와 비어 있는 장식은 빼야 한다', () => {
@@ -257,7 +257,7 @@ it('원피스와 같은 신발은 한 번만 요청하며 가려진 하의와 �
       head: 'none',
       glasses: 'G04',
     }),
-  ).toEqual(['00', 'D3', 'H17', 'G04']);
+  ).toEqual(['base', 'D3', 'H17', 'G04']);
 });
 
 it('피부색 다섯 가지를 저장하고 다시 열어도 요청하는 모델은 같아야 한다', () => {
@@ -295,17 +295,23 @@ it('입장할 때 미리 받는 모델은 실제로 입힐 몸과 선택한 옷,
     glasses: 'G02',
   } as const;
   expect(closetModels(look).map(id => closetModel(id).url)).toEqual([
-    '/models/closet/v5/base.glb',
-    '/models/closet/v1/A1.glb',
+    '/models/closet/v7/base.glb',
+    '/models/closet/v6/A1.glb',
+    '/models/closet/v7/00.glb',
     '/models/closet/v4/H18.glb',
     '/models/closet/v3/G02.glb',
   ]);
 });
 
 it('무릎 가중치를 보정한 몸과 의상은 새 모델을 받고 모양이 그대로인 선택 이미지는 재사용한다', () => {
-  expect(closetModel('00')).toEqual({ kind: 'base', url: '/models/closet/v5/base.glb' });
+  expect(closetModel('00')).toEqual({ kind: 'outfit', url: '/models/closet/v7/00.glb' });
+  expect(closetModel('expressions')).toEqual({
+    kind: 'accessory',
+    url: '/models/closet/v7/expressions.glb',
+  });
+  expect(closetModel('base')).toEqual({ kind: 'base', url: '/models/closet/v7/base.glb' });
   for (const id of ['A3', 'B1', 'B2', 'B3', 'B4', 'C3', 'D1', 'D2', 'D3']) {
-    expect(closetModel(id)).toEqual({ kind: 'outfit', url: '/models/closet/v5/' + id + '.glb' });
+    expect(closetModel(id)).toEqual({ kind: 'outfit', url: '/models/closet/v6/' + id + '.glb' });
   }
   for (const id of ['00', 'A3', 'B2', 'B3', 'D1'] as const) {
     expect(closetThumbnail('top', id)).toBe('/models/closet/v2/thumbs/top-' + id + '.webp');
@@ -315,7 +321,7 @@ it('무릎 가중치를 보정한 몸과 의상은 새 모델을 받고 모양�
 
 it('UV가 달라진 상의와 모자는 새 모델과 선택 이미지를 받으며 하의와 신발 이미지는 이전 캐시를 쓴다', () => {
   for (const id of ['A2', 'A4', 'B4', 'D2'] as const) {
-    expect(closetModel(id)).toEqual({ kind: 'outfit', url: '/models/closet/v5/' + id + '.glb' });
+    expect(closetModel(id)).toEqual({ kind: 'outfit', url: '/models/closet/v6/' + id + '.glb' });
     expect(closetThumbnail('top', id)).toBe('/models/closet/v5/thumbs/top-' + id + '.webp');
     expect(closetThumbnail('shoe', id)).toBe('/models/closet/v3/thumbs/shoe-' + id + '.webp');
     if (id !== 'D2')
@@ -330,4 +336,20 @@ it('UV가 달라진 상의와 모자는 새 모델과 선택 이미지를 받으
   expect(closetThumbnail('top', 'A1')).toBe('/models/closet/v2/thumbs/top-A1.webp');
   expect(closetThumbnail('top', 'B1')).toBe('/models/closet/v3/thumbs/top-B1.webp');
   expect(closetThumbnail('hair', 'H01')).toBe('/models/closet/v4/thumbs/H01.webp');
+});
+
+it('첫 착장의 눈·눈썹·입을 섞어도 공용 얼굴만 받고 다른 표정이 있으면 추가 파일을 한 번만 받아야 한다', () => {
+  expect(closetModels({ ...defaultLook, eyes: 'E03', mouth: 'M01' })).toEqual(
+    closetModels(defaultLook),
+  );
+  for (const face of [
+    { eyes: 'E01' },
+    { brows: 'B02' },
+    { mouth: 'M02' },
+    { eyes: 'E01', brows: 'B02', mouth: 'M02' },
+  ] as const) {
+    expect(
+      closetModels({ ...defaultLook, ...face }).filter(id => id === 'expressions'),
+    ).toHaveLength(1);
+  }
 });

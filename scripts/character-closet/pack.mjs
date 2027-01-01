@@ -1,5 +1,6 @@
 /**
  * 저장소 루트에서 node scripts/character-closet/pack.mjs로 옷장 파일을 재생성한다.
+ * 하의 S03은 A1을 내보낸 다음 balloon.mjs로 별도 생성한다.
  * Node.js 26과 unzip이 필요하다. URL을 장기 캐시할 때는 배포 경로 버전도 함께 올린다.
  */
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { compactPrimitive, prune } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
-import { closetModel } from '../../src/entities/character/model/closet.ts';
+import { closetModel, initialFaceNames } from '../../src/entities/character/model/closet.ts';
 
 const source = new URL('../../assets-src/character/', import.meta.url);
 /** 미리 불러올 때 쓰는 경로에 모델을 써서 캐시 버전이 어긋나지 않게 합니다. */
@@ -70,32 +71,41 @@ const stripExpression = (mesh, base) => {
   mesh.setExtras({ ...mesh.getExtras(), parts: parts.filter(name => !cut.includes(name)) });
 };
 
-/** 버린 메시의 모프 채널과 공유되지 않는 샘플러까지 제거해 원본 키 데이터가 파일에 남지 않게 한다. */
-const removeNodes = (root, remove, animated) => {
+/** 베이스가 뼈를 움직이므로 의상과 머리, 추가 표정은 고유 모프와 원본 클립 길이만 유지한다. */
+const removeNodes = (root, remove, kind) => {
   for (const clip of root.listAnimations()) {
-    for (const channel of clip.listChannels()) {
-      if (!animated || remove.has(channel.getTargetNode())) channel.dispose();
+    const channels = clip.listChannels();
+    const remaining = channels.filter(ch => !remove.has(ch.getTargetNode()));
+    // 선택 이미지는 의상 파일만 열어 대기 자세를 재생한다.
+    const fullPose = kind === 'base' || (kind === 'outfit' && clip.getName() === 'idle');
+    const keep = fullPose ? remaining : remaining.filter(ch => ch.getTargetPath() === 'weights');
+    // glTF에는 빈 클립을 쓸 수 없다. 모프가 없는 구간도 믹서가 길이를 읽도록 한 채널을 남긴다.
+    if (kind !== 'static' && !keep.length) keep.push(remaining[0]);
+    for (const channel of channels) {
+      if (kind === 'static' || !keep.includes(channel)) channel.dispose();
     }
     const used = new Set(clip.listChannels().map(channel => channel.getSampler()));
     for (const sampler of clip.listSamplers()) {
       if (!used.has(sampler)) sampler.dispose();
     }
-    if (!animated) clip.dispose();
+    if (kind === 'static') clip.dispose();
   }
   for (const node of remove) node.dispose();
 };
 
-/** 단발 세 조각과 기본 핀은 모델의 기존 이름을 유지하면서 옷장 ID로 묶는다. */
+/** 첫 화면 표정만 공용 리그에 두고 다른 표정과 기본 착장도 별도 파일로 묶는다. */
 const partId = name => {
   if (/^Hair_(Back|Front|Sides)_Bob$/.test(name)) return 'H01';
   if (name === 'Hairpin_Poppy') return 'P00';
   if (/^Hair_H\d{2}$/.test(name)) return name.slice(5);
   if (/^[GPT]\d{2} /.test(name)) return name.slice(0, 3);
-  assert.match(name, /^(FigureBase|Brows_|Eyes_|Mouth_|bottom_|shoes_|top_)/);
+  if (/^(Brows_|Eyes_|Mouth_)/.test(name))
+    return initialFaceNames.has(name) ? 'base' : 'expressions';
+  assert.match(name, /^(FigureBase|bottom_|shoes_|top_)/);
   return '00';
 };
 
-/** 모프 동작이 있는 머리만 자체 믹서를 쓰고 나머지 파츠는 실행 중 몸의 관절을 따라간다. */
+/** 베이스 외에는 모프 동작이 있는 파츠만 자체 믹서를 쓰고 모두 실행 중 몸의 관절을 따라간다. */
 const splitParts = async (bytes, base) => {
   const ids = new Set(
     base
@@ -108,16 +118,21 @@ const splitParts = async (bytes, base) => {
     const doc = await readModel(bytes);
     const root = doc.getRoot();
     const remove = new Set(root.listNodes().filter(n => n.getMesh() && partId(n.getName()) !== id));
-    const animated =
-      id === '00' ||
+    const animated = root
+      .listAnimations()
+      .some(clip =>
+        clip
+          .listChannels()
+          .some(ch => ch.getTargetPath() === 'weights' && !remove.has(ch.getTargetNode())),
+      );
+    removeNodes(root, remove, id === 'base' ? 'base' : animated ? 'morph' : 'static');
+    // 한 원본에서 나눈 피부와 표정은 UV를 유지하고 베이스의 피부 그림을 공유한다.
+    if (id === '00' || id === 'expressions') {
       root
-        .listAnimations()
-        .some(clip =>
-          clip
-            .listChannels()
-            .some(ch => ch.getTargetPath() === 'weights' && !remove.has(ch.getTargetNode())),
-        );
-    removeNodes(root, remove, animated);
+        .listMaterials()
+        .find(m => m.getName() === 'Peach and honey')
+        .setBaseColorTexture(null);
+    }
     await doc.transform(prune({ keepLeaves: true, keepAttributes: true, keepSolidTextures: true }));
     for (const ext of root.listExtensionsUsed()) {
       if (ext.extensionName === 'EXT_texture_webp' && !root.listTextures().length) ext.dispose();
@@ -132,17 +147,20 @@ const splitParts = async (bytes, base) => {
 export const packOutfit = async (doc, base) => {
   const root = doc.getRoot();
   const nodes = root.listNodes().filter(n => n.getMesh());
-  const remove = nodes.filter(n => /^(Hair_|Hairpin_|Eyes_)/.test(n.getName()));
-  for (const clip of root.listAnimations()) {
-    for (const channel of clip.listChannels()) {
-      if (!remove.includes(channel.getTargetNode())) continue;
-      const sampler = channel.getSampler();
-      channel.dispose();
-      if (!clip.listChannels().some(c => c.getSampler() === sampler)) clip.removeSampler(sampler);
-    }
-  }
-  for (const node of remove) node.dispose();
-  stripExpression(nodes.find(n => n.getName() === 'FigureBase').getMesh(), base.getRoot());
+  const remove = new Set(nodes.filter(n => /^(Hair_|Hairpin_|Eyes_)/.test(n.getName())));
+  removeNodes(root, remove, 'outfit');
+  const body = nodes.find(n => n.getName() === 'FigureBase').getMesh();
+  stripExpression(body, base.getRoot());
+  // 피부 노출 범위와 UV는 옷마다 다르지만 같은 아틀라스는 베이스에서 한 번만 받는다.
+  const skin = body.listPrimitives()[0].getMaterial();
+  const shared = base
+    .getRoot()
+    .listMaterials()
+    .find(m => m.getName() === skin.getName());
+  assert.equal(skin.getName(), 'Peach and honey');
+  // 구형 원본은 같은 이름으로 다른 피부 그림을 쓰기도 하므로 일치할 때만 뺀다.
+  const image = Buffer.from(skin.getBaseColorTexture().getImage());
+  if (image.equals(shared.getBaseColorTexture().getImage())) skin.setBaseColorTexture(null);
   await doc.transform(prune({ keepLeaves: true, keepAttributes: true, keepSolidTextures: true }));
   return io.writeBinary(doc);
 };
@@ -182,12 +200,18 @@ const build = async () => {
     for (const number of '1234') {
       const file = season + number + '.glb';
       const input = execFileSync('unzip', ['-p', zip, file], { maxBuffer: 8 * 1024 * 1024 });
-      const output = await packOutfit(await readModel(input), base);
+      const doc = await readModel(input);
+      assert.deepEqual(pose(doc.getRoot()), expectedPose, file + ' 관절 또는 동작 불일치');
+      const output = await packOutfit(doc, base);
       const root = (await readModel(output)).getRoot();
       assert.equal(root.listMeshes().length, 4);
       assert.equal(root.listSkins()[0].listJoints().length, 58);
       assert.equal(root.listAnimations().length, 12);
-      assert.deepEqual(pose(root), expectedPose, file + ' 관절 또는 동작 불일치');
+      assert.deepEqual(
+        pose(root).clips.map(({ name, end }) => [name, end]),
+        expectedPose.clips.map(({ name, end }) => [name, end]),
+        file + ' 동작 길이 불일치',
+      );
       await writeModel(season + number, output);
     }
 };
