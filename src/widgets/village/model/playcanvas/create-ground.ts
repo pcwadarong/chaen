@@ -11,6 +11,7 @@ import {
 
 import { createPlazaStones } from '@/widgets/village/model/playcanvas/plaza-stones';
 import { GRID_LINE, GROUND_GRID, GROUND_HEIGHTS } from '@/widgets/village/model/village-ground';
+import { LEAF_REACH, springTree } from '@/widgets/village/model/village-leaves';
 import {
   CAMPFIRE,
   FLOWER_BEDS,
@@ -18,6 +19,7 @@ import {
   VILLAGE_PATHS,
   VILLAGE_PLAZA,
   VILLAGE_SIGNPOST,
+  VILLAGE_TREES,
   type VillagePath,
 } from '@/widgets/village/model/village-map';
 import { MEADOW_ROCKS } from '@/widgets/village/model/village-meadow';
@@ -362,6 +364,22 @@ export const createGroundTexture = (device: GraphicsDevice, season: VillageSeaso
       traceRiver(context);
       context.stroke();
     });
+    // 봄에만 꽃이 핀 나무 아래의 풀밭과 길을 물들입니다. 마을 입장 때 바닥 그림에 한 번만 칠합니다.
+    if (season === 'spring') {
+      VILLAGE_TREES.forEach(({ x, z, scale }, index) => {
+        const { blossom, colors } = springTree(index);
+        if (!blossom) return;
+        const u = toPixel(x);
+        const v = toPixel(z);
+        const radius = LEAF_REACH * scale * perMeter * 1.5;
+        const blush = context.createRadialGradient(u, v, 0, u, v, radius);
+        blush.addColorStop(0, colors[0] + '99');
+        blush.addColorStop(0.5, colors[1] + '66');
+        blush.addColorStop(1, colors[1] + '00');
+        context.fillStyle = blush;
+        context.fillRect(u - radius, v - radius, radius * 2, radius * 2);
+      });
+    }
     paintBorder(context, field);
   }
 

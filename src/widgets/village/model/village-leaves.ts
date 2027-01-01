@@ -36,3 +36,14 @@ export const placeLeaves = ({ scale }: Pick<Tree, 'scale'>, index: number) =>
   });
 
 export type Leaf = ReturnType<typeof placeLeaves>[number];
+
+/** 나뭇잎과 나무 아래 비치는 꽃빛이 같은 나무를 가리키도록 한 표에서 고릅니다. */
+const SPRING_TREES = [
+  { blossom: true, colors: ['#df849c', '#fbafc4', '#ffd7df'] },
+  { blossom: false, colors: ['#72a74b', '#95c657', '#b7dc71'] },
+  { blossom: true, colors: ['#eb99ab', '#ffbfd0', '#ffe6df'] },
+  { blossom: false, colors: ['#598e49', '#73af50', '#a3ce65'] },
+] as const;
+
+/** 심은 순서대로 봄의 꽃 유무와 아래, 가운데, 위쪽 잎 색을 고릅니다. */
+export const springTree = (index: number) => SPRING_TREES[index % SPRING_TREES.length];

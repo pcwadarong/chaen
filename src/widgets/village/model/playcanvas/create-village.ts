@@ -33,18 +33,18 @@ import {
   loadVillageShapes,
   type prepareVillageShapes,
 } from '@/widgets/village/model/playcanvas/load-village-shapes';
+import type { createVillageRamp } from '@/widgets/village/model/playcanvas/village-ramp';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import {
   LAMP_HEIGHT,
   VILLAGE_LAMPS,
   type VillagePlaceId,
 } from '@/widgets/village/model/village-map';
-import type { VillageMood } from '@/widgets/village/model/village-mood';
+import type { VillageMood, villageMood } from '@/widgets/village/model/village-mood';
 import type { VillageSeason } from '@/widgets/village/model/village-season';
 
 const FAR = 220;
 const SKY_RADIUS = 180;
-const FOG = { end: 105, start: 34 } as const;
 /** 그림자가 닿는 거리(m)입니다. 넓히면 같은 그림이 넓게 퍼져 흐려집니다. */
 const SHADOW = { distance: 38, size: 1024 } as const;
 
@@ -125,6 +125,7 @@ const createSkyMesh = (device: GraphicsDevice, [top, middle, horizon]: VillageMo
  * @param app 마을을 놓을 앱입니다.
  * @param mood 그릴 때의 하늘과 빛입니다.
  * @param season 땅과 식생에 함께 적용할 계절입니다.
+ * @param applyRamp 마을과 캐릭터가 공유하는 그늘과 양지의 색을 입힙니다.
  * @param loadingDetail 겉면의 결을 받는 요청입니다.
  * @param loadingExterior 첫 위치의 외관만 받는 요청입니다. 없는 곳은 기본 도형으로 대신합니다.
  * @param prepared 엔진을 불러오는 동안 시작한 소품 계산입니다.
@@ -133,8 +134,9 @@ const createSkyMesh = (device: GraphicsDevice, [top, middle, horizon]: VillageMo
  */
 export const createVillage = async (
   app: AppBase,
-  mood: VillageMood,
+  mood: ReturnType<typeof villageMood>,
   season: VillageSeason,
+  applyRamp: ReturnType<typeof createVillageRamp>,
   loadingDetail: Promise<Detail>,
   loadingExterior: Promise<VillageExterior>,
   prepared: ReturnType<typeof prepareVillageShapes> | undefined,
@@ -175,6 +177,8 @@ export const createVillage = async (
 
   const ground = createPaintedMaterial();
   applyDetail(ground, { kinds, painting });
+  applyRamp(ground, 'surface');
+  applyRamp(painted, 'surface');
   // 땅이 드리우는 그림자는 안 보이는데, 그리려면 삼각형 4만 개가 더 듭니다.
   addMesh('ground', terrain, ground, false);
 
@@ -206,12 +210,15 @@ export const createVillage = async (
           paints.add(material);
       }
     }
-    paints.forEach(applyExteriorPaint);
+    paints.forEach(material => {
+      applyExteriorPaint(material);
+      applyRamp(material, material.name === 'exterior' ? 'surface' : 'paint');
+    });
     placeholders.get(id)?.forEach(node => node.destroy());
     placeholders.delete(id);
   };
 
-  const river = createRiver(app, mood, [FOG.start, FOG.end]);
+  const river = createRiver(app, mood);
   root.addChild(river.water);
 
   const skyMaterial = createPlainMaterial(false);
@@ -248,9 +255,9 @@ export const createVillage = async (
   if (camera.camera) {
     const { fog } = scene;
     fog.type = FOG_LINEAR;
-    fog.color.copy(horizon);
-    fog.start = FOG.start;
-    fog.end = FOG.end;
+    fog.color.fromString(mood.fog.color);
+    fog.start = mood.fog.start;
+    fog.end = mood.fog.end;
   }
   root.addChild(camera);
 

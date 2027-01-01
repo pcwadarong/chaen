@@ -1,4 +1,4 @@
-import { SHADOWUPDATE_THISFRAME, TextureHandler } from 'playcanvas';
+import { SHADOWUPDATE_THISFRAME, StandardMaterial, TextureHandler } from 'playcanvas';
 
 import { createAvatar } from '@/entities/character/lib/playcanvas/avatar';
 import type { DayTime } from '@/entities/scene/model/day-time';
@@ -22,6 +22,7 @@ import {
 import type { prepareVillageShapes } from '@/widgets/village/model/playcanvas/load-village-shapes';
 import { createObservatory } from '@/widgets/village/model/playcanvas/observatory';
 import { createSeasonFall } from '@/widgets/village/model/playcanvas/season-fall';
+import { createVillageRamp } from '@/widgets/village/model/playcanvas/village-ramp';
 import { createVillageView } from '@/widgets/village/model/playcanvas/village-view';
 import {
   findArrivalSpot,
@@ -43,7 +44,7 @@ import { firstExterior } from '@/widgets/village/model/village-exteriors';
 import { footingAt } from '@/widgets/village/model/village-footing';
 import { nearGuide, shouldDepart } from '@/widgets/village/model/village-guide';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
-import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
+import { villageMood } from '@/widgets/village/model/village-mood';
 import {
   hasOnboardingStep,
   RABBIT_GREETING,
@@ -122,7 +123,16 @@ export const startVillage = async ({
 
   let viewChanged = true;
   let placed = false;
-  const avatar = createAvatar(app, VILLAGE_PACE);
+  const mood = villageMood(time, season);
+  const applyRamp = createVillageRamp(app.graphicsDevice, season, time);
+  const avatar = createAvatar(app, VILLAGE_PACE, {
+    /** 옷을 바꿔도 피부와 옷은 같은 약한 그늘색을 받습니다. */
+    material: () => {
+      const material = new StandardMaterial();
+      applyRamp(material, 'avatar');
+      return material;
+    },
+  });
   // 앱이 그래픽 장치를 반납하기 전에 캐릭터의 메시와 텍스처를 정리합니다.
   signal.addEventListener('abort', avatar.dispose, { once: true, capture: true });
   // 착장과 별개로 마을이 준비되면 바로 조작을 받습니다. 동작 줄이기에서도 옷이 오면 한 번 더 그립니다.
@@ -141,8 +151,9 @@ export const startVillage = async ({
   const { attachExterior, exterior, camera, makeBird, makeRabbit, river, shadeFeet, sky, sun } =
     await createVillage(
       app,
-      VILLAGE_MOODS[time],
+      mood,
       season,
+      applyRamp,
       loadingDetail,
       loadingExterior,
       prepared,
@@ -153,7 +164,7 @@ export const startVillage = async ({
     viewChanged = true;
   });
   const updateFall = createSeasonFall(app, season, time);
-  const campfire = createCampfire(app, camera, VILLAGE_MOODS[time]);
+  const campfire = createCampfire(app, camera, mood);
   let updateClock: ReturnType<typeof createOfficeClock> | undefined;
   let bird: ReturnType<typeof makeBird> | null = null;
   let observatory: ReturnType<typeof createObservatory> = null;
