@@ -172,6 +172,36 @@ export const createWardrobe = (sharedBones?: { pace: GaitPace; scale: number }) 
     return request;
   };
 
+  /** 준비된 파츠만 입힙니다. 모자가 도착한 시점에 머리도 함께 접어 줍니다. */
+  const wear = (saved: Look, rigs: Map<string, ReturnType<typeof createRig>>) => {
+    const look: Look = {
+      ...saved,
+      head: rigs.has(saved.head) ? saved.head : 'none',
+      glasses: rigs.has(saved.glasses) ? saved.glasses : 'none',
+    };
+    const bottom = wornBottom(look);
+    const ids = closetModels(look);
+    const next = ids.map(id => rigs.get(id)!);
+    for (const rig of active) if (!next.includes(rig)) rig.scene.removeFromParent();
+    active = next;
+    base = next[0];
+    const body = base.skin!;
+    next.forEach((rig, i) => {
+      if (!rig.scene.parent) scene.add(rig.scene);
+      if (rig.skin && rig !== base) rig.skin.material = body.material;
+      // 독립 미리보기에서는 모션이 없는 파츠도 공용 뼈를 따라갑니다. PlayCanvas는 렌더링할 때 연결합니다.
+      if (!sharedBones && !rig.pose) {
+        rig.scene.traverse(node => {
+          if (node instanceof THREE.SkinnedMesh) node.skeleton.bones = body.skeleton.bones;
+        });
+      }
+      if (rig === base || !rig.wear) dress(rig.scene, look);
+      rig.colors?.(look);
+      rig.wear?.(ids[i], look, bottom);
+      if (ids[i] === bottom && !isOnePiece(look.top)) rig.fitWaist?.(look.top, look.bottom);
+    });
+  };
+
   return {
     scene,
     get waveLength() {
@@ -182,30 +212,39 @@ export const createWardrobe = (sharedBones?: { pace: GaitPace; scale: number }) 
       for (const rig of active)
         if (!sharedBones || rig === base || rig.morphClips.size) rig.pose?.(clip, time, delta);
     },
-    apply: async (look: Look) => {
+    /** 마을 첫 진입에서만 머리 장식과 안경을 따로 받습니다. 편집기는 선택한 모습 전체를 기다립니다. */
+    apply: async (look: Look, onAccessory?: () => void) => {
       const ticket = ++revision;
-      const bottom = wornBottom(look);
       const ids = closetModels(look);
-      const next = await Promise.all(ids.map(load));
-      if (disposed || ticket !== revision) return;
-      for (const rig of active) if (!next.includes(rig)) rig.scene.removeFromParent();
-      active = next;
-      base = next[0];
-      const body = base.skin!;
-      next.forEach((rig, i) => {
-        if (!rig.scene.parent) scene.add(rig.scene);
-        if (rig.skin && rig !== base) rig.skin.material = body.material;
-        // 독립 미리보기에서는 모션이 없는 파츠도 공용 뼈를 따라갑니다. PlayCanvas는 렌더링할 때 연결합니다.
-        if (!sharedBones && !rig.pose) {
-          rig.scene.traverse(node => {
-            if (node instanceof THREE.SkinnedMesh) node.skeleton.bones = body.skeleton.bones;
-          });
+      const rigs = new Map<string, ReturnType<typeof createRig>>();
+      let dressed = false;
+      /** 첫 요청이 실패한 장식만 한 번 더 받고, 그사이 바뀐 착장은 건드리지 않습니다. */
+      const loadAccessory = async (id: string) => {
+        const rig = await load(id).catch(async () => {
+          await new Promise(resolve => setTimeout(resolve, 500));
+          if (disposed || ticket !== revision) return;
+          return load(id).catch(() => undefined);
+        });
+        if (!rig || disposed || ticket !== revision) return;
+        rigs.set(id, rig);
+        // 옷보다 일찍 받은 장식은 첫 착장에 함께 들어갑니다.
+        if (dressed) {
+          wear(look, rigs);
+          onAccessory?.();
         }
-        if (rig === base || !rig.wear) dress(rig.scene, look);
-        rig.colors?.(look);
-        rig.wear?.(ids[i], look, bottom);
-        if (ids[i] === bottom && !isOnePiece(look.top)) rig.fitWaist?.(look.top, look.bottom);
-      });
+      };
+      const required = [];
+      for (const id of ids) {
+        if (onAccessory && (id === look.head || id === look.glasses)) {
+          void loadAccessory(id);
+        } else {
+          required.push(load(id).then(rig => rigs.set(id, rig)));
+        }
+      }
+      await Promise.all(required);
+      if (disposed || ticket !== revision) return;
+      wear(look, rigs);
+      dressed = true;
 
       for (const [id, request] of cache) {
         if (cache.size <= ids.length + 1) break;

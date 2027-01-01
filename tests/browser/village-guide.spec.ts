@@ -37,7 +37,53 @@ test('홈에서 첫 인사를 기록하면 다른 안내는 유지하고, 기록
   expect(rabbits).toBe(2);
 });
 
-test('착장이 늦으면 마을을 먼저 조작할 수 있고 캐릭터가 준비된 뒤에만 첫 인사를 시작해야 한다', async ({
+test('저장한 신발이 잠시 늦어지면 신발까지 받은 뒤에 첫 화면이 열려야 한다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    localStorage.setItem('chaen.character.v1', JSON.stringify({ shoe: 'A1' }));
+  });
+  const shoe = /\/A1\.glb(?:\.gz)?$/;
+  let received = false;
+  page.on('requestfinished', request => {
+    if (shoe.test(request.url())) received = true;
+  });
+  await page.route(shoe, async route => {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    await route.continue();
+  });
+  await page.goto('/ko/test/village?time=evening&season=winter', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('button', { name: '안내판 읽기' })).toBeVisible({ timeout: 30_000 });
+  expect(received).toBe(true);
+});
+
+test('안경 요청이 멈춰도 옷을 갖춘 캐릭터의 첫 인사가 시작되어야 한다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    localStorage.setItem('chaen.character.v1', JSON.stringify({ glasses: 'G02' }));
+  });
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  let requests = 0;
+  await page.route(/\/G02\.glb(?:\.gz)?$/, async route => {
+    requests++;
+    await waiting;
+    await route.continue();
+  });
+  const greeting = page.waitForRequest(/\/guide-rabbit\./, { timeout: 15_000 });
+  try {
+    await page.goto('/ko/test/village?time=evening&season=winter', {
+      waitUntil: 'domcontentloaded',
+    });
+    await greeting;
+    expect(requests).toBe(1);
+  } finally {
+    release();
+  }
+});
+
+test('착장 요청이 오래 멈추면 마을을 먼저 조작할 수 있고 캐릭터가 준비된 뒤에만 첫 인사를 시작해야 한다', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });

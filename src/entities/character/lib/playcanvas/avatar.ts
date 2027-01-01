@@ -43,25 +43,39 @@ export const createAvatar = (
   let lastYaw = 0;
   let waving = false;
 
+  /** 바뀐 파츠만 올리고 동작 줄이기 상태에서도 새 착장을 한 번 그립니다. */
+  const wear = () => {
+    mesh.wear([wardrobe.scene]);
+    shown = true;
+    dirty = true;
+    app.renderNextFrame = true;
+  };
+
   /** 옷을 빠르게 바꾸거나 로딩 중 닫아도 마지막 선택만 GPU에 올립니다. */
-  const apply = async (look: Look, live?: LivePortrait) => {
+  const apply = async (look: Look, live?: LivePortrait, onAccessory?: () => void) => {
     const ticket = ++revision;
     const pending = live?.request;
+    /** 마을에 입장한 뒤 도착한 장식은 현재 자세에 붙이고 그림자도 새로 그립니다. */
+    const load = () =>
+      onAccessory
+        ? wardrobe.apply(look, () => {
+            if (ticket !== revision) return;
+            wear();
+            onAccessory();
+          })
+        : wardrobe.apply(look);
     try {
       try {
-        await wardrobe.apply(look);
+        await load();
       } catch (error) {
         // 첫 진입에서 일시적으로 실패한 파일만 한 번 더 받습니다. 편집기는 직접 재시도할 수 있습니다.
         if (shown || pending || ticket !== revision) throw error;
         await new Promise(resolve => setTimeout(resolve, 500));
         if (ticket !== revision) return;
-        await wardrobe.apply(look);
+        await load();
       }
       if (ticket !== revision || pending !== live?.request) return;
-      mesh.wear([wardrobe.scene]);
-      shown = true;
-      dirty = true;
-      app.renderNextFrame = true;
+      wear();
     } catch {
       if (ticket !== revision || pending !== live?.request) return;
       if (pending) {
@@ -77,11 +91,11 @@ export const createAvatar = (
   };
 
   /** 편집 취소나 재입장 시 저장한 옷을 한 번만 다시 입힙니다. */
-  const restore = async () => {
+  const restore = async (onAccessory?: () => void) => {
     if (disposed) return;
     editing = false;
     request = undefined;
-    await apply(openLook());
+    await apply(openLook(), undefined, onAccessory);
   };
 
   // 장면이 먼저 닫혀도 그래픽 장치가 살아 있는 동안 텍스처를 정리합니다.
