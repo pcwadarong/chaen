@@ -35,6 +35,6 @@ const dotClass = css({
   width: '[0.8rem]',
   height: '[0.8rem]',
   borderRadius: 'full',
-  backgroundColor: 'textSubtle',
+  backgroundColor: 'surfaceMuted',
   animation: '[global-route-loading-dot 880ms ease-in-out infinite]',
 });
