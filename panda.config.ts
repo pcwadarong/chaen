@@ -17,8 +17,6 @@ export default defineConfig({
     './src/**/*.spec.{js,jsx,ts,tsx}',
     './spike/react-router/app/**/*.test.{ts,tsx}',
   ],
-  // chaeditor 버튼은 `px_3 px_0`을 함께 씁니다. 앱에 `.px_0`이 없으면 뒤에 실린 앱의 `.px_3`이 이겨 아이콘 버튼이 넓어집니다.
-  staticCss: { css: [{ properties: { paddingInline: ['0'] } }] },
   conditions: {
     extend: {
       dark: '[data-theme="dark"] &',
