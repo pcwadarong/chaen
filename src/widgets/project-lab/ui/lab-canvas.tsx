@@ -2,7 +2,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
-import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
+import { useCanvasVisibilityFrameloop } from '@/shared/lib/dom/use-render-when-visible';
 import { type LabProps, startLab } from '@/widgets/project-lab/model/playcanvas/start-lab';
 
 /** 렌더링 앱은 한 번만 만들고 매 프레임 최신 선택과 화면 상태를 읽습니다. */

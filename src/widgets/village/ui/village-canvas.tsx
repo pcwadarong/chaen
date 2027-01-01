@@ -5,7 +5,7 @@ import { css } from 'styled-system/css';
 
 import type { DayTime } from '@/entities/scene/model/day-time';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
-import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
+import { useCanvasVisibilityFrameloop } from '@/shared/lib/dom/use-render-when-visible';
 import type { prepareVillageShapes } from '@/widgets/village/model/playcanvas/load-village-shapes';
 import { startVillage, type VillageProps } from '@/widgets/village/model/playcanvas/start-village';
 import type { BenchAction } from '@/widgets/village/model/village-bench';

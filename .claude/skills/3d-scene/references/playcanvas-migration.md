@@ -1,6 +1,6 @@
-# PlayCanvas로 옮길 때
+# PlayCanvas에서 지킬 것
 
-three.js(R3F)에서 PlayCanvas로 옮기기 전에 읽는다. 갤러리의 로비와 세 방(상업, Illustration, 사진)은 PlayCanvas 2.25.0과 실시간 조명으로 옮겼다. 옛 홈 히어로와 contact는 아직 three.js이고, 그 부분의 엔진 사실은 2.24.4 소스에서만 확인했다. 버전을 올리면 `node_modules/playcanvas/build/playcanvas.d.ts`에서 다시 확인한다.
+PlayCanvas 장면을 만들거나 고치기 전에 읽는다. 마을, 갤러리 로비와 세 방, 사무실, 연구실을 모두 PlayCanvas 2.25.0으로 그린다. 버전을 올리면 `node_modules/playcanvas/build/playcanvas.d.ts`에서 다시 확인한다.
 
 엔진 일반 함정과 API 짝은 전역 `3d-build` 스킬의 `references/playcanvas.md`에 있다. 여기는 chaen에서 걸리는 것만 적는다.
 
@@ -9,7 +9,7 @@ three.js(R3F)에서 PlayCanvas로 옮기기 전에 읽는다. 갤러리의 로�
 - **방에는 빛을 굽지 않는다.** 때마다 그림을 새로 구워 받는 대신 엔진이 실시간으로 계산한다
 - 엔진은 `@playcanvas/react` 없이 직접 쓴다. 앱을 만들고 지우는 코드는 로비와 방이 같이 쓰는 `create-room-app.ts`에 있다
 - 방 하나에 앱(캔버스) 하나다. 마을처럼 한 앱에 여러 장소를 둘지는 정하지 않았다
-- 홈 히어로와 contact까지 옮길지는 정하지 않았다. 사용자와 정하기 전에 옮기지 않는다
+- three.js(R3F)로 만든 옛 홈 히어로, contact, 걸어 다니는 전시실은 지웠다. 새 장면에 r3f를 다시 넣지 않는다. `three`는 옷장 썸네일을 찍는 스크립트와 카메라 계산을 검증하는 테스트에만 쓴다
 
 ## 세 방의 구조
 
@@ -105,25 +105,20 @@ M 시리즈 맥, 1280x720 화면(DPR 상한 1.75), 아침, 같은 화면을 이�
 
 ## 그대로 쓰는 것과 다시 만드는 것
 
-| 무엇                           | 지금                                                        | 옮길 때                                                                                                                                 |
-| ------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| GLB                            | `public/models/*.glb`                                       | 파일은 그대로 시험한다. 아래 「GLB 열기」                                                                                               |
-| 무늬, 색 그림                  | `public/textures/*.webp`, `*.ktx2`                          | 그대로 쓴다                                                                                                                             |
-| 방 정보, 카메라 값, 자리 계산  | `model/rooms/*-room-spec.ts`, `room-layout.ts`, `spring.ts` | three 타입이 없는 순수 함수라 그대로 쓴다                                                                                               |
-| 화질 값                        | `scene-render-quality.ts`                                   | 범위의 상한만 쓴다. `maxPixelRatio`는 숫자 하나라 `Math.min(상한, devicePixelRatio)`를 넘긴다. 배열을 넘기면 캔버스 크기가 `NaN`이 된다 |
-| 아웃라인                       | `outline-effect.tsx`(`postprocessing`)                      | 다시 만든다                                                                                                                             |
-| 캐릭터 상태와 표정             | `features/character-animation`                              | 상태 규칙은 남기고 `AnimationMixer`에 닿는 부분만 바꾼다                                                                                |
-| 카메라 조작, `Html`, `Preload` | drei                                                        | 대신할 것이 없다. 직접 만들거나 HTML을 화면 좌표에 맞춰 띄운다                                                                          |
+| 무엇                          | 지금                                                        | 옮길 때                                   |
+| ----------------------------- | ----------------------------------------------------------- | ----------------------------------------- |
+| GLB                           | `public/models/*.glb`                                       | 파일은 그대로 시험한다. 아래 「GLB 열기」 |
+| 무늬, 색 그림                 | `public/textures/*.webp`, `*.ktx2`                          | 그대로 쓴다                               |
+| 방 정보, 카메라 값, 자리 계산 | `model/rooms/*-room-spec.ts`, `room-layout.ts`, `spring.ts` | three 타입이 없는 순수 함수라 그대로 쓴다 |
 
 새로 쓰는 코드에서 계산은 three 타입 없이 숫자 배열로 받는 순수 함수에 둔다. 그만큼 옮길 것이 준다.
 
 ## GLB 열기
 
-chaen의 GLB는 전부 `EXT_meshopt_compression`과 `KHR_mesh_quantization`을 **필수**로 요구하고, 홈 모델은 `KHR_texture_basisu`도 요구한다.
+chaen의 GLB는 전부 `EXT_meshopt_compression`과 `KHR_mesh_quantization`을 **필수**로 요구한다.
 
 - 첫 모델을 부르기 전에 `pc.meshoptInitialize({ decoder })`를 부른다. 안 부르면 하나도 안 열린다. 디코더는 `meshoptimizer/decoder`에서 가져온다
-- KTX2는 `pc.basisInitialize(...)`로 준비한다. 지금 `public/decoders/basis/`는 three에서 복사한 것이라, 그대로 되는지 시험하고 엔진이 요구하는 버전과 맞춘다
-- 캐릭터는 모프 타깃, 클립 4개, `KHR_texture_transform`, `KHR_materials_sheen`을 같이 쓴다. 눈 깜빡임, 하트, 노트북 화면, 옷 색까지 하나씩 눈으로 본다
+- KTX2는 `basisInitialize(...)`로 준비한다(`load-room-ktx2.ts`). `public/decoders/basis/`는 `pnpm sync:decoders`가 three 패키지에서 복사한다
 - 메시를 이름으로 찾는 규칙은 엔진이 바뀌어도 같다. 이름 목록은 `3d-gltf-pipeline`에 있다
 
 ## 값이 같아도 다르게 보이는 것
@@ -141,7 +136,6 @@ chaen의 GLB는 전부 `EXT_meshopt_compression`과 `KHR_mesh_quantization`을 *
 - 갤러리 방의 demand는 `autoRender = false`와 `renderNextFrame = true`로 만든다. `invalidate()`를 부르던 자리에서 요청하되, **캔버스와 탭이 보일 때만** 요청한다. `renderNextFrame`은 화면 밖에서도 한 프레임을 그린다. 안 보이는 동안의 변경은 돌아올 때 한 프레임으로 그린다
 - 앱은 effect에서 만들고 정리 함수에서 `app.destroy()`한다. 개발 모드의 Strict Mode는 effect를 두 번 돌려, 정리가 빠지면 앱이 둘 생긴다
 - 엔진은 `clientOnly`로 부른다. 지금 캔버스들과 같은 방식이다
-- 옮기는 동안 두 엔진이 같이 설치된다. 한 페이지가 둘을 다 받지 않는지 번들에서 확인한다
 
 ## 장소 전환과 군중을 새로 만들 때
 

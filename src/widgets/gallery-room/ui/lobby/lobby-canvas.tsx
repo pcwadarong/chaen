@@ -9,7 +9,7 @@ import { sceneTabRowClass } from '@/entities/scene/ui/scene-tab-class';
 import type { RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { PropButtons } from '@/entities/walker/ui/room-buttons';
-import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
+import { useCanvasVisibilityFrameloop } from '@/shared/lib/dom/use-render-when-visible';
 import {
   type LobbyNearby,
   type LobbySpot,

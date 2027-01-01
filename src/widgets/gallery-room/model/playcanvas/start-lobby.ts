@@ -20,9 +20,9 @@ import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-ap
 import { type RoomProp, stepRoomProps } from '@/entities/walker/model/playcanvas/room-motion';
 import { createWalker } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
+import type { DrawTexture } from '@/shared/lib/canvas/draw-texture';
 import { TAP_DISTANCE } from '@/shared/lib/dom/tap';
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
-import type { DrawTexture } from '@/shared/lib/three/use-canvas-texture';
 import {
   clampLobbyLook,
   clampLobbyYaw,

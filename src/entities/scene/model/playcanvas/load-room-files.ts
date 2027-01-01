@@ -10,7 +10,7 @@ import {
 import { ROOM_WEBP } from '@/entities/scene/model/interior-maps';
 import { loadRoomKtx2 } from '@/entities/scene/model/playcanvas/load-room-ktx2';
 import { takeFetch } from '@/shared/lib/assets/early-fetch';
-import type { DrawTexture } from '@/shared/lib/three/use-canvas-texture';
+import type { DrawTexture } from '@/shared/lib/canvas/draw-texture';
 
 type RoomMap = { color: boolean; path: string; repeat?: number };
 

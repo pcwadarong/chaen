@@ -276,7 +276,7 @@ test('사무실에 들어가면 꾸미기를 열기 전에 저장한 하의를 �
   // 편집기만 저장한 외형을 읽고 걷는 캐릭터는 기본값으로 남는 경우를 잡습니다.
   const [pants] = await Promise.all([
     page.waitForResponse(/\/models\/closet\/[^/]+\/S03\.glb(?:\.gz)?(?:\?|$)/),
-    // 연습용 라우트는 다른 장면의 Three.js도 가져오므로 실제 사무실 주소로 확인합니다.
+    // 저장한 외형을 실제 사무실 주소에서도 읽는지 확인합니다.
     page.goto('/ko/resume?office=1'),
   ]);
   expect(pants.ok()).toBe(true);

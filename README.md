@@ -49,8 +49,7 @@
 <div style="text-align: left;">
     <img src="https://img.shields.io/badge/React-61DAFB?style=flat&logo=react&logoColor=0A0A0A">
     <img src="https://img.shields.io/badge/use--intl-000000?style=flat&logoColor=white">
-    <img src="https://img.shields.io/badge/GSAP-88CE02?style=flat&logo=greensock&logoColor=0A0A0A">
-    <img src="https://img.shields.io/badge/Three.js-000000?style=flat&logo=three.js&logoColor=white">
+    <img src="https://img.shields.io/badge/PlayCanvas-E05F2C?style=flat&logo=playcanvas&logoColor=white">
     <img src="https://img.shields.io/badge/SVGR-FFB13B?style=flat&logo=svg&logoColor=0A0A0A">
     <img src="https://img.shields.io/badge/Chaeditor-111111?style=flat&logoColor=white">
 </div>

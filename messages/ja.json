@@ -11,25 +11,12 @@
     "gallery": "ギャラリー"
   },
   "Common": {
-    "pageLoading": "ページを読み込み中です。",
     "scrollToTopAriaLabel": "ページ上部へ移動"
   },
   "Home": {
     "description": "フロントエンド開発者として制作したインタラクティブなWebプロジェクト、UI実装事例、技術記事をまとめた個人ポートフォリオサイトです。",
-    "emptyProjects": "まだ登録されたプロジェクトがありません。",
     "eyebrow": "ホーム",
-    "loadingProjects": "プロジェクトを読み込んでいます。",
-    "mobileProjectPanelAriaLabel": "モバイルプロジェクトパネル",
-    "mobileProjectPanelCloseLabel": "閉じる",
-    "showcaseScreenReaderDescription": "ピックアップ作品セクションです。各カードから詳細ページへ移動できます。",
-    "showcaseTitle": "ピックアップ作品",
     "title": "モーションを載せられる最初のフレーム。"
-  },
-  "HomeHeroHint": {
-    "ariaLabel": "ホームシーン操作案内",
-    "closeAriaLabel": "案内を閉じる",
-    "stackedText": "ノートPC、ベース、カメラをタップし、ドラッグしてシーンを見回してください。",
-    "wideText": "スクロールするか、ベースとカメラを押してみてください。"
   },
   "Guest": {
     "title": "ゲストブック",
@@ -290,24 +277,6 @@
     "zoomInAriaLabel": "画像を拡大",
     "zoomOutAriaLabel": "画像を縮小"
   },
-  "Contact": {
-    "focusLabel": "フォーカス",
-    "focusValue": "フロントエンド開発",
-    "locationLabel": "所在地",
-    "locationValue": "韓国・ソウル",
-    "title": "意味のある体験を\n一緒につくりましょう。"
-  },
-  "SceneFallback": {
-    "webglDescription": "現在のブラウザでは 3D シーンを直接描画できません。下のコンテンツとリンクはそのまま利用できます。",
-    "webglTitle": "このブラウザでは 3D シーンを利用できません。"
-  },
-  "SceneInteraction": {
-    "canvasAriaLabel": "ホームシーン操作キャンバス",
-    "canvasHelpText": "矢印キーでオブジェクトを移動し、Enter または Space で現在の選択を実行できます。",
-    "keyboardTargetStatus": "現在の選択: {target}",
-    "targetCamera": "カメラ",
-    "targetLaptop": "ノートPC"
-  },
   "Switchers": {
     "locale": {
       "ariaLabel": "言語を選択",
@@ -333,7 +302,6 @@
     "ticketInvalid": "コードをもう一度確認してください。期限が切れたコードは使えません。",
     "ticketLimited": "試行回数が多すぎます。10分後にもう一度お試しください。",
     "empty": "展示準備中",
-    "roomHint": "額縁を選ぶか、ドラッグで見回せます",
     "enlarge": "大きく見る",
     "emptyFrame": "空の額縁",
     "roomNavigation": "展示の表示",

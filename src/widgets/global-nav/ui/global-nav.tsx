@@ -15,10 +15,6 @@ import {
   GLOBAL_NAV_OFFSET_CSS_VAR,
   resolveGlobalNavLayoutVarScopes,
 } from '@/shared/lib/dom/global-nav-layout-vars';
-import {
-  HOME_HERO_NAV_LOCK_EVENT,
-  type HomeHeroNavLockDetail,
-} from '@/shared/lib/dom/home-hero-nav-lock';
 import { useAuth } from '@/shared/providers';
 import { findSceneHref, isScenePage } from '@/widgets/global-nav/model/find-scene-href';
 import { useGlobalNavHeightVar } from '@/widgets/global-nav/model/use-global-nav-height-var';
@@ -47,7 +43,6 @@ export const GlobalNav = () => {
   const [isHidden, setIsHidden] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
-  const isHomeHeroNavLockedRef = useRef(false);
   const lastScrollYRef = useRef(0);
   const rafIdRef = useRef<number | null>(null);
   const navigationItems = buildGlobalNavigationItems({
@@ -60,27 +55,6 @@ export const GlobalNav = () => {
       resume: t('resume'),
     },
   });
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const handleHomeHeroNavLockChange = (event: Event) => {
-      const customEvent = event as CustomEvent<HomeHeroNavLockDetail>;
-      const locked = customEvent.detail?.locked ?? false;
-
-      isHomeHeroNavLockedRef.current = locked;
-
-      if (locked) {
-        setIsHidden(false);
-      }
-    };
-
-    window.addEventListener(HOME_HERO_NAV_LOCK_EVENT, handleHomeHeroNavLockChange);
-
-    return () => {
-      window.removeEventListener(HOME_HERO_NAV_LOCK_EVENT, handleHomeHeroNavLockChange);
-    };
-  }, []);
 
   /**
    * 현재 스크롤 컨테이너(window 또는 app-frame viewport)에 이벤트를 연결하고
@@ -120,14 +94,6 @@ export const GlobalNav = () => {
       // 아래의 갱신 함수는 나중에 실행될 수 있어, 직전 위치를 미리 읽어 둡니다.
       const lastScrollY = lastScrollYRef.current;
       setIsScrolled(currentScrollY > SCROLLED_TOP);
-
-      if (isHomeHeroNavLockedRef.current) {
-        setIsHidden(false);
-        lastScrollYRef.current = currentScrollY;
-        rafIdRef.current = null;
-
-        return;
-      }
 
       setIsHidden(previousHidden =>
         resolveGlobalNavHidden({

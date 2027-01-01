@@ -50,8 +50,6 @@ const eslintConfig = [
       'jsx-a11y/role-has-required-aria-props': 'warn',
       'jsx-a11y/role-supports-aria-props': 'warn',
       'react/jsx-no-target-blank': 'off',
-      // R3F는 `position`처럼 HTML에 없는 속성을 씁니다.
-      'react/no-unknown-property': 'off',
       'react/prop-types': 'off',
       'react/react-in-jsx-scope': 'off',
     },
