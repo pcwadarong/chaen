@@ -3,6 +3,62 @@ import { expect, test } from '@playwright/test';
 test.use({ hasTouch: true, isMobile: true, viewport: { height: 844, width: 390 } });
 
 test.describe('갤러리 로비 브라우저 테스트', () => {
+  for (const early of [true, false]) {
+    test(`갤러리 새로고침 후 로비가 ${early ? '뜨기 전에' : '뜬 뒤에'} 뒤로 가면 갤러리 문 앞에 서야 한다`, async ({
+      page,
+    }) => {
+      test.slow();
+      await page.goto('/ko?at=gallery');
+      const enter = page.getByRole('link', { name: '갤러리 들어가기' }).filter({ hasText: 'E' });
+      await expect(page).toHaveURL(/\/ko$/);
+      await expect(enter).toBeVisible({ timeout: 30_000 });
+      await enter.tap();
+      await expect(page).toHaveURL(/\/ko\/gallery$/, { timeout: 30_000 });
+
+      const errors: string[] = [];
+      page.on('pageerror', error => errors.push(error.message));
+      page.on('console', message => {
+        if (message.type() === 'error' && message.text().includes('No result found for routeId')) {
+          errors.push(message.text());
+        }
+      });
+      if (early) {
+        // 서버가 그린 로비만 보이고 앱은 아직 방문 기록을 읽지 못하는 순간에 돌아갑니다.
+        let release!: () => void;
+        const waiting = new Promise<void>(resolve => {
+          release = resolve;
+        });
+        await page.route('**/*', async route => {
+          if (route.request().resourceType() === 'script') await waiting;
+          await route.continue();
+        });
+        try {
+          await page.reload({ waitUntil: 'commit' });
+          await expect(page.getByRole('link', { name: '마을로 나가기' })).toBeAttached();
+          await page.goBack({ waitUntil: 'commit' });
+        } finally {
+          release();
+        }
+      } else {
+        await page.reload();
+        await expect(page.locator('section canvas')).toBeVisible({ timeout: 30_000 });
+        // 라우터가 준비된 뒤에는 문서를 다시 받지 않고 마을로 돌아가야 합니다.
+        const documents: string[] = [];
+        page.on('request', request => {
+          if (request.isNavigationRequest()) documents.push(request.url());
+        });
+        await page.goBack();
+        await expect(enter).toBeVisible({ timeout: 30_000 });
+        expect(documents).toEqual([]);
+      }
+
+      await expect(page).toHaveURL(/\/ko$/, { timeout: 30_000 });
+      await expect(enter).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole('button', { name: '안내판 읽기' })).toHaveCount(0);
+      expect(errors).toEqual([]);
+    });
+  }
+
   test('휴대폰에서 잠긴 문을 누르면, 입장 코드 창이 열린 채로 남아야 한다', async ({ page }) => {
     await page.goto('/ko/test/gallery-lobby?time=morning');
     const canvas = page.locator('section canvas');
