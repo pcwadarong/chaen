@@ -1,13 +1,9 @@
 import { type AppBase, type Entity, Quat } from 'playcanvas';
 
+import { readPackedModel } from '@/shared/lib/assets/model-transfer';
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
+import { EXTERIORS } from '@/widgets/village/model/village-exteriors';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
-
-/** 파일마다 노드 이름과 마을의 건물 ID가 같습니다. */
-const EXTERIORS: readonly { ids: VillagePlaceId[]; path: string }[] = [
-  { ids: ['gallery', 'board'], path: '/models/village_gallery.v8.glb' },
-  { ids: ['lab', 'studio', 'office'], path: '/models/village_workshops.v4.glb' },
-];
 
 /**
  * 외관 파일을 동시에 받아 각 건물의 바닥으로 옮깁니다.
@@ -19,7 +15,11 @@ const EXTERIORS: readonly { ids: VillagePlaceId[]; path: string }[] = [
  */
 export const loadVillageExterior = async (app: AppBase, signal: AbortSignal) => {
   const loaded = await Promise.all(
-    EXTERIORS.map(({ path }) => loadModel(app, path, signal).catch(() => null)),
+    EXTERIORS.map(({ path }) =>
+      readPackedModel(path, signal)
+        .then(contents => loadModel(app, path, signal, contents))
+        .catch(() => null),
+    ),
   );
   signal.throwIfAborted();
 

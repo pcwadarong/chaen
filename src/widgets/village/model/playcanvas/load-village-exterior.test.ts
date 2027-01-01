@@ -200,6 +200,7 @@ describe('마을 외관', () => {
     });
 
     const loading = loadVillageExterior(app, new AbortController().signal);
+    await Promise.resolve();
     expect(loadModel).toHaveBeenCalledTimes(2);
     const { models, placed } = await loading;
     expect(placed).toEqual(new Set(['gallery', 'board', 'lab', 'studio', 'office']));

@@ -13,6 +13,7 @@ import {
 
 import {
   DETAIL_LAYERS,
+  DETAIL_URL,
   FINISH_START,
   SURFACE_SIZE,
   SURFACE_STRIDE,
@@ -24,7 +25,6 @@ import {
   surfaceParams,
 } from '@/entities/walker/model/playcanvas/surface-response';
 
-const DETAIL_URL = '/textures/village_detail.v3.webp';
 /** 칸마다 둘레에 덧그려 둔 폭입니다. `scripts/build-village-detail.mjs`의 `GUTTER`와 같아야 합니다. */
 const DETAIL_GUTTER = 16;
 

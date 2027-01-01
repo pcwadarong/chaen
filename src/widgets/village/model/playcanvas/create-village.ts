@@ -29,7 +29,10 @@ import {
 import { createRiver } from '@/widgets/village/model/playcanvas/create-river';
 import { createGuideRabbit } from '@/widgets/village/model/playcanvas/guide-rabbit';
 import type { VillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
-import { loadVillageShapes } from '@/widgets/village/model/playcanvas/load-village-shapes';
+import {
+  loadVillageShapes,
+  type prepareVillageShapes,
+} from '@/widgets/village/model/playcanvas/load-village-shapes';
 import { heightAt } from '@/widgets/village/model/village-ground';
 import { LAMP_HEIGHT, VILLAGE_LAMPS } from '@/widgets/village/model/village-map';
 import type { VillageMood } from '@/widgets/village/model/village-mood';
@@ -118,6 +121,7 @@ const createSkyMesh = (device: GraphicsDevice, [top, middle, horizon]: VillageMo
  * @param mood 그릴 때의 하늘과 빛입니다.
  * @param loadingDetail 겉면의 결을 받는 요청입니다.
  * @param loadingExterior 건물별 외관을 받는 요청입니다. 없는 곳은 기본 도형으로 대신합니다.
+ * @param prepared 엔진을 불러오는 동안 시작한 소품 계산입니다.
  * @param signal 소품을 만드는 중 마을을 떠나면 계산을 취소합니다.
  * @returns 카메라, 카메라를 따라다닐 하늘, 캐릭터와 그 발밑의 그늘, 흐르는 강입니다.
  */
@@ -126,25 +130,19 @@ export const createVillage = async (
   mood: VillageMood,
   loadingDetail: Promise<Detail>,
   loadingExterior: Promise<VillageExterior>,
+  prepared: ReturnType<typeof prepareVillageShapes> | undefined,
   signal: AbortSignal,
 ) => {
   const { graphicsDevice: device, root, scene } = app;
-  // 외관과 워커를 동시에 받고, 소품을 합치는 동안 메인 스레드에서는 바닥을 만듭니다.
-  const [exterior, { solid, light }, { detail, kinds, painting, terrain }] = await Promise.all([
+  // 외관과 재질을 받는 동안 워커에서는 소품을 합치고 메인 스레드에서는 바닥을 만듭니다.
+  const shapes = loadVillageShapes(loadingExterior, mood.glow, signal, prepared);
+  const kinds = createGroundKinds(device);
+  const painting = createGroundTexture(device);
+  const terrain = createGroundMesh(device);
+  const [exterior, { solid, light }, detail] = await Promise.all([
     loadingExterior,
-    loadVillageShapes(
-      loadingExterior.then(({ placed }) => ({ placed, glow: mood.glow })),
-      signal,
-    ),
-    loadingDetail.then(detail => {
-      signal.throwIfAborted();
-      return {
-        detail,
-        kinds: createGroundKinds(device),
-        painting: createGroundTexture(device),
-        terrain: createGroundMesh(device),
-      };
-    }),
+    shapes,
+    loadingDetail,
   ]);
   signal.throwIfAborted();
   const painted = createPaintedMaterial();

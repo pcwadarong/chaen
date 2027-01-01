@@ -17,6 +17,7 @@ import {
   parts,
   wornBottom,
 } from '@/entities/character/model/closet';
+import { readPackedModel } from '@/shared/lib/assets/model-transfer';
 
 const eyes = [
   'A_Round',
@@ -155,8 +156,9 @@ export const createWardrobe = (sharedBones?: { pace: GaitPace; scale: number }) 
     const pending = cache.get(id);
     if (pending) return pending;
     const { kind, url } = closetModel(id);
-    const request = (kind === 'outfit' ? outfitLoader : loader)
-      .loadAsync(url)
+    const parser = kind === 'outfit' ? outfitLoader : loader;
+    const request = readPackedModel(url)
+      .then(bytes => (bytes ? parser.parseAsync(bytes, '') : parser.loadAsync(url)))
       .then(gltf => {
         if (sharedBones && id === '00')
           fitGait(gltf.scene, gltf.animations, sharedBones.pace, sharedBones.scale);

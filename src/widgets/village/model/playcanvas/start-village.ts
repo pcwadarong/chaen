@@ -16,6 +16,7 @@ import { createCampfire } from '@/widgets/village/model/playcanvas/create-campfi
 import { createVillage } from '@/widgets/village/model/playcanvas/create-village';
 import { bindGuideSign } from '@/widgets/village/model/playcanvas/guide-sign';
 import { loadVillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
+import type { prepareVillageShapes } from '@/widgets/village/model/playcanvas/load-village-shapes';
 import { createObservatory } from '@/widgets/village/model/playcanvas/observatory';
 import { createVillageView } from '@/widgets/village/model/playcanvas/village-view';
 import { findArrivalSpot, type VillageArrival } from '@/widgets/village/model/village-arrival';
@@ -80,6 +81,7 @@ type StartVillageParams = {
   /** 문이나 벤치 근처에서 할 수 있는 행동이 바뀌면 알립니다. */
   onEntrance: (id: VillagePlaceId | BenchAction | 'guide' | null) => void;
   onReady: () => void;
+  prepared?: ReturnType<typeof prepareVillageShapes>;
   signal: AbortSignal;
   sound: VillageSound;
   time: DayTime;
@@ -101,6 +103,7 @@ export const startVillage = async ({
   isVisible,
   onEntrance,
   onReady,
+  prepared,
   signal,
   sound,
   time,
@@ -130,6 +133,7 @@ export const startVillage = async ({
     VILLAGE_MOODS[time],
     loadingDetail,
     loadingExterior,
+    prepared,
     signal,
   );
   signal.throwIfAborted();
