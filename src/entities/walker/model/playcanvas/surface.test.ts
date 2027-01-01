@@ -29,3 +29,9 @@ it('같은 빛을 받는 천과 나무는 금속보다 광택과 정면 반사�
     expect(soft.specular).toBeLessThan(RESPONSE.brass.specular);
   }
 });
+
+it('장작과 나무줄기는 칠한 가구보다 광택과 하늘 반사가 약해야 한다', () => {
+  expect(RESPONSE.rawWood.gloss).toBeLessThan(RESPONSE.wood.gloss);
+  expect(RESPONSE.rawWood.sheen).toBeLessThan(RESPONSE.wood.sheen);
+  expect(RESPONSE.rawWood.rim).toBeLessThan(RESPONSE.wood.rim);
+});

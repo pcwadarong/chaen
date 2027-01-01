@@ -6,12 +6,13 @@ import { createPortraitCamera } from '@/entities/scene/model/playcanvas/portrait
 import type { Portrait } from '@/entities/scene/model/portrait';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { listenLook } from '@/entities/walker/model/listen-look';
-import { loadDetail } from '@/entities/walker/model/playcanvas/create-detail';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
+import { loadRoomDetail } from '@/entities/walker/model/playcanvas/room-detail';
 import { speedOf, toGround, type Walker } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
+import { createCampfire } from '@/widgets/village/model/playcanvas/create-campfire';
 import { createVillage } from '@/widgets/village/model/playcanvas/create-village';
 import { bindGuideSign } from '@/widgets/village/model/playcanvas/guide-sign';
 import { loadVillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
@@ -104,7 +105,7 @@ export const startVillage = async ({
   sound,
   time,
 }: StartVillageParams) => {
-  const loadingDetail = loadDetail(signal);
+  const loadingDetail = loadRoomDetail(signal);
   const app = await createRoomApp(canvas, signal);
   // 코르크 무늬가 외관 GLB에 포함되어 있어 마을에만 이미지 로더를 등록합니다.
   app.loader.addHandler('texture', new TextureHandler(app));
@@ -137,7 +138,8 @@ export const startVillage = async ({
   });
   const updateClock = createOfficeClock(app.root);
   const observatory = createObservatory(app.root);
-  const updateVisibility = createVillageView(bird, observatory, river);
+  const campfire = createCampfire(app, camera, VILLAGE_MOODS[time]);
+  const updateVisibility = createVillageView(bird, observatory, river, campfire);
   const walker = createVillageWalker(left?.walker);
   let rabbit: ReturnType<typeof makeRabbit> | undefined;
   let rabbitWaiting = false;
@@ -346,6 +348,7 @@ export const startVillage = async ({
         rememberOnboardingStep(RABBIT_GREETING);
       }
     }
+    campfire.update(delta, isReducedMotion);
     observatory?.update(delta, isReducedMotion);
     bird?.update(delta, isReducedMotion, time === 'evening', sound.birdLevel);
     if (updateView) shadeFeet(walker, !ready);
