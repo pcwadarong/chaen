@@ -160,8 +160,8 @@
     }
   },
   "Resume": {
-    "downloadButtonLabel": "telechargement",
-    "resumeDownloadUnavailable": "CV indisponible"
+    "downloadResume": "Télécharger le CV",
+    "downloadPortfolio": "Télécharger le portfolio"
   },
   "ProjectDetail": {
     "archiveLabel": "Archive des projets",
@@ -345,7 +345,6 @@
     "artworkNavigation": "Navigation entre les œuvres",
     "period": "Période",
     "openHalls": "Salles accessibles",
-    "openTicket": "Saisir un code",
     "kinds": "Types d’œuvres",
     "artworkLabel": "Œuvre {index}",
     "lobbyEnter": "{name} · Appuyez sur Entrée pour entrer",
@@ -471,7 +470,24 @@
     "noteGreeting": "Je fais du développement frontend axé sur l’expérience utilisateur et des interfaces interactives et soignées.",
     "noteResume": "Mon CV détaillé est dans le carnet posé sur le bureau.",
     "noteProjects": "Mes projets vous attendent au labo.",
-    "noteTitle": "Bonjour, je suis Chaewon Park."
+    "noteTitle": "Bonjour, je suis Chaewon Park.",
+    "noteDrawer": "Avec un code, téléchargez les fichiers dans le troisième tiroir de la deuxième rangée.",
+    "openDrawer": "Ouvrir le tiroir"
+  },
+  "Access": {
+    "openPdf": "Obtenir le PDF",
+    "openArtworks": "Accès privé",
+    "close": "Fermer",
+    "documentsTitle": "CV et portfolio en PDF",
+    "codeLabel": "Entrez le code reçu",
+    "codeSubmit": "OK",
+    "documentsMissing": "Aucun fichier n’est associé à ce code.",
+    "documentsFailed": "Impossible de vérifier les fichiers. Réessayez.",
+    "resume": "CV",
+    "portfolio": "Portfolio",
+    "download": "Télécharger",
+    "korean": "Coréen",
+    "english": "Anglais"
   },
   "Village": {
     "intro": "Développement frontend axé sur l’expérience utilisateur et des interfaces interactives et soignées",

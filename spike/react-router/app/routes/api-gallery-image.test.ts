@@ -32,6 +32,7 @@ const mockVisitor = (hallId: 'commission' | 'illustration' | null) => {
       ? [
           {
             code: 'ABCDE-FGHJK',
+            documents: null,
             enabled: true,
             expiresOn: null,
             expiresTime: null,

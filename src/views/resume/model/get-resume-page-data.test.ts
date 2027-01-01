@@ -20,8 +20,7 @@ describe('getResumePageData', () => {
   });
 
   it('resume 본문이 없으면 locale fallback 본문을 반환한다', async () => {
-    const translation = ((key: string) =>
-      key === 'resumeDownloadUnavailable' ? 'Unavailable' : key) as unknown as Awaited<
+    const translation = ((key: string) => key) as unknown as Awaited<
       ReturnType<typeof getTranslations>
     >;
     vi.mocked(getTranslations).mockResolvedValue(translation);
@@ -31,13 +30,14 @@ describe('getResumePageData', () => {
 
     expect(getPdfFileContent).toHaveBeenCalledWith({ locale: 'ko' });
     expect(data.content.locale).toBe('ko');
-    expect(data.downloadLabel).toBe('downloadButtonLabel');
-    expect(data.unavailableLabel).toBe('Unavailable');
+    expect(data.downloadLabels).toEqual({
+      portfolio: 'downloadPortfolio',
+      resume: 'downloadResume',
+    });
   });
 
   it('resume 본문 조회가 실패해도 기본 본문으로 폴백한다', async () => {
-    const translation = ((key: string) =>
-      key === 'resumeDownloadUnavailable' ? 'Unavailable' : key) as unknown as Awaited<
+    const translation = ((key: string) => key) as unknown as Awaited<
       ReturnType<typeof getTranslations>
     >;
     vi.mocked(getTranslations).mockResolvedValue(translation);
@@ -46,7 +46,9 @@ describe('getResumePageData', () => {
     const data = await getResumePageData({ locale: 'ko' });
 
     expect(data.content.locale).toBe('ko');
-    expect(data.downloadLabel).toBe('downloadButtonLabel');
-    expect(data.unavailableLabel).toBe('Unavailable');
+    expect(data.downloadLabels).toEqual({
+      portfolio: 'downloadPortfolio',
+      resume: 'downloadResume',
+    });
   });
 });

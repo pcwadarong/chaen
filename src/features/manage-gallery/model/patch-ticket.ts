@@ -19,6 +19,9 @@ export const pickTicketChanges = (
     expiresTime: next.expiresTime,
   }),
   ...(JSON.stringify(next.grants) !== JSON.stringify(initial.grants) && { grants: next.grants }),
+  ...(JSON.stringify(next.documents) !== JSON.stringify(initial.documents) && {
+    documents: next.documents,
+  }),
 });
 
 /**

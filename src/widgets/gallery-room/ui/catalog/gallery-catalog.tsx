@@ -1,15 +1,14 @@
 'use client';
 
-import React, { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import React, { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { css } from 'styled-system/css';
 import { useTranslations } from 'use-intl';
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
-import { TicketForm } from '@/features/gallery-ticket/ui/ticket-form';
+import { GalleryCodeEntry } from '@/features/gallery-ticket/ui/gallery-code-entry';
 import { viewportMediaQuery } from '@/shared/config/responsive';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
-import { Modal } from '@/shared/ui/modal/modal';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import { layoutCatalogColumns } from '@/widgets/gallery-room/model/catalog-columns';
 import type { FrameRect } from '@/widgets/gallery-room/model/frame-rect';
@@ -120,8 +119,6 @@ export const GalleryCatalog = ({ initialHallId, kinds }: GalleryCatalogProps) =>
   const reducedMotion = usePrefersReducedMotion();
   const { current, goTo, register, showFrom } = useCurrentSection(kinds.length);
   const [opened, setOpened] = useState<{ index: number; rect: FrameRect } | null>(null);
-  const codeInputRef = useRef<HTMLInputElement>(null);
-  const [isTicketOpen, setIsTicketOpen] = useState(false);
   const items = useMemo(() => kinds.flatMap(kind => kind.items), [kinds]);
   const initialIndex = kinds.findIndex(({ hallId }) => hallId === initialHallId);
 
@@ -155,14 +152,7 @@ export const GalleryCatalog = ({ initialHallId, kinds }: GalleryCatalogProps) =>
             {kinds[0]?.name}
           </p>
         )}
-        <button
-          aria-haspopup="dialog"
-          className={ticketButtonClass}
-          onClick={() => setIsTicketOpen(true)}
-          type="button"
-        >
-          {t('openTicket')}
-        </button>
+        <GalleryCodeEntry className={codeButtonClass} />
       </div>
       <div className={sectionsClass}>
         {kinds.map((kind, index) => (
@@ -191,15 +181,6 @@ export const GalleryCatalog = ({ initialHallId, kinds }: GalleryCatalogProps) =>
         }
         originRect={reducedMotion ? null : (opened?.rect ?? null)}
       />
-      <Modal
-        ariaLabel={t('ticketLabel')}
-        closeAriaLabel={t('closeTicket')}
-        initialFocusRef={codeInputRef}
-        isOpen={isTicketOpen}
-        onClose={() => setIsTicketOpen(false)}
-      >
-        <TicketForm className={ticketFormClass} inputRef={codeInputRef} isReading />
-      </Modal>
     </div>
   );
 };
@@ -212,7 +193,7 @@ const catalogClass = css({
   },
 });
 
-/* 좁은 화면에서는 이름이 한 줄로 전역 메뉴 아래에 붙고, 넓은 화면에서는 왼쪽에 서서 코드 입력을 바닥에 둡니다. */
+/* 좁은 화면에서는 이름이 한 줄로 전역 메뉴 아래에 붙고, 넓은 화면에서는 왼쪽에 서서 코드 버튼을 바닥에 둡니다. */
 const sideClass = css({
   position: 'sticky',
   top: '[var(--global-nav-docked-top, 0px)]',
@@ -257,17 +238,19 @@ const onlyKindClass = css({
   _desktopUp: { fontSize: 'xl' },
 });
 
-const ticketButtonClass = css({
-  flexShrink: '0',
-  minHeight: '11',
-  color: 'muted',
-  fontSize: 'sm',
-  cursor: 'pointer',
-  _hover: { color: 'text' },
-  _focusVisible: { outline: '[2px solid var(--colors-primary)]', outlineOffset: '[2px]' },
+/* 종류 이름과 나란히 둘 자리가 없는 좁은 폰에서는 자물쇠만 보입니다. 이름은 화면낭독기에 그대로 읽힙니다. */
+const codeButtonClass = css({
+  position: 'relative',
+  '@media (max-width: 24rem)': {
+    '& > :last-child': {
+      position: 'absolute',
+      width: '[1px]',
+      height: '[1px]',
+      overflow: 'hidden',
+      clipPath: '[inset(50%)]',
+    },
+  },
 });
-
-const ticketFormClass = css({ width: '[min(28rem, calc(100vw - 2rem))]', pt: '10' });
 
 const sectionsClass = css({
   display: 'grid',

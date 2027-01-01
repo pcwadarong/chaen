@@ -19,6 +19,7 @@ import {
   uploadPhotoFile,
 } from '@/entities/hero-photo/api/manage-photo-files';
 import type { PhotoFileItem } from '@/entities/hero-photo/model/types';
+import { hasPdfAttachment, removePdfAttachments } from '@/entities/pdf-file/api/pdf-attachment';
 import {
   addArtworks,
   createTicket,
@@ -59,6 +60,10 @@ vi.mock('@/entities/hero-photo/api/manage-photo-files', () => ({
   deletePhotoFiles: vi.fn(),
   downloadPhotoFile: vi.fn(),
   uploadPhotoFile: vi.fn(),
+}));
+vi.mock('@/entities/pdf-file/api/pdf-attachment', () => ({
+  hasPdfAttachment: vi.fn(),
+  removePdfAttachments: vi.fn(),
 }));
 vi.mock('@/shared/lib/auth/require-admin', () => ({
   AdminAuthorizationError: class AdminAuthorizationError extends Error {},
@@ -353,8 +358,97 @@ describe('manage-gallery-actions', () => {
     expect(state.photos).toEqual([{ ...text, filePath: 'a.jpg', onHome: true }]);
   });
 
+  describe('코드에 이력서와 포트폴리오를 붙이면', () => {
+    const OLD = '22222222-2222-4222-8222-222222222222';
+    const NEW = '33333333-3333-4333-8333-333333333333';
+    const attach = (id: string) => ({ portfolio: null, resume: { id, name: 'acme.pdf' } });
+
+    beforeEach(() => {
+      vi.mocked(hasPdfAttachment).mockReset().mockResolvedValue(true);
+      vi.mocked(removePdfAttachments).mockReset().mockResolvedValue();
+      state = {
+        ...state,
+        tickets: [
+          {
+            ...settings,
+            code: 'ABCDE-12345',
+            documents: attach(OLD),
+            expiresTime: null,
+            id: ID,
+            passSecret: 'secret',
+          },
+        ],
+      };
+    });
+
+    it('작품 없이 문서만 주는 코드도 만들 수 있어야 한다', async () => {
+      const documents = { portfolio: null, resume: null };
+      const result = await createTicket({ ...settings, documents, grants: [] });
+
+      expect(result.ok).toBe(true);
+      expect(state.tickets).toContainEqual(expect.objectContaining({ documents, grants: [] }));
+    });
+
+    it('작품도 문서도 없는 코드는 저장하지 않아야 한다', async () => {
+      const before = state;
+
+      expect((await createTicket({ ...settings, grants: [] })).ok).toBe(false);
+      expect(
+        (
+          await updateTicket({
+            id: ID,
+            patch: { documents: null, grants: [] },
+            revision: state.revision,
+          })
+        ).ok,
+      ).toBe(false);
+      expect(state).toBe(before);
+    });
+
+    it('파일이 저장소에 없으면, 코드를 저장하지 않고 다시 골라 달라고 알려야 한다', async () => {
+      vi.mocked(hasPdfAttachment).mockResolvedValue(false);
+      const before = state;
+      const result = await createTicket({ ...settings, documents: attach(NEW) });
+
+      expect(result).toMatchObject({
+        errorMessage: '첨부한 파일을 찾지 못했어요. 파일을 다시 골라주세요.',
+        ok: false,
+      });
+      expect(state).toBe(before);
+    });
+
+    it('다른 항목만 고치면, 붙인 파일을 그대로 둬야 한다', async () => {
+      await updateTicket({ id: ID, patch: { label: '새 이름' }, revision: state.revision });
+
+      expect(state.tickets[0]).toMatchObject({ documents: attach(OLD), label: '새 이름' });
+      expect(removePdfAttachments).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        '파일을 바꾸면',
+        () =>
+          updateTicket({
+            id: ID,
+            patch: { documents: attach(NEW) },
+            revision: state.revision,
+          }),
+      ],
+      ['코드를 지우면', () => deleteTicket({ id: ID })],
+    ])('%s, 쓰지 않는 파일만 저장소에서 지워야 한다', async (_name, save) => {
+      expect((await save()).ok).toBe(true);
+      await vi.waitFor(() => expect(removePdfAttachments).toHaveBeenCalledWith([OLD]));
+    });
+  });
+
   describe('화면이 본 뒤로 다른 화면이 저장했으면', () => {
-    const ticket = { ...settings, code: 'ABCDE-12345', expiresTime: null, id: ID };
+    const ticket = {
+      ...settings,
+      code: 'ABCDE-12345',
+      documents: null,
+      expiresTime: null,
+      id: ID,
+    };
 
     beforeEach(() => {
       state = {

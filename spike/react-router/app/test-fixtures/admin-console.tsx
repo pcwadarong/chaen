@@ -43,6 +43,7 @@ const STATE: SavedGalleryState = {
   tickets: [
     {
       code: 'ABCDE-12345',
+      documents: null,
       enabled: true,
       expiresOn: '2027-01-11',
       expiresTime: null,
@@ -53,6 +54,7 @@ const STATE: SavedGalleryState = {
     },
     {
       code: 'FGHJK-67890',
+      documents: null,
       enabled: true,
       expiresOn: '2026-12-01',
       expiresTime: null,

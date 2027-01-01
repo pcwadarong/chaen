@@ -85,9 +85,10 @@ describe('pdf download log helpers', () => {
     expect(resolvePdfDownloadDeviceType(null)).toBe('unknown');
   });
 
-  it('source와 kind의 대응 관계를 검증한다', () => {
+  it('이력서 화면에서는 두 문서를 모두, 프로젝트 화면에서는 포트폴리오만 받은 것으로 기록해야 한다', () => {
     expect(doesPdfDownloadSourceMatchKind('resume-page', 'resume')).toBe(true);
-    expect(doesPdfDownloadSourceMatchKind('resume-page', 'portfolio')).toBe(false);
+    expect(doesPdfDownloadSourceMatchKind('resume-page', 'portfolio')).toBe(true);
+    expect(doesPdfDownloadSourceMatchKind('project-page', 'resume')).toBe(false);
     expect(doesPdfDownloadSourceMatchKind('project-page', 'portfolio')).toBe(true);
   });
 });

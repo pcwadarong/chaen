@@ -15,6 +15,7 @@ const NOW = Date.parse('2026-12-01T00:00:00+09:00');
 
 const createTicket = (patch: Partial<GalleryTicket> = {}): GalleryTicket => ({
   code: 'ABCDE-FGHJK',
+  documents: null,
   enabled: true,
   expiresOn: null,
   expiresTime: null,
@@ -108,11 +109,11 @@ describe('readHeldTickets', () => {
     expect(readHeldTickets(pass, [{ ...ticket, ...patch }], NOW)).toEqual([]);
   });
 
-  it('두 번째 코드를 입력하면, 먼저 받은 입장권도 유지해야 한다', () => {
+  it('두 번째 코드를 입력하면, 먼저 받은 입장권도 유지하고 나중 코드를 앞에 둬야 한다', () => {
     const first = createTicket();
     const second = createTicket({ id: '22222222-2222-4222-8222-222222222222' });
     const pass = addGalleryPass(addGalleryPass(undefined, first, NOW), second, NOW);
-    expect(readHeldTickets(pass, [first, second], NOW)).toEqual([first, second]);
+    expect(readHeldTickets(pass, [first, second], NOW)).toEqual([second, first]);
   });
 
   it.each([undefined, '', '~~', 'a.b.c', 'x'])('쿠키가 %s이면, 빈 목록이어야 한다', cookie => {

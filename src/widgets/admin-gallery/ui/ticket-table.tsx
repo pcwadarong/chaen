@@ -12,7 +12,7 @@ import { CopyIcon, RefreshIcon, SendIcon, TrashIcon } from '@/shared/ui/icons/ap
 import { LockSwitch } from '@/shared/ui/lock-switch/lock-switch';
 import { RowMenu } from '@/shared/ui/row-menu/row-menu';
 import {
-  describeGrants,
+  describeTicket,
   formatDeadline,
   listGrantedWorks,
 } from '@/widgets/admin-gallery/model/describe-ticket';
@@ -62,7 +62,7 @@ export const TicketTable = ({
       <thead>
         <tr>
           <th>받는 사람</th>
-          <th>볼 수 있는 작품</th>
+          <th>볼 수 있는 것</th>
           <th>기한</th>
           <th>코드</th>
           <th>상태</th>
@@ -74,7 +74,6 @@ export const TicketTable = ({
           const { code, enabled, grants, id, label } = ticket;
           const status = getTicketStatus(ticket, now);
           const isPending = pendingKeys.includes(`ticket:${id}`);
-          const summary = describeGrants(grants);
 
           return (
             <tr
@@ -109,7 +108,7 @@ export const TicketTable = ({
                         />
                       ))}
                   </span>
-                  <span className={mutedClass}>{summary || '볼 수 있는 작품 없음'}</span>
+                  <span className={mutedClass}>{describeTicket(ticket)}</span>
                 </span>
               </td>
               <td className={expiryClass({ isSoon: status === 'expiring' })} data-cell="expiry">

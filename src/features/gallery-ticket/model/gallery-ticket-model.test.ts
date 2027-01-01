@@ -30,9 +30,12 @@ describe('createAttemptLimiter', () => {
 
 describe('resolveTicketDestination', () => {
   it('갤러리에서 뺀 사무실만 허용하면, 없는 페이지가 아니라 로비로 보내야 한다', () => {
-    expect(resolveTicketDestination({ grants: [{ artworkIds: null, hallId: 'portfolio' }] })).toBe(
-      '/gallery',
-    );
+    expect(
+      resolveTicketDestination({
+        documents: null,
+        grants: [{ artworkIds: null, hallId: 'portfolio' }],
+      }),
+    ).toBe('/gallery');
   });
 
   it('사무실과 여는 관 하나를 허용하면, 여는 관으로 바로 보내야 한다', () => {
@@ -41,23 +44,36 @@ describe('resolveTicketDestination', () => {
       { artworkIds: [], hallId: 'commission' as const },
     ];
 
-    expect(resolveTicketDestination({ grants })).toBe('/gallery/commercial');
+    expect(resolveTicketDestination({ documents: null, grants })).toBe('/gallery/commercial');
   });
 
   it('코드가 관 하나만 허용하면, 그 관으로 보내야 한다', () => {
-    expect(resolveTicketDestination({ grants: [{ artworkIds: null, hallId: 'commission' }] })).toBe(
-      '/gallery/commercial',
-    );
+    expect(
+      resolveTicketDestination({
+        documents: null,
+        grants: [{ artworkIds: null, hallId: 'commission' }],
+      }),
+    ).toBe('/gallery/commercial');
   });
 
   it('코드가 여러 관을 허용하면, 로비로 보내야 한다', () => {
     expect(
       resolveTicketDestination({
+        documents: null,
         grants: [
           { artworkIds: null, hallId: 'commission' },
           { artworkIds: null, hallId: 'illustration' },
         ],
       }),
     ).toBe('/gallery');
+  });
+
+  it('문서만 받는 코드면, 볼 작품이 없는 갤러리 대신 이력서로 보내야 한다', () => {
+    const documents = { portfolio: null, resume: null };
+
+    expect(resolveTicketDestination({ documents, grants: [] })).toBe('/resume');
+    expect(
+      resolveTicketDestination({ documents, grants: [{ artworkIds: null, hallId: 'commission' }] }),
+    ).toBe('/gallery/commercial');
   });
 });

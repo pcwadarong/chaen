@@ -1,6 +1,4 @@
-'use client';
-
-import React, { type RefObject, useActionState, useId } from 'react';
+import React, { useActionState, useId } from 'react';
 import { css, cx } from 'styled-system/css';
 import { useLocale, useTranslations } from 'use-intl';
 
@@ -12,27 +10,14 @@ import { Button } from '@/shared/ui/button/button';
 import { Input } from '@/shared/ui/input/input';
 
 type TicketFormProps = {
-  className?: string;
-  /** 창을 열자마자 코드를 칠 수 있게, 여는 쪽이 초점을 줄 입력칸입니다. */
-  inputRef?: RefObject<HTMLInputElement | null>;
-  /** 3D 장면 위에 뜬 창 안에서는 유리로 만든 티켓입니다. */
-  isGlass?: boolean;
-  /** 글 화면에서 넣은 코드는 3D가 아니라 글 화면을 엽니다. */
-  isReading?: boolean;
   /** 코드가 맞아 이동하기 직전에, 갈 주소를 알립니다. */
   onEnter?: (path: string) => void;
 };
 
 /**
- * 코드를 받는 매표소입니다.
+ * 3D 로비의 매표소입니다. 글 화면과 사무실은 `CodeForm`을 씁니다.
  */
-export const TicketForm = ({
-  className,
-  inputRef,
-  isGlass = false,
-  isReading = false,
-  onEnter,
-}: TicketFormProps) => {
+export const TicketForm = ({ onEnter }: TicketFormProps) => {
   const t = useTranslations('Gallery');
   const locale = useLocale();
   const inputId = useId();
@@ -46,7 +31,7 @@ export const TicketForm = ({
     const entered = await enterGallery(previousResult, formData);
     if (entered.ok && entered.data) {
       onEnter?.(entered.data);
-      loadDocument(isReading ? `${entered.data}?reading=1` : entered.data);
+      loadDocument(entered.data);
     }
 
     return entered;
@@ -57,14 +42,7 @@ export const TicketForm = ({
   );
 
   return (
-    <form
-      action={formAction}
-      className={cx(
-        formClass,
-        isGlass ? cx(sceneGlassThemeClass, sceneGlassPanelClass, glassClass) : paperClass,
-        className,
-      )}
-    >
+    <form action={formAction} className={cx(sceneGlassThemeClass, sceneGlassPanelClass, formClass)}>
       <input name="locale" type="hidden" value={locale} />
       <label className={labelClass} htmlFor={inputId}>
         {t('ticketLabel')}
@@ -80,7 +58,6 @@ export const TicketForm = ({
           maxLength={100}
           name="code"
           placeholder="XXXXX-XXXXX"
-          ref={inputRef}
           required
           spellCheck={false}
         />
@@ -104,19 +81,13 @@ export const TicketForm = ({
 const formClass = css({
   display: 'grid',
   gap: '3',
-  width: 'full',
-  maxWidth: 'lg',
+  width: '[min(26rem, calc(100vw - 2rem))]',
   px: '8',
   py: '6',
   maskImage:
     '[radial-gradient(circle 0.75rem at 0 50%, transparent 98%, black), radial-gradient(circle 0.75rem at 100% 50%, transparent 98%, black)]',
   maskComposite: '[intersect]',
 });
-
-const paperClass = css({ background: 'surfaceMuted', borderRadius: '3xl' });
-
-/* 오른쪽 위에는 창의 닫기 버튼이 옵니다. */
-const glassClass = css({ width: '[min(26rem, calc(100vw - 2rem))]' });
 
 const labelClass = css({ fontWeight: 'semibold' });
 

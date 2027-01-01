@@ -1,5 +1,5 @@
 import type { ArticleCommentsSort } from '@/entities/article/comment/model';
-import type { PdfFileDownloadSource, PdfFileKind } from '@/entities/pdf-file/model/types';
+import type { PdfFileDownloadSource } from '@/entities/pdf-file/model/types';
 import type { AppLocale } from '@/i18n/routing';
 
 /**
@@ -177,14 +177,12 @@ export const pdf = {
    */
   adminAvailability: ['pdf', 'adminAvailability'] as const,
   /**
-   * 콘텐츠 종류·화면 위치별 PDF 다운로드 옵션 쿼리 키를 만듭니다.
+   * 받을 수 있는 문서 목록의 쿼리 키를 화면 위치별로 만듭니다. 받는 주소에 화면 위치가 담겨 목록도 달라집니다.
    *
-   * @param kind PDF 콘텐츠 종류입니다.
-   * @param source 다운로드가 발생한 화면 위치입니다.
+   * @param source 다운로드가 발생한 화면 위치입니다. 기록하지 않는 화면은 `null`입니다.
    * @returns PDF 옵션 쿼리 키입니다.
    */
-  options: (kind: PdfFileKind, source: PdfFileDownloadSource) =>
-    [...pdf.all, 'options', kind, source] as const,
+  options: (source: PdfFileDownloadSource | null) => [...pdf.all, 'options', source] as const,
 };
 
 /**

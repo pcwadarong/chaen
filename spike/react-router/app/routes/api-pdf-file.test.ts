@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 
 import { createPdfDownloadLog } from '@/entities/pdf-file/api/create-pdf-download-log';
-import { readPdfFileResponse } from '@/entities/pdf-file/api/read-pdf-file';
+import { readGrantedDefaultDocument } from '@/features/document-access/api/read-granted-document';
 
 import { routeArgs } from '../test/route-args';
 
@@ -11,8 +11,8 @@ vi.mock('@/entities/pdf-file/api/create-pdf-download-log', () => ({
   createPdfDownloadLog: vi.fn(),
 }));
 
-vi.mock('@/entities/pdf-file/api/read-pdf-file', () => ({
-  readPdfFileResponse: vi.fn(),
+vi.mock('@/features/document-access/api/read-granted-document', () => ({
+  readGrantedDefaultDocument: vi.fn(),
 }));
 
 describe('api/pdf/file/[assetKey] route', () => {
@@ -27,7 +27,7 @@ describe('api/pdf/file/[assetKey] route', () => {
   });
 
   it('지원하는 자산 키면 파일을 내려보낸다', async () => {
-    vi.mocked(readPdfFileResponse).mockResolvedValue(new Response('pdf'));
+    vi.mocked(readGrantedDefaultDocument).mockResolvedValue(new Response('pdf'));
 
     const response = await loader(
       routeArgs(new Request('https://chaen.dev/api/pdf/file/resume-ko'), {
@@ -37,7 +37,7 @@ describe('api/pdf/file/[assetKey] route', () => {
       }),
     );
 
-    expect(readPdfFileResponse).toHaveBeenCalledWith({ assetKey: 'resume-ko' });
+    expect(readGrantedDefaultDocument).toHaveBeenCalledWith('resume-ko');
     expect(response.status).toBe(200);
     expect(createPdfDownloadLog).not.toHaveBeenCalled();
   });
@@ -57,8 +57,8 @@ describe('api/pdf/file/[assetKey] route', () => {
     });
   });
 
-  it('유효한 자산 키여도 파일이 없으면 404를 반환한다', async () => {
-    vi.mocked(readPdfFileResponse).mockResolvedValue(null);
+  it('권한이나 파일이 없으면, 기록 없이 없는 주소와 같은 404를 반환해야 한다', async () => {
+    vi.mocked(readGrantedDefaultDocument).mockResolvedValue(null);
 
     const response = await loader(
       routeArgs(new Request('https://chaen.dev/api/pdf/file/resume-en'), {
@@ -76,7 +76,7 @@ describe('api/pdf/file/[assetKey] route', () => {
   });
 
   it('방문자가 IP와 나라 헤더를 꾸며 보내도, 다운로드 기록에는 Cloudflare가 넣은 값만 남아야 한다', async () => {
-    vi.mocked(readPdfFileResponse).mockResolvedValue(new Response('pdf'));
+    vi.mocked(readGrantedDefaultDocument).mockResolvedValue(new Response('pdf'));
     vi.mocked(createPdfDownloadLog).mockResolvedValue(true);
 
     const response = await loader(
@@ -116,7 +116,7 @@ describe('api/pdf/file/[assetKey] route', () => {
   });
 
   it('로그 저장이 실패해도 파일을 내려보내고 에러를 기록한다', async () => {
-    vi.mocked(readPdfFileResponse).mockResolvedValue(new Response('pdf'));
+    vi.mocked(readGrantedDefaultDocument).mockResolvedValue(new Response('pdf'));
     vi.mocked(createPdfDownloadLog).mockRejectedValue(new Error('temporary failure'));
 
     const response = await loader(
@@ -145,7 +145,7 @@ describe('api/pdf/file/[assetKey] route', () => {
   });
 
   it('source와 asset kind가 맞지 않으면 로그를 남기지 않는다', async () => {
-    vi.mocked(readPdfFileResponse).mockResolvedValue(new Response('pdf'));
+    vi.mocked(readGrantedDefaultDocument).mockResolvedValue(new Response('pdf'));
 
     const response = await loader(
       routeArgs(new Request('https://chaen.dev/api/pdf/file/resume-ko?source=project-page'), {
@@ -161,7 +161,7 @@ describe('api/pdf/file/[assetKey] route', () => {
 
   it('로그 Promise가 끝나기 전에 파일 응답을 반환한다', async () => {
     let resolveLog: ((value: boolean) => void) | undefined;
-    vi.mocked(readPdfFileResponse).mockResolvedValue(new Response('pdf'));
+    vi.mocked(readGrantedDefaultDocument).mockResolvedValue(new Response('pdf'));
     vi.mocked(createPdfDownloadLog).mockImplementation(
       () =>
         new Promise(resolve => {

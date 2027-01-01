@@ -8,7 +8,7 @@ import type { GalleryTicket } from '@/entities/gallery/model/schema';
 import { getKoreanDate } from '@/features/manage-gallery/model/ticket-status';
 import { Button } from '@/shared/ui/button/button';
 import { Modal } from '@/shared/ui/modal/modal';
-import { describeGrants } from '@/widgets/admin-gallery/model/describe-ticket';
+import { describeTicket } from '@/widgets/admin-gallery/model/describe-ticket';
 import { ExpiryField, type ExpiryValue } from '@/widgets/admin-gallery/ui/expiry-field';
 import { hintClass } from '@/widgets/admin-gallery/ui/field-styles';
 
@@ -16,7 +16,7 @@ type ReviveModalProps = {
   isPending: boolean;
   onClose: () => void;
   onSubmit: (expiry: ExpiryValue) => void;
-  ticket: Pick<GalleryTicket, 'grants' | 'label'>;
+  ticket: Pick<GalleryTicket, 'documents' | 'grants' | 'label'>;
 };
 
 const DEFAULT_VALID_DAYS = 30;
@@ -50,9 +50,7 @@ export const ReviveModal = ({ isPending, onClose, onSubmit, ticket }: ReviveModa
       <form className={formClass} onSubmit={submit}>
         <div>
           <h2 className={headingClass}>{ticket.label} 되살리기</h2>
-          <p className={hintClass}>
-            코드는 그대로예요. {describeGrants(ticket.grants) || '볼 수 있는 작품 없음'}
-          </p>
+          <p className={hintClass}>코드는 그대로예요. {describeTicket(ticket)}</p>
         </div>
         <fieldset className={fieldsetClass} disabled={isPending}>
           <ExpiryField onChange={setExpiry} value={expiry} />

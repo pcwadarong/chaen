@@ -1,47 +1,26 @@
-import { getPdfFileDownloadOptions } from '@/entities/pdf-file/api/get-pdf-file-download-options';
-import { PDF_FILE_API_ERROR_MESSAGE } from '@/entities/pdf-file/model/pdf-file-api-error';
-import { isPdfFileDownloadSource, isPdfFileKind } from '@/entities/pdf-file/model/types';
+import { isPdfFileDownloadSource } from '@/entities/pdf-file/model/types';
+import { getDownloadableDocuments } from '@/features/document-access/api/get-downloadable-documents';
 import { createApiErrorResponse } from '@/shared/lib/http/api-response';
 import { runJsonRoute } from '@/shared/lib/http/run-json-route';
 
 import type { Route } from './+types/api-pdf-options';
 
 /**
- * 공개 페이지에서 PDF 다운로드 옵션 목록만 JSON으로 반환합니다.
- * 초기 문서 렌더와 파일 존재 여부 확인을 분리할 때 사용합니다.
+ * 지금 방문자가 받을 수 있는 이력서와 포트폴리오를 JSON으로 반환합니다. 권한이 없으면 빈 목록입니다.
+ * 이력서 HTML은 모두에게 같은 것을 캐시해 주므로, 사람마다 다른 권한은 이 주소로 따로 묻습니다.
  */
-export const loader = async ({ params, request }: Route.LoaderArgs) => {
-  const { kind } = params;
-
-  if (!isPdfFileKind(kind)) {
-    return createApiErrorResponse(PDF_FILE_API_ERROR_MESSAGE.notFound, 404);
+export const loader = async ({ request }: Route.LoaderArgs) => {
+  const source = new URL(request.url).searchParams.get('source');
+  if (source && !isPdfFileDownloadSource(source)) {
+    return createApiErrorResponse('Invalid PDF download source', 400);
   }
 
   return runJsonRoute({
-    action: async () => {
-      const source = readPdfDownloadSource(request);
-
-      if (source === false) {
-        return createApiErrorResponse('Invalid PDF download source', 400);
-      }
-
-      return getPdfFileDownloadOptions(kind, {
-        source: source ?? undefined,
-      });
-    },
+    action: async () =>
+      Response.json(
+        await getDownloadableDocuments(source && isPdfFileDownloadSource(source) ? source : null),
+        { headers: { 'Cache-Control': 'private, no-store' } },
+      ),
     errorMessage: 'Failed to load PDF download options',
   });
-};
-
-/**
- * query string의 source 값을 읽고 유효한 다운로드 source만 반환합니다.
- * 값이 없으면 null, 형식이 잘못되면 false를 반환합니다.
- */
-const readPdfDownloadSource = (request: Request) => {
-  const source = new URL(request.url).searchParams.get('source');
-
-  if (!source) return null;
-  if (!isPdfFileDownloadSource(source)) return false;
-
-  return source;
 };
