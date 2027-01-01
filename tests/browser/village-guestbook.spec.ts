@@ -45,6 +45,69 @@ test('게시판에서 E로 방명록을 열고 E로 쪽지를 쓰면 입력 중�
   await page.keyboard.up('ArrowDown');
 });
 
+test('손글씨체는 게시판 앞에 서면 받기 시작하고, 늦으면 기본 글꼴로 연 쪽지를 보는 동안 바꾸지 않아야 한다', async ({
+  page,
+}) => {
+  test.slow();
+  const entry = {
+    author_blog_url: null,
+    author_name: '손님',
+    content: '잘 보고 갑니다',
+    created_at: '2026-07-28T00:00:00.000Z',
+    deleted_at: null,
+    id: 'note',
+    is_admin_author: false,
+    is_content_masked: false,
+    is_secret: false,
+    parent_id: null,
+    replies: [],
+    updated_at: '2026-07-28T00:00:00.000Z',
+  };
+  await page.route('**/_action', route =>
+    route.request().postDataJSON().name === 'getGuestbookThreadsPage'
+      ? route.fulfill({
+          json: {
+            data: { items: [entry], nextCursor: null },
+            errorCode: null,
+            errorMessage: null,
+            ok: true,
+          },
+        })
+      : route.continue(),
+  );
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  await page.route('**/typography/ownglyph-ryurue.*', async route => {
+    await waiting;
+    await route.continue();
+  });
+  const requested = page.waitForRequest('**/typography/ownglyph-ryurue.*');
+  await walkToBoard(page);
+  // 아직 방명록을 열지 않았습니다.
+  await requested;
+
+  await page.keyboard.press('e');
+  const dialog = page.getByRole('dialog', { name: '방명록' });
+  await expect(dialog.getByRole('status')).toBeVisible();
+  const note = dialog.getByText(entry.content);
+  await expect(note).toBeVisible({ timeout: 30_000 });
+  const before = await note.evaluate(node => getComputedStyle(node).fontFamily);
+  expect(before).not.toContain('Ryurue');
+  const arrived = page.waitForResponse('**/typography/ownglyph-ryurue.*');
+  release();
+  await arrived;
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  expect(await note.evaluate(node => getComputedStyle(node).fontFamily)).toBe(before);
+
+  // 다시 열면 받아 둔 손글씨로 바로 보입니다.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.keyboard.press('e');
+  await expect(note).toHaveCSS('font-family', /Ryurue/, { timeout: 30_000 });
+});
+
 test.describe('모바일 게시판', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
   test('방명록을 연 채 가로로 돌리면 마을이 새 화면에 맞춰지고 게시판 앞에 머물러야 한다', async ({

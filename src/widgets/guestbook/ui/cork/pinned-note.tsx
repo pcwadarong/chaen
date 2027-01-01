@@ -1,10 +1,14 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { css, cx } from 'styled-system/css';
 import { useTranslations } from 'use-intl';
 
 import { pickHandwriting } from '@/entities/guestbook/lib/pick-handwriting';
 import type { GuestbookThreadItem } from '@/entities/guestbook/model/types';
-import { handwritingClass, NotePaper } from '@/entities/guestbook/ui/note-paper';
+import {
+  handwritingClass,
+  HandwritingContext,
+  NotePaper,
+} from '@/entities/guestbook/ui/note-paper';
 import { LockIcon } from '@/shared/ui/icons/app-icons';
 
 type PinnedNoteProps = {
@@ -12,16 +16,16 @@ type PinnedNoteProps = {
   onOpen: (id: string) => void;
 };
 
-/** 글자가 모두 있는 손글씨체로 적고, 그런 글씨체가 없으면 기본 글꼴로 적습니다. */
-const writing = (text: string, size: 'pinned' | 'small' = 'pinned') => {
-  const script = pickHandwriting(text);
-
-  return script ? handwritingClass({ script, size }) : plainClass;
-};
-
 /** 게시판에 꽂힌 쪽지입니다. 긴 글은 줄여 보여 주고, 누르면 크게 봅니다. */
 export const PinnedNote = ({ entry, onOpen }: PinnedNoteProps) => {
   const t = useTranslations('Guest');
+  const isHandwritten = useContext(HandwritingContext);
+  /** 글자가 모두 있는 손글씨체로 적고, 그런 글씨체가 없으면 기본 글꼴로 적습니다. */
+  const writing = (text: string, size: 'pinned' | 'small' = 'pinned') => {
+    const script = isHandwritten ? pickHandwriting(text) : null;
+
+    return script ? handwritingClass({ script, size }) : plainClass;
+  };
   const isLocked = entry.is_secret && Boolean(entry.is_content_masked);
   const text = entry.deleted_at
     ? t('deletedPlaceholder')

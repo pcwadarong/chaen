@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 import { useLocale, useTranslations } from 'use-intl';
 
+import { sampleHandwriting } from '@/entities/guestbook/lib/load-handwriting';
 import { type Handwriting, pickHandwriting } from '@/entities/guestbook/lib/pick-handwriting';
 import { CorkBoard, CorkMessage } from '@/entities/guestbook/ui/cork-board';
-import { HANDWRITING_STYLESHEET_HREF } from '@/entities/guestbook/ui/note-paper';
+import { HandwritingContext } from '@/entities/guestbook/ui/note-paper';
 import { SceneAction } from '@/entities/scene/ui/scene-foot';
 import { ScenePager } from '@/entities/scene/ui/scene-pager';
 import { GuestbookNoteForm } from '@/features/guestbook-entry/ui/guestbook-note-form';
@@ -14,6 +15,7 @@ import { formatYearMonthDay } from '@/shared/lib/date/format-year-month-day';
 import { isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { ToastViewport } from '@/shared/ui/toast/toast';
 import { useGuestbookBoard } from '@/widgets/guestbook/model/use-guestbook-board';
+import { useHandwriting } from '@/widgets/guestbook/model/use-handwriting';
 import { useNotesPerPage } from '@/widgets/guestbook/model/use-notes-per-page';
 import { NoteLayer } from '@/widgets/guestbook/ui/cork/note-layer';
 import { PinnedNote } from '@/widgets/guestbook/ui/cork/pinned-note';
@@ -32,9 +34,28 @@ export const GuestbookCorkBoard = () => {
   const locale = useLocale();
   const board = useGuestbookBoard({ limit: FETCH_LIMIT });
   const { actionModal, composeState, errorMessage, hasMore, isAdmin, isLoadingMore, items } = board;
-  const { loadMore, replyTarget, setReplyTarget } = board;
+  const { isInitialLoading, loadMore, replyTarget, setReplyTarget } = board;
+  const texts = useMemo(
+    () =>
+      isInitialLoading
+        ? null
+        : [
+            sampleHandwriting(locale),
+            t('deletedPlaceholder'),
+            t('secretNote'),
+            ...items.flatMap(({ author_name, content, replies }) => [
+              author_name,
+              content,
+              ...replies.map(reply => reply.content),
+            ]),
+          ],
+    [isInitialLoading, items, locale, t],
+  );
+  const handwriting = useHandwriting(texts);
+  const isWaiting = isInitialLoading || (items.length > 0 && handwriting === 'waiting');
   const [openedId, setOpenedId] = useState<string | null>(null);
   const [isWriting, setIsWriting] = useState(false);
+  const [isWritingByHand, setIsWritingByHand] = useState(false);
   // 쪽이 아니라 글의 순서를 기억해, 화면을 돌려도 보던 쪽지가 남습니다.
   const [first, setFirst] = useState(0);
   const perPage = useNotesPerPage();
@@ -82,16 +103,22 @@ export const GuestbookCorkBoard = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isBoardInFront]);
 
+  /** 글씨체가 오기 전에 쓰기 시작했으면, 쓰는 도중에 바뀌지 않게 닫을 때까지 기본 글꼴로 둡니다. */
+  const openWriting = () => {
+    setIsWritingByHand(handwriting === 'hand');
+    setIsWriting(true);
+  };
   const closeWriting = () => {
     setIsWriting(false);
     setReplyTarget(null);
   };
 
   return (
-    <>
-      <link href={HANDWRITING_STYLESHEET_HREF} rel="stylesheet" />
+    <HandwritingContext value={handwriting === 'hand'}>
       <CorkBoard>
-        {items.length > 0 ? (
+        {isWaiting ? (
+          <CorkMessage role="status">{t('loading')}</CorkMessage>
+        ) : items.length > 0 ? (
           <ul className={notesClass}>
             {notes.map(entry => (
               <li className={slotClass} key={entry.id}>
@@ -99,8 +126,6 @@ export const GuestbookCorkBoard = () => {
               </li>
             ))}
           </ul>
-        ) : board.isInitialLoading ? (
-          <CorkMessage role="status">{t('loading')}</CorkMessage>
         ) : errorMessage ? (
           <CorkMessage role="alert">
             {t('loadError')}{' '}
@@ -117,7 +142,7 @@ export const GuestbookCorkBoard = () => {
         )}
       </CorkBoard>
       <div className={footClass}>
-        {pageCount > 1 || hasMore ? (
+        {!isWaiting && (pageCount > 1 || hasMore) ? (
           <ScenePager
             canGoNext={canGoNext}
             canGoPrevious={page > 0}
@@ -128,7 +153,7 @@ export const GuestbookCorkBoard = () => {
             previousLabel={t('previousNotes')}
           />
         ) : null}
-        <SceneAction onAct={() => setIsWriting(true)} opensDialog ref={writeRef}>
+        <SceneAction onAct={openWriting} opensDialog ref={writeRef}>
           {t('writeNote')}
         </SceneAction>
       </div>
@@ -157,7 +182,7 @@ export const GuestbookCorkBoard = () => {
             onReply={entry => {
               setOpenedId(null);
               setReplyTarget(entry);
-              setIsWriting(true);
+              openWriting();
             }}
             onRevealSecretSuccess={board.applyServerThreadEntry}
             reportLabel={t('report')}
@@ -179,7 +204,9 @@ export const GuestbookCorkBoard = () => {
         <GuestbookNoteForm
           className={formClass}
           contentRef={contentRef}
-          pickContentClass={content => pickComposeClass(content, locale)}
+          pickContentClass={content =>
+            isWritingByHand ? pickComposeClass(content, locale) : undefined
+          }
           formAction={board.composeAction}
           hiddenFields={board.composeHiddenFields}
           isAdmin={isAdmin}
@@ -197,7 +224,7 @@ export const GuestbookCorkBoard = () => {
         items={board.toasts}
         onClose={board.handleToastClose}
       />
-    </>
+    </HandwritingContext>
   );
 };
 

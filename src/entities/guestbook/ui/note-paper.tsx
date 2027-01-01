@@ -1,4 +1,4 @@
-import React, { type ReactNode } from 'react';
+import React, { createContext, type ReactNode } from 'react';
 import { css, cva, cx } from 'styled-system/css';
 
 const PAPERS = ['#fffdf6', '#d5e8ee', '#f6e3b8', '#f3d9d2', '#dfe8cf'];
@@ -37,8 +37,8 @@ export const NotePaper = ({ children, className, id }: NotePaperProps) => {
   );
 };
 
-/** 세 언어의 손글씨체입니다. 게시판을 열 때만 받고, 일본어는 쪽지에 나온 글자가 든 조각만 받습니다. */
-export const HANDWRITING_STYLESHEET_HREF = '/typography/hand.v1.css';
+/** 글씨체가 늦어 기본 글꼴로 연 게시판이면 거짓입니다. 게시판과 크게 연 쪽지, 쓰는 쪽지가 함께 따릅니다. */
+export const HandwritingContext = createContext(true);
 
 /**
  * 쪽지에 적는 손글씨입니다. 글에 맞는 글씨체는 `pickHandwriting`으로 고릅니다.

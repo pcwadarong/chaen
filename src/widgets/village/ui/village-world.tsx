@@ -11,9 +11,10 @@ import React, {
 } from 'react';
 import { useLocation, useNavigation, useSearchParams } from 'react-router';
 import { css } from 'styled-system/css';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { closetModel, closetModels, openLook } from '@/entities/character/model/closet';
+import { loadHandwriting, sampleHandwriting } from '@/entities/guestbook/lib/load-handwriting';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { resolveDayTime } from '@/entities/scene/model/day-time';
 import { INTERIOR_WOOD } from '@/entities/scene/model/interior-maps';
@@ -116,6 +117,7 @@ export const VillageWorld = ({
   initialCloset,
 }: VillageWorldProps) => {
   const t = useTranslations('Village');
+  const locale = useLocale();
   const isWebglAvailable = useSceneWebglAvailability();
   const isReducedMotion = usePrefersReducedMotion();
   const [input] = useState(createWalkInput);
@@ -163,10 +165,15 @@ export const VillageWorld = ({
     setPanel('guideMenu');
   }, [stopWalking]);
   /** 지나온 건물도 기억해, 글 화면으로 바꿀 때 메뉴에서 고른 페이지가 아직 맞는지 봅니다. */
-  const handleEntrance = useCallback<ComponentProps<typeof VillageCanvas>['onEntrance']>(next => {
-    setEntrance(next);
-    if (typeof next === 'string' && next !== 'guide') setLastPlace(next);
-  }, []);
+  const handleEntrance = useCallback<ComponentProps<typeof VillageCanvas>['onEntrance']>(
+    next => {
+      setEntrance(next);
+      if (typeof next === 'string' && next !== 'guide') setLastPlace(next);
+      // 손글씨체가 커서 방명록을 연 뒤에 받으면 늦습니다. 받지 못하면 게시판이 기본 글꼴로 엽니다.
+      if (next === 'board') loadHandwriting([sampleHandwriting(locale)]).catch(() => undefined);
+    },
+    [locale],
+  );
   /** 게시판 앞에서 방명록을 펼칩니다. */
   const openGuestbook = () => {
     stopWalking();
