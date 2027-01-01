@@ -1,8 +1,10 @@
 // @vitest-environment node
 import React, { Suspense } from 'react';
 import { renderToReadableStream, renderToString } from 'react-dom/server';
+import { IntlProvider } from 'use-intl';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import { koMessages } from '@/i18n/testing/ko-messages';
 import { ResumeMode } from '@/views/resume/ui/resume-mode';
 
 const query = vi.hoisted(() => new URLSearchParams());
@@ -19,9 +21,11 @@ vi.mock('@/widgets/office', () => ({
 }));
 
 const page = (
-  <ResumeMode>
-    공개 경력<button>다운로드</button>
-  </ResumeMode>
+  <IntlProvider locale="ko" messages={koMessages} timeZone="Asia/Seoul">
+    <ResumeMode>
+      공개 경력<button>다운로드</button>
+    </ResumeMode>
+  </IntlProvider>
 );
 
 it('사무실을 지정하지 않은 이력서 주소는 본문과 다운로드 버튼을 즉시 보여 줘야 한다', () => {
@@ -35,6 +39,7 @@ it('사무실을 불러오는 동안은 이력서 본문과 다운로드 UI가 �
   query.set('office', '1');
   query.set('pending', '1');
   const html = renderToString(<Suspense fallback="바깥 대기 화면">{page}</Suspense>);
+  expect(html).toContain(koMessages.Scene.enteringRoom);
   expect(html).not.toContain('공개 경력');
   expect(html).not.toContain('다운로드');
   expect(html).not.toContain('바깥 대기 화면');
