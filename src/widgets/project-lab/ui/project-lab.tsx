@@ -73,7 +73,7 @@ export const ProjectLab = ({ fallback, ...props }: Props) => {
         data-page-scroll-mode="independent"
         className={roomClass}
       >
-        {webgl ? <LabWorld {...props} /> : <SceneEntry room={null} />}
+        {webgl ? <LabWorld {...props} /> : <SceneEntry />}
       </main>
     </SceneErrorBoundary>
   );
@@ -247,7 +247,7 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
         onLoaded={setLoadedId}
       />
       {closet.editor}
-      {isLeaving ? <SceneLoadingShell isSubtle /> : <SceneEntry ready={ready} room="lab" />}
+      {isLeaving ? <SceneLoadingShell isSubtle /> : <SceneEntry ready={ready} />}
       {!isLeaving && !closet.portrait && (
         <div className={overlayClass} inert={paused}>
           <SceneBar

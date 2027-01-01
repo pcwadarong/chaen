@@ -20,6 +20,7 @@ import { resolveDayTime } from '@/entities/scene/model/day-time';
 import { INTERIOR_WOOD } from '@/entities/scene/model/interior-maps';
 import { findReadingHref } from '@/entities/scene/model/site-menu';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
+import { SceneEntry } from '@/entities/scene/ui/scene-entry';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneFoot } from '@/entities/scene/ui/scene-foot';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
@@ -50,7 +51,6 @@ import { resolveVillageSeason } from '@/widgets/village/model/village-season';
 import { villageSound } from '@/widgets/village/model/village-sound';
 import { PlaceEntrance } from '@/widgets/village/ui/place-entrance';
 import { VillageDirectory } from '@/widgets/village/ui/village-directory';
-import { VillageEntry } from '@/widgets/village/ui/village-entry';
 import { VillageGuestbookDialog } from '@/widgets/village/ui/village-guestbook-dialog';
 import { VillageCover } from '@/widgets/village/ui/village-picture';
 
@@ -211,13 +211,7 @@ export const VillageWorld = ({
         {coverFrom !== undefined ? (
           <VillageCover from={coverFrom} isReady={isReady} />
         ) : !closet.portrait && !initialCloset ? (
-          <VillageEntry
-            key={`entry-${sceneKey}`}
-            at={search.get('at')}
-            time={scene.time}
-            season={scene.season}
-            ready={isReady}
-          />
+          <SceneEntry key={sceneKey} ready={isReady} village />
         ) : null}
         {closet.portrait ? (
           closet.editor

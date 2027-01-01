@@ -16,7 +16,7 @@ export const ResumeMode = ({ children }: { children: ReactNode }) => {
   const page = <PageShell>{children}</PageShell>;
   if (query?.get('office') !== '1') return page;
   return (
-    <Suspense fallback={<SceneEntry room="office" />}>
+    <Suspense fallback={<SceneEntry />}>
       <Office resume={children} fallback={page} />
     </Suspense>
   );

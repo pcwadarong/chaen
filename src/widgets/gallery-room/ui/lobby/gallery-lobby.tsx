@@ -110,7 +110,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
     (hallId: GalleryHallId) => {
       setEnteringHallId(hallId);
       markDoor(hallId);
-      router.push(buildGalleryHallPath(hallId));
+      router.push(buildGalleryHallPath(hallId), { viewTransition: true });
     },
     [router],
   );
@@ -269,7 +269,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
               targets={targets}
             />
           ) : null}
-          <SceneEntry ready={isReady} room="lobby" />
+          <SceneEntry ready={isReady} />
           {/* 문은 3D로만 보여, Tab으로도 갈 수 있게 같은 링크를 둡니다. 초점이 오면 3D의 그 문에 테두리가 생깁니다. */}
           {openHalls.length > 0 ? (
             <nav aria-label={t('openHalls')} className={srOnlyClass}>
@@ -287,6 +287,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
                     )
                   }
                   prefetch={false}
+                  viewTransition
                 >
                   {name}
                 </Link>

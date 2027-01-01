@@ -58,7 +58,7 @@ export const Office = ({ fallback, ...props }: Props) => {
         data-page-scroll-mode="independent"
         className={roomClass}
       >
-        {webgl ? <OfficeWorld {...props} /> : <SceneEntry room={null} />}
+        {webgl ? <OfficeWorld {...props} /> : <SceneEntry />}
       </main>
     </SceneErrorBoundary>
   );
@@ -198,7 +198,7 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
       {isLeaving ? (
         <SceneLoadingShell isSubtle srLabel={t('loading')} />
       ) : (
-        <SceneEntry ready={ready} room="office" srLabel={t('loading')} />
+        <SceneEntry ready={ready} srLabel={t('loading')} />
       )}
       {!isLeaving && !closet.portrait && (
         <div className={overlay} inert={!!station && !isPrinter}>

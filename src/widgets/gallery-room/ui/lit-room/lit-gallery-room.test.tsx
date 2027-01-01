@@ -35,8 +35,9 @@ vi.mock('@/i18n/navigation', () => ({
   Link: ({
     href,
     prefetch: _prefetch,
+    viewTransition: _viewTransition,
     ...props
-  }: React.ComponentProps<'a'> & { prefetch?: boolean }) => (
+  }: React.ComponentProps<'a'> & { prefetch?: boolean; viewTransition?: boolean }) => (
     <a href={typeof href === 'string' ? href : '/lofi'} {...props} />
   ),
 }));
@@ -336,7 +337,9 @@ describe('LitGalleryRoom', () => {
     React.act(() => canvas().onReady());
     React.act(() => canvas().onExit());
 
-    expect(router.push).toHaveBeenCalledWith(buildGalleryReturnHref(COMMERCIAL_ROOM_SPEC.hall));
+    expect(router.push).toHaveBeenCalledWith(buildGalleryReturnHref(COMMERCIAL_ROOM_SPEC.hall), {
+      viewTransition: true,
+    });
     expect(canvas().isPaused).toBe(true);
   });
 

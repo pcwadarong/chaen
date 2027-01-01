@@ -292,11 +292,7 @@ export const LitGalleryRoom = ({
             works={works}
           />
         ) : null}
-        {isLeaving ? (
-          <SceneLoadingShell isSubtle />
-        ) : (
-          <SceneEntry ready={isReady} room={spec.hall} />
-        )}
+        {isLeaving ? <SceneLoadingShell isSubtle /> : <SceneEntry ready={isReady} />}
         {closet.portrait ? (
           closet.editor
         ) : (

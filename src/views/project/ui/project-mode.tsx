@@ -20,7 +20,7 @@ export const ProjectMode = ({
   const [query] = useSearchParams();
   return query.get('lab') === '1' ? (
     // 연구실이 준비되는 동안 바깥 목록을 먼저 보내면 카드의 큰 GIF까지 내려받습니다.
-    <Suspense fallback={<SceneEntry room="lab" />}>
+    <Suspense fallback={<SceneEntry />}>
       <ProjectLab
         initialCursor={initialCursor}
         initialItems={initialItems}

@@ -29,6 +29,7 @@ type SceneActionProps = {
   | {
       href: ComponentProps<typeof Link>['href'];
       onClick?: ComponentProps<typeof Link>['onClick'];
+      viewTransition?: boolean;
       onAct?: undefined;
       ref?: undefined;
     }
@@ -59,6 +60,7 @@ export const SceneAction = (props: SceneActionProps) => {
       href={props.href}
       onClick={props.onClick}
       prefetch={false}
+      viewTransition={props.viewTransition}
     >
       {label}
     </Link>

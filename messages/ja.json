@@ -359,7 +359,10 @@
   },
   "Scene": {
     "enteringRoom": "入っています",
-    "enteringVillage": "村へ移動中",
+    "enteringVillage": "村へ向かっています…",
+    "buildingCabin": "小屋を建てています…",
+    "lightingCampfire": "焚き火をおこしています…",
+    "feedingBunny": "うさぎにごはんをあげています…",
     "leaveToVillage": "村へ出る",
     "menu": "画面メニュー",
     "settings": "設定",

@@ -31,8 +31,9 @@ vi.mock('@/i18n/navigation', () => ({
   Link: ({
     href,
     prefetch: _prefetch,
+    viewTransition: _viewTransition,
     ...props
-  }: React.ComponentProps<'a'> & { prefetch?: boolean }) => (
+  }: React.ComponentProps<'a'> & { prefetch?: boolean; viewTransition?: boolean }) => (
     <a href={typeof href === 'string' ? href : '/gallery'} {...props} />
   ),
   useRouter: () => ({ push: state.push }),
@@ -113,7 +114,7 @@ describe('GalleryLobby', () => {
 
     React.act(() => canvas().onActivate(1));
 
-    expect(state.push).toHaveBeenCalledWith('/gallery/illustration');
+    expect(state.push).toHaveBeenCalledWith('/gallery/illustration', { viewTransition: true });
     expect(screen.getByText('전시관으로 들어가는 중')).toBeInTheDocument();
   });
 
@@ -145,7 +146,7 @@ describe('GalleryLobby', () => {
     expect(screen.getByRole('button', { name: 'Illustration 전시 보러 가기' })).toBeInTheDocument();
     press(key, code);
 
-    expect(state.push).toHaveBeenCalledWith('/gallery/illustration');
+    expect(state.push).toHaveBeenCalledWith('/gallery/illustration', { viewTransition: true });
     expect(canvas().isPaused).toBe(true);
   });
 
@@ -216,7 +217,7 @@ describe('GalleryLobby', () => {
     React.act(() => canvas().onReady());
     React.act(() => canvas().onExit());
 
-    expect(state.push).toHaveBeenCalledWith(buildVillageHref('gallery'));
+    expect(state.push).toHaveBeenCalledWith(buildVillageHref('gallery'), { viewTransition: true });
   });
 
   it('관으로 들어가면, 뒤로 가기로 돌아와도 그 문 앞에 서게 주소에 관을 적어야 한다', () => {
@@ -248,7 +249,7 @@ describe('GalleryLobby', () => {
     expect(screen.getAllByText(/Illustration · Enter/).length).toBeGreaterThan(0);
 
     fireEvent.keyDown(link, { code: 'KeyE', key: 'e' });
-    expect(state.push).toHaveBeenCalledWith('/gallery/illustration');
+    expect(state.push).toHaveBeenCalledWith('/gallery/illustration', { viewTransition: true });
   });
 
   it('꾸미기 중에는 같은 로비에 멈춰 있고 닫으면 그 자리에서 걷기를 재개해야 한다', async () => {

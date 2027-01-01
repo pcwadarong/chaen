@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 const canvasModule = '**/assets/village-canvas-*.js';
+const labCanvasModule = '**/assets/lab-canvas-*.js';
 const sharedFiles = [
   '/assets/village-shapes.worker-',
   '/textures/village_detail.',
@@ -8,13 +9,12 @@ const sharedFiles = [
 ];
 const places = ['office', 'gallery', 'lab', 'board', 'studio'];
 
-/** 장면이 준비될 때까지 같은 그림을 다시 요청하거나 다른 장면의 그림까지 받는지 확인합니다. */
+/** 3D 입장 중 별도의 미리보기 사진을 요청하는지 확인합니다. */
 const observeEntryImages = (page: Page) => {
   const requests: string[] = [];
   page.on('request', request => {
     const path = new URL(request.url()).pathname;
-    const image = path.match(/^\/textures\/entry-([\w-]+)\.v\d+\.webp$/);
-    if (image) requests.push(image[1]);
+    if (path.startsWith('/textures/entry-')) requests.push(path);
   });
   return requests;
 };
@@ -49,20 +49,18 @@ for (const scene of [
     name: '마을',
     url: '/ko',
     module: canvasModule,
-    images: [expect.stringMatching(/^village-/)],
-    message: '마을로 가는 중',
+    message: '마을로 가는 중…',
     action: '안내판 읽기',
   },
   {
     name: '연구실',
     url: '/ko/test/project-lab',
-    module: '**/assets/lab-canvas-*.js',
-    images: ['lab'],
+    module: labCanvasModule,
     message: '들어가는 중',
     action: '컴퓨터 보기',
   },
 ]) {
-  test(`${scene.name}에 직접 들어가면 선명한 사진 한 장과 안내가 먼저 보이고 조작할 수 있을 때 사라져야 한다`, async ({
+  test(`${scene.name}에 직접 들어가면 사진 요청 없이 안내가 보이고 조작할 수 있을 때 사라져야 한다`, async ({
     page,
   }) => {
     test.slow();
@@ -76,45 +74,41 @@ for (const scene of [
         page.goto(scene.url, { waitUntil: 'domcontentloaded' }),
       ]);
       await expect(status).toBeVisible();
-      await expect(status.getByText(scene.message)).toBeVisible();
-      const photo = page.locator('[data-entry] img');
-      await expect(photo).toBeVisible();
-      await expect
-        .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
-        .toBeGreaterThanOrEqual(1280);
-      await expect.poll(() => [...images].sort()).toEqual(scene.images);
+      await expect(status).toContainText(scene.message);
+      await expect(page.locator('[data-entry]')).toBeVisible();
     } finally {
       releaseCanvas();
     }
     await expect(page.getByRole('button', { name: scene.action })).toBeVisible({ timeout: 30_000 });
     await expect(status).toBeHidden();
     await expect(page.locator('[data-entry]')).toHaveCount(0);
-    expect([...images].sort()).toEqual(scene.images);
+    expect(images).toHaveLength(0);
   });
 }
 
-test('마을 사진을 받지 못해도 깨진 이미지를 숨기고 안내에서 3D로 이어져야 한다', async ({
+test('동작 줄이기로 마을에서 연구실에 들어가도 사진 요청 없이 안내가 사라지고 컴퓨터를 쓸 수 있어야 한다', async ({
   page,
 }) => {
   test.slow();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 640, height: 360 });
-  const releaseCanvas = await holdRequests(page, canvasModule);
-  const photo = '**/textures/entry-village-*.webp';
-  await page.route(photo, route => route.abort());
+  const images = observeEntryImages(page);
+  await page.goto('/ko?at=lab');
+  const enter = page.getByRole('link', { name: '연구실 들어가기' });
+  await expect(enter).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-entry]')).toHaveCount(0);
+
+  const releaseCanvas = await holdRequests(page, labCanvasModule);
   try {
-    await Promise.all([
-      page.waitForEvent('requestfailed', request =>
-        request.url().includes('/textures/entry-village-'),
-      ),
-      page.goto('/ko', { waitUntil: 'domcontentloaded' }),
-    ]);
-    await expect(page.getByRole('status')).toHaveText('마을로 가는 중');
-    await expect(page.locator('[data-entry] img')).toBeHidden();
+    await Promise.all([page.waitForRequest(labCanvasModule), enter.click()]);
+    await expect(page.getByRole('status').getByText('들어가는 중')).toBeVisible();
   } finally {
     releaseCanvas();
   }
-  await expect(page.getByRole('button', { name: '안내판 읽기' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: '컴퓨터 보기' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('status')).toBeHidden();
   await expect(page.locator('[data-entry]')).toHaveCount(0);
+  expect(images).toHaveLength(0);
 });
 
 test('홈 사진으로 들어가면 새 그림을 받지 않고 같은 사진이 먼저 확대되어야 한다', async ({

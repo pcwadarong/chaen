@@ -35,6 +35,51 @@ body {
   }
 }
 
+/* 반지름 100%가 화면의 가장 먼 모서리까지 닿아 세로 화면에도 덮개가 남지 않습니다. */
+@property --scene-iris {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+@keyframes scene-open {
+  from {
+    --scene-iris: 0%;
+  }
+  to {
+    --scene-iris: 101%;
+  }
+}
+
+@keyframes scene-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* 문을 지나는 동안 새 장면의 어두운 덮개 위에서 직전 화면의 불투명도만 낮춥니다. */
+:root:has([data-entry])::view-transition-group(root) {
+  animation-duration: 280ms;
+}
+
+:root:has([data-entry])::view-transition-old(root) {
+  z-index: 1;
+  mix-blend-mode: normal;
+  animation: scene-fade 280ms cubic-bezier(0.33, 0, 0.4, 1) both;
+}
+
+:root:has([data-entry])::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:has([data-entry])::view-transition-group(root),
+  :root:has([data-entry])::view-transition-old(root) {
+    animation-duration: 0s;
+  }
+}
+
 @keyframes scene-footstep {
   0%,
   100% {

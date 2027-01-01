@@ -359,7 +359,10 @@
   },
   "Scene": {
     "enteringRoom": "Entrée en cours",
-    "enteringVillage": "En route vers le village",
+    "enteringVillage": "En route vers le village…",
+    "buildingCabin": "Construction de la cabane…",
+    "lightingCampfire": "On allume le feu de camp…",
+    "feedingBunny": "On nourrit le lapin…",
     "leaveToVillage": "Retour au village",
     "menu": "Menu de la scène",
     "settings": "Réglages",

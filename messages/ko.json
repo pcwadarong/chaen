@@ -359,7 +359,10 @@
   },
   "Scene": {
     "enteringRoom": "들어가는 중",
-    "enteringVillage": "마을로 가는 중",
+    "enteringVillage": "마을로 가는 중…",
+    "buildingCabin": "오두막 짓는 중…",
+    "lightingCampfire": "모닥불 피우는 중…",
+    "feedingBunny": "토끼 밥 주는 중…",
     "leaveToVillage": "마을로 나가기",
     "menu": "화면 메뉴",
     "settings": "설정",
