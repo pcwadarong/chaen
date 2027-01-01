@@ -51,19 +51,13 @@ const serverOnly = (): Plugin => ({
   },
 });
 
-const interactiveMarkdown =
-  /\/shared\/ui\/markdown\/(link-embed-card|markdown-(gallery|image|mermaid|spoiler-button))$/;
-
 /** 본문은 서버에서 HTML로 만들어 보내므로, 브라우저 쪽 마크다운 변환기를 뺍니다. */
 const serverOnlyMarkdown = (): Plugin => ({
   name: 'spike-server-only-markdown',
   enforce: 'pre',
   resolveId(source, importer) {
-    // 본문을 HTML로 만드는 파일만 진짜 변환기를 씁니다. alias가 먼저 실행되어 경로 끝으로 비교합니다.
-    if (
-      source.endsWith('/shared/ui/markdown/markdown-renderer') &&
-      !importer?.endsWith('/app/render-markdown.server.tsx')
-    ) {
+    // 화면은 모두 서버가 만든 HTML을 씁니다. alias가 먼저 실행되어 경로 끝으로 비교합니다.
+    if (source.endsWith('/shared/ui/markdown/markdown-renderer')) {
       return shim('markdown-renderer.tsx');
     }
     // mermaid는 브라우저에서만 그리므로 Worker에 넣지 않습니다.
@@ -75,11 +69,6 @@ const serverOnlyMarkdown = (): Plugin => ({
       ) {
         return shim('create-pdf-download-log.server.ts');
       }
-
-      // 본문 변환기가 쓰는 컴포넌트에만 표시를 남깁니다. 갤러리 안의 이미지는 갤러리가 함께 연결합니다.
-      return importer?.includes('/src/shared/lib/markdown/') && interactiveMarkdown.test(source)
-        ? path.join(here, 'app/islands/markers.server.tsx')
-        : null;
     }
 
     return null;
@@ -158,7 +147,6 @@ const bodyVersion = () => {
       'spike/react-router/pnpm-lock.yaml',
       'spike/react-router/vite.config.ts',
       'src/i18n/*.{ts,tsx}',
-      'src/entities/editor-core/**/*.{ts,tsx}',
       'src/features/edit-markdown-adapter/**/*.{ts,tsx}',
       'src/shared/{lib,ui}/**/*.{ts,tsx}',
     ],

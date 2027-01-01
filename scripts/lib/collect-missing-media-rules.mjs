@@ -35,11 +35,17 @@ const parseRules = css => {
 
 const isUtilityRule = ({ context }) => context.some(entry => entry === '@layer utilities');
 
+/** `.m_0`처럼 클래스 하나로만 된 선택자입니다. `\\:`처럼 이스케이프한 글자는 이름의 일부입니다. */
+const isPlainClass = selector => /^\.(?:\\.|[\w-])+$/.test(selector);
+
 /**
- * 패키지의 반응형 utility 중 앱에 같은 선택자가 없는 것만 원래 순서로 모읍니다.
+ * 패키지의 utility 중 기본 클래스를 덮어야 하는데 앱에 같은 선택자가 없는 것만 원래 순서로 모읍니다.
+ *
+ * 화면 폭(`@media`)이나 부모 폭(`@container`) 조건이 붙은 규칙과, `.본문 > * + *`처럼 다른 요소나 상태를
+ * 함께 보는 규칙입니다. Panda는 이런 규칙을 기본 클래스 뒤에 두지만, 앱의 기본 클래스가 나중에 실리면 덮입니다.
  *
  * @param {{ appCss: string, packageCss: string }} input 앱과 패키지의 Panda CSS입니다.
- * @returns {string[]} 그대로 이어 쓸 수 있는 media 규칙 목록입니다.
+ * @returns {string[]} 그대로 이어 쓸 수 있는 규칙 목록입니다.
  */
 export const collectMissingMediaRules = ({ appCss, packageCss }) => {
   const appSelectors = new Set(
@@ -51,10 +57,13 @@ export const collectMissingMediaRules = ({ appCss, packageCss }) => {
   return parseRules(packageCss)
     .filter(isUtilityRule)
     .flatMap(({ context, declarations, selector }) => {
-      const media = context.filter(entry => entry.startsWith('@media'));
+      const conditions = context.filter(entry => /^@(media|container)/.test(entry));
 
-      if (media.length === 0 || appSelectors.has(selector)) return [];
+      if (appSelectors.has(selector)) return [];
+      if (conditions.length === 0 && isPlainClass(selector)) return [];
 
-      return [`${media.join('{')}{${selector}{${declarations}}${'}'.repeat(media.length)}`];
+      const rule = `${selector}{${declarations}}`;
+
+      return [conditions.reduceRight((inner, condition) => `${condition}{${inner}}`, rule)];
     });
 };

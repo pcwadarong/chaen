@@ -1,11 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { collectMarkdownImages, MarkdownRenderer } from 'chaeditor/renderer';
 import { renderToReadableStream } from 'react-dom/server';
-import { IntlProvider } from 'use-intl';
 
+import { resolveMarkdownAttachmentHref } from '@/features/edit-markdown-adapter';
 import { messagesByLocale } from '@/i18n/messages';
 import type { AppLocale } from '@/i18n/routing';
-import { collectMarkdownImages } from '@/shared/lib/markdown/collect-markdown-images';
-import { MarkdownRenderer } from '@/shared/ui/markdown/markdown-renderer';
+
+import { createIslandRenderers } from './islands/markers.server';
 
 /**
  * 글 본문을 HTML 문자열로 만듭니다. 변환기와 코드 색칠 도구가 브라우저로 가지 않습니다.
@@ -23,16 +23,18 @@ export const renderMarkdown = async ({
   locale: AppLocale;
   markdown: string | null;
 }): Promise<string> => {
+  const adapters = {
+    imageViewerLabels: messagesByLocale[locale].ImageViewer,
+    resolveAttachmentHref: resolveMarkdownAttachmentHref,
+  };
   const stream = await renderToReadableStream(
-    <QueryClientProvider client={new QueryClient()}>
-      <IntlProvider
-        locale={locale}
-        messages={messagesByLocale[locale] as never}
-        timeZone="Asia/Seoul"
-      >
-        <MarkdownRenderer emptyText={emptyText} locale={locale} markdown={markdown} />
-      </IntlProvider>
-    </QueryClientProvider>,
+    <MarkdownRenderer
+      adapters={adapters}
+      emptyText={emptyText}
+      locale={locale}
+      markdown={markdown}
+      renderers={createIslandRenderers(adapters)}
+    />,
   );
 
   await stream.allReady;

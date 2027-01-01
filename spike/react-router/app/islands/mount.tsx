@@ -1,86 +1,78 @@
-import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
 import { hydrateRoot, type Root } from 'react-dom/client';
-import { IntlProvider } from 'use-intl';
+
+import { createCachedFetchLinkPreviewMeta } from '@/features/edit-markdown-adapter';
 
 import type { IslandName } from './types';
 
 type IslandProps = Record<string, unknown>;
 
-// 글에 실제로 들어 있는 컴포넌트만 받도록 하나씩 나눠 불러옵니다.
-const loaders = {
-  LinkEmbedCard: () =>
-    import('@/shared/ui/markdown/link-embed-card').then(module => module.LinkEmbedCard),
-  MarkdownGallery: () =>
-    import('@/shared/ui/markdown/markdown-gallery').then(module => module.MarkdownGallery),
-  MarkdownImage: () =>
-    import('@/shared/ui/markdown/markdown-image').then(module => module.MarkdownImage),
-  MarkdownMermaid: () =>
-    import('@/shared/ui/markdown/markdown-mermaid').then(module => module.MarkdownMermaid),
-  MarkdownSpoilerButton: () =>
-    import('@/shared/ui/markdown/markdown-spoiler-button').then(
-      module => module.MarkdownSpoilerButton,
-    ),
-} as unknown as Record<IslandName, () => Promise<ComponentType<IslandProps>>>;
+/** 본문에 표시가 하나라도 있을 때만 부품이 든 파일을 받습니다. */
+const loadIslands = () =>
+  import('chaeditor/renderer-client') as unknown as Promise<
+    Record<IslandName, ComponentType<IslandProps>>
+  >;
 
-const readProps = (element: HTMLElement, name: IslandName, images: unknown): IslandProps => {
-  const props = JSON.parse(element.dataset.props ?? '{}') as IslandProps;
-  if (name === 'MarkdownImage') return { ...props, viewerItems: images };
-  if (name !== 'MarkdownSpoilerButton') return props;
-
-  const html = element.querySelector('[data-island-children]')?.innerHTML ?? '';
-
-  return {
-    ...props,
-    children: (
-      <span
-        dangerouslySetInnerHTML={{ __html: html }}
-        data-island-children
-        style={{ display: 'contents' }}
-      />
-    ),
-  };
-};
+const readSpoilerChildren = (element: HTMLElement) => (
+  <span
+    dangerouslySetInnerHTML={{
+      __html: element.querySelector('[data-island-children]')?.innerHTML ?? '',
+    }}
+    data-island-children
+    style={{ display: 'contents' }}
+  />
+);
 
 /**
  * 서버가 만든 본문 HTML에서 표시된 컴포넌트만 React에 연결합니다.
  *
  * @param container 본문 HTML이 들어 있는 요소입니다.
- * @param context 본문 밖과 같은 언어, 문구, 조회 캐시입니다.
+ * @param context 본문 밖과 같은 문구와 조회 캐시입니다.
  * @returns 연결을 해제하는 함수입니다.
  */
 export const mountIslands = (
   container: HTMLElement,
-  { locale, messages, queryClient }: { locale: string; messages: object; queryClient: QueryClient },
+  { messages, queryClient }: { messages: { ImageViewer?: object }; queryClient: QueryClient },
 ) => {
   const roots: Root[] = [];
   let isActive = true;
-  const images = JSON.parse(
+  const imageViewerLabels = messages.ImageViewer;
+  const viewerItems = JSON.parse(
     container.querySelector('script[data-island-images]')?.textContent ?? '[]',
   ) as unknown;
+  /** HTML에 적지 않은 값입니다. 이미지와 갤러리는 서버가 쓴 값과 같아야 합니다. */
+  const readExtraProps: Record<IslandName, (element: HTMLElement) => IslandProps> = {
+    // 없으면 에러 없이 카드가 일반 링크로 나옵니다.
+    LinkEmbedCard: () => ({ fetchLinkPreviewMeta }),
+    MarkdownGallery: () => ({ imageViewerLabels }),
+    MarkdownImage: () => ({ imageViewerLabels, viewerItems }),
+    MarkdownMermaid: () => ({}),
+    MarkdownSpoilerButton: element => ({ children: readSpoilerChildren(element) }),
+  };
+  const fetchLinkPreviewMeta = createCachedFetchLinkPreviewMeta(queryClient);
 
-  container.querySelectorAll<HTMLElement>('[data-island]').forEach((element, index) => {
-    const name = element.dataset.island as IslandName;
+  loadIslands().then(
+    islands => {
+      if (!isActive) return;
 
-    loaders[name]().then(
-      Component => {
-        if (!isActive) return;
+      container.querySelectorAll<HTMLElement>('[data-island]').forEach((element, index) => {
+        const name = element.dataset.island as IslandName;
+        const Component = islands[name];
+        const props = JSON.parse(element.dataset.props ?? '{}') as IslandProps;
+
         roots.push(
           hydrateRoot(
             element,
-            <QueryClientProvider client={queryClient}>
-              <IntlProvider locale={locale} messages={messages as never} timeZone="Asia/Seoul">
-                <Component {...readProps(element, name, images)} />
-              </IntlProvider>
-            </QueryClientProvider>,
+            <Component {...props} {...readExtraProps[name](element)} />,
             // 연결마다 따로 만드는 id가 겹치면 두 번째 mermaid가 첫 번째 그림을 덮습니다.
             { identifierPrefix: `body-${index}-` },
           ),
         );
-      },
-      error => console.error(`[article-body] ${name}을 불러오지 못했습니다.`, error),
-    );
-  });
+      });
+    },
+    error => console.error('[article-body] 본문 속 기능을 불러오지 못했습니다.', error),
+  );
 
   return () => {
     isActive = false;

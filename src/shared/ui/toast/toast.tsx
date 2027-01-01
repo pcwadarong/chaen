@@ -153,7 +153,7 @@ const toastClass = css({
   pl: '4',
   borderWidth: '1px',
   borderStyle: 'solid',
-  borderColor: { base: 'textSubtle', _dark: 'border' },
+  borderColor: { base: 'surfaceMuted', _dark: 'border' },
   borderRadius: '2xl',
   background: 'surface',
   color: 'text',
