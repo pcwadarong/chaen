@@ -14,13 +14,15 @@ test('루트 진입 시 기본 locale 홈이 보여야 한다', async ({ page })
 
 /** 걷지 않는 사람이 Tab으로 다른 페이지에 갈 수 있는지 확인합니다. */
 test('마을이라면, 숨은 페이지 링크에 초점이 가고 눌러서 갈 수 있어야 한다', async ({ page }) => {
+  test.slow();
   await page.goto('/ko');
 
   await expect(page.getByLabel('마을', { exact: true }).first()).toBeVisible();
   const link = page.getByRole('link', { name: '이력 보기' }).first();
   await link.focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/ko\/resume$/);
+  // GPU가 없는 CI에서는 3D를 시작하는 동안 페이지 이동이 밀립니다.
+  await expect(page).toHaveURL(/\/ko\/resume$/, { timeout: 30_000 });
 });
 
 /** 글 화면의 홈과 3D 마을을 토글과 그림으로 오갈 수 있는지 확인합니다. */
