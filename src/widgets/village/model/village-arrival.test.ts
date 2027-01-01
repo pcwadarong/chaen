@@ -1,7 +1,11 @@
 /* @vitest-environment node */
 
 import { SITE_MENU } from '@/entities/scene/model/site-menu';
-import { findArrivalSpot, isVillageStop } from '@/widgets/village/model/village-arrival';
+import {
+  findArrivalSpot,
+  isLeavingVillage,
+  isVillageStop,
+} from '@/widgets/village/model/village-arrival';
 import { findEntrance } from '@/widgets/village/model/village-entrance';
 import { firstExterior } from '@/widgets/village/model/village-exteriors';
 import {
@@ -53,5 +57,18 @@ describe('firstExterior', () => {
   it('실내에서 돌아오면 직전 건물을, 새 목적지가 있으면 그 건물을 먼저 받아야 한다', () => {
     expect(firstExterior(undefined, 'lab')).toBe('lab');
     expect(firstExterior('board', 'lab')).toBe('board');
+  });
+});
+
+describe('isLeavingVillage', () => {
+  it.each([
+    ['다른 페이지로 가면, 떠나는', '/ko/resume', '', true],
+    ['글로 보는 홈으로 가면, 떠나는', '/ko', '?reading=1', true],
+    ['3D 메뉴로 다른 건물 앞에 가면, 머무는', '/ko', '?at=gallery&from=gallery', false],
+    ['주소에서 자리만 지우면, 머무는', '/ko', '?from=gallery', false],
+  ])('%s 것으로 봐야 한다', (_, pathname, search, expected) => {
+    expect(isLeavingVillage({ pathname: '/ko', search: '?at=lab' }, { pathname, search })).toBe(
+      expected,
+    );
   });
 });

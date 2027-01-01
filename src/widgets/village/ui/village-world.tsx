@@ -9,7 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useNavigation, useSearchParams } from 'react-router';
 import { css } from 'styled-system/css';
 import { useTranslations } from 'use-intl';
 
@@ -36,6 +36,7 @@ import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-avai
 import { clientOnly } from '@/shared/lib/react/client-only';
 import { prepareVillageShapes } from '@/widgets/village/model/playcanvas/load-village-shapes';
 import {
+  isLeavingVillage,
   isVillageStop,
   lastVisit,
   type VillageArrival,
@@ -144,6 +145,9 @@ export const VillageWorld = ({
   const [lastPlace, setLastPlace] = useState<VillagePlaceId | null>(null);
   const closet = useSceneCloset(initialCloset, true);
   const isPaused = panel !== null || !!closet.portrait;
+  const current = useLocation();
+  const { location: next } = useNavigation();
+  const isLeaving = next !== undefined && isLeavingVillage(current, next);
   const pathname = usePathname();
   const router = useRouter();
   const [search] = useSearchParams();
@@ -216,6 +220,7 @@ export const VillageWorld = ({
             seasonOverride={scene.seasonOverride}
             override={scene.override}
             input={input}
+            isLeaving={isLeaving}
             isPaused={isPaused}
             isReducedMotion={isReducedMotion}
             onEntrance={handleEntrance}

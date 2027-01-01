@@ -94,6 +94,7 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 - "캔버스가 생김", "첫 프레임", "내용이 그려진 첫 프레임"은 다르다. 홈의 로딩 시간은 `scene-timing.ts`의 `scene:first-content-frame`으로 잰다. 첫 프레임은 빈 장면이다. 이 표시는 홈 히어로의 `SceneTimingProbe`만 찍고, 한 번 찍히면 다시 안 찍는다. 로비와 방은 표시를 따로 만들고, 다시 들어올 때마다 새로 찍어야 잴 수 있다
 - **마을은 전체 스타일시트를 기다리지 않고 첫 화면을 그린다.** 서버가 만든 HTML에서 쓰인 클래스를 읽어 그 규칙만 HTML에 넣는다(`spike/react-router/app/first-paint`). 손으로 적는 목록이 없어 HUD를 고쳐도 따로 할 일은 없다. 화면을 이어받는 일은 전체 스타일이 온 뒤에 한다
 - **글이나 이미지가 거의 없는 로딩 화면은 Safari가 빈 화면으로 보고 스타일시트와 글꼴까지 기다린다.** 마을의 보이지 않는 48px 이미지(`village-world.tsx`의 `BLANK_IMAGE`)가 이를 막으므로 지우지 않는다. Chrome에서는 지워도 드러나지 않는다
+- **장면을 준비하는 중에 누른 링크가 준비보다 먼저 처리되게 한다.** 준비를 이어서 하면 느린 기기에서 이동이 몇 초씩 밀린다. 마을은 오래 걸리는 단계 사이에 `giveWay`로 브라우저에 차례를 넘기고, 떠나는 중이면 멈춘다(`start-village.ts`). `await`만으로는 차례가 넘어가지 않는다. 준비 단계를 더하면 그 사이에도 넣는다
 - 로딩 화면은 첫 화면에 필요한 것만 기다린다. 갤러리 방은 방만 기다리고, 장식과 작품은 나중에 나타난다. 새 에셋을 같은 Suspense 경계에 넣으면 그것까지 기다린다
 - 새 방은 모델과 텍스처를 나란히 받는다(`start-playcanvas-room.ts`의 `Promise.all`). 모델이 온 뒤에 텍스처를 부르면 두 번 기다린다
 - WebGL이 없거나 로드에 실패하면 글로 된 화면이 나온다(`useSceneWebglAvailability`, `RoomErrorBoundary`, `SceneBrowserFallback`). 새 장면도 같은 길을 만든다. 실패하면 로딩 화면이 영원히 남지 않는지 확인한다. 기기가 못 그리는 것과 파일을 못 받은 것은 다른 말로 알리고, 못 받았을 때는 다시 시도하는 버튼을 둔다(`village-directory.tsx`)

@@ -96,6 +96,35 @@ for (const [url, first] of [
   });
 }
 
+test('마을이 뜨기 전에 다른 페이지로 가면 마을 준비를 미루고, 마음을 바꿔 마을에 남으면 이어서 준비해야 한다', async ({
+  page,
+}) => {
+  test.slow();
+  await page.setViewportSize({ width: 1000, height: 360 });
+  const releaseResume = await holdRequests(page, '**/ko/resume.data*');
+  const releaseCanvas = await holdRequests(page, canvasModule);
+  const canvas = page.locator('[data-app-immersive] canvas');
+  const enter = page.getByRole('link', { name: '갤러리 들어가기' }).filter({ hasText: 'E' });
+  try {
+    await Promise.all([page.waitForRequest(canvasModule), page.goto('/ko')]);
+    const leaving = page.waitForRequest('**/ko/resume.data*');
+    await page.getByRole('link', { name: '이력 보기' }).first().press('Enter');
+    await leaving;
+    releaseCanvas();
+    await expect(canvas).toHaveCount(1);
+    // 첫 프레임을 그리면 나머지 건물을 받습니다. 떠나는 동안에는 거기까지 가지 않아야 합니다.
+    const drawn = page.waitForRequest(/village_place_studio/, { timeout: 4000 }).catch(() => null);
+    expect(await drawn).toBeNull();
+
+    await page.getByRole('link', { exact: true, name: '갤러리' }).click();
+    await expect(enter).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/ko\?from=gallery$/);
+  } finally {
+    releaseCanvas();
+    releaseResume();
+  }
+});
+
 test('압축을 풀 수 없는 브라우저에서도 마을에 들어올 때 같은 모델을 두 번 받지 않아야 한다', async ({
   page,
 }) => {

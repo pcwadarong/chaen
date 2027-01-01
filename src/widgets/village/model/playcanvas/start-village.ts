@@ -74,6 +74,8 @@ export type VillageProps = {
   onReadGuide: () => void;
   /** 막대 뒤로 위와 아래에 각각 더 그린 높이입니다. */
   bleed: number;
+  /** 다른 화면으로 가는 중입니다. 곧 사라질 마을을 준비하느라 이동을 늦추지 않습니다. */
+  isLeaving: boolean;
   /** 방명록이 열리면 현재 위치와 카메라를 유지합니다. */
   isPaused: boolean;
   isReducedMotion: boolean;
@@ -116,13 +118,25 @@ export const startVillage = async ({
   season,
   time,
 }: StartVillageParams) => {
+  /**
+   * 오래 걸리는 준비 사이에 부릅니다. 그사이 누른 링크를 브라우저가 먼저 처리하게 하고, 다른 화면으로 가는 동안에는
+   * 이어서 만들지 않습니다. 이동이 취소되면 멈춘 데서 다시 만듭니다.
+   */
+  const giveWay = async () => {
+    do await new Promise(resolve => setTimeout(resolve, getProps().isLeaving ? 50 : 0));
+    while (getProps().isLeaving && !signal.aborted);
+    signal.throwIfAborted();
+  };
   const loadingDetail = loadRoomDetail(signal);
+  await giveWay();
   const app = await createRoomApp(canvas, signal);
+  await giveWay();
   // 코르크 무늬가 외관 GLB에 포함되어 있어 마을에만 이미지 로더를 등록합니다.
   app.loader.addHandler('texture', new TextureHandler(app));
 
   let viewChanged = true;
   let placed = false;
+  let shown = false;
   const mood = villageMood(time, season);
   const applyRamp = createVillageRamp(app.graphicsDevice, season, time);
   const avatar = createAvatar(app, VILLAGE_PACE, {
@@ -159,8 +173,9 @@ export const startVillage = async ({
       loadingExterior,
       prepared,
       signal,
+      giveWay,
     );
-  signal.throwIfAborted();
+  await giveWay();
   // 옷과 신발까지 갖춘 첫 화면을 보여 주되, 요청이 멈춰도 마을을 계속 이용할 수 있게 합니다.
   if (!getProps().portrait) {
     let stopWaiting!: () => void;
@@ -299,6 +314,11 @@ export const startVillage = async ({
 
   app.on('update', (delta: number) => {
     if (!isVisible()) return;
+    // 가장 무거운 첫 프레임도 미룹니다. 이미 보이는 마을은 다음 화면이 늦게 와도 얼어붙지 않게 계속 움직입니다.
+    if (!shown && getProps().isLeaving) {
+      app.renderNextFrame = false;
+      return;
+    }
     const clockChanged = updateClock?.();
     arrive();
     const { bleed, isPaused, isReducedMotion, portrait, guideFinished } = getProps();
@@ -447,6 +467,7 @@ export const startVillage = async ({
     }
   });
   app.once('postrender', () => {
+    shown = true;
     onReady();
     // 첫 프레임을 표시하고 나서 먼 건물을 받습니다. 마을을 떠나면 남은 요청도 함께 취소합니다.
     requestAnimationFrame(() => {
@@ -462,6 +483,7 @@ export const startVillage = async ({
   // 첫 화면에서 보일 때만 꽃잎과 눈의 셰이더도 함께 준비합니다.
   const initial = getProps();
   updateFall?.(0, initial.isReducedMotion || !!initial.portrait);
+  await giveWay();
   void app.precompile();
   app.start();
 };

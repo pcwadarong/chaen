@@ -21,8 +21,14 @@ vi.mock('@/entities/scene/lib/use-scene-bleed', () => ({ useSceneBleed: vi.fn(()
 vi.mock('@/features/change-preferences/ui/scene-preferences', () => ({
   ScenePreferences: () => null,
 }));
-const navigation = vi.hoisted(() => ({ query: '', replace: vi.fn() }));
+const navigation = vi.hoisted(() => ({
+  next: undefined as { pathname: string; search: string } | undefined,
+  query: '',
+  replace: vi.fn(),
+}));
 vi.mock('react-router', () => ({
+  useLocation: () => ({ pathname: '/ko', search: navigation.query }),
+  useNavigation: () => ({ location: navigation.next }),
   useSearchParams: () => [new URLSearchParams(navigation.query)],
 }));
 vi.mock('use-intl', () => ({
@@ -64,6 +70,7 @@ describe('VillageWorld', () => {
   beforeEach(() => {
     window.localStorage.clear();
     navigation.query = '';
+    navigation.next = undefined;
     navigation.replace.mockClear();
   });
 
@@ -236,6 +243,21 @@ describe('VillageWorld', () => {
 
     expect(getProps().arrival).toEqual({ stop: 'office' });
     expect(navigation.replace).toHaveBeenCalledWith('/?time=night', { scroll: false });
+  });
+
+  it('마을을 준비하는 중에 다른 페이지로 가면 준비를 미루고, 이동이 취소되면 같은 마을을 이어서 준비해야 한다', () => {
+    vi.mocked(useSceneWebglAvailability).mockReturnValue(true);
+    const { rerender } = render(<VillageWorld canPickTime={false} />);
+    const { getProps } = vi.mocked(startVillage).mock.calls.at(-1)![0];
+    expect(getProps().isLeaving).toBe(false);
+
+    navigation.next = { pathname: '/ko/resume', search: '' };
+    rerender(<VillageWorld canPickTime={false} />);
+    expect(getProps().isLeaving).toBe(true);
+    navigation.next = { pathname: '/ko', search: '?at=gallery&from=gallery' };
+    rerender(<VillageWorld canPickTime={false} />);
+    expect(getProps().isLeaving).toBe(false);
+    expect(startVillage).toHaveBeenCalledTimes(1);
   });
 
   it('사무실 앞에서 메뉴로 기록을 골랐다면, 주소에서 자리를 지운 뒤에도 글 화면은 기록으로 이어져야 한다', () => {
