@@ -148,12 +148,12 @@ test('안내 쪽지를 뽑은 뒤 앞으로 가기로 이력서를 다시 열었
   await expect(note).toHaveCount(1);
 });
 
-test('프린터는 버튼 하나로 창 없이 쪽지를 뽑고, 문서를 요청하지 않으며, Escape로 그 버튼에 돌아와야 한다', async ({
+test('프린터는 버튼 하나로 창 없이 쪽지를 뽑고, 받을 문서를 묻지 않으며, Escape로 그 버튼에 돌아와야 한다', async ({
   page,
 }) => {
   const requests: string[] = [];
   page.on('request', request => {
-    if (/\/api\/(pdf|office)\//.test(request.url())) requests.push(request.url());
+    if (request.url().includes('/api/pdf/')) requests.push(request.url());
   });
   await visitOffice(page);
   const print = page.getByRole('button', { name: '프린터 출력하기' });
@@ -162,6 +162,7 @@ test('프린터는 버튼 하나로 창 없이 쪽지를 뽑고, 문서를 요�
   const note = page.getByRole('status').filter({ hasText: '박채원' });
   await expect(note).toContainText('책상 위 노트');
   await expect(note).toContainText('연구실');
+  await expect(note).toContainText('서랍 두 번째 줄 세 번째 칸');
   await expect(note).toBeFocused();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.keyboard.press('Tab');
@@ -170,6 +171,73 @@ test('프린터는 버튼 하나로 창 없이 쪽지를 뽑고, 문서를 요�
   await page.keyboard.press('Escape');
   await expect(note).toHaveCount(0);
   await expect(print).toBeFocused();
+});
+
+/** 서랍을 열고, 코드를 넣을 때마다 서버가 차례로 줄 답을 정합니다. */
+const openDrawer = async (page: Page, answers: { documents: object[]; error?: string }[]) => {
+  let documents: object[] = [];
+  await page.route('**/api/pdf/options**', route => route.fulfill({ json: documents }));
+  await page.route('**/_action', async route => {
+    if (route.request().postDataJSON().name !== 'enterGallery') return route.fallback();
+    const { documents: next, error } = answers.shift()!;
+    documents = next;
+    await route.fulfill({
+      json: { data: error ? null : '/ko/resume', errorMessage: error ?? null, ok: !error },
+    });
+  });
+  await visitOffice(page);
+  const trigger = page.getByRole('button', { name: '서랍 열기', exact: true });
+  await tabTo(page, trigger);
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: '이력서와 포트폴리오 PDF' });
+  const code = dialog.getByLabel('받으신 코드를 넣어주세요');
+  await expect(code).toBeFocused();
+
+  return { code, dialog, trigger };
+};
+
+test('서랍에서 맞는 코드를 넣으면, 페이지를 옮기지 않고 그 창에서 파일을 받고 Escape로 돌아와야 한다', async ({
+  page,
+}) => {
+  const { code, dialog, trigger } = await openDrawer(page, [
+    { documents: [], error: '코드를 다시 확인해주세요.' },
+    { documents: [] },
+    {
+      documents: [
+        {
+          files: [{ fileName: 'resume.pdf', href: '/api/pdf/resume', locale: null }],
+          kind: 'resume',
+        },
+        {
+          files: [
+            { fileName: 'kr.pdf', href: '/api/pdf/file/portfolio-ko', locale: 'ko' },
+            { fileName: 'en.pdf', href: '/api/pdf/file/portfolio-en', locale: 'en' },
+          ],
+          kind: 'portfolio',
+        },
+      ],
+    },
+  ]);
+
+  await code.fill('WRONG-WRONG');
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('alert')).toHaveText('코드를 다시 확인해주세요.');
+  await expect(code).toBeFocused();
+  // 작품만 여는 코드는 맞는 코드여도 받을 파일이 없습니다.
+  await code.fill('ABCDE-12345');
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('alert')).toHaveText('이 코드로 받을 수 있는 파일이 없어요.');
+  await code.fill('FGHJK-67890');
+  await page.keyboard.press('Enter');
+
+  const resume = dialog.getByRole('link', { name: '이력서 받기' });
+  await expect(resume).toBeFocused();
+  await expect(resume).toHaveAttribute('href', '/api/pdf/resume');
+  await expect(dialog.getByRole('link', { name: '포트폴리오 국문 받기' })).toBeVisible();
+  await expect(page).toHaveURL(/\/ko\/test\/office\?/);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
 });
 
 test.describe('세로로 든 사무실', () => {

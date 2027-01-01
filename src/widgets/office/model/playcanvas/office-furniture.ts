@@ -3,16 +3,67 @@ import { addVolume, bookPose, bookPrint } from '@/entities/walker/model/playcanv
 import type { DeskBatch } from '@/entities/walker/model/playcanvas/room-parts';
 import { lathe, type Point, polar } from '@/entities/walker/model/playcanvas/room-shapes';
 import { ball, extrude } from '@/entities/walker/model/playcanvas/shape-batch';
-import { DRAWER_HEIGHT } from '@/widgets/office/model/office';
+import { DOCUMENT_DRAWER, DRAWER_HEIGHT, DRAWER_ROW } from '@/widgets/office/model/office';
 
 const oak = '#af6033',
   honey = '#d58445',
   edge = '#8d4627',
   gold = '#edab49';
+const CORAL = '#dd5b3c';
+const TEAL = '#2f8c82';
+
+/**
+ * 이력서와 포트폴리오가 든 칸의 안쪽입니다. 닫힌 자리를 기준으로 만듭니다.
+ * 위로 솟은 서류는 조금만 열려도 보이도록 앞판 바로 뒤에 모읍니다. 더 뒤에 두면 윗칸 앞판을 뚫고 나옵니다.
+ */
+const documentTray = ({ block }: DeskBatch) => {
+  const { x, y } = DOCUMENT_DRAWER;
+  for (const sign of [-1, 1])
+    block([x + sign * 0.253, y - 0.01, -1.33], [0.037, 0.19, 0.46], oak, 0.006, true);
+  block([x, y - 0.098, -1.33], [0.5, 0.02, 0.46], edge, 0.004, true);
+  for (const [dx, top, z, width, color] of [
+    [-0.03, 0.166, -1.114, 0.36, CORAL],
+    [-0.015, 0.204, -1.126, 0.33, '#fff6e0'],
+    [0.035, 0.182, -1.141, 0.36, TEAL],
+    [0.045, 0.216, -1.153, 0.33, '#fffaf0'],
+  ] as const)
+    block([x + dx, y + top / 2 - 0.04, z], [width, top + 0.08, 0.009], color, 0.003);
+  // 뒤쪽은 서랍을 다 열었을 때만 보이는 빈 색인입니다. 한 줄 높이를 넘지 않습니다.
+  for (let k = 0; k < 6; k++)
+    block(
+      [x, y - 0.005 - k * 0.004, -1.21 - k * 0.046],
+      [0.431, 0.18, 0.014],
+      ['#f0b951', '#fbe2aa', '#8aa36b'][k % 3],
+      0.005,
+    );
+};
+
+/** 문서가 있는 칸을 멀리서도 알아보게 하는 띠입니다. */
+const documentRibbon = ({ add, block }: DeskBatch) => {
+  const { x, y } = DOCUMENT_DRAWER;
+  const at = x + 0.208;
+  const top = y + DRAWER_ROW / 2 - 0.01;
+  block([at, top + 0.003, -1.06], [0.08, 0.01, 0.13], CORAL, 0.003, 'cloth');
+  add(
+    extrude(
+      [
+        [-0.04, 0],
+        [0, 0.032],
+        [0.04, 0],
+        [0.04, 0.208],
+        [-0.04, 0.208],
+      ],
+      0.008,
+      0.002,
+    ),
+    { at: [at, top - 0.2, -1.001], color: CORAL, finish: 'cloth' },
+  );
+};
+
 /** 한 칸만 조금 빼서 위쪽에 든 색지와 속판이 보이게 합니다. 손잡이와 이름표는 앞판에 붙습니다. */
-const drawers = (batch: DeskBatch, drawer: DeskBatch) => {
+const drawers = (batch: DeskBatch, drawer: DeskBatch, documents: DeskBatch) => {
   const { block } = batch;
-  const row = (DRAWER_HEIGHT - 0.226) / 3;
+  const row = DRAWER_ROW;
   block(
     [2.42, DRAWER_HEIGHT / 2 - 0.01, -1.47],
     [1.88, DRAWER_HEIGHT - 0.11, 0.74],
@@ -27,7 +78,8 @@ const drawers = (batch: DeskBatch, drawer: DeskBatch) => {
     for (let j = 0; j < 3; j++) {
       const y = 0.12 + row * (j + 0.5);
       const open = !i && j === 1;
-      const { block, add } = open ? drawer : batch;
+      const hasDocuments = i === 2 && j === 1;
+      const { block, add } = open ? drawer : hasDocuments ? documents : batch;
       const z = open ? -0.892 : -1.053;
       if (open) {
         for (const sign of [-1, 1])
@@ -39,6 +91,10 @@ const drawers = (batch: DeskBatch, drawer: DeskBatch) => {
             ['#f0b951', '#fbe2aa', '#74a396', '#d56c40'][k],
             0.006,
           );
+      }
+      if (hasDocuments) {
+        documentTray(documents);
+        documentRibbon(documents);
       }
       block([x, y, z], [0.566, row - 0.024, 0.091], i === 1 ? '#b56332' : '#c5733c', 0.017, true);
       add(bookPrint, { at: [x, y + 0.047, z + 0.048], scale: [0.261, 0.115, 1], color: '#9d592c' });
@@ -261,8 +317,8 @@ const gameTable = (batch: DeskBatch) => {
   }
 };
 /** 정적 소품은 책상과 같은 그리기 묶음에 더합니다. */
-export const addOfficeFurniture = (batch: DeskBatch, drawer: DeskBatch) => {
-  drawers(batch, drawer);
+export const addOfficeFurniture = (batch: DeskBatch, drawer: DeskBatch, documents: DeskBatch) => {
+  drawers(batch, drawer, documents);
   writingDesk(batch);
   deskChair(batch);
   gameTable(batch);

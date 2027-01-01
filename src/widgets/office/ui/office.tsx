@@ -27,6 +27,7 @@ import { RoomButtons } from '@/entities/walker/ui/room-buttons';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
 import { useSceneCloset } from '@/features/customize-character/ui/use-scene-closet';
+import { DocumentDialog } from '@/features/document-access/ui/document-dialog';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
@@ -42,6 +43,7 @@ const OfficeCanvas = clientOnly(() =>
 const actions = {
   resume: 'reading',
   printer: 'print',
+  documents: 'openDrawer',
 } as const satisfies Record<OfficeStation, string>;
 
 type Props = { resume: ReactNode; fallback: ReactNode };
@@ -62,7 +64,10 @@ export const Office = ({ fallback, ...props }: Props) => {
     </SceneErrorBoundary>
   );
 };
-/** 키보드, 터치와 3D 클릭이 같은 것을 엽니다. 프린터는 창 없이 안내 쪽지를 3D 종이로 뽑습니다. */
+/**
+ * 키보드, 터치와 3D 클릭이 같은 것을 엽니다. 프린터는 창 없이 안내 쪽지를 3D 종이로 뽑습니다.
+ * 서랍을 누르면 코드를 묻고 파일을 주는 창이 뜹니다.
+ */
 const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
   const t = useTranslations('Office');
   const locale = useLocale();
@@ -81,12 +86,19 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
   const isPrinter = print !== 'idle';
   const reader = useSceneReader({ hasResume: true });
   const { open: read } = reader;
-  const station: OfficeStation | null = reader.target ? 'resume' : isPrinter ? 'printer' : null;
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const station: OfficeStation | null = reader.target
+    ? 'resume'
+    : isPrinter
+      ? 'printer'
+      : isDrawerOpen
+        ? 'documents'
+        : null;
   const [near, setNear] = useState<OfficeStation | null>(null);
   const note = {
     locale,
     title: t('noteTitle'),
-    lines: [t('noteGreeting'), t('noteResume'), t('noteProjects')],
+    lines: [t('noteGreeting'), t('noteResume'), t('noteDrawer'), t('noteProjects')],
   };
   const spoken = useRef<HTMLParagraphElement>(null);
   const trigger = useRef<Element | null>(null);
@@ -113,6 +125,7 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
         trigger.current = document.activeElement;
         setPrint('printing');
       }
+      if (id === 'documents') setIsDrawerOpen(true);
       if (id === 'resume') read({ kind: 'resume' });
     },
     [input, sound, isSettingsOpen, isLeaving, station, dismissHint, read],
@@ -125,7 +138,9 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
   // 앞으로 가기로 이력서가 다시 열리면 닫기를 거치지 않고 프린터가 사라집니다. 출력 상태가 남지 않게 합니다.
   const isReading = reader.target !== null;
   useEffect(() => {
-    if (isReading && isPrinter) close();
+    if (!isReading) return;
+    if (isPrinter) close();
+    setIsDrawerOpen(false);
   }, [close, isReading, isPrinter]);
   useEffect(() => {
     if (print !== 'printing') return;
@@ -184,11 +199,15 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
       />
       <div
         aria-hidden
+        data-holding={isPrinter || undefined}
         hidden={!!closet.portrait}
         className={css({
           position: 'absolute',
           inset: '0',
           pointerEvents: 'none',
+          transition: '[opacity 300ms ease-out]',
+          // 가장자리의 어둠이 흰 종이에 얼룩처럼 비칩니다.
+          '&[data-holding]': { opacity: '0' },
           background:
             '[linear-gradient(180deg,transparent 81%,rgba(35,13,6,.35)),radial-gradient(ellipse at center,transparent 44%,rgba(47,22,7,.18))]',
         })}
@@ -201,7 +220,7 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
         />
       )}
       {!isLeaving && !closet.portrait && (
-        <div className={overlay} inert={!!station && !isPrinter}>
+        <div className={overlay} inert={station === 'resume'}>
           {isPrinter && (
             <p ref={spoken} role="status" tabIndex={-1} className={srOnlyClass}>
               {print === 'ready' ? [note.title, ...note.lines].join(' ') : t('printing')}
@@ -228,7 +247,7 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
           {ready && (
             <div inert={isSettingsOpen || isPrinter}>
               <div role="group" aria-label={t('name')} className={sceneTabRowClass}>
-                {(['resume', 'printer'] as const)
+                {(['resume', 'printer', 'documents'] as const)
                   .filter(id => id !== near)
                   .map(id => (
                     <button
@@ -265,6 +284,9 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
       )}
       {ready && !isCovered && !isLeaving && <WalkStick onMove={input.setStick} />}
       <SceneReading reader={reader} resume={resume} />
+      {isDrawerOpen && (
+        <DocumentDialog isOverScene onClose={() => setIsDrawerOpen(false)} source={null} />
+      )}
     </>
   );
 };
