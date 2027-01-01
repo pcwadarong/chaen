@@ -1,5 +1,9 @@
-import * as THREE from 'three';
+import { Vec3 } from 'playcanvas';
 
+import {
+  type ClosetPart,
+  createSkinReader,
+} from '@/entities/character/lib/playcanvas/closet-model';
 import type { Look } from '@/entities/character/model/closet';
 
 /**
@@ -7,28 +11,23 @@ import type { Look } from '@/entities/character/model/closet';
  * 대기 자세에서 발목의 공통 정점 고리가 높이 0.139와 0.163에 있어 그 사이에서 나눕니다.
  * 낮은 양말이나 샌들의 발은 긴 바짓단까지 닿도록 위 고리까지 이어 줍니다.
  */
-export const createLegFit = (scene: THREE.Group) => {
-  const skin = scene.getObjectByName('FigureBase');
-  if (!(skin instanceof THREE.SkinnedMesh)) throw new Error('Missing FigureBase');
-  const { geometry, skeleton } = skin;
-  const index = geometry.getIndex()!;
-  const joints = geometry.getAttribute('skinIndex');
-  const leg = skeleton.bones.map(bone => /^(Thigh|Knee|Shin|Foot|Toe)/.test(bone.name));
-  scene.updateMatrixWorld(true);
-  const point = new THREE.Vector3();
-  const heights = new Float32Array(joints.count);
-  for (let i = 0; i < joints.count; i++) {
-    if (leg[joints.getX(i)])
-      heights[i] = skin.getVertexPosition(i, point).applyMatrix4(skin.matrixWorld).y;
+export const createLegFit = (skin: ClosetPart) => {
+  const { indices: index, joints } = skin;
+  const leg = skin.skin.bones.map(bone => /^(Thigh|Knee|Shin|Foot|Toe)/.test(bone.name));
+  const point = new Vec3();
+  const read = createSkinReader(skin);
+  const heights = new Float32Array(joints.length / 4);
+  for (let i = 0; i < heights.length; i++) {
+    if (leg[joints[i * 4]]) heights[i] = read(i, point).y;
   }
   const torso: number[] = [],
     calf: number[] = [],
     cuff: number[] = [],
     foot: number[] = [];
-  for (let i = 0; i < index.count; i += 3) {
-    const a = index.getX(i),
-      b = index.getX(i + 1),
-      c = index.getX(i + 2);
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i],
+      b = index[i + 1],
+      c = index[i + 2];
     const y = Math.min(heights[a], heights[b], heights[c]);
     const section = y === 0 ? torso : y < 0.13 ? foot : y < 0.15 ? cuff : calf;
     section.push(a, b, c);
@@ -52,12 +51,11 @@ export const createLegFit = (scene: THREE.Group) => {
     let count = 0;
     for (const [i, section] of sections.entries()) {
       if (selected[i]) {
-        index.array.set(section, count);
+        index.set(section, count);
         count += section.length;
       }
     }
-    index.needsUpdate = true;
-    geometry.setDrawRange(0, count);
-    skin.visible = count > 0;
+    skin.indices = index.subarray(0, count);
+    skin.hidden = count === 0;
   };
 };

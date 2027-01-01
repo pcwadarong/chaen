@@ -147,7 +147,7 @@ export const CharacterCloset = ({
           {t('save')}
         </button>
       </SceneNavigation>
-      <section className={cx(studio, !portrait.live && blur)} aria-label={t('preview')}>
+      <section className={studio} aria-label={t('preview')}>
         {ready && (
           <CharacterPreview
             portrait={portrait}
@@ -404,10 +404,6 @@ const studio = css({
   overflow: 'hidden',
   minWidth: '0',
   minHeight: '0',
-});
-const blur = css({
-  backdropFilter: '[blur(.125rem)]',
-  '[data-scene-quality=low] &': { backdropFilter: '[none]' },
 });
 const toast = css({
   position: 'absolute',

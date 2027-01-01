@@ -78,7 +78,7 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
   const [sound] = useState(createPrinterSound);
   const [controls, onReady] = useState<RoomActions>();
   const ready = controls !== undefined;
-  const closet = useSceneCloset(false, true);
+  const closet = useSceneCloset();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const isSettingsOpen = settingsOpen || !!closet.portrait;
   const [isHintShown, dismissHint] = useWalkHint(ready);

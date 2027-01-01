@@ -100,7 +100,7 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
   const [overlay, setOverlay] = useState<'scope' | 'notes' | null>(null);
   const [page, onPage] = useState<NotebookPage | null>(null);
   const [near, setNear] = useState<Station | null>(null);
-  const closet = useSceneCloset(false, true);
+  const closet = useSceneCloset();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const isSettingsOpen = settingsOpen || !!closet.portrait;
   const [isHintShown, dismissHint] = useWalkHint(ready);

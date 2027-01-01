@@ -45,7 +45,7 @@ export const createAvatar = (
 
   /** 바뀐 파츠만 올리고 동작 줄이기 상태에서도 새 착장을 한 번 그립니다. */
   const wear = () => {
-    mesh.wear([wardrobe.scene]);
+    mesh.wear(wardrobe.models);
     shown = true;
     dirty = true;
     app.renderNextFrame = true;
@@ -125,7 +125,7 @@ export const createAvatar = (
         Math.abs(walker.incline) > 0.01 &&
         (clip === 'walk' || clip === 'jog' || clip === 'run')
       ) {
-        stairs ??= createStairPose(wardrobe.scene);
+        stairs ??= createStairPose(wardrobe.models[0].root);
         stairs.apply(clip === 'walk' ? time : time * 1.5, walker.incline);
         mesh.sync();
         stairs.restore();

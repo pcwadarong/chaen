@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { AppBase, AppOptions, Entity, NullGraphicsDevice } from 'playcanvas';
-import { Group } from 'three';
 import { expect, it, onTestFinished, vi } from 'vitest';
 
 import { createWardrobe } from '@/entities/character/lib/closet-rig';
@@ -31,7 +30,7 @@ const setup = () => {
   });
   vi.mocked(createWardrobe).mockReturnValue({
     apply: () => pending,
-    scene: new Group(),
+    models: [],
     waveLength: 0,
     pose: vi.fn(),
     dispose: vi.fn(),

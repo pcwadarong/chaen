@@ -1,5 +1,6 @@
-import { Color, type Group, Mesh, MeshStandardMaterial } from 'three';
+import { Color } from 'playcanvas';
 
+import type { ClosetMaterial, ClosetPart } from '@/entities/character/lib/playcanvas/closet-model';
 import { eyeColors, hairColors, type Look, skinColors } from '@/entities/character/model/closet';
 
 /** 호박색 홍채의 밝기와 결을 새 색으로 옮깁니다. 어두운 동공과 흰 반사광은 원래대로 둡니다. */
@@ -7,7 +8,7 @@ export const tintIris = (
   pixels: Uint8ClampedArray,
   shade: Exclude<Look['eyeColor'], 'natural'>,
 ) => {
-  const rgb = new Color(eyeColors[shade]).convertLinearToSRGB().toArray();
+  const rgb = new Color().fromString(eyeColors[shade]).toArray();
   for (let i = 0; i < pixels.length; i += 4) {
     const red = pixels[i];
     const blue = pixels[i + 2];
@@ -21,11 +22,11 @@ export const tintIris = (
   }
 };
 
-const peach = new Color(skinColors.peach).convertLinearToSRGB();
+const peach = new Color().fromString(skinColors.peach);
 
 /** 원본 피부에 대한 채널별 비율로 볼의 홍조와 코 주변의 명암을 보존합니다. */
 export const tintSkin = (pixels: Uint8ClampedArray, shade: Exclude<Look['skinColor'], 'peach'>) => {
-  const color = new Color(skinColors[shade]).convertLinearToSRGB();
+  const color = new Color().fromString(skinColors[shade]);
   const r = color.r / peach.r,
     g = color.g / peach.g,
     b = color.b / peach.b;
@@ -45,9 +46,8 @@ const skinRegions = [
 ] as const;
 
 /** 홍채와 피부는 한 아틀라스를 공유합니다. 바뀐 영역만 원본에서 다시 읽어 색이 누적되지 않게 합니다. */
-const createFaceDye = (material: MeshStandardMaterial) => {
-  const map = material.map!;
-  const original = map.image as ImageBitmap;
+const createFaceDye = (material: ClosetMaterial) => {
+  const original = material.image!;
   let context: CanvasRenderingContext2D | null = null;
   let eye: Look['eyeColor'] = 'natural';
   let skin: Look['skinColor'] = 'peach';
@@ -90,33 +90,31 @@ const createFaceDye = (material: MeshStandardMaterial) => {
       }
       skin = skinColor;
     }
-    map.image = eye === 'natural' && skin === 'peach' ? original : context.canvas;
-    map.needsUpdate = true;
+    material.dye = eye === 'natural' && skin === 'peach' ? undefined : context.canvas;
+    material.dyeVersion = (material.dyeVersion ?? 0) + 1;
   };
 };
 
-/** 머릿결 무늬와 정점의 명암은 유지하고 기존 갈색에 대한 비율만 재질에 적용합니다. */
-export const createClosetColors = (scene: Group) => {
-  let tint: Color | undefined;
-  scene.traverse(node => {
-    if (
-      node instanceof Mesh &&
-      node.name.startsWith('Hair_') &&
-      node.material instanceof MeshStandardMaterial
-    )
-      tint = node.material.color;
-  });
-  const eyes = scene.getObjectByName('Eyes_A_Round');
-  const dyeFace =
-    eyes instanceof Mesh && eyes.material instanceof MeshStandardMaterial && eyes.material.map
-      ? createFaceDye(eyes.material)
-      : undefined;
-  if (!tint && !dyeFace) return;
-  const base = new Color(hairColors.natural);
+/** 염색할 때 원본과 선택한 sRGB 색을 선형으로 바꿔 채널별 비율을 구합니다. */
+const linear = (value: number) =>
+  value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+
+const natural = new Color().fromString(hairColors.natural);
+
+/** 머리와 눈의 원본 재질을 찾아 착장 변경 때 같은 텍스처를 다시 씁니다. */
+export const createClosetColors = (parts: Pick<ClosetPart, 'node' | 'material'>[]) => {
+  const hair = parts.find(p => p.node.name.startsWith('Hair_'))?.material;
+  const eyes = parts.find(p => p.node.name === 'Eyes_A_Round')?.material;
+  const dyeFace = eyes?.image ? createFaceDye(eyes) : undefined;
+  if (!hair && !dyeFace) return;
   return ({ hairColor, eyeColor, skinColor }: Look) => {
-    if (tint) {
-      tint.set(hairColors[hairColor]);
-      tint.setRGB(tint.r / base.r, tint.g / base.g, tint.b / base.b);
+    if (hair) {
+      const color = new Color().fromString(hairColors[hairColor]);
+      hair.color = [
+        linear(color.r) / linear(natural.r),
+        linear(color.g) / linear(natural.g),
+        linear(color.b) / linear(natural.b),
+      ];
     }
     dyeFace?.(eyeColor, skinColor);
   };
