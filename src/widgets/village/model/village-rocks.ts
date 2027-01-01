@@ -23,37 +23,58 @@ export const besideRiver = ({ flow, x, z }: (typeof RIVER_LINE)[number], side: n
   z: z - flow.x * side,
 });
 
-/** 강가와 물 가운데의 돌입니다. `size`는 반지름(m)입니다. */
-export const RIVER_ROCKS = RIVERSIDE.filter(({ index }) => scatter(index, 2) > 0.45).map(point => {
-  const { index, level } = point;
-  const edge = scatter(index, 1) > 0.5 ? 1 : -1;
-  // 셋 중 하나는 물 가운데에 드러난 바위입니다.
-  const isBank = index % 3 !== 0;
-  const away = isBank ? 1 + scatter(index, 4) * 0.2 : 0.45;
+/** 물길을 따라 실제 거리로 무리 사이에 여백을 둡니다. 굽이마다 강의 표본 간격이 다릅니다. */
+const patches = (seed: number) => {
+  let last = -Infinity;
+  return RIVERSIDE.filter(({ index, travelled }) => {
+    if (travelled - last < 1.2 + scatter(index, seed) * 2.65) return false;
+    last = travelled;
+    return true;
+  });
+};
 
-  return {
-    ...besideRiver(point, edge * VILLAGE_RIVER.halfWidth * away),
-    index,
-    isBank,
-    level,
-    size: 0.2 + scatter(index, 3) * 0.32,
-  };
+/** 큰 돌의 양옆과 둑 쪽에 크기가 다른 조약돌을 모읍니다. 물 한가운데는 두세 개만 남깁니다. */
+export const RIVER_ROCKS = patches(2).flatMap(point => {
+  const { index, level, flow } = point;
+  const edge = scatter(index, 1) > 0.5 ? 1 : -1;
+  const isBank = scatter(index, 12) > 0.16;
+  // 양쪽 물가의 연잎을 비켜 물속 돌은 중앙에 둡니다.
+  const across = isBank ? VILLAGE_RIVER.halfWidth + scatter(index, 4) * 0.28 : 0;
+  const size = 0.32 + scatter(index, 3) * 0.18;
+  const sign = scatter(index, 9) > 0.5 ? 1 : -1;
+  const count = 2 + Math.floor(scatter(index, 8) * (isBank ? 3 : 2));
+  return Array.from({ length: count }, (_, i) => {
+    const along = [0, 1.33, -1.22, 0.45][i] * size * sign;
+    const outward = [0, 0.3, -0.57, 1.24][i] * size;
+    const center = besideRiver(point, edge * (across + outward));
+    return {
+      x: center.x + flow.x * along,
+      z: center.z + flow.z * along,
+      index: index * 4 + i,
+      isBank,
+      isPebble: i > 0,
+      level,
+      size: size * [1, 0.58, 0.44, 0.33][i],
+    };
+  });
 });
 
-/** 물 쪽으로 휜 잎도 강에 닿지 않도록 잎의 길이와 포기 반경을 합친 만큼 둑으로 물립니다.
- * 밑동 이끼를 그리는 위치와 줄기를 심는 위치가 항상 일치하도록 한 번만 계산합니다. */
-export const CATTAILS = RIVERSIDE.filter(({ index }) => scatter(index, 6) > 0.6).flatMap(point => {
-  const { index, level } = point;
+/** 부들은 물길 방향으로 넓게, 둑 안팎으로 좁게 모읍니다. 잎 끝도 물에 닿지 않게 물립니다. */
+export const CATTAILS = patches(6).flatMap(point => {
+  const { index, level, flow } = point;
   const side = scatter(index, 1) > 0.5 ? -1 : 1;
-  const root = besideRiver(point, side * (VILLAGE_RIVER.halfWidth + 0.68));
-  return [0, 1, 2].map(i => {
-    const angle = i * 2.4 + index;
+  const count = 2 + Math.floor(scatter(index, 17) * 4);
+  return Array.from({ length: count }, (_, i) => {
+    const seed = index * 11 + i * 2;
+    const along = (i - (count - 1) / 2) * 0.23;
+    const away = VILLAGE_RIVER.halfWidth + 0.56 + scatter(seed, 19) * 0.33;
+    const root = besideRiver(point, side * away);
     return {
-      x: root.x + Math.sin(angle) * 0.176,
-      z: root.z + Math.cos(angle) * 0.176,
-      angle,
+      x: root.x + flow.x * along,
+      z: root.z + flow.z * along,
+      angle: i * 2.4 + index,
       level,
-      seed: index * 7 + i * 2,
+      seed,
     };
   });
 });

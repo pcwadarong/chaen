@@ -77,13 +77,13 @@ export const VILLAGE_SOLIDS: readonly Solid[] = [
   { kind: 'box', turn: 0, ...PHOTO_BOOTH, roof: { ...PHOTO_BOOTH, from: PHOTO_BOOTH.top } },
   { kind: 'box', ...GUIDE_SIGN, roof: { ...GUIDE_SIGN, from: GUIDE_SIGN.top } },
   { kind: 'circle', ...CAMPFIRE, top: 1.2 },
-  // 통나무의 양 끝과 가운데를 감싸되, 모닥불 앞쪽으로 걸어 들어올 공간은 남깁니다.
+  // 껍질 두께까지 감싸고, 좁은 통로를 걸을 때 원 사이로 몸이 파고들지 않게 촘촘히 둡니다.
   ...CAMP_LOGS.flatMap(({ x, z, turn }) => {
     const angle = (turn * Math.PI) / 180;
-    return [-0.55, 0, 0.55].map(
+    return [-0.575, -0.2875, 0, 0.2875, 0.575].map(
       (offset): Solid => ({
         kind: 'circle',
-        radius: 0.29,
+        radius: SEAT_HEIGHT / 2 + 0.02,
         top: SEAT_HEIGHT,
         x: x + Math.cos(angle) * offset,
         z: z - Math.sin(angle) * offset,
@@ -104,7 +104,8 @@ export const VILLAGE_SOLIDS: readonly Solid[] = [
       z,
     }),
   ),
-  ...RIVER_ROCKS.map(
+  // 작은 조약돌은 밟고 지나갈 수 있습니다.
+  ...RIVER_ROCKS.filter(rock => !rock.isPebble).map(
     ({ size, x, z }): Solid => ({ kind: 'circle', radius: size, top: size, x, z }),
   ),
 ];

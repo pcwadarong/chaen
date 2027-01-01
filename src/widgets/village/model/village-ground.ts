@@ -26,7 +26,7 @@ const PAD = { flat: 1.1, fade: 2.6 } as const;
 const PADS = [
   ...VILLAGE_PLACES,
   { ...PHOTO_BOOTH, turn: 0, floor: VILLAGE_PLAZA.floor, size: PHOTO_BOOTH },
-  { ...CAMPFIRE, turn: 0, floor: STUDIO_FLOOR, size: { halfX: 1.25, halfZ: 0.75 } },
+  { ...CAMPFIRE, turn: 0, floor: STUDIO_FLOOR, size: { halfX: 1.45, halfZ: 1.05 } },
 ];
 
 /** `from`에서 0, `to`에서 1이 되도록 부드럽게 잇습니다. */

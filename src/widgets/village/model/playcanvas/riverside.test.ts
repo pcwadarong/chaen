@@ -40,6 +40,21 @@ describe('시냇가의 이끼와 부들', () => {
     for (const { x, z } of MEADOW_ROCKS) expect(patches.has([x, z].join(','))).toBe(false);
   });
 
+  it('강가 돌은 큰 돌 곁에 작은 돌이 모이고 부들 무리마다 줄기 수가 달라야 한다', () => {
+    const banks = RIVER_ROCKS.filter(rock => rock.isBank);
+    expect(banks.length).toBeGreaterThan(0);
+    for (const rock of banks) {
+      const nearby = banks.filter(other => Math.hypot(other.x - rock.x, other.z - rock.z) < 1.1);
+      expect(nearby.some(other => Math.abs(other.size - rock.size) > 0.05)).toBe(true);
+    }
+    const counts = CATTAILS.map(
+      plant =>
+        CATTAILS.filter(other => Math.hypot(other.x - plant.x, other.z - plant.z) < 1.3).length,
+    );
+    expect(Math.min(...counts)).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...counts)).toBeGreaterThan(Math.min(...counts));
+  });
+
   it('부들은 휘어진 잎 끝과 기울어진 이삭까지 강의 가장자리 밖에 있어야 한다', () => {
     let clearance = Infinity;
     for (const point of CATTAILS) {

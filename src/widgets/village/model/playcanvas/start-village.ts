@@ -135,10 +135,11 @@ export const startVillage = async ({
   });
   // 앱이 그래픽 장치를 반납하기 전에 캐릭터의 메시와 텍스처를 정리합니다.
   signal.addEventListener('abort', avatar.dispose, { once: true, capture: true });
-  // 착장과 별개로 마을이 준비되면 바로 조작을 받습니다. 동작 줄이기에서도 옷이 오면 한 번 더 그립니다.
-  void avatar.restore().then(() => {
+  /** 늦게 도착한 장식과 옷은 동작 줄이기에서도 한 번 더 그립니다. */
+  const refreshAvatar = () => {
     viewChanged = true;
-  });
+  };
+  const dressing = avatar.restore(refreshAvatar).then(refreshAvatar);
   const left = lastVisit;
   const { arrival } = getProps();
   const primary = firstExterior(arrival === handled ? undefined : arrival?.stop, left?.entrance);
@@ -160,6 +161,22 @@ export const startVillage = async ({
       signal,
     );
   signal.throwIfAborted();
+  // 옷과 신발까지 갖춘 첫 화면을 보여 주되, 요청이 멈춰도 마을을 계속 이용할 수 있게 합니다.
+  if (!getProps().portrait) {
+    let stopWaiting!: () => void;
+    const deadline = new Promise<void>(resolve => {
+      stopWaiting = resolve;
+    });
+    const timer = setTimeout(stopWaiting, 3000);
+    signal.addEventListener('abort', stopWaiting, { once: true });
+    try {
+      await Promise.race([dressing, deadline]);
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', stopWaiting);
+    }
+    signal.throwIfAborted();
+  }
   app.graphicsDevice.on('devicerestored', () => {
     viewChanged = true;
   });

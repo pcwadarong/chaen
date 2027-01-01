@@ -9,7 +9,7 @@ import { createWardrobe } from '@/entities/character/lib/closet-rig';
 import { defaultLook } from '@/entities/character/model/closet';
 
 /** 실제 배포 GLB를 읽고 이미지 디코딩과 해제만 추적합니다. */
-const setup = () => {
+const setup = (beforeLoad?: (url: string) => Promise<void>) => {
   class Bitmap {
     close = vi.fn();
   }
@@ -21,6 +21,7 @@ const setup = () => {
     this: GLTFLoader,
     url,
   ) {
+    await beforeLoad?.(url);
     const data = await readFile('public' + url);
     return this.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.length), '');
   });
@@ -63,4 +64,38 @@ it('동작 키가 없는 곱슬머리와 곰 보닛은 미리보기에서 몸의
   expect(hair.morphTargetInfluences![tuck]).toBe(1);
   await wardrobe.apply({ ...defaultLook, hair: 'H17', head: 'none' });
   expect(hair.morphTargetInfluences![tuck]).toBe(0);
+});
+
+it('보닛 요청이 한 번 실패해도 머리와 옷을 먼저 입고 재시도로 보닛이 올 때만 머리를 접어야 한다', async () => {
+  let attempts = 0;
+  const { wardrobe } = setup(async url => {
+    if (url.endsWith('/T05.glb') && ++attempts === 1) throw new Error('지연');
+  });
+  const changed = vi.fn();
+  const look = { ...defaultLook, hair: 'H17', head: 'T05' } as const;
+  await wardrobe.apply(look, changed);
+  const hair = wardrobe.scene.getObjectByName('Hair_H17') as SkinnedMesh;
+  const tuck = hair.morphTargetDictionary!['T05 tuck'];
+  expect(hair.morphTargetInfluences![tuck]).toBe(0);
+  await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce(), { timeout: 3000 });
+  expect(attempts).toBe(2);
+  expect(hair.morphTargetInfluences![tuck]).toBe(1);
+});
+
+it('장식을 기다리는 사이 다른 옷으로 바꾸면 이전 장식은 새 착장에 붙지 않아야 한다', async () => {
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  const { wardrobe } = setup(async url => {
+    if (url.endsWith('/T05.glb')) await waiting;
+  });
+  const changed = vi.fn();
+  const look = { ...defaultLook, hair: 'H17', head: 'T05' } as const;
+  await wardrobe.apply(look, changed);
+  await wardrobe.apply({ ...look, head: 'none' });
+  release();
+  // 같은 장식을 다시 선택해 앞선 요청이 끝날 때까지 기다립니다.
+  await wardrobe.apply(look);
+  expect(changed).not.toHaveBeenCalled();
 });
