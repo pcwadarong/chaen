@@ -148,7 +148,7 @@ const binder = (batch: Parts) => {
     [1, 1, 180],
     [-1, 1, 270],
   ])
-    place(corner, [-0.338 + 0.204 * dx, 0.16 + 0.173 * dy, 0.086], BRASS.color, [0, 0, angle]);
+    place(corner, [-0.338 + 0.204 * dx, 0.16 + 0.173 * dy, 0.086], BRASS, [0, 0, angle]);
   for (const [i, width] of [0.4, 0.369, 0.265].entries())
     place(panel(width, 0.014), [-0.536 + width / 2, -0.117 - i * 0.077, 0.072], '#bc885b');
   for (const top of [0.29, -0.058]) {
@@ -157,7 +157,12 @@ const binder = (batch: Parts) => {
       place(panel(width, 0.014), [0.145 + width / 2, top - 0.066 - i * 0.054, 0.072], '#bc885b');
   }
   place(panel(0.111, 0.067, 0.014, 0.014), [0.48, 0.381, 0.071], BRASS);
-  place(loop(0.028, 0.005, 8, -90, 90), [0.48, 0.402, 0.083], '#ffe1a0', [-90, 0, 0]);
+  place(
+    loop(0.028, 0.005, 8, -90, 90),
+    [0.48, 0.402, 0.083],
+    { color: '#ffe1a0', finish: 'brass' },
+    [-90, 0, 0],
+  );
 };
 
 /** 황동 펜촉과 몸통, 클립이 같은 축을 따라 놓입니다. */
@@ -202,7 +207,7 @@ const pen = (batch: Parts) => {
       [0, y, 0],
       BRASS,
     );
-  put(panel(0.014, 0.119, 0.006, 0.009), [0, 0.143, 0.032], '#ffc05e');
+  put(panel(0.014, 0.119, 0.006, 0.009), [0, 0.143, 0.032], { color: '#ffc05e', finish: 'brass' });
 };
 
 /** 연구실 녹색 유리 갓을 옆에서 받치도록 두 원호를 잇고, 전구는 고정된 발광 메시로 분리합니다. */

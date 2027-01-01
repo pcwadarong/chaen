@@ -81,6 +81,7 @@ const addTray = ({ block, add, indexCount }: DeskBatch) => {
     add(ball(0.043 * s, 7), {
       at: [center + side * 1.34 * s, 0.295 * s, front + 0.08 * s],
       color: '#f5bd62',
+      finish: 'brass',
     });
   for (let i = DISK_RACK.length - 2; i >= 0; i -= 2) {
     const { y, z } = DISK_RACK[i];
@@ -114,10 +115,10 @@ const createDisk = (app: AppBase, parent: Entity, material: Material, index: num
   block([0, 0, 0], [1.325, 1.36, 0.067], DISK_INKS[index], 0.029);
   block([0, 0.392, 0.033], [0.937, 0.573, 0.017], '#39342c', 0.008);
   const metal = '#d8d3bf';
-  block([-0.143, 0.408, 0.042], [0.565, 0.538, 0.011], metal);
-  block([0.374, 0.408, 0.042], [0.132, 0.538, 0.011], metal);
-  block([0.227, 0.177, 0.042], [0.165, 0.076, 0.011], metal);
-  block([0.227, 0.633, 0.042], [0.165, 0.088, 0.011], metal);
+  block([-0.143, 0.408, 0.042], [0.565, 0.538, 0.011], metal, undefined, 'iron');
+  block([0.374, 0.408, 0.042], [0.132, 0.538, 0.011], metal, undefined, 'iron');
+  block([0.227, 0.177, 0.042], [0.165, 0.076, 0.011], metal, undefined, 'iron');
+  block([0.227, 0.633, 0.042], [0.165, 0.088, 0.011], metal, undefined, 'iron');
   for (const side of [-1, 1])
     block([side * 0.577, -0.54, 0.034], [0.085, 0.097, 0.012], '#412c22', 0.005);
   const disk = mountPart(app, parent, 'disk-' + index, batch.build(app.graphicsDevice), material);

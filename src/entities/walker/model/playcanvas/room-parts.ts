@@ -24,6 +24,7 @@ type Draw = (context: CanvasRenderingContext2D) => void;
 export const fillet = (size: Point, radius: number) => {
   const positions: number[] = [];
   const normals: number[] = [];
+  const uvNormals: number[] = [];
   const indices: number[] = [];
   const half = size.map(side => side / 2);
   const core = half.map(span => span - radius);
@@ -53,6 +54,7 @@ export const fillet = (size: Point, radius: number) => {
           const end = positions.length / 3;
           positions.push(...normal.map((n, i) => center[i] + n * radius));
           normals.push(...normal);
+          uvNormals.push(axis === 0 ? side : 0, axis === 1 ? side : 0, axis === 2 ? side : 0);
           if (u === grid[a][0] || v === grid[b][0]) continue;
           const start = end - stride - 1;
           indices.push(start, start + 1, end, start, end, end - 1);
@@ -60,7 +62,7 @@ export const fillet = (size: Point, radius: number) => {
       }
     }
   }
-  return { positions, normals, indices };
+  return { positions, normals, indices, uvNormals };
 };
 
 /** 같은 물체에 붙는 고정 장식들을 모읍니다. 좌표는 부품 한가운데 기준입니다. */

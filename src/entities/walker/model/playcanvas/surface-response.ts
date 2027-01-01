@@ -1,8 +1,7 @@
 import {
-  DETAIL_LAYERS,
   type Finish,
-  FINISHES,
   type Surface,
+  SURFACE_KINDS,
 } from '@/entities/walker/model/playcanvas/surface';
 
 type Response = {
@@ -48,12 +47,10 @@ float surfaceReflection(vec4 surface, float facing) {
 }
 `;
 
-const kinds = ['paint', ...DETAIL_LAYERS, ...FINISHES] as const;
-
 /** 도형을 묶어서 그릴 때도 다른 텍스처를 읽지 않고 마감과 결의 번호로 같은 표를 찾습니다. */
 export const BATCH_RESPONSE = /* glsl */ `
-const vec4 SURFACES[${kinds.length}] = vec4[${kinds.length}](
-  ${kinds.map(kind => 'vec4(' + surfaceParams(kind).join(', ') + ')').join(',\n  ')}
+const vec4 SURFACES[${SURFACE_KINDS.length}] = vec4[${SURFACE_KINDS.length}](
+  ${SURFACE_KINDS.map(kind => 'vec4(' + surfaceParams(kind).join(', ') + ')').join(',\n  ')}
 );
 vec4 dSurface;
 `;

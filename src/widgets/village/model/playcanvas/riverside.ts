@@ -44,7 +44,13 @@ export const addCattail = (add: Add, { x, z, angle, level, seed }: (typeof CATTA
   const along = (t: number) =>
     [x + direction.x * t, base + direction.y * t, z + direction.z * t] as const;
   const size = 0.82 + scatter(seed, 11) * 0.26;
-  add(STEM, { at: along(length / 2), scale: [1, length, 1], turn, color: '#778d35' });
+  add(STEM, {
+    at: along(length / 2),
+    scale: [1, length, 1],
+    turn,
+    finish: 'leaf',
+    color: '#778d35',
+  });
   add(SPIKE, {
     at: along(length),
     scale: size,
@@ -59,6 +65,7 @@ export const addCattail = (add: Add, { x, z, angle, level, seed }: (typeof CATTA
       at: [x, base, z],
       turn: [j * 4, turn[1] + j * 95, 0],
       scale: [0.84, tall, 0.41 + 0.29 * scatter(seed, j)],
+      finish: 'leaf',
       color: ['#659340', '#8cab39', '#6fa544', '#91ae40'][j],
     });
   }

@@ -178,7 +178,7 @@ const atlases = (batch: ShapeBatch) => {
     for (const offset of [0, h + 0.019]) batch.add(cover, { at: at(0, offset, 0), turn, color });
     if (i === 2) {
       stampAtlas(batch, pose, yaw, width, h + 0.041);
-      batch.add(bookmark(), { at: at(0.13, 0.066, 0), turn, color: '#b93f28' });
+      batch.add(bookmark(), { at: at(0.13, 0.066, 0), turn, color: '#b93f28', finish: 'cloth' });
     }
     y += h + 0.04;
   }

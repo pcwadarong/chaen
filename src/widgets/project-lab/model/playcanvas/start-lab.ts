@@ -83,7 +83,7 @@ export const startLab = async (
     book.setDeskBrightness(dim + (1 - dim) * levels[0]);
     app.renderNextFrame = true;
   });
-  const painted = createRoomSurface(device, detail, lamps, night, night ? 0.34 : 0.19);
+  const painted = createRoomSurface(device, detail, maps.weave, lamps, night, night ? 0.34 : 0.19);
   const bulbs = createBulbMaterial(app.root, lamps);
   app.scene.ambientLight = new Color().fromString(night ? '#8a859a' : '#b4a9a1');
   const sun = new Entity('lab-sun', app);

@@ -52,13 +52,16 @@ export const lathe = (
     }
     distance = end;
   }
-  // 중앙까지 채운 원판은 둘레 좌표를 쓰면 한 점에서 나뭇결이 방사형으로 찢어집니다.
+  // 단순한 봉과 중앙까지 채운 원판은 원통처럼 단면만 따로 펼칩니다.
+  // 가운데가 빈 선반과 몰딩은 윗면까지 단면을 따라 결이 이어집니다.
   return {
     positions,
     normals,
     indices,
     shades,
-    wrap: profile.some(([r]) => r === 0) ? undefined : wrap,
+    wrap,
+    roundSides: profile.length === 2 || profile.some(([r]) => r === 0) ? sides : undefined,
+    openWrap: Math.abs(to - from) < 360,
   };
 };
 

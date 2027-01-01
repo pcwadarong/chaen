@@ -126,7 +126,7 @@ const buildOffice: Builder = (put, glow) => {
     color: DARK_WOOD,
     surface: 'wood',
   });
-  put(ball(0.07, 6), { at: [0.4, 1.1, 2.54], color: '#f0cf7a' });
+  put(ball(0.07, 6), { at: [0.4, 1.1, 2.54], finish: 'brass', color: '#f0cf7a' });
   addWindow(put, glow, -1.9, 1.2, 2.42);
   addWindow(put, glow, 1.9, 1.2, 2.42);
   glow(post(0.42, 0.14, 16), { at: [0, 4.1, 2.74], color: LIT, turn: [90, 0, 0] });
@@ -294,7 +294,7 @@ const addSignpost = (put: Put) => {
   put(cone(0.19, 0.14, 0.32, 10), { at: [0, 0.13, 0], color: WOOD, surface: 'wood' });
   put(post(0.16, 0.06, 12), { at: [0, 0.28, 0], finish: 'brass', color: brass });
   put(post(0.13, 0.07, 12), { at: [0, 2.34, 0], finish: 'brass', color: brass });
-  put(ball(0.15, 12), { at: [0, 2.45, 0], color: '#f0cf7a' });
+  put(ball(0.15, 12), { at: [0, 2.45, 0], finish: 'brass', color: '#f0cf7a' });
   // 기둥 앞에 붙인 판입니다. 광장에서도 그림이 보이도록 맨 아래 판은 살짝 돌려 둡니다.
   const boards = [
     { x: 0.15, y: 2.09, yaw: 22, color: '#f5e3bf', icon: 'frame' },

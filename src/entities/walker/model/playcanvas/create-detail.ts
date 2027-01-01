@@ -13,6 +13,7 @@ import {
 
 import {
   DETAIL_LAYERS,
+  EXTERIOR_UV_SPAN,
   FINISH_START,
   SURFACE_SIZE,
   SURFACE_STRIDE,
@@ -130,6 +131,18 @@ void getAlbedo() {
   float tag = readSurface();
   float mask = tag < ${FINISH_START}. ? tag / ${FINISH_START - 1}. : 0.;
   dAlbedo = material_diffuse * withMoss(vVertexColor.rgb, mask) * (1. + dDetail.z);
+}
+`;
+
+/** 외벽의 정점 알파에는 벽등 밝기가 있으므로 두 번째 UV에 무늬와 반사율의 번호를 따로 둡니다. */
+const EXTERIOR_ALBEDO = /* glsl */ `
+${DETAIL_SAMPLE}
+void getAlbedo() {
+  vec2 slot = floor(vUv1 * 255. + .5);
+  dSurface = SURFACES[int(slot.y)];
+  vec2 uv = (vUv0 - .5) * ${EXTERIOR_UV_SPAN}.;
+  dDetail = readDetail(uv, max(0., slot.x - 1.)) * step(.5, slot.x);
+  dAlbedo = material_diffuse * vVertexColor.rgb * (1. + dDetail.z);
 }
 `;
 
@@ -336,26 +349,36 @@ export const createDetail = (
     material.update();
   };
 
-  /** 외관 GLB는 칠과 발광체만 구분합니다. 원래 벽등의 발광에 칠의 하늘 반사를 더합니다. */
+  /** 건물은 부품마다 다른 반사를 벽등의 발광에 더합니다. 게시판은 내장 그림을 그대로 읽습니다. */
   const applyExteriorPaint = (paint: StandardMaterial) => {
     const emission = ShaderChunks.get(device, SHADERLANGUAGE_GLSL).get('emissivePS')?.trimEnd();
     if (!emission?.endsWith('}')) throw new Error('엔진의 발광 조각(emissivePS)이 바뀌었습니다.');
     paint.shaderChunksVersion = '2.25';
     paint.glossInvert = false;
     paint.useMetalness = false;
-    paint.gloss = RESPONSE.paint.gloss;
-    paint.specular = paintSpecular();
+    const exterior = paint.name === 'exterior';
+    if (exterior) {
+      /** 마감 번호를 담은 UV1은 별도 이미지가 없어도 프래그먼트 셰이더에 넘깁니다. */
+      paint.onUpdateShader = options => {
+        options.forceUv1 = true;
+        return options;
+      };
+      applyMaps(paint).set('diffusePS', EXTERIOR_ALBEDO);
+    } else {
+      paint.gloss = RESPONSE.paint.gloss;
+      paint.specular = paintSpecular();
+      paint.setParameter('uSurface', surfaceParams('paint'));
+    }
     paint.getShaderChunks(SHADERLANGUAGE_GLSL).set(
       'emissivePS',
       /* glsl */ `
       ${SKY_LIGHT}
-      uniform vec4 uSurface;
+      ${exterior ? '' : 'uniform vec4 uSurface;'}
       ${emission.slice(0, -1)}
-        dEmission += skyLight(uSurface);
+        dEmission += skyLight(${exterior ? 'dSurface' : 'uSurface'});
       }
     `,
     );
-    paint.setParameter('uSurface', surfaceParams('paint'));
     paint.setParameter('uSkyHigh', high);
     paint.setParameter('uSkyLow', low);
     paint.update();

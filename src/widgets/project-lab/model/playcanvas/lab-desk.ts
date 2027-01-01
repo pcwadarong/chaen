@@ -175,7 +175,13 @@ const addPencils = ({ add }: DeskBatch) => {
     const center = (y: number) =>
       [at[0] + x - (y - 0.56) * Math.tan((angle * Math.PI) / 180), y, at[2] + z] as const;
     add(post(0.053, h - 0.25, 8), { at: center((h + 0.25) / 2), turn, color });
-    add(wood, { at: center(h - 0.019), turn, color: '#f1cf9d' });
+    add(wood, {
+      at: center(h - 0.019),
+      turn,
+      color: '#f1cf9d',
+      surface: 'wood',
+      finish: 'rawWood',
+    });
     add(tip, { at: center(h + 0.065), turn, color });
   }
 };

@@ -12,11 +12,13 @@ const windowFrame = (batch: ShapeBatch, a: number) => {
     at: polar(5.835, a, 3.15),
     turn: face,
     color: '#945022',
+    surface: 'wood',
   });
   batch.add(ring(0.834, 0.69, 0.154, 52), {
     at: polar(5.78, a, 3.15),
     turn: face,
     color: '#e4a443',
+    finish: 'brass',
   });
   for (const vertical of [false, true]) {
     const h = vertical ? 1.4 : 0.125;
@@ -43,6 +45,7 @@ const wallPlank = () => {
   ];
   const positions: number[] = [],
     normals: number[] = [],
+    wrap: number[] = [],
     indices: number[] = [];
   const rims = new Set<number>();
   for (let side = 0; side < 3; side++) {
@@ -52,11 +55,13 @@ const wallPlank = () => {
         if (side !== 1) rims.add(positions.length / 3);
         positions.push(x, y, z);
         normals.push(nx, 0, nx === 0 ? -1 : 0);
+        // 판재 앞면에서 양쪽 사선으로 넘어갈 때 늘어난 거리까지 이어서 펼칩니다.
+        wrap.push(-x - nx * (Math.SQRT2 - 1) * cut, y);
       }
     }
     indices.push(start, start + 1, start + 3, start, start + 3, start + 2);
   }
-  return { positions, normals, indices, rims };
+  return { positions, normals, indices, rims, wrap, openWrap: true };
 };
 
 /** 벽 밖으로 파묻히는 뒤쪽과 모서리 두 면을 제외한 원형 몰딩입니다. */
@@ -103,7 +108,7 @@ export const addLabWalls = (wall: ShapeBatch, batch: ShapeBatch) => {
       at: polar(5.945, a, 0),
       turn: [0, a, 0],
       color: ['#717945', '#6d7542', '#737947'][i % 3],
-      surface: 'plaster',
+      surface: 'wood',
     });
   }
   for (const [height, r, y, color] of [
@@ -135,13 +140,23 @@ export const addLabWalls = (wall: ShapeBatch, batch: ShapeBatch) => {
       at: polar(5.92, a, 3.15),
       turn: [90, a - 180, 0],
       color: '#ae692a',
+      finish: 'brass',
     });
     batch.add(post(0.058, 0.32, 12), {
       at: polar(5.76, a, 3.15),
       turn: [90, a - 180, 0],
       color: '#c78534',
+      finish: 'brass',
     });
-    batch.add(post(0.056, 0.18, 12), { at: polar(5.61, a, 3.23), color: '#d69936' });
-    batch.add(post(0.126, 0.085, 24), { at: polar(5.61, a, 3.31), color: '#d1923c' });
+    batch.add(post(0.056, 0.18, 12), {
+      at: polar(5.61, a, 3.23),
+      color: '#d69936',
+      finish: 'brass',
+    });
+    batch.add(post(0.126, 0.085, 24), {
+      at: polar(5.61, a, 3.31),
+      color: '#d1923c',
+      finish: 'brass',
+    });
   }
 };

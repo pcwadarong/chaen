@@ -166,6 +166,8 @@ export const addLabDome = (wall: ShapeBatch, glow: ShapeBatch) => {
     wall.add(lathe(shell(beam ? 5.86 : 5.97), 1, a - w, a + w), {
       color: beam ? '#a46138' : '#2c4b49',
       surface: beam ? 'wood' : undefined,
+      // 방 중심 기준의 좌표 대신 꼭대기에서 처마로 내려가는 단면을 따라 결을 냅니다.
+      grainAxis: beam ? 'y' : undefined,
     });
   }
   for (const side of [-1, 1]) {
@@ -173,10 +175,13 @@ export const addLabDome = (wall: ShapeBatch, glow: ShapeBatch) => {
     wall.add(lathe(shell(5.8), 2, a - 1.7, a + 1.7), { color: '#263f3e' });
     for (const edge of [-1, 1]) {
       const trim = a + edge * 1.63;
-      wall.add(lathe(shell(5.765), 1, trim - 0.18, trim + 0.18), { color: '#d69a46' });
+      wall.add(lathe(shell(5.765), 1, trim - 0.18, trim + 0.18), {
+        color: '#d69a46',
+        finish: 'brass',
+      });
     }
     for (let h = 3; h <= 60; h += 6)
-      wall.add(ball(0.06, 6), { at: onDome(a, h, 5.78), color: '#e6aa4b' });
+      wall.add(ball(0.06, 6), { at: onDome(a, h, 5.78), color: '#e6aa4b', finish: 'brass' });
   }
   addSky(glow);
 };

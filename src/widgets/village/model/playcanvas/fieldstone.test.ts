@@ -3,6 +3,8 @@
 import { Vec3 } from 'playcanvas';
 import { describe, expect, it } from 'vitest';
 
+import { createShapeData } from '@/entities/walker/model/playcanvas/shape-batch';
+import { SURFACE_SIZE } from '@/entities/walker/model/playcanvas/surface';
 import { fieldstone } from '@/widgets/village/model/playcanvas/fieldstone';
 
 describe('강가와 풀밭의 자연석', () => {
@@ -50,4 +52,22 @@ describe('강가와 풀밭의 자연석', () => {
     expect(fieldstone(1)).toBe(fieldstone(1));
     expect(fieldstone(1).positions).not.toEqual(fieldstone(2).positions);
   });
+});
+
+it('납작한 자연석의 조명 법선이 부드러워도 돌결이 모서리에서 압축되지 않아야 한다', () => {
+  const { add, data } = createShapeData();
+  for (let seed = 0; seed < 12; seed++) {
+    add(fieldstone(seed, true), { color: '#bdb5a6', surface: 'stone', scale: [0.29, 0.17, 0.23] });
+  }
+  const { positions, uvs, indices } = data;
+  const ratios = indices.map((a, i) => {
+    const b = indices[i % 3 === 2 ? i - 2 : i + 1];
+    const length = Math.hypot(...[0, 1, 2].map(j => positions[3 * a + j] - positions[3 * b + j]));
+    return (
+      (Math.hypot(uvs[2 * a] - uvs[2 * b], uvs[2 * a + 1] - uvs[2 * b + 1]) * SURFACE_SIZE.stone) /
+      length
+    );
+  });
+  expect(Math.max(...ratios)).toBeLessThanOrEqual(1.001);
+  expect(Math.min(...ratios)).toBeGreaterThan(0.5);
 });

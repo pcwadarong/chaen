@@ -137,6 +137,7 @@ export const addWaterLilies = (add: Add, point: (typeof RIVERSIDE)[number], side
     scale: [0.31, 1, 0.27],
     turn: [0, scatter(index, 25) * 360, 0],
     surface: 'grass',
+    finish: 'leaf',
     color: '#80b849',
   });
   add(LILY_PAD, {
@@ -144,6 +145,7 @@ export const addWaterLilies = (add: Add, point: (typeof RIVERSIDE)[number], side
     scale: [0.17, 0.86, 0.15],
     turn: [0, scatter(index, 25) * 360 + 95 + scatter(index, 26) * 105, 0],
     surface: 'grass',
+    finish: 'leaf',
     color: '#a6c955',
   });
   if (index % 2) addFlower(add, pad, level, index);

@@ -30,6 +30,10 @@ grep -rn "laptop_screen\|frame_screen\|laptop_cover\|laptop_logo" src/
 | `entities/scene/lib/use-scene-prop-materials.ts`            | `frame_screen`                                                                                                                                                                                                | ORM 제외 + 액자 이미지 주입                   |
 | `widgets/village/model/playcanvas/load-village-exterior.ts` | `village_gallery.glb`의 `gallery`, `board`                                                                                                                                                                    | 갤러리와 방명록을 각각 마을에 배치            |
 
+`widgets/gallery-room/model/playcanvas/create-playcanvas-room.ts`는 `wood__tex`, `wood__dtex`, `rug__tex`, `check__dtex`의 이름으로 전시실과 장식의 그림을 찾는다. `TEXCOORD_0`을 보존한다. 목재 원본의 `_LOD_UV`는 삼각형을 줄일 때만 쓰고 배포 전에 제거한다.
+
+마을 건물의 원본은 부품별 `exterior.*` 재질과 첫 번째 UV를 보존한다. [외관 마감 기준](../3d-scene/references/materials.md)에 따라 `scripts/optimize-rooms.mjs`가 같은 메시의 부품만 묶고 두 번째 UV에 마감 번호를 넣는다. 배포본의 이 UV와 벽등 밝기를 담은 정점 알파를 삭제하지 않는다.
+
 > **검증된 유령 이름 — 코드엔 있는데 GLB엔 없다.** 매칭이 안 되므로 동작에 영향은 없지만,
 > 이 목록을 근거로 "이 이름이 살아있으니 안전하다"고 판단하면 안 된다.
 >

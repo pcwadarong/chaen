@@ -21,6 +21,9 @@ export const INTERIOR_MAPS = {
   weave: { color: false, gain: 1.09, path: '/textures/gallery_weave.v1.webp', repeat: 1 },
 } as const;
 
+/** 갤러리부터 사무실과 연구실까지 같은 실 굵기와 대비로 짜임을 입힙니다. */
+export const WEAVE_DETAIL = { map: 'weave', perMeter: 5, strength: 0.22 } as const;
+
 /** 일러스트관 마루의 원래 선형 색에 밝기 보정 1.45를 적용한 값입니다. */
 export const OAK_FLOOR = {
   kind: 'tinted',
