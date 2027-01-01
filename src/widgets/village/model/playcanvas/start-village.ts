@@ -21,6 +21,7 @@ import {
 } from '@/widgets/village/model/playcanvas/load-village-exterior';
 import type { prepareVillageShapes } from '@/widgets/village/model/playcanvas/load-village-shapes';
 import { createObservatory } from '@/widgets/village/model/playcanvas/observatory';
+import { createSeasonFall } from '@/widgets/village/model/playcanvas/season-fall';
 import { createVillageView } from '@/widgets/village/model/playcanvas/village-view';
 import {
   findArrivalSpot,
@@ -49,6 +50,7 @@ import {
   rememberOnboardingStep,
 } from '@/widgets/village/model/village-onboarding';
 import { findRiver } from '@/widgets/village/model/village-river';
+import type { VillageSeason } from '@/widgets/village/model/village-season';
 import type { VillageSound } from '@/widgets/village/model/village-sound';
 import {
   createVillageWalker,
@@ -88,6 +90,7 @@ type StartVillageParams = {
   signal: AbortSignal;
   sound: VillageSound;
   time: DayTime;
+  season: VillageSeason;
 };
 
 /** 이동을 멈춘 뒤 팔다리가 돌아오는 시간과, 숨쉬기와 돔만 움직일 때의 그림자 갱신 간격(초)입니다. */
@@ -109,6 +112,7 @@ export const startVillage = async ({
   prepared,
   signal,
   sound,
+  season,
   time,
 }: StartVillageParams) => {
   const loadingDetail = loadRoomDetail(signal);
@@ -135,11 +139,20 @@ export const startVillage = async ({
     framedBleed = undefined;
   });
   const { attachExterior, exterior, camera, makeBird, makeRabbit, river, shadeFeet, sky, sun } =
-    await createVillage(app, VILLAGE_MOODS[time], loadingDetail, loadingExterior, prepared, signal);
+    await createVillage(
+      app,
+      VILLAGE_MOODS[time],
+      season,
+      loadingDetail,
+      loadingExterior,
+      prepared,
+      signal,
+    );
   signal.throwIfAborted();
   app.graphicsDevice.on('devicerestored', () => {
     viewChanged = true;
   });
+  const updateFall = createSeasonFall(app, season, time);
   const campfire = createCampfire(app, camera, VILLAGE_MOODS[time]);
   let updateClock: ReturnType<typeof createOfficeClock> | undefined;
   let bird: ReturnType<typeof makeBird> | null = null;
@@ -261,6 +274,7 @@ export const startVillage = async ({
     const { bleed, isPaused, isReducedMotion, portrait, guideFinished } = getProps();
     if (portrait) bench.reset();
     if (portraitCamera(portrait)) {
+      updateFall?.(0, true);
       if (portrait?.live) {
         avatar.preview(portrait.live, walker, camera, isReducedMotion);
       }
@@ -290,6 +304,8 @@ export const startVillage = async ({
       app.renderNextFrame = true;
     }
     if (isPaused && placed) {
+      // 메뉴를 띄운 채 동작 줄이기를 켜도 마지막 프레임에 눈이나 꽃잎을 남기지 않습니다.
+      if (isReducedMotion && updateFall?.(0, true)) app.renderNextFrame = true;
       // 달리다가 방명록을 열어도 닫은 뒤에 관성으로 게시판을 지나치지 않게 합니다.
       walker.velocity.x = 0;
       walker.velocity.z = 0;
@@ -366,6 +382,7 @@ export const startVillage = async ({
         rememberOnboardingStep(RABBIT_GREETING);
       }
     }
+    updateFall?.(delta, isReducedMotion);
     campfire.update(delta, isReducedMotion);
     observatory?.update(delta, isReducedMotion);
     bird?.update(delta, isReducedMotion, time === 'evening', sound.birdLevel);
@@ -412,6 +429,9 @@ export const startVillage = async ({
       }
     });
   });
+  // 첫 화면에서 보일 때만 꽃잎과 눈의 셰이더도 함께 준비합니다.
+  const initial = getProps();
+  updateFall?.(0, initial.isReducedMotion || !!initial.portrait);
   void app.precompile();
   app.start();
 };

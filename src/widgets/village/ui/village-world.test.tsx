@@ -74,6 +74,27 @@ describe('VillageWorld', () => {
     expect(startVillage).toHaveBeenCalledTimes(1);
   });
 
+  it('미리보기를 허용한 경우에만 방문자의 계절 대신 주소에서 고른 계절로 마을을 그려야 한다', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 2, 1, 12));
+      vi.mocked(useSceneWebglAvailability).mockReturnValue(true);
+      navigation.query = 'time=morning&season=winter';
+      const { rerender } = render(<VillageWorld canPickTime={false} />);
+      expect(startVillage).toHaveBeenLastCalledWith(expect.objectContaining({ season: 'spring' }));
+
+      rerender(<VillageWorld canPickTime />);
+      expect(startVillage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ season: 'winter', time: 'morning' }),
+      );
+      navigation.query = 'time=morning&season=autumn';
+      rerender(<VillageWorld canPickTime />);
+      expect(startVillage).toHaveBeenLastCalledWith(expect.objectContaining({ season: 'autumn' }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('시간대를 바꿔 캔버스를 교체하면 새 마을의 첫 프레임까지 조작을 숨겨야 한다', () => {
     vi.mocked(useSceneWebglAvailability).mockReturnValue(true);
     navigation.query = 'time=morning';

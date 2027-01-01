@@ -5,7 +5,12 @@ import { fieldstone } from '@/widgets/village/model/playcanvas/fieldstone';
 import { GARDEN_LEAF } from '@/widgets/village/model/playcanvas/garden-leaf';
 import { addFlowerTub, addSketchTable } from '@/widgets/village/model/playcanvas/plaza-furniture';
 import { addCattail } from '@/widgets/village/model/playcanvas/riverside';
-import { POLLEN, SHRUB, WILDFLOWER } from '@/widgets/village/model/playcanvas/roadside';
+import {
+  addFallenLeaves,
+  POLLEN,
+  SHRUB,
+  WILDFLOWER,
+} from '@/widgets/village/model/playcanvas/roadside';
 import { DISTANT_CROWN } from '@/widgets/village/model/playcanvas/tree-crown';
 import { addWaterLilies } from '@/widgets/village/model/playcanvas/water-lily';
 import {
@@ -35,6 +40,7 @@ import {
   RIVERSIDE,
   scatter,
 } from '@/widgets/village/model/village-rocks';
+import type { VillageSeason } from '@/widgets/village/model/village-season';
 
 type Add = ShapeBatch['add'];
 
@@ -433,7 +439,7 @@ const addLedge = (add: Add, ledge: (typeof VILLAGE_LEDGES)[number], key: number)
 };
 
 /** 위 계단 양옆에 경사를 따르는 돌 난간과 구형 등을 세우고, 바깥 화단에 낮은 관목을 심습니다. */
-const addGalleryRails = (add: Add, glow: Add) => {
+const addGalleryRails = (add: Add, glow: Add, season: VillageSeason) => {
   for (const { x, z, halfX, side, ledge } of GALLERY_RAILS) {
     const { base, top, front } = ledge;
     const rise = top - base;
@@ -485,7 +491,7 @@ const addGalleryRails = (add: Add, glow: Add) => {
         scale: [radius * 1.05, radius * 1.12, radius],
         turn: [0, offset * 360, 0],
         surface: 'grass',
-        color: ['#729d3c', '#86ae44', '#63923b'][tone],
+        color: SHRUB_COLORS[season][tone],
       });
     }
   }
@@ -515,7 +521,7 @@ const addRockGardens = (add: Add) => {
 };
 
 /** 바깥 언덕에는 키가 다른 관목을 나무 한편에만 모아 둡니다. */
-const addShrubs = (add: Add) => {
+const addShrubs = (add: Add, season: VillageSeason) => {
   VILLAGE_TREES.forEach((tree, index) => {
     if (Math.hypot(tree.x - VILLAGE_BOUNDS.x, tree.z - VILLAGE_BOUNDS.z) <= VILLAGE_BOUNDS.radius)
       return;
@@ -529,7 +535,7 @@ const addShrubs = (add: Add) => {
       add(DISTANT_CROWN, {
         at: [x, heightAt(x, z) + radius * 0.19, z],
         scale: [radius, radius * 0.82, radius],
-        color: ['#619141', '#8cb348', '#aec94e'][i],
+        color: SHRUB_COLORS[season][i],
         surface: 'grass',
       });
     }
@@ -537,7 +543,7 @@ const addShrubs = (add: Add) => {
 };
 
 /** 길가와 의자 뒤에 잎과 꽃을 조금씩 모아 심습니다. */
-const addFlowers = (add: Add) => {
+const addFlowers = (add: Add, season: VillageSeason) => {
   const stem = post(0.01, 1, 5);
   FLOWER_BEDS.forEach((bed, group) => {
     for (let i = 0; i < 3; i += 1) {
@@ -548,10 +554,11 @@ const addFlowers = (add: Add) => {
         at: [x, heightAt(x, z) + size * 0.17, z],
         scale: [size * 1.16, size * 0.92, size],
         turn: [0, scatter(group, i) * 360, 0],
-        color: ['#598637', '#78a434', '#94b839'][i],
+        color: SHRUB_COLORS[season][i],
         surface: 'grass',
       });
     }
+    if (season === 'winter' || season === 'autumn') return;
     for (let index = 0; index < 6; index += 1) {
       const key = group * 31 + index;
       const angle = index * 2.4 + group;
@@ -601,6 +608,12 @@ const BLADE = {
   ],
   shades: [0.56, 0.56, 0.88, 0.94, 1.03, 1.06, 1.13],
 };
+const SHRUB_COLORS = {
+  spring: ['#729d3c', '#86ae44', '#63923b'],
+  summer: ['#498142', '#73a83e', '#508539'],
+  autumn: ['#a0522a', '#d58b2e', '#bf6329'],
+  winter: ['#789d9d', '#adcad4', '#8caea9'],
+} as const;
 const TUFT_COLORS = ['#8ca937', '#b8ca52', '#729436', '#9abd48'];
 
 /** 같은 자리에서 바깥으로 벌어지는 짧은 잎입니다. 크기와 방향을 묶음마다 달리합니다. */
@@ -620,7 +633,7 @@ const addTuft = (add: Add, { x, z }: Spot, seed: number, size: number) => {
 };
 
 /** 풀포기를 작은 무리로 모으고 길, 광장, 물, 건물은 비웁니다. */
-const addTufts = (add: Add) => {
+const addTufts = (add: Add, season: VillageSeason) => {
   for (let index = 0; index < 420; index += 1) {
     const angle = scatter(index, 21) * Math.PI * 2;
     const away = Math.sqrt(scatter(index, 22)) * (VILLAGE_BOUNDS.radius + 2);
@@ -634,6 +647,7 @@ const addTufts = (add: Add) => {
       addTuft(add, { x: x - 0.16, z: z + 0.14 }, index + 2, size * 0.47);
     }
   }
+  if (season === 'autumn') return;
   // 낮은 야생화는 길을 막지 않게 풀밭에 몇 송이씩 피웁니다.
   for (let i = 0; i < 160; i++) {
     const x = (scatter(i, 63) - 0.5) * 43,
@@ -672,21 +686,24 @@ const addTufts = (add: Add) => {
  * 다리, 긴 의자, 단과 돌계단, 강가의 돌과 부들, 꽃과 풀포기를 담습니다.
  *
  * @param solid 빛을 받는 덩어리입니다.
+ * @param season 풀과 꽃, 길가의 잎에 적용할 계절입니다.
  * @param light 갤러리 계단에 켜는 등입니다.
  */
 export const addVillageNature = (
   { add }: Pick<ShapeBatch, 'add'>,
   light: Pick<ShapeBatch, 'add'>,
+  season: VillageSeason,
 ) => {
   VILLAGE_BRIDGES.forEach(bridge => addBridge(add, bridge));
   VILLAGE_BENCHES.forEach(bench => addBench(add, bench));
   VILLAGE_LEDGES.forEach((ledge, index) => addLedge(add, ledge, index));
-  addGalleryRails(add, light.add);
+  addGalleryRails(add, light.add, season);
   addSketchTable(add);
   addPlanters(add);
   addRiverside(add);
-  addShrubs(add);
+  addShrubs(add, season);
   addRockGardens(add);
-  addFlowers(add);
-  addTufts(add);
+  addFlowers(add, season);
+  if (season !== 'winter') addTufts(add, season);
+  if (season === 'spring' || season === 'autumn') addFallenLeaves(add, season);
 };

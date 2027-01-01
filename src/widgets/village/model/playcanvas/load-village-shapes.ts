@@ -30,19 +30,19 @@ const computeShapes = async (input: VillageShapeInput, signal: AbortSignal) => {
 };
 
 /** 엔진이 도착하기 전에 마을을 떠나도 처리되지 않은 거절이 남지 않게 합니다. */
-export const prepareVillageShapes = (glow: string, signal: AbortSignal) =>
-  computeShapes({ glow }, signal).catch(() => null);
+export const prepareVillageShapes = (input: VillageShapeInput, signal: AbortSignal) =>
+  computeShapes(input, signal).catch(() => null);
 
 /** 미리 만든 공용 소품과 건물별 기본 도형을 넘깁니다. 워커가 실패한 경우에만 직접 계산합니다. */
 export const loadVillageShapes = async (
-  glow: string,
+  input: VillageShapeInput,
   signal: AbortSignal,
-  prepared = computeShapes({ glow }, signal),
+  prepared = computeShapes(input, signal),
 ): Promise<VillageShapes> => {
   const shapes = await prepared;
   signal.throwIfAborted();
   if (shapes) return shapes;
   const { buildVillageShapes } = await import('@/widgets/village/model/playcanvas/village-shapes');
   signal.throwIfAborted();
-  return buildVillageShapes({ glow });
+  return buildVillageShapes(input);
 };
