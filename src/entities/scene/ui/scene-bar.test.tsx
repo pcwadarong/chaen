@@ -66,8 +66,14 @@ describe('SceneBar', () => {
   it('메뉴를 누르면, 마을의 그 건물 앞으로 가야 한다', () => {
     renderBar({ exit });
 
-    expect(screen.getByRole('link', { name: '이력' })).toHaveAttribute('href', '/?at=office');
-    expect(screen.getByRole('link', { name: '기록' })).toHaveAttribute('href', '/?at=lab');
+    expect(screen.getByRole('link', { name: '이력' })).toHaveAttribute(
+      'href',
+      '/?at=office&from=resume',
+    );
+    expect(screen.getByRole('link', { name: '기록' })).toHaveAttribute(
+      'href',
+      '/?at=lab&from=articles',
+    );
   });
 
   it('3D를 그리지 못했다면, 나가는 링크 없이 메뉴가 글 화면으로 이어져야 한다', () => {

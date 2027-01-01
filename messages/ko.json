@@ -160,8 +160,8 @@
     }
   },
   "Resume": {
-    "downloadButtonLabel": "다운로드",
-    "resumeDownloadUnavailable": "이력서 준비 중"
+    "downloadResume": "이력서 받기",
+    "downloadPortfolio": "포트폴리오 받기"
   },
   "ProjectDetail": {
     "archiveLabel": "프로젝트 아카이브",
@@ -345,7 +345,6 @@
     "artworkNavigation": "작품 이동",
     "period": "기간",
     "openHalls": "들어갈 수 있는 곳",
-    "openTicket": "코드 입력",
     "kinds": "작품 종류",
     "artworkLabel": "작품 {index}",
     "lobbyEnter": "{name} · Enter를 누르면 들어가요",
@@ -476,7 +475,24 @@
     "noteGreeting": "사용자 경험과 섬세하고 인터랙티브한 UI에 집중하는 프론트엔드 개발자 박채원입니다.",
     "noteResume": "자세한 이력서는 책상 위 노트에 있어요.",
     "noteProjects": "진행한 프로젝트는 연구실에서 찾아볼 수 있어요.",
-    "noteTitle": "안녕하세요."
+    "noteTitle": "안녕하세요.",
+    "noteDrawer": "코드를 받으셨다면 서랍 두 번째 줄 세 번째 칸에서 파일도 받으실 수 있어요.",
+    "openDrawer": "서랍 열기"
+  },
+  "Access": {
+    "openPdf": "PDF 받기",
+    "openArtworks": "비공개 작품",
+    "close": "닫기",
+    "documentsTitle": "이력서와 포트폴리오 PDF",
+    "codeLabel": "받으신 코드를 넣어주세요",
+    "codeSubmit": "확인",
+    "documentsMissing": "이 코드로 받을 수 있는 파일이 없어요.",
+    "documentsFailed": "파일을 확인하지 못했어요. 다시 시도해주세요.",
+    "resume": "이력서",
+    "portfolio": "포트폴리오",
+    "download": "받기",
+    "korean": "국문",
+    "english": "영문"
   },
   "Village": {
     "intro": "사용자 경험과 섬세하고 인터랙티브한 UI에 집중하는 프론트엔드 개발자",
@@ -489,6 +505,8 @@
       "read": "안내판 읽기"
     },
     "unavailable": "이 기기에서는 3D 마을을 열 수 없어요. 아래에서 바로 들어갈 수 있어요",
+    "loadError": "마을을 불러오지 못했어요. 다시 시도하거나 아래에서 바로 들어갈 수 있어요",
+    "retry": "다시 시도",
     "places": {
       "gallery": "갤러리",
       "office": "사무실",

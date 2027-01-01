@@ -281,7 +281,7 @@ describe('GalleryLobby', () => {
   it.each([
     ['WebGL이 없으면', { isBroken: false, isWebglAvailable: false }],
     ['3D를 그리다 실패하면', { isBroken: true, isWebglAvailable: true }],
-  ])('%s, 불러오는 화면과 3D 안내 없이 링크와 폼만 보여줘야 한다', (_, broken) => {
+  ])('%s, 불러오는 화면과 3D 안내 없이 링크와 코드 버튼만 보여줘야 한다', (_, broken) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     Object.assign(state, broken);
     renderLobby();
@@ -290,13 +290,15 @@ describe('GalleryLobby', () => {
       'href',
       '/gallery/illustration',
     );
-    expect(screen.getByRole('form', { name: '입장 코드 폼' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '비공개 작품' })).toBeInTheDocument();
     expect(screen.queryByText(koMessages.Scene.keyHint)).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
 
     // 보이지 않는 문을 Enter로 열지 않습니다.
     press('Enter');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '비공개 작품' }));
+    expect(screen.getByRole('dialog', { name: '입장 코드' })).toBeInTheDocument();
     vi.mocked(console.error).mockRestore();
   });
 });

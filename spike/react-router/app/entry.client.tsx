@@ -11,11 +11,20 @@ const ClientRouter = () => {
   return <HydratedRouter />;
 };
 
-startTransition(() => {
-  hydrateRoot(
-    document,
-    <StrictMode>
-      <ClientRouter />
-    </StrictMode>,
-  );
-});
+const start = () =>
+  startTransition(() => {
+    hydrateRoot(
+      document,
+      <StrictMode>
+        <ClientRouter />
+      </StrictMode>,
+    );
+  });
+
+// 마을은 첫 화면의 스타일만 먼저 그립니다. 전체 스타일이 오기 전에 화면을 이어받으면, 그 뒤에 나타나는
+// 설정 창이나 버튼이 맨 모양으로 보입니다. 못 받으면 새로고침(`asset-recovery.ts`)에 맡기고 시작합니다.
+const lateStyles = document.querySelector('link[data-late]');
+if (lateStyles) {
+  lateStyles.addEventListener('load', start, { once: true });
+  lateStyles.addEventListener('error', start, { once: true });
+} else start();

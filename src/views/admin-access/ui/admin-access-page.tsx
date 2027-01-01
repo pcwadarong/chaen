@@ -12,7 +12,12 @@ import {
   createTicket,
   deleteTicket,
   reissueTicket,
+  updateTicket,
 } from '@/features/manage-gallery/api/manage-gallery-actions';
+import {
+  attachTicketFiles,
+  type TicketFiles,
+} from '@/features/manage-gallery/model/attach-ticket-files';
 import { patchTicket } from '@/features/manage-gallery/model/patch-ticket';
 import { getKoreanDate } from '@/features/manage-gallery/model/ticket-status';
 import {
@@ -20,6 +25,7 @@ import {
   useAdminGallery,
 } from '@/features/manage-gallery/model/use-admin-gallery';
 import { createWorks } from '@/features/manage-gallery/model/works';
+import { createActionFailure } from '@/shared/lib/action/action-result';
 import { useIsHydrated } from '@/shared/lib/react/use-is-hydrated';
 import { ActionButton } from '@/shared/ui/action-button/action-button';
 import { PlusIcon } from '@/shared/ui/icons/app-icons';
@@ -97,26 +103,46 @@ export const AdminAccessPage = ({
   const submitTicket = async (
     settings: GalleryTicketSettings,
     changes: Partial<GalleryTicketSettings>,
+    files: TicketFiles,
   ) => {
-    if (editingTicket) {
-      const { id } = editingTicket;
-      const isSaved = await patchTicket(run, 'ticket-form', id, () => changes, '저장했어요');
-      if (isSaved) setEditingTicketId(null);
+    /**
+     * 고른 파일부터 올리고, 올린 파일이 적힌 설정으로 저장합니다.
+     */
+    const save = async (state: SavedGalleryState) => {
+      let { documents } = settings;
+      try {
+        documents = await attachTicketFiles(documents, files);
+      } catch (error) {
+        return createActionFailure<SavedGalleryState>(
+          error instanceof Error ? error.message : '파일을 올리지 못했어요',
+        );
+      }
+      if (!editingTicket) return createTicket({ ...settings, documents });
 
-      return;
-    }
+      const hasFiles = Object.keys(files).length > 0;
+
+      return updateTicket({
+        id: editingTicket.id,
+        patch: { ...changes, ...(hasFiles && { documents }) },
+        revision: state.revision,
+      });
+    };
 
     let createdId: string | null = null;
-    const isCreated = await run('ticket-form', async () => {
-      const result = await createTicket(settings);
-      createdId = result.data?.tickets[0]?.id ?? null;
+    const isSaved = await run(
+      'ticket-form',
+      async state => {
+        const result = await save(state);
+        createdId = result.data?.tickets[0]?.id ?? null;
 
-      return result;
-    });
-    if (!isCreated) return;
+        return result;
+      },
+      editingTicket ? '저장했어요' : undefined,
+    );
+    if (!isSaved) return;
 
     setEditingTicketId(null);
-    setSendingTicketId(createdId);
+    if (!editingTicket) setSendingTicketId(createdId);
   };
 
   /**
@@ -186,6 +212,7 @@ export const AdminAccessPage = ({
         <TicketModal
           initialSettings={
             editingTicket ?? {
+              documents: null,
               enabled: true,
               expiresOn: getKoreanDate(DEFAULT_VALID_DAYS),
               expiresTime: null,
@@ -200,7 +227,7 @@ export const AdminAccessPage = ({
           loadCount={loadCount}
           notice={isShownInModal ? notice : null}
           onClose={() => setEditingTicketId(null)}
-          onSubmit={(settings, changes) => void submitTicket(settings, changes)}
+          onSubmit={(settings, changes, files) => void submitTicket(settings, changes, files)}
           state={state}
           works={works}
         />

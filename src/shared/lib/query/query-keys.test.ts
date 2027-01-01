@@ -99,18 +99,13 @@ describe('tags 쿼리 키', () => {
 
 describe('pdf 쿼리 키', () => {
   it('options 키는 all 접두사를 포함해 업로드 후 prefix invalidate가 가능하다', () => {
-    const optionsKey = pdf.options('resume', 'resume-page');
+    const optionsKey = pdf.options('resume-page');
 
     expect(optionsKey.slice(0, pdf.all.length)).toEqual(pdf.all);
   });
 
-  it('kind 또는 source가 다르면 서로 다른 options 키를 반환한다', () => {
-    const resumeOnResumePage = pdf.options('resume', 'resume-page');
-    const portfolioOnResumePage = pdf.options('portfolio', 'resume-page');
-    const resumeOnProjectPage = pdf.options('resume', 'project-page');
-
-    expect(resumeOnResumePage).not.toEqual(portfolioOnResumePage);
-    expect(resumeOnResumePage).not.toEqual(resumeOnProjectPage);
+  it('받는 화면이 다르면 내려받기 주소도 달라, 서로 다른 options 키를 반환한다', () => {
+    expect(pdf.options('resume-page')).not.toEqual(pdf.options(null));
   });
 
   it('adminAvailability는 파라미터 없이 고정된 키를 갖는다', () => {

@@ -116,11 +116,14 @@ const pageHeaderTitleClass = css({
 });
 
 const pageHeaderActionWrapClass = css({
-  // 제목 아래로 줄이 바뀌어도 버튼 오른쪽을 기준으로 열리는 다운로드 목록이 화면 안에 남습니다.
+  // 제목 아래로 줄이 바뀌어도 버튼이 오른쪽 끝에 남고, 버튼이 여럿이면 화면 안에서 줄을 바꿉니다.
   marginInlineStart: 'auto',
   flex: '[0 0 auto]',
+  maxWidth: 'full',
   display: 'inline-flex',
   alignItems: 'center',
+  // 권한을 확인하기 전처럼 그릴 것이 없을 때 빈 줄이 생기지 않게 합니다.
+  _empty: { display: 'none' },
 });
 
 const pageHeaderDescriptionClass = css({

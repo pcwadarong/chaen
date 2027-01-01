@@ -27,16 +27,18 @@ describe('getPdfFileAvailability', () => {
     await expect(getPdfFileAvailability({ kind: 'resume' })).resolves.toBe(false);
   });
 
-  it('포트폴리오가 공개 버킷에 없으면, false를 반환해야 한다', async () => {
+  it('포트폴리오가 아직 없으면, false를 반환해야 한다', async () => {
     setTestFilesBuckets();
 
     await expect(getPdfFileAvailability({ kind: 'portfolio' })).resolves.toBe(false);
   });
 
-  it('포트폴리오가 공개 버킷의 project 아래에 있으면, true를 반환해야 한다', async () => {
+  it('포트폴리오도 비공개 버킷에 있어야, true를 반환해야 한다', async () => {
     const { filePath } = getPdfFileStorageConfig('portfolio');
     setTestFilesBuckets({ public: { [`project/${filePath}`]: 'pdf' } });
+    await expect(getPdfFileAvailability({ kind: 'portfolio' })).resolves.toBe(false);
 
+    setTestFilesBuckets({ private: { [`resume/${filePath}`]: 'pdf' } });
     await expect(getPdfFileAvailability({ kind: 'portfolio' })).resolves.toBe(true);
   });
 });

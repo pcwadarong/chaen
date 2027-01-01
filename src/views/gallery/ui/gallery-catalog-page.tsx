@@ -3,7 +3,7 @@ import { css } from 'styled-system/css';
 import { useTranslations } from 'use-intl';
 
 import type { GalleryHallId } from '@/entities/gallery/model/halls';
-import { TicketForm } from '@/features/gallery-ticket/ui/ticket-form';
+import { GalleryCodeEntry } from '@/features/gallery-ticket/ui/gallery-code-entry';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import { GalleryCatalog, type GalleryCatalogKind } from '@/widgets/gallery-room';
 import { PageHeader, PageShell } from '@/widgets/page-shell/ui/page-shell';
@@ -16,7 +16,7 @@ type GalleryCatalogPageProps = {
 };
 
 /**
- * 글로 보는 갤러리입니다. 볼 수 있는 작품을 바로 늘어놓고, 하나도 없으면 코드를 받습니다.
+ * 글로 보는 갤러리입니다. 볼 수 있는 작품을 바로 늘어놓고, 하나도 없으면 제목 옆에 코드 버튼만 둡니다.
  */
 export const GalleryCatalogPage = ({
   hasOpenHall,
@@ -29,10 +29,10 @@ export const GalleryCatalogPage = ({
     return (
       <PageShell>
         <PageHeader
+          action={<GalleryCodeEntry />}
           description={hasOpenHall ? t('empty') : t('lobbyDescription')}
           title={t('lobbyTitle')}
         />
-        <TicketForm isReading />
       </PageShell>
     );
   }

@@ -17,6 +17,28 @@ describe('collectMissingMediaRules', () => {
     expect(rules).toEqual(['@media screen and (min-width: 48rem){.md\\:d_grid{display: grid;}}']);
   });
 
+  it('앱에 없는 부모 폭 기준 클래스가 패키지에 있으면 container 문맥과 함께 다시 싣는다', () => {
+    const rules = collectMissingMediaRules({
+      appCss: utilities('.d_none { display: none; }'),
+      packageCss: utilities(
+        '.d_none { display: none; } @container (min-width: 32rem) { .wide\\:d_grid { display: grid; } }',
+      ),
+    });
+
+    expect(rules).toEqual(['@container (min-width: 32rem){.wide\\:d_grid{display: grid;}}']);
+  });
+
+  it('앱의 기본 클래스가 본문 간격을 덮지 않도록, 자식을 고르는 패키지 규칙을 다시 싣고 기본 클래스는 뺀다', () => {
+    const rules = collectMissingMediaRules({
+      appCss: utilities('.m_0 { margin: 0; }'),
+      packageCss: utilities(
+        '.m_0 { margin: 0; } .mt_1\\.5 { margin-top: 6px; } .body > * + * { margin-top: 20px; }',
+      ),
+    });
+
+    expect(rules).toEqual(['.body > * + *{margin-top: 20px;}']);
+  });
+
   it('앱에도 있는 반응형 클래스는 앱의 순서를 바꾸지 않도록 빼고 싣는다', () => {
     const css = utilities(media('.md\\:d_grid'));
 

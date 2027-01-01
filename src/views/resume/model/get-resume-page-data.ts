@@ -8,7 +8,7 @@ type GetResumePageDataInput = {
 };
 
 /**
- * 이력서 화면에서 사용하는 다운로드 URL/본문 데이터를 조회합니다.
+ * 이력서 화면에서 사용하는 받기 버튼 문구와 본문 데이터를 조회합니다.
  * 본문 데이터가 없으면 locale 기준 기본 문구를 fallback으로 사용합니다.
  */
 export const getResumePageData = async ({
@@ -24,7 +24,6 @@ export const getResumePageData = async ({
 
   return {
     content: content ?? createDefaultPdfFileContent(locale),
-    downloadLabel: t('downloadButtonLabel'),
-    unavailableLabel: t('resumeDownloadUnavailable'),
+    downloadLabels: { portfolio: t('downloadPortfolio'), resume: t('downloadResume') },
   };
 };

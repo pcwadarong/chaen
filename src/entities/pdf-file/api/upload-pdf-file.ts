@@ -18,7 +18,7 @@ type UploadPdfFileOptions = {
 const DEFAULT_PDF_FILE_DIRECTORY = `${STORAGE_DIRECTORY.pdf}/`;
 
 /**
- * PDF 파일을 R2에 올립니다. 이력서 PDF는 비공개 버킷, 포트폴리오 PDF는 공개 버킷에 놓입니다.
+ * PDF 파일을 R2에 올립니다. 이력서와 포트폴리오 모두 공개 주소가 없는 비공개 버킷에 놓입니다.
  * 업로드 파일명은 UUID 기반으로 난수화되어 덮어쓰기 위험을 줄입니다.
  */
 export const uploadPdfFile = async ({

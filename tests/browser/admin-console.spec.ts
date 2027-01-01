@@ -60,6 +60,7 @@ test('작품을 열었다가 닫으면 보던 관으로 돌아가야 한다', as
 
 const TICKET = {
   code: 'ABCDE-12345',
+  documents: null,
   enabled: true,
   expiresOn: '2027-01-11',
   expiresTime: null,
@@ -211,4 +212,55 @@ test('되살리기에 실패하면, 알림이 창에 가려지지 않고 창을 
   await toast.getByRole('button', { name: '알림 닫기' }).click();
   await expect(toast).toBeHidden();
   await expect(dialog).toBeVisible();
+});
+
+test('코드에 PDF를 붙이면, 파일을 먼저 올리고 그 파일이 적힌 코드를 저장해야 한다', async ({
+  page,
+}) => {
+  await serveChangedGallery(page);
+  const uploads: string[] = [];
+  await page.route('**/api/pdf/attachments', route => {
+    uploads.push(route.request().method());
+    return route.fulfill({ json: { id: '22222222-2222-4222-8222-222222222222' } });
+  });
+  await page.goto(`${GALLERY}?screen=access`);
+  await page.getByRole('button', { exact: true, name: 'A 회사' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('switch', { name: '이력서와 포트폴리오 받기' }).click();
+  await expect(dialog.getByText('기본 파일')).toHaveCount(2);
+  await dialog
+    .getByLabel('이력서 PDF 첨부')
+    .setInputFiles({ buffer: Buffer.from('%PDF-1.7'), mimeType: 'application/pdf', name: 'a.pdf' });
+  await expect(dialog.getByText('a.pdf')).toBeVisible();
+  expect(uploads).toEqual([]);
+
+  const saving = page.waitForRequest(
+    request => request.url().endsWith('/_action') && request.postDataJSON().name === 'updateTicket',
+  );
+  await dialog.getByRole('button', { exact: true, name: '저장' }).click();
+  expect(JSON.stringify((await saving).postDataJSON())).toContain(
+    '"resume":{"id":"22222222-2222-4222-8222-222222222222","name":"a.pdf"}',
+  );
+  expect(uploads).toEqual(['POST']);
+});
+
+test('폰에서 이름이 긴 PDF를 붙여도, 스위치와 바꾸기 버튼이 화면 안에 남아야 한다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 844, width: 390 });
+  await page.goto(`${GALLERY}?screen=access`);
+  await page.getByRole('button', { exact: true, name: 'A 회사' }).click();
+  const dialog = page.getByRole('dialog');
+  const toggle = dialog.getByRole('switch', { name: '이력서와 포트폴리오 받기' });
+  await toggle.click();
+  await dialog.getByLabel('이력서 PDF 첨부').setInputFiles({
+    buffer: Buffer.from('%PDF-1.7'),
+    mimeType: 'application/pdf',
+    name: `${'이름이 아주 긴 회사 '.repeat(6)}이력서.pdf`,
+  });
+
+  await expect(toggle).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole('button', { name: '이력서 파일 바꾸기' })).toBeInViewport({
+    ratio: 1,
+  });
 });

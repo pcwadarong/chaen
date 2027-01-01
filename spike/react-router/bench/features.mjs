@@ -90,7 +90,7 @@ const run = async (name, port, mode) => {
       .evaluateAll(list => list.map(node => node.textContent.replace(/[^가-힣]/g, '')));
   });
   await attempt(r, 'mermaid 원본 보기', async () => {
-    await body.getByRole('button', { name: '원본 코드 보기' }).first().click();
+    await body.getByRole('button', { name: 'View source' }).first().click();
 
     return body.locator('[data-markdown-mermaid] pre').first().innerText();
   });

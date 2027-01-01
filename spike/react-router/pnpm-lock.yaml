@@ -54,6 +54,9 @@ importers:
       cf:
         specifier: 1.2.0
         version: 1.2.0(@types/node@24.19.5)
+      postcss:
+        specifier: ^8.5.35
+        version: 8.5.35
       typescript:
         specifier: ^5.9.2
         version: 5.9.3

@@ -48,6 +48,7 @@ describe('summarizeArticles', () => {
 describe('pickExpiringTickets', () => {
   const ticket = (id: string, expiresOn: string | null, enabled = true) => ({
     code: 'ABCDE-FGHJK',
+    documents: null,
     enabled,
     expiresOn,
     expiresTime: null,

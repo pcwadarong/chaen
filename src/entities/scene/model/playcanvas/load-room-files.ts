@@ -9,6 +9,7 @@ import {
 
 import { ROOM_WEBP } from '@/entities/scene/model/interior-maps';
 import { loadRoomKtx2 } from '@/entities/scene/model/playcanvas/load-room-ktx2';
+import { takeFetch } from '@/shared/lib/assets/early-fetch';
 import type { DrawTexture } from '@/shared/lib/three/use-canvas-texture';
 
 type RoomMap = { color: boolean; path: string; repeat?: number };
@@ -48,7 +49,7 @@ export const ART_TEXTURE = { anisotropy: 8, isColor: true, repeats: false } as c
 
 /** 그림 파일을 받아 풉니다. 색을 바꾸지 않고 파일의 값 그대로 읽습니다. */
 export const loadBitmap = async (path: string, signal: AbortSignal) => {
-  const response = await fetch(path, { signal });
+  const response = await takeFetch(path, signal);
   if (!response.ok) throw new Error(`그림을 받지 못했습니다: ${path} ${response.status}`);
 
   return createImageBitmap(await response.blob(), {

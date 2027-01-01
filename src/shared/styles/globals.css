@@ -96,7 +96,7 @@ body {
   0%,
   100% {
     transform: translateY(0);
-    background-color: var(--colors-text-subtle);
+    background-color: var(--colors-surface-muted);
   }
 
   45% {

@@ -25,6 +25,7 @@ import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
 import { useSceneCloset } from '@/features/customize-character/ui/use-scene-closet';
+import { CodeButton } from '@/features/gallery-ticket/ui/code-button';
 import { TicketForm } from '@/features/gallery-ticket/ui/ticket-form';
 import { Link, useRouter } from '@/i18n/navigation';
 import { isInModal, isTypingTarget } from '@/shared/lib/dom/is-typing-target';
@@ -74,6 +75,7 @@ const markTicketDoor = (path: string) => {
  */
 export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) => {
   const t = useTranslations('Gallery');
+  const access = useTranslations('Access');
   const scene = useTranslations('Scene');
   const router = useRouter();
   const [isLeaving, leave] = useSceneExit(villageExit);
@@ -220,7 +222,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
       isOverScene
       onClose={() => setIsTicketOpen(false)}
     >
-      <TicketForm isGlass onEnter={markTicketDoor} />
+      <TicketForm onEnter={markTicketDoor} />
     </Modal>
   );
 
@@ -240,7 +242,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
           ))}
         </nav>
       ) : null}
-      <TicketForm className={fallbackTicketClass} />
+      <CodeButton onClick={() => setIsTicketOpen(true)}>{access('openArtworks')}</CodeButton>
     </div>
   );
 
@@ -384,5 +386,3 @@ const fallbackLinksClass = css({
   justifyContent: 'center',
   gap: '2',
 });
-
-const fallbackTicketClass = css({ background: 'surface' });

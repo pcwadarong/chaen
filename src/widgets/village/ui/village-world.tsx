@@ -9,8 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { preload } from 'react-dom';
-import { useSearchParams } from 'react-router';
+import { useLocation, useNavigation, useSearchParams } from 'react-router';
 import { css } from 'styled-system/css';
 import { useTranslations } from 'use-intl';
 
@@ -18,7 +17,6 @@ import { closetModel, closetModels, openLook } from '@/entities/character/model/
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { resolveDayTime } from '@/entities/scene/model/day-time';
 import { INTERIOR_WOOD } from '@/entities/scene/model/interior-maps';
-import { findReadingHref } from '@/entities/scene/model/site-menu';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneEntry } from '@/entities/scene/ui/scene-entry';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
@@ -32,18 +30,20 @@ import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
 import { useSceneCloset } from '@/features/customize-character/ui/use-scene-closet';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
+import { startFetch } from '@/shared/lib/assets/early-fetch';
 import { modelTransferUrl } from '@/shared/lib/assets/model-transfer';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import { clientOnly } from '@/shared/lib/react/client-only';
 import { prepareVillageShapes } from '@/widgets/village/model/playcanvas/load-village-shapes';
 import {
+  isLeavingVillage,
   isVillageStop,
   lastVisit,
   type VillageArrival,
 } from '@/widgets/village/model/village-arrival';
 import type { BenchAction } from '@/widgets/village/model/village-bench';
-import { PLACE_PAGES } from '@/widgets/village/model/village-entrance';
+import { findVillageReadingHref, PLACE_PAGES } from '@/widgets/village/model/village-entrance';
 import { EXTERIORS, firstExterior } from '@/widgets/village/model/village-exteriors';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
@@ -56,12 +56,11 @@ import { VillageCover } from '@/widgets/village/ui/village-picture';
 
 const VillageCanvas = clientOnly(() => {
   // 글로 보는 홈과 WebGL 미지원 기기에서는 받지 않습니다. 엔진을 받는 동안 재질과 착장도 준비합니다.
-  const files = [
-    DETAIL_URL,
-    INTERIOR_WOOD.path,
-    ...closetModels(openLook()).map(id => modelTransferUrl(closetModel(id).url)),
-  ];
-  for (const url of files) preload(url, { as: 'fetch', crossOrigin: 'anonymous' });
+  startFetch(DETAIL_URL);
+  startFetch(INTERIOR_WOOD.path);
+  // 착장은 마을이 보인 뒤에 와도 되므로 엔진과 건물에 회선을 양보합니다.
+  for (const id of closetModels(openLook()))
+    startFetch(modelTransferUrl(closetModel(id).url), 'low');
   return import('@/widgets/village/ui/village-canvas').then(module => module.VillageCanvas);
 });
 
@@ -78,7 +77,7 @@ const BleedingCanvas = (
   // 캐시에서 바로 뜨는 캔버스의 첫 effect보다 먼저 워커를 시작합니다.
   useLayoutEffect(() => {
     const controller = new AbortController();
-    preload(modelTransferUrl(EXTERIORS[primary]), { as: 'fetch', crossOrigin: 'anonymous' });
+    startFetch(modelTransferUrl(EXTERIORS[primary]));
     pending.current = prepareVillageShapes(
       { glow: VILLAGE_MOODS[time].glow, season },
       controller.signal,
@@ -125,8 +124,12 @@ export const VillageWorld = ({
   const guideButton = useRef<HTMLButtonElement>(null);
   const [entrance, setEntrance] = useState<VillagePlaceId | BenchAction | 'guide' | null>(null);
   const [arrival, setArrival] = useState<VillageArrival | null>(null);
+  const [lastPlace, setLastPlace] = useState<VillagePlaceId | null>(null);
   const closet = useSceneCloset(initialCloset, true);
   const isPaused = panel !== null || !!closet.portrait;
+  const current = useLocation();
+  const { location: next } = useNavigation();
+  const isLeaving = next !== undefined && isLeavingVillage(current, next);
   const pathname = usePathname();
   const router = useRouter();
   const [search] = useSearchParams();
@@ -139,7 +142,10 @@ export const VillageWorld = ({
     const params = new URLSearchParams(query);
     const stop = params.get('at');
     if (stop === null) return;
-    if (isVillageStop(stop)) setArrival({ stop });
+    if (isVillageStop(stop)) {
+      setArrival({ stop });
+      setLastPlace(null);
+    }
     params.delete('at');
     router.replace(params.size > 0 ? `${pathname}?${params}` : pathname, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `router`는 그릴 때마다 새로 만들어집니다.
@@ -156,6 +162,11 @@ export const VillageWorld = ({
     guideButton.current?.focus({ preventScroll: true });
     setPanel('guideMenu');
   }, [stopWalking]);
+  /** 지나온 건물도 기억해, 글 화면으로 바꿀 때 메뉴에서 고른 페이지가 아직 맞는지 봅니다. */
+  const handleEntrance = useCallback<ComponentProps<typeof VillageCanvas>['onEntrance']>(next => {
+    setEntrance(next);
+    if (typeof next === 'string' && next !== 'guide') setLastPlace(next);
+  }, []);
   /** 게시판 앞에서 방명록을 펼칩니다. */
   const openGuestbook = () => {
     stopWalking();
@@ -185,12 +196,10 @@ export const VillageWorld = ({
   const isReady = readyScene === scene;
   const handleReady = useCallback(() => setReadyScene(scene), [scene]);
 
-  const unavailable = <VillageDirectory />;
-
-  if (isWebglAvailable === false) return unavailable;
+  if (isWebglAvailable === false) return <VillageDirectory />;
 
   return (
-    <SceneErrorBoundary fallback={unavailable}>
+    <SceneErrorBoundary fallback={<VillageDirectory hasFailed />}>
       <section aria-label={t('name')} className={worldClass} data-app-immersive="">
         {isWebglAvailable ? (
           <BleedingCanvas
@@ -200,9 +209,10 @@ export const VillageWorld = ({
             season={scene.season}
             time={scene.time}
             input={input}
+            isLeaving={isLeaving}
             isPaused={isPaused}
             isReducedMotion={isReducedMotion}
-            onEntrance={setEntrance}
+            onEntrance={handleEntrance}
             guideFinished={guideFinished}
             onReadGuide={readGuide}
             onReady={handleReady}
@@ -218,7 +228,11 @@ export const VillageWorld = ({
         ) : (
           <>
             <SceneBar
-              readingHref={findReadingHref(new URLSearchParams(query).get('from'), '/')}
+              readingHref={findVillageReadingHref(
+                search.get('from'),
+                typeof entrance === 'string' && entrance !== 'guide' ? entrance : null,
+                lastPlace,
+              )}
               settings={
                 <SceneSettings
                   isMenuOpen={panel === 'guideMenu'}
@@ -256,24 +270,29 @@ export const VillageWorld = ({
                 />
               ) : null}
             </SceneFoot>
-            {isReady
-              ? !isPaused && (
-                  <>
-                    <WalkStick onMove={input.setStick} />
-                    <button
-                      className={jumpClass}
-                      // 손가락이 닿자마자 뜁니다. 키보드와 스크린리더의 누르기는 `detail`이 0입니다.
-                      onClick={event => {
-                        if (event.detail === 0) input.requestJump();
-                      }}
-                      onPointerDown={input.requestJump}
-                      type="button"
-                    >
-                      {t('jump')}
-                    </button>
-                  </>
-                )
-              : (coverFrom !== undefined || initialCloset) && <SceneLoadingShell isSubtle />}
+            {isReady ? (
+              !isPaused && (
+                <>
+                  <WalkStick onMove={input.setStick} />
+                  <button
+                    className={jumpClass}
+                    // 손가락이 닿자마자 뜁니다. 키보드와 스크린리더의 누르기는 `detail`이 0입니다.
+                    onClick={event => {
+                      if (event.detail === 0) input.requestJump();
+                    }}
+                    onPointerDown={input.requestJump}
+                    type="button"
+                  >
+                    {t('jump')}
+                  </button>
+                </>
+              )
+            ) : (
+              <>
+                <img alt="" className={firstPaintClass} src={BLANK_IMAGE} />
+                {(coverFrom !== undefined || initialCloset) && <SceneLoadingShell isSubtle />}
+              </>
+            )}
           </>
         )}
       </section>
@@ -293,6 +312,19 @@ const worldClass = css({
   userSelect: 'none',
   WebkitTouchCallout: 'none',
   background: '[#14151a]',
+});
+
+/**
+ * Safari는 글이나 이미지가 거의 없는 화면을 아직 빈 화면으로 보고, 막지 않게 둔 스타일시트까지 기다렸다 그립니다.
+ * 보이지 않는 이미지 하나면 바로 그립니다. 한 변이 32px보다 커야 내용으로 칩니다.
+ */
+const BLANK_IMAGE =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'/%3E";
+const firstPaintClass = css({
+  position: 'absolute',
+  width: '12',
+  height: '12',
+  pointerEvents: 'none',
 });
 
 /* 터치로 쓰는 기기에서만 보입니다. 키보드에서는 스페이스로 뜁니다. */

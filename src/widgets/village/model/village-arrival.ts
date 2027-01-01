@@ -24,6 +24,17 @@ const STOPS: readonly string[] = [
 /** 주소에 적힌 자리가 마을에 있는 곳인지 봅니다. */
 export const isVillageStop = (value: string): value is VillageStop => STOPS.includes(value);
 
+type Address = { pathname: string; search: string };
+
+/**
+ * 이동하면 마을이 사라지는지 봅니다. 3D 메뉴는 주소의 `at`만 바꿔 마을 안에서 자리를 옮기므로 떠나는 것이 아닙니다.
+ *
+ * @param current 지금 주소입니다.
+ * @param next 가는 중인 주소입니다.
+ */
+export const isLeavingVillage = (current: Address, next: Address) =>
+  next.pathname !== current.pathname || new URLSearchParams(next.search).get('reading') === '1';
+
 /**
  * 메뉴로 왔을 때 서는 자리입니다. 문 앞에 서서 건물이 향한 방향의 반대쪽을 봅니다.
  *

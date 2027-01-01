@@ -8,6 +8,8 @@ import { reactRouter } from '@react-router/dev/vite';
 import { defineConfig, type Plugin } from 'vite';
 import svgr from 'vite-plugin-svgr';
 
+import { splitStylesheet } from './app/first-paint/split-stylesheet.ts';
+
 const here = import.meta.dirname;
 const root = path.resolve(here, '../..');
 const shim = (name: string) => path.join(here, 'app/shims', name);
@@ -51,19 +53,13 @@ const serverOnly = (): Plugin => ({
   },
 });
 
-const interactiveMarkdown =
-  /\/shared\/ui\/markdown\/(link-embed-card|markdown-(gallery|image|mermaid|spoiler-button))$/;
-
 /** 본문은 서버에서 HTML로 만들어 보내므로, 브라우저 쪽 마크다운 변환기를 뺍니다. */
 const serverOnlyMarkdown = (): Plugin => ({
   name: 'spike-server-only-markdown',
   enforce: 'pre',
   resolveId(source, importer) {
-    // 본문을 HTML로 만드는 파일만 진짜 변환기를 씁니다. alias가 먼저 실행되어 경로 끝으로 비교합니다.
-    if (
-      source.endsWith('/shared/ui/markdown/markdown-renderer') &&
-      !importer?.endsWith('/app/render-markdown.server.tsx')
-    ) {
+    // 화면은 모두 서버가 만든 HTML을 씁니다. alias가 먼저 실행되어 경로 끝으로 비교합니다.
+    if (source.endsWith('/shared/ui/markdown/markdown-renderer')) {
       return shim('markdown-renderer.tsx');
     }
     // mermaid는 브라우저에서만 그리므로 Worker에 넣지 않습니다.
@@ -75,11 +71,6 @@ const serverOnlyMarkdown = (): Plugin => ({
       ) {
         return shim('create-pdf-download-log.server.ts');
       }
-
-      // 본문 변환기가 쓰는 컴포넌트에만 표시를 남깁니다. 갤러리 안의 이미지는 갤러리가 함께 연결합니다.
-      return importer?.includes('/src/shared/lib/markdown/') && interactiveMarkdown.test(source)
-        ? path.join(here, 'app/islands/markers.server.tsx')
-        : null;
     }
 
     return null;
@@ -114,6 +105,30 @@ const staticHeaders = (): Plugin => ({
       .map(folder => `/${folder}/*\n  Cache-Control: public, max-age=31536000, immutable\n`)
       .join('');
     this.emitFile({ fileName: '_headers', source, type: 'asset' });
+  },
+});
+
+/**
+ * 마을 HTML에 첫 화면의 스타일을 넣을 수 있게, 먼저 빌드한 브라우저용 스타일시트를 나눠 서버 코드에 넘깁니다.
+ * 개발 서버에는 합친 파일이 없어 비워 둡니다. 그때는 모든 스타일을 지금처럼 기다렸다가 그립니다.
+ */
+const firstPaintStyles = (): Plugin => ({
+  name: 'site-first-paint-styles',
+  resolveId: source => (source === 'virtual:first-paint-styles' ? `\0${source}` : null),
+  load(id) {
+    if (id !== '\0virtual:first-paint-styles') return null;
+    if (this.environment.mode !== 'build') return 'export default null;';
+
+    const { environments, root: base } = this.environment.getTopLevelConfig();
+    const cwd = path.resolve(base, environments.client.build.outDir);
+    const files = globSync('assets/root-*.css', { cwd });
+    if (files.length !== 1) {
+      this.error(`공용 스타일시트가 하나여야 합니다: ${cwd} ${files.join(', ') || '없음'}`);
+    }
+    const rules = splitStylesheet(readFileSync(path.join(cwd, files[0]), 'utf8'));
+
+    // 객체로 적으면 Worker가 시작할 때마다 전부 해석합니다. 글자로 두고 처음 쓸 때 풉니다.
+    return `export default ${JSON.stringify({ href: `/${files[0]}`, rules: JSON.stringify(rules) })};`;
   },
 });
 
@@ -158,7 +173,6 @@ const bodyVersion = () => {
       'spike/react-router/pnpm-lock.yaml',
       'spike/react-router/vite.config.ts',
       'src/i18n/*.{ts,tsx}',
-      'src/entities/editor-core/**/*.{ts,tsx}',
       'src/features/edit-markdown-adapter/**/*.{ts,tsx}',
       'src/shared/{lib,ui}/**/*.{ts,tsx}',
     ],
@@ -194,6 +208,7 @@ export default defineConfig({
     reactRouter(),
     packVillageModels(),
     staticHeaders(),
+    firstPaintStyles(),
     bundleReport(),
   ],
   resolve: {
