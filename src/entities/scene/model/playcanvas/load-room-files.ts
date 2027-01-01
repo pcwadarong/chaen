@@ -7,6 +7,8 @@ import {
   Texture,
 } from 'playcanvas';
 
+import { ROOM_WEBP } from '@/entities/scene/model/interior-maps';
+import { loadRoomKtx2 } from '@/entities/scene/model/playcanvas/load-room-ktx2';
 import type { DrawTexture } from '@/shared/lib/three/use-canvas-texture';
 
 type RoomMap = { color: boolean; path: string; repeat?: number };
@@ -70,22 +72,34 @@ export const loadTextures = async (
   signal: AbortSignal,
 ): Promise<Record<string, Texture>> => {
   const loaded = await Promise.all(
-    Object.entries(maps).map(
-      async ([name, map]) => [name, map, await loadBitmap(map.path, signal)] as const,
-    ),
+    Object.entries(maps).map(async ([name, map]) => {
+      const fallback = ROOM_WEBP[map.path];
+      const compressed = fallback ? await loadRoomKtx2(device, map.path, signal) : undefined;
+      const source = compressed ?? (await loadBitmap(fallback ?? map.path, signal));
+      return [name, map, source] as const;
+    }),
   );
   // 받는 동안 떠났으면 이미 지운 장치에 올리지 않습니다.
   if (signal.aborted) throw signal.reason;
 
   return Object.fromEntries(
-    loaded.map(([name, { color, repeat }, bitmap]) => [
-      name,
-      createTexture(device, bitmap, {
+    loaded.map(([name, { color, repeat }, source]) => {
+      const repeats = repeat !== undefined;
+      if (!('levels' in source)) {
+        return [name, createTexture(device, source, { anisotropy: 8, isColor: color, repeats })];
+      }
+      const address = repeats ? ADDRESS_REPEAT : ADDRESS_CLAMP_TO_EDGE;
+      const texture = new Texture(device, {
+        ...source,
+        levels: source.levels.slice(),
+        mipmaps: source.levels.length > 1,
+        addressU: address,
+        addressV: address,
         anisotropy: 8,
-        isColor: color,
-        repeats: repeat !== undefined,
-      }),
-    ]),
+      });
+      texture.upload();
+      return [name, texture];
+    }),
   );
 };
 

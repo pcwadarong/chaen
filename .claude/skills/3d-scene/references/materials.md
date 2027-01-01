@@ -30,10 +30,12 @@
 | 화분, 덩굴의 잎                      | 갤러리 화분과 마을 벤치 옆 화분                                                                      | 잎의 두께와 휘어짐, 앞뒷면의 색 차이를 비교한다.                                                                          |
 | 돌, 회벽, 기와                       | 마을의 [표면 분류](../../../../src/entities/walker/model/playcanvas/surface.ts)와 기존 소품          | 돌의 둥근 모서리와 요철 깊이, 반복 간격을 맞춘다.                                                                         |
 | 지구본의 지도                        | 디스켓 라벨과 같은 [그림판](../../../../src/entities/walker/model/playcanvas/room-parts.ts)          | 구형으로 겹친 대륙은 옆에서 돌출되므로 지구본에만 해안선과 경위선을 한 번 그린다. 황동 테와 나무 받침은 기존 재질을 쓴다. |
-| 일러스트관과 연구실 마루             | `illustration_floor.v2.webp`와 `OAK_FLOOR`                                                           | 같은 거리에서 판자의 폭과 결의 밀도를 비교한다.                                                                           |
+| 일러스트관·사무실·연구실 마루        | `illustration_floor.v3.ktx2`와 `OAK_FLOOR`                                                           | 같은 거리에서 판자의 폭과 결의 밀도를 비교한다.                                                                           |
 | 커머셜관과 사진관 바닥               | `gallery_tile.v1.webp`                                                                               | 커머셜관의 대리석 바닥과 반사를 유지한다.                                                                                 |
 | 창밖과 돔 개구부                     | `WINDOW_VIEWS`의 같은 시간대 풍경                                                                    | 실내를 옮겨도 하늘과 원경이 이어진다.                                                                                     |
 | 마을의 목재 외 표면                  | `village_detail.v3.webp`의 용도별 표면                                                               | 이 맵의 목재 칸은 나뭇결 원본으로 쓰지 않는다. 기와와 돌, 잔디는 각 표면의 결을 유지한다.                                 |
+
+마루와 시간대별 창밖 풍경은 `pnpm optimize:textures rooms`로 기존 WebP에서 sRGB KTX2를 만든다. `interior-maps.ts`에 배포 경로와 압축을 쓸 수 없을 때의 원본 경로를 함께 적는다.
 
 기존 로비의 `lobby_grain.v1.webp`와 마루의 `illustration_floor.v2.webp`는 해당 모델 전용 맵이다. 다른 목재의 나뭇결 원본으로 쓰지 않는다.
 
