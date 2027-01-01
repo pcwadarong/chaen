@@ -96,6 +96,26 @@ for (const [url, first] of [
   });
 }
 
+test('압축을 풀 수 없는 브라우저에서도 마을에 들어올 때 같은 모델을 두 번 받지 않아야 한다', async ({
+  page,
+}) => {
+  test.slow();
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.addInitScript(() => Reflect.deleteProperty(window, 'DecompressionStream'));
+  const models: string[] = [];
+  page.on('request', request => {
+    const { pathname } = new URL(request.url());
+    if (/^\/models\/(closet|village_place)/.test(pathname)) models.push(pathname);
+  });
+  await page.goto('/ko');
+  await expect(page.getByRole('button', { name: '안내판 읽기' })).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => models.filter(path => path.includes('village_place')).length).toBe(5);
+
+  expect(models.filter(path => path.startsWith('/models/closet/')).length).toBeGreaterThan(1);
+  expect(models.every(path => path.endsWith('.glb'))).toBe(true);
+  expect(models).toHaveLength(new Set(models).size);
+});
+
 test('글로 보는 홈이나 WebGL을 지원하지 않는 기기에서는 마을 소품 워커와 외관, 재질을 받지 않아야 한다', async ({
   page,
 }) => {
