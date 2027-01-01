@@ -1,48 +1,59 @@
 /* @vitest-environment node */
 import { readFile } from 'node:fs/promises';
 
-import { MeshoptDecoder } from 'meshoptimizer/decoder';
-import { type Quaternion, type SkinnedMesh, Vector3 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { type Quat, Vec3 } from 'playcanvas';
+import { vi } from 'vitest';
 
-import { AVATAR_SCALE } from '@/entities/character/lib/avatar-motion';
+import {
+  AVATAR_SCALE,
+  BENCH_DOWN_SECONDS,
+  BENCH_UP_SECONDS,
+} from '@/entities/character/lib/avatar-motion';
 import { createStairPose, fitGait } from '@/entities/character/lib/closet-gait';
 import { createClosetMixer } from '@/entities/character/lib/closet-mixer';
+import { parseClosetGlb } from '@/entities/character/lib/playcanvas/closet-glb';
+import { createSkinReader } from '@/entities/character/lib/playcanvas/closet-model';
 import { closetModel } from '@/entities/character/model/closet';
 import { VILLAGE_PACE } from '@/widgets/village/model/village-walk';
 
-/** 실제 배포본의 스킨과 키를 로드하되 Node에서 디코딩할 필요가 없는 재질은 빼 둡니다. */
+/** 실제 배포본의 뼈, 키, 신발 정점을 읽고 브라우저의 이미지 디코딩만 대신합니다. */
 const loadFigure = async () => {
   const glb = await readFile('public' + closetModel('00').url);
-  const end = 20 + glb.readUInt32LE(12);
-  const json = JSON.parse(glb.toString('utf8', 20, end));
-  for (const mesh of json.meshes)
-    for (const primitive of mesh.primitives) delete primitive.material;
-  glb.fill(32, 20, end).write(JSON.stringify(json), 20, end - 20);
-  return new GLTFLoader()
-    .setMeshoptDecoder(MeshoptDecoder)
-    .parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.length), '');
+  vi.stubGlobal('createImageBitmap', async () => ({ close: vi.fn() }));
+  try {
+    return await parseClosetGlb(
+      glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.length),
+      'base',
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
 };
+
+/** 같은 자세를 나타내는 부호가 반대인 두 회전도 사이각이 0입니다. */
+const angle = (a: Readonly<Quat>, b: Readonly<Quat>) =>
+  2 * Math.acos(Math.min(1, Math.abs(a.dot(b))));
 
 it.each(['walk', 'jog', 'run', 'transition'] as const)(
   '%s 한 주기 내내 밑창이 지면을 뚫지 않고 관절이 연속으로 움직여야 한다',
   async name => {
-    const { scene, animations } = await loadFigure();
+    const model = await loadFigure();
+    const scene = model.root;
     const scale = AVATAR_SCALE;
-    fitGait(scene, animations, VILLAGE_PACE, scale);
-    const mixer = createClosetMixer(scene, animations);
-    const shoe = scene.getObjectByName('shoes_chestnut') as SkinnedMesh;
-    const vertex = new Vector3();
+    fitGait(model, VILLAGE_PACE, scale);
+    const mixer = createClosetMixer(model);
+    const shoe = model.parts.find(part => part.node.name === 'shoes_chestnut')!;
+    const vertex = new Vec3();
     const joints = ['ThighL', 'ShinL', 'FootL', 'HandL', 'ThighR', 'ShinR', 'FootR', 'HandR'].map(
-      bone => scene.getObjectByName(bone)!,
+      bone => scene.findByName(bone)!,
     );
     // 발을 모으면 신발 안쪽이 중심선을 넘을 수 있어, 대기 자세에서 정점의 좌우를 고정합니다.
-    scene.updateMatrixWorld(true);
-    const sides = Array.from({ length: shoe.geometry.attributes.position.count }, (_, j) =>
-      shoe.getVertexPosition(j, vertex).applyMatrix4(shoe.matrixWorld).x > 0 ? 0 : 1,
+    const readVertex = createSkinReader(shoe);
+    const sides = Array.from({ length: shoe.positions.length / 3 }, (_, j) =>
+      readVertex(j, vertex).x > 0 ? 0 : 1,
     );
-    const ankles = ['FootL', 'FootR'].map(bone => scene.getObjectByName(bone)!);
-    let last: Quaternion[] = [];
+    const ankles = ['FootL', 'FootR'].map(bone => scene.findByName(bone)!);
+    let last: Quat[] = [];
     // 좌우 각각 처음 지면을 밟은 정점을 고정해, 밑창에서 가장 낮은 위치가 바뀌어도 같은 점을 비교합니다.
     const contact = [-1, -1];
     // 발이 구를 때 접점도 바뀌므로 매 구간의 가장 낮은 정점이 직전 프레임보다 얼마나 움직였는지 더합니다.
@@ -57,16 +68,16 @@ it.each(['walk', 'jog', 'run', 'transition'] as const)(
           (phase * 2) / 3,
           name === 'transition' ? 0.045 : 0,
         );
-      scene.updateMatrixWorld(true);
+      const readVertex = createSkinReader(shoe);
       for (const [index, prev] of last.entries())
-        expect(prev.angleTo(joints[index].quaternion)).toBeLessThan(Math.PI / 9);
-      last = joints.map(j => j.quaternion.clone());
+        expect(angle(prev, joints[index].getLocalRotation())).toBeLessThan(Math.PI / 9);
+      last = joints.map(j => j.getLocalRotation().clone());
       const low = [Infinity, Infinity];
       const drift = [0, 0];
       const x = [0, 0];
       const z = [0, 0];
-      for (let j = 0; j < shoe.geometry.attributes.position.count; j++) {
-        shoe.getVertexPosition(j, vertex).applyMatrix4(shoe.matrixWorld).multiplyScalar(scale);
+      for (let j = 0; j < shoe.positions.length / 3; j++) {
+        readVertex(j, vertex).mulScalar(scale);
         const side = sides[j];
         if (vertex.y < low[side]) {
           low[side] = vertex.y;
@@ -81,11 +92,11 @@ it.each(['walk', 'jog', 'run', 'transition'] as const)(
       }
       for (const [side, index] of contact.entries()) {
         if (index < 0) continue;
-        shoe.getVertexPosition(index, vertex).applyMatrix4(shoe.matrixWorld).multiplyScalar(scale);
+        readVertex(index, vertex).mulScalar(scale);
         x[side] = vertex.x;
         z[side] = vertex.z;
       }
-      const feet = ankles.map(ankle => ankle.getWorldPosition(new Vector3()).multiplyScalar(scale));
+      const feet = ankles.map(ankle => ankle.getPosition().clone().mulScalar(scale));
       // 두 신발이 지나칠 때는 가장 넓은 털부츠(약 15.4cm)가 들어갈 폭을 남깁니다.
       if (Math.abs(feet[0].z - feet[1].z) < 0.1)
         expect(feet[0].x - feet[1].x).toBeGreaterThan(0.155);
@@ -130,21 +141,22 @@ it.each(['walk', 'jog', 'run', 'transition'] as const)(
 );
 
 it('걷기는 원본의 좌우 리듬을 유지하면서 발을 내려놓을 때 상하로 튀거나 발이 급히 꺾이지 않아야 한다', async () => {
-  const { scene, animations } = await loadFigure();
-  fitGait(scene, animations, VILLAGE_PACE, AVATAR_SCALE);
-  const mixer = createClosetMixer(scene, animations);
-  const head = scene.getObjectByName('Head')!;
+  const model = await loadFigure();
+  const scene = model.root;
+  fitGait(model, VILLAGE_PACE, AVATAR_SCALE);
+  const mixer = createClosetMixer(model);
+  const head = scene.findByName('Head')!;
   const feet = ['L', 'R'].map(side => ({
-    ankle: scene.getObjectByName('Foot' + side)!,
-    toe: scene.getObjectByName('Toe' + side)!,
+    ankle: scene.findByName('Foot' + side)!,
+    toe: scene.findByName('Toe' + side)!,
   }));
   const samples = Array.from({ length: 96 }, (_, i) => {
     mixer.pose('walk', i / 96, 0);
     return {
-      head: head.getWorldPosition(new Vector3()).multiplyScalar(AVATAR_SCALE),
+      head: head.getPosition().clone().mulScalar(AVATAR_SCALE),
       feet: feet.map(({ ankle, toe }) => {
-        const origin = ankle.getWorldPosition(new Vector3());
-        const direction = toe.getWorldPosition(new Vector3()).sub(origin);
+        const origin = ankle.getPosition().clone();
+        const direction = toe.getPosition().clone().sub(origin);
         return {
           x: origin.x * AVATAR_SCALE,
           z: origin.z * AVATAR_SCALE,
@@ -169,12 +181,13 @@ it('걷기는 원본의 좌우 리듬을 유지하면서 발을 내려놓을 때
 });
 
 it('오르막은 앞발, 내리막은 뒷발을 높이고 계단에서 벗어나면 평지 자세가 그대로 남아야 한다', async () => {
-  const { scene, animations } = await loadFigure();
-  fitGait(scene, animations, VILLAGE_PACE, AVATAR_SCALE);
-  const mixer = createClosetMixer(scene, animations);
+  const model = await loadFigure();
+  const scene = model.root;
+  fitGait(model, VILLAGE_PACE, AVATAR_SCALE);
+  const mixer = createClosetMixer(model);
   const stairs = createStairPose(scene);
-  const ankles = ['FootL', 'FootR'].map(name => scene.getObjectByName(name)!);
-  const feet = () => ankles.map(ankle => ankle.getWorldPosition(new Vector3()));
+  const ankles = ['FootL', 'FootR'].map(name => scene.findByName(name)!);
+  const feet = () => ankles.map(ankle => ankle.getPosition().clone());
   for (const grade of [0.56, -0.56]) {
     for (let i = 0; i < 96; i++) {
       const phase = i / 96;
@@ -195,20 +208,21 @@ it('오르막은 앞발, 내리막은 뒷발을 높이고 계단에서 벗어나
 it.each(['walk', 'jog', 'run'] as const)(
   '계단에서 %s 자세의 발이 공중에서도 갑자기 반대쪽으로 꺾이지 않아야 한다',
   async name => {
-    const { scene, animations } = await loadFigure();
-    fitGait(scene, animations, VILLAGE_PACE, AVATAR_SCALE);
-    const mixer = createClosetMixer(scene, animations);
+    const model = await loadFigure();
+    const scene = model.root;
+    fitGait(model, VILLAGE_PACE, AVATAR_SCALE);
+    const mixer = createClosetMixer(model);
     const stairs = createStairPose(scene);
-    const leg = ['ThighL', 'ShinL', 'FootL'].map(name => scene.getObjectByName(name)!);
+    const leg = ['ThighL', 'ShinL', 'FootL'].map(name => scene.findByName(name)!);
     for (const grade of [0.61, -0.61]) {
-      const prev = leg.map(b => b.quaternion.clone());
+      const prev = leg.map(b => b.getLocalRotation().clone());
       for (let i = 0; i <= 96; i++) {
         const phase = (i % 96) / 96;
         mixer.pose(name, name === 'walk' ? phase : (phase * 2) / 3, 0);
         stairs.apply(phase, grade);
         leg.forEach((joint, j) => {
-          if (i) expect(prev[j].angleTo(joint.quaternion)).toBeLessThan(0.32);
-          prev[j].copy(joint.quaternion);
+          if (i) expect(angle(prev[j], joint.getLocalRotation())).toBeLessThan(0.32);
+          prev[j].copy(joint.getLocalRotation());
         });
         stairs.restore();
       }
@@ -218,14 +232,15 @@ it.each(['walk', 'jog', 'run'] as const)(
 );
 
 it('걸을 때 골반과 어깨가 반대로 돌고, 지지발 위로 체중이 옮겨지면 어깨선이 기울어도 시선은 안정돼야 한다', async () => {
-  const { scene, animations } = await loadFigure();
-  fitGait(scene, animations, VILLAGE_PACE, AVATAR_SCALE);
-  const mixer = createClosetMixer(scene, animations);
+  const model = await loadFigure();
+  const scene = model.root;
+  fitGait(model, VILLAGE_PACE, AVATAR_SCALE);
+  const mixer = createClosetMixer(model);
   /** 부모 관절의 회전을 포함한 위치로 좌우 관절을 잇는 선의 방향을 잽니다. */
-  const point = (name: string) => scene.getObjectByName(name)!.getWorldPosition(new Vector3());
-  const head = scene.getObjectByName('Head')!;
+  const point = (name: string) => scene.findByName(name)!.getPosition().clone();
+  const head = scene.findByName('Head')!;
   mixer.pose('walk', 0, 0);
-  const facing = head.getWorldQuaternion(head.quaternion.clone());
+  const facing = head.getRotation().clone();
   for (const side of [1, -1]) {
     const contact = side === 1 ? 0 : 0.5;
     mixer.pose('walk', contact, 0);
@@ -238,9 +253,21 @@ it('걸을 때 골반과 어깨가 반대로 돌고, 지지발 위로 체중이 
     const torso = point('Neck').sub(point('Hips'));
     expect(side * Math.atan2(tilt.y, tilt.x)).toBeLessThan((-2 * Math.PI) / 180);
     expect(Math.atan2(torso.z, torso.y)).toBeGreaterThan((1.5 * Math.PI) / 180);
-    expect(head.getWorldQuaternion(head.quaternion.clone()).angleTo(facing)).toBeLessThan(
-      (2 * Math.PI) / 180,
-    );
+    expect(angle(head.getRotation(), facing)).toBeLessThan((2 * Math.PI) / 180);
   }
+  mixer.dispose();
+});
+
+it('앉기 끝에서 늘어난 바지의 엉덩이 여유분은 앉아 있는 동안 유지되고 일어서면 원래대로 돌아와야 한다', async () => {
+  const model = await loadFigure();
+  const pants = model.parts.find(part => part.node.name === 'bottom_cuffed')!;
+  const hip = pants.targets.findIndex(target => target.name === 'Sit - hip ease');
+  const mixer = createClosetMixer(model);
+  mixer.pose('bench_down', BENCH_DOWN_SECONDS, 0);
+  expect(pants.weights[hip]).toBeCloseTo(1);
+  mixer.pose('bench_sit', 1, 0);
+  expect(pants.weights[hip]).toBeCloseTo(1);
+  mixer.pose('bench_up', BENCH_UP_SECONDS, 0);
+  expect(pants.weights[hip]).toBeCloseTo(0);
   mixer.dispose();
 });

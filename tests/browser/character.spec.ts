@@ -1,4 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+
+// Three.js는 번들 이름이 달라져도 모듈이 실행되면 브라우저에 리비전을 등록합니다.
+/** 마을과 실내에서 같은 렌더러로 캐릭터를 꾸미고 다른 엔진은 실행하지 않아야 합니다. */
+const expectPlayCanvasOnly = async (page: Page) => {
+  await expect(page.locator('canvas')).toHaveCount(1);
+  expect(await page.evaluate(() => '__THREE__' in window)).toBe(false);
+};
 
 test.use({ viewport: { width: 390, height: 844 }, contextOptions: { reducedMotion: 'reduce' } });
 
@@ -239,7 +246,7 @@ test('마을에서 저장한 하의는 같은 장면에서 걸을 때와 마을�
   await button('메뉴').click();
   await button('캐릭터 꾸미기').click();
   await expect(button('저장하기')).toBeEnabled({ timeout: 30000 });
-  await expect(page.locator('canvas')).toHaveCount(1);
+  await expectPlayCanvasOnly(page);
   await button('의상').click();
   await button('하의').click();
   await button('벌룬 팬츠').click();
@@ -266,7 +273,8 @@ test('사무실에 들어가면 꾸미기를 열기 전에 저장한 하의를 �
   // 편집기만 저장한 외형을 읽고 걷는 캐릭터는 기본값으로 남는 경우를 잡습니다.
   const [pants] = await Promise.all([
     page.waitForResponse(/\/models\/closet\/[^/]+\/S03\.glb(?:\.gz)?(?:\?|$)/),
-    page.goto('/ko/test/office?time=morning'),
+    // 연습용 라우트는 다른 장면의 Three.js도 가져오므로 실제 사무실 주소로 확인합니다.
+    page.goto('/ko/resume?office=1'),
   ]);
   expect(pants.ok()).toBe(true);
   expect(await pants.finished()).toBeNull();
@@ -274,7 +282,7 @@ test('사무실에 들어가면 꾸미기를 열기 전에 저장한 하의를 �
   await button('메뉴').click();
   await button('캐릭터 꾸미기').click();
   await expect(button('저장하기')).toBeEnabled({ timeout: 30000 });
-  await expect(page.locator('canvas')).toHaveCount(1);
+  await expectPlayCanvasOnly(page);
   await button('의상').click();
   await button('하의').click();
   await expect(button('벌룬 팬츠')).toHaveAttribute('aria-pressed', 'true');

@@ -3,15 +3,17 @@ import {
   AppBase,
   AppOptions,
   Entity,
+  GraphNode,
   LAYERID_WORLD,
+  Mat4,
   NullGraphicsDevice,
   RenderComponentSystem,
   StandardMaterial,
 } from 'playcanvas';
-import * as THREE from 'three';
 import { expect, it } from 'vitest';
 
 import { createClosetMesh } from '@/entities/character/lib/playcanvas/closet-mesh';
+import type { ClosetPart } from '@/entities/character/lib/playcanvas/closet-model';
 
 it.each([
   { place: '마을', layer: LAYERID_WORLD, castShadows: true, settings: undefined },
@@ -38,29 +40,32 @@ it.each([
     app.root.addChild(root);
     const avatar = createClosetMesh(app, root, settings);
     try {
-      const scene = new THREE.Group();
-      const bone = new THREE.Bone();
-      bone.name = 'Hips';
-      scene.add(bone);
-      const geometry = new THREE.PlaneGeometry();
-      geometry.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(new Uint8Array(16), 4));
-      geometry.setAttribute(
-        'skinWeight',
-        new THREE.Uint8BufferAttribute(
-          [255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0],
-          4,
-          true,
-        ),
-      );
-      geometry.morphAttributes.position = [
-        new THREE.Int16BufferAttribute([3277, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 3, true),
-      ];
-      const skin = new THREE.SkinnedMesh(geometry, new THREE.MeshStandardMaterial());
-      skin.bind(new THREE.Skeleton([bone]));
-      const pants = skin.clone();
-      pants.geometry = geometry.clone();
-      scene.add(skin, pants);
-      avatar.wear([scene]);
+      const scene = new GraphNode('Scene');
+      const bone = new GraphNode('Hips');
+      scene.addChild(bone);
+      const skin: ClosetPart = {
+        node: new GraphNode('FigureBase'),
+        material: {
+          name: 'body',
+          color: [1, 1, 1],
+          metalness: 0,
+          roughness: 1,
+          doubleSided: false,
+        },
+        skin: { bones: [bone], inverseBind: [new Mat4()] },
+        positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]),
+        normals: new Float32Array(12),
+        indices: new Uint16Array([0, 1, 2, 2, 1, 3]),
+        joints: new Uint8Array(16),
+        blendWeights: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+        targets: [
+          { name: 'fit', positions: new Float32Array([0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) },
+        ],
+        weights: [0],
+      };
+      const pants = { ...skin, node: new GraphNode('pants') };
+      const model = { root: scene, parts: [skin, pants], animations: [] };
+      avatar.wear([model]);
       const renders = root.findComponents('render');
       expect(renders).toHaveLength(2);
       const [body, bottom] = renders.map(component => component.entity.render!.meshInstances[0]);
@@ -70,23 +75,22 @@ it.each([
       expect(renders[1].entity.render!.layers).toEqual([layer]);
       expect((bottom.material as StandardMaterial).opacity).toBe(settings ? 0.75 : 1);
       const material = body.material;
-      skin.material.color.setRGB(0.3, 0.1, 0.4);
-      avatar.wear([scene]);
+      skin.material.color = [0.3, 0.1, 0.4];
+      avatar.wear([model]);
       expect(body.material).toBe(material);
       expect((body.material as StandardMaterial).diffuse.clone().linear().r).toBeCloseTo(0.3);
       root.setPosition(3, 0, 5);
-      bone.position.y = 0.4;
-      skin.morphTargetInfluences![0] = 0.5;
-      scene.updateMatrixWorld(true);
+      bone.setLocalPosition(0, 0.4, 0);
+      skin.weights[0] = 0.5;
+
       avatar.sync();
       expect(body.skinInstance!.bones[0].getPosition().y).toBeCloseTo(0.4);
       expect(body.skinInstance!.bones[0].getPosition().x).toBeCloseTo(3);
       expect(body.morphInstance!.morph.targets[0].deltaPositions[0]).toBeCloseTo(0.1);
       expect(body.morphInstance!.getWeight(0)).toBe(0.5);
-      pants.visible = false;
-      geometry.setDrawRange(0, 3);
-      geometry.index!.needsUpdate = true;
-      avatar.wear([scene]);
+      pants.hidden = true;
+      skin.indices = skin.indices.subarray(0, 3);
+      avatar.wear([model]);
       expect(root.findComponents('render')).toHaveLength(1);
       const updated = root.findComponents('render')[0].entity.render!;
       expect(updated.layers).toEqual([layer]);

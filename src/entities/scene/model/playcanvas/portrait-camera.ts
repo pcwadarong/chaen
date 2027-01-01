@@ -85,25 +85,7 @@ export const createPortraitCamera = (
     lens.fov = saved.fov + (fov - saved.fov) * eased;
     lens.projectionOffset = offset.set(x * eased, y * eased);
     app.renderNextFrame = true;
-    // 편집 모델이 갑자기 커지지 않게 실제 카메라가 본 발 위치와 키를 따릅니다.
-    const layer = frame.layer;
-    if (p === 1) {
-      layer?.style.setProperty('--portrait-transform', 'none');
-      last = frame;
-    } else if (layer) {
-      app.once('postrender', () => {
-        const foot = lens.worldToScreen(new Vec3(walker.x, walker.y, walker.z));
-        const head = lens.worldToScreen(new Vec3(walker.x, walker.y + scale, walker.z));
-        const dx = ((foot.x + scene.left - bounds.left) / bounds.width - 0.5) * 100;
-        const dy = ((foot.y + scene.top - bounds.top) / bounds.height - 0.84) * 100;
-        const size = Math.max(0.05, ((foot.y - head.y) * height) / bounds.height);
-        const weight = 1 - eased ** 8;
-        layer.style.setProperty(
-          '--portrait-transform',
-          `translate(${dx * weight}%,${dy * weight}%) scale(${1 + (size - 1) * weight})`,
-        );
-      });
-    }
+    if (p === 1) last = frame;
     return true;
   };
 };

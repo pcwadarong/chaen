@@ -1,8 +1,6 @@
 // @vitest-environment node
 import { readFile } from 'node:fs/promises';
 
-import type { SkinnedMesh } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { expect, it, onTestFinished, vi } from 'vitest';
 
 import { createWardrobe } from '@/entities/character/lib/closet-rig';
@@ -14,18 +12,15 @@ const setup = (beforeLoad?: (url: string) => Promise<void>) => {
     close = vi.fn();
   }
   const decode = vi.fn(async () => new Bitmap());
-  vi.stubGlobal('self', globalThis);
-  vi.stubGlobal('ImageBitmap', Bitmap);
   vi.stubGlobal('createImageBitmap', decode);
-  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockImplementation(async function (
-    this: GLTFLoader,
-    url,
-  ) {
+  vi.stubGlobal('fetch', async (url: string) => {
     await beforeLoad?.(url);
-    const data = await readFile('public' + url);
-    return this.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.length), '');
+    return new Response(await readFile('public' + url));
   });
-  const wardrobe = createWardrobe();
+  const wardrobe = createWardrobe({
+    pace: { walk: { stride: 0.9 }, jog: { stride: 1.12 }, run: { stride: 1.4 } },
+    scale: 0.8,
+  });
   onTestFinished(() => {
     wardrobe.dispose();
     vi.restoreAllMocks();
@@ -37,33 +32,29 @@ const setup = (beforeLoad?: (url: string) => Promise<void>) => {
 it('여러 벌을 섞어도 피부는 한 번만 디코딩하고 옷을 벗어도 공용 피부를 유지해야 한다', async () => {
   const { wardrobe, decode } = setup();
   await wardrobe.apply({ ...defaultLook, top: 'D2', bottom: 'S03', shoe: 'A1' });
-  const skins = wardrobe.scene.getObjectsByProperty('name', 'FigureBase') as SkinnedMesh[];
+  const skins = wardrobe.models.flatMap(m => m.parts.filter(p => p.node.name === 'FigureBase'));
   expect(skins).toHaveLength(4);
   expect(new Set(skins.map(mesh => mesh.material)).size).toBe(1);
   // 몸과 기본 옷 4장, 단발 1장, 니트와 조끼 각 3장, 벌룬 팬츠 1장입니다.
   expect(decode).toHaveBeenCalledTimes(12);
   const skin = skins[0].material;
-  const dispose = vi.fn();
-  if (Array.isArray(skin)) throw new Error('피부 재질이 여러 개입니다.');
-  skin.addEventListener('dispose', dispose);
+  const original = skin.image!;
   await wardrobe.apply(defaultLook);
   await wardrobe.apply({ ...defaultLook, hair: 'H17', head: 'T05' });
-  expect(dispose).not.toHaveBeenCalled();
+  expect(original.close).not.toHaveBeenCalled();
   wardrobe.dispose();
   await Promise.resolve();
-  expect(dispose).toHaveBeenCalledOnce();
+  expect(original.close).toHaveBeenCalledOnce();
 });
 
-it('동작 키가 없는 곱슬머리와 곰 보닛은 미리보기에서 몸의 뼈를 따르고 머리는 모자에 맞게 접혀야 한다', async () => {
+it('곰 보닛을 씌우면 곱슬머리가 모자에 맞게 접히고 벗기면 펴져야 한다', async () => {
   const { wardrobe } = setup();
   await wardrobe.apply({ ...defaultLook, hair: 'H17', head: 'T05' });
-  const skin = wardrobe.scene.getObjectByName('FigureBase') as SkinnedMesh;
-  const hair = wardrobe.scene.getObjectByName('Hair_H17') as SkinnedMesh;
-  expect(hair.skeleton.bones).toBe(skin.skeleton.bones);
-  const tuck = hair.morphTargetDictionary!['T05 tuck'];
-  expect(hair.morphTargetInfluences![tuck]).toBe(1);
+  const hair = wardrobe.models.flatMap(m => m.parts).find(p => p.node.name === 'Hair_H17')!;
+  const tuck = hair.targets.findIndex(t => t.name === 'T05 tuck');
+  expect(hair.weights[tuck]).toBe(1);
   await wardrobe.apply({ ...defaultLook, hair: 'H17', head: 'none' });
-  expect(hair.morphTargetInfluences![tuck]).toBe(0);
+  expect(hair.weights[tuck]).toBe(0);
 });
 
 it('보닛 요청이 한 번 실패해도 머리와 옷을 먼저 입고 재시도로 보닛이 올 때만 머리를 접어야 한다', async () => {
@@ -74,12 +65,12 @@ it('보닛 요청이 한 번 실패해도 머리와 옷을 먼저 입고 재시�
   const changed = vi.fn();
   const look = { ...defaultLook, hair: 'H17', head: 'T05' } as const;
   await wardrobe.apply(look, changed);
-  const hair = wardrobe.scene.getObjectByName('Hair_H17') as SkinnedMesh;
-  const tuck = hair.morphTargetDictionary!['T05 tuck'];
-  expect(hair.morphTargetInfluences![tuck]).toBe(0);
+  const hair = wardrobe.models.flatMap(m => m.parts).find(p => p.node.name === 'Hair_H17')!;
+  const tuck = hair.targets.findIndex(t => t.name === 'T05 tuck');
+  expect(hair.weights[tuck]).toBe(0);
   await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce(), { timeout: 3000 });
   expect(attempts).toBe(2);
-  expect(hair.morphTargetInfluences![tuck]).toBe(1);
+  expect(hair.weights[tuck]).toBe(1);
 });
 
 it('장식을 기다리는 사이 다른 옷으로 바꾸면 이전 장식은 새 착장에 붙지 않아야 한다', async () => {

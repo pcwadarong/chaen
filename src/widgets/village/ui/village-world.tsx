@@ -125,7 +125,7 @@ export const VillageWorld = ({
   const [entrance, setEntrance] = useState<VillagePlaceId | BenchAction | 'guide' | null>(null);
   const [arrival, setArrival] = useState<VillageArrival | null>(null);
   const [lastPlace, setLastPlace] = useState<VillagePlaceId | null>(null);
-  const closet = useSceneCloset(initialCloset, true);
+  const closet = useSceneCloset(initialCloset);
   const isPaused = panel !== null || !!closet.portrait;
   const current = useLocation();
   const { location: next } = useNavigation();

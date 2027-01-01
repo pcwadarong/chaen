@@ -1,27 +1,40 @@
 /* @vitest-environment node */
 
-import { AnimationClip, Group, VectorKeyframeTrack } from 'three';
+import { GraphNode, Quat } from 'playcanvas';
 
 import { createClosetMixer } from '@/entities/character/lib/closet-mixer';
+import type { ClosetClip } from '@/entities/character/lib/playcanvas/closet-model';
 
 /** X는 정규화한 발의 위상, Y는 동작마다 다른 상체 높이인 간단한 리그로 실제 믹서를 검사합니다. */
 const rig = () => {
-  const scene = new Group();
+  const scene = new GraphNode();
   /** 길이가 다른 동작의 같은 지점에서 X 좌표가 일치하게 만듭니다. */
-  const clip = (name: string, duration: number, y: number) =>
-    new AnimationClip(name, duration, [
-      new VectorKeyframeTrack('.position', [0, duration], [0, y, 0, 1, y, 0]),
-    ]);
-  const mixer = createClosetMixer(scene, [
-    clip('idle', 3, 0),
-    clip('walk', 1, 1),
-    clip('run', 2 / 3, 2),
-    clip('jump', 0.75, 3),
-    clip('wave', 2, 4),
-    clip('bench_down', 23 / 24, 5),
-    clip('bench_up', 21 / 24, 6),
-  ]);
-  return { position: scene.position, pose: mixer.pose };
+  const clip = (name: string, duration: number, y: number): ClosetClip => ({
+    name,
+    duration,
+    tracks: [
+      {
+        path: 'translation',
+        node: scene,
+        times: new Float32Array([0, duration]),
+        values: new Float32Array([0, y, 0, 1, y, 0]),
+      },
+    ],
+  });
+  const mixer = createClosetMixer({
+    root: scene,
+    parts: [],
+    animations: [
+      clip('idle', 3, 0),
+      clip('walk', 1, 1),
+      clip('run', 2 / 3, 2),
+      clip('jump', 0.75, 3),
+      clip('wave', 2, 4),
+      clip('bench_down', 23 / 24, 5),
+      clip('bench_up', 21 / 24, 6),
+    ],
+  });
+  return { position: scene.getLocalPosition(), pose: mixer.pose };
 };
 
 describe('createClosetMixer', () => {
@@ -89,5 +102,37 @@ describe('createClosetMixer', () => {
     pose('jump', 0.6, 0.06);
     expect(position.x).toBeCloseTo(0.8);
     expect(position.y).toBeCloseTo(3);
+  });
+
+  it('한 동작에만 있는 관절 키는 다른 동작으로 넘어가는 동안 기본 자세로 돌아와야 한다', () => {
+    const root = new GraphNode();
+    const joint = new GraphNode();
+    root.addChild(joint);
+    const target = new Quat().setFromEulerAngles(0, 90, 0);
+    const mixer = createClosetMixer({
+      root,
+      parts: [],
+      animations: [
+        { name: 'idle', duration: 1, tracks: [] },
+        {
+          name: 'wave',
+          duration: 1,
+          tracks: [
+            {
+              node: joint,
+              path: 'rotation',
+              times: new Float32Array([0, 1]),
+              values: new Float32Array([0, 0, 0, 1, ...target.toArray()]),
+            },
+          ],
+        },
+      ],
+    });
+    mixer.pose('wave', 0.5, 0);
+    expect(joint.getLocalRotation().getEulerAngles().y).toBeCloseTo(45);
+    mixer.pose('idle', 0, 0.045);
+    expect(joint.getLocalRotation().getEulerAngles().y).toBeCloseTo(22.5);
+    mixer.pose('idle', 0, 0.045);
+    expect(joint.getLocalRotation().equals(Quat.IDENTITY)).toBe(true);
   });
 });

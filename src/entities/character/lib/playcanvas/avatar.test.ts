@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { AppBase, AppOptions, NullGraphicsDevice } from 'playcanvas';
-import { Group } from 'three';
 import { expect, it, vi } from 'vitest';
 
 import {
@@ -32,7 +31,7 @@ const setup = (scale = 0.8) => {
   app.init(options);
   const wardrobe = {
     apply: vi.fn<ReturnType<typeof createWardrobe>['apply']>().mockResolvedValue(undefined),
-    scene: new Group(),
+    models: [],
     waveLength: 0,
     pose: vi.fn(),
     dispose: vi.fn(),

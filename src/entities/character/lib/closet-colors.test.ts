@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { Group, Mesh, MeshStandardMaterial, Texture } from 'three';
+import { GraphNode } from 'playcanvas';
 import { expect, it, onTestFinished, vi } from 'vitest';
 
 import { createClosetColors, tintIris, tintSkin } from '@/entities/character/lib/closet-colors';
@@ -29,11 +29,16 @@ it('피부를 짙게 바꿔도 볼의 붉은 기와 하이라이트, 투명도�
 
 it('피부색이 바뀌면 쌍꺼풀과 입술 선을 함께 보정하고 눈동자와 치아는 보존해야 한다', () => {
   const original = { width: 1024, height: 1024 } as ImageBitmap;
-  const map = new Texture(original);
-  const eyes = new Mesh(undefined, new MeshStandardMaterial({ map }));
-  eyes.name = 'Eyes_A_Round';
-  const dye = createClosetColors(new Group().add(eyes))!;
-
+  const material = {
+    image: original,
+    dye: undefined,
+    name: 'face',
+    color: [1, 1, 1] as [number, number, number],
+    metalness: 0,
+    roughness: 1,
+    doubleSided: false,
+  };
+  const dye = createClosetColors([{ node: new GraphNode('Eyes_A_Round'), material }])!;
   // 얼굴 아틀라스에서 각 부위가 실제로 참조하는 좌표의 밝기를 추적합니다.
   const samples = [
     [96, 944], // 쌍꺼풀
@@ -70,5 +75,6 @@ it('피부색이 바뀌면 쌍꺼풀과 입술 선을 함께 보정하고 눈동
   expect(values.slice(0, 4).every(value => value < 145)).toBe(true);
   expect(values.slice(4)).toEqual([145, 145, 145]);
   dye(defaultLook);
-  expect(map.image).toBe(original);
+  expect(material.dye).toBeUndefined();
+  expect(material.image).toBe(original);
 });

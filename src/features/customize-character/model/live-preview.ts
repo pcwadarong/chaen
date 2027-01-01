@@ -1,9 +1,9 @@
-import type { ClosetScene } from '@/entities/character/lib/closet-scene';
+import type { Look } from '@/entities/character/model/closet';
 import { type Portrait, portraitFrame } from '@/entities/scene/model/portrait';
 
 /** 마을에서는 입력과 화면 영역만 전달합니다. 모델과 카메라는 같은 PlayCanvas 장면에 남습니다. */
-export const createLivePreview = (surface: HTMLElement, portrait: Portrait): ClosetScene => {
-  const live = portrait.live!;
+export const createLivePreview = (surface: HTMLElement, portrait: Portrait) => {
+  const { live } = portrait;
   let zoom = 0;
   let animation = 0;
   const measure = () => {
@@ -14,18 +14,18 @@ export const createLivePreview = (surface: HTMLElement, portrait: Portrait): Clo
   observer.observe(surface);
   measure();
   return {
-    apply: look =>
+    apply: (look: Look) =>
       new Promise<void>((ready, failed) => {
         live.request?.failed();
         live.request = { look, ready, failed };
       }),
-    rotate: angle => {
+    rotate: (angle: number) => {
       live.yaw += angle;
     },
     wave: () => {
       live.waveAt = performance.now() / 1000;
     },
-    focus: face => {
+    focus: (face: boolean) => {
       cancelAnimationFrame(animation);
       const from = zoom;
       const to = Number(face);
