@@ -50,7 +50,13 @@ export const SceneNavigation = ({
         {back ? (
           <SceneBackButton {...back} />
         ) : exit && !isSceneless ? (
-          <Link className={exitClass} data-scene-exit="" href={exit.href} prefetch={false}>
+          <Link
+            className={exitClass}
+            data-scene-exit=""
+            href={exit.href}
+            prefetch={false}
+            viewTransition
+          >
             {exit.label}
           </Link>
         ) : null}

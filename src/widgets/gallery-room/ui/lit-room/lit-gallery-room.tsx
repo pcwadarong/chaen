@@ -10,6 +10,7 @@ import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { useSceneExit } from '@/entities/scene/lib/use-scene-exit';
 import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
+import { SceneEntry } from '@/entities/scene/ui/scene-entry';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneAction, SceneFoot } from '@/entities/scene/ui/scene-foot';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
@@ -291,7 +292,7 @@ export const LitGalleryRoom = ({
             works={works}
           />
         ) : null}
-        {isReady && !isLeaving ? null : <SceneLoadingShell className={loadingClass} />}
+        {isLeaving ? <SceneLoadingShell isSubtle /> : <SceneEntry ready={isReady} />}
         {closet.portrait ? (
           closet.editor
         ) : (
@@ -396,8 +397,6 @@ const fallbackClass = css({
   pt: '4',
   pb: '12',
 });
-
-const loadingClass = css({ position: 'absolute', inset: '0', pointerEvents: 'none' });
 
 /* 글자는 방의 검정 속에 놓습니다. 상자를 띄우면 그림을 가립니다. */
 const captionClass = css({

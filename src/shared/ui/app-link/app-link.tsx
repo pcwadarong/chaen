@@ -9,6 +9,8 @@ type AppLinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & {
   replace?: boolean;
   /** `false`면 이동한 뒤에도 지금 스크롤 위치를 유지합니다. */
   scroll?: boolean;
+  /** 페이지가 바뀌는 동안 브라우저가 이전 화면과 새 화면을 이어 줍니다. */
+  viewTransition?: boolean;
 };
 
 /**

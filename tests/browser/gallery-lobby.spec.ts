@@ -87,7 +87,7 @@ test.describe('갤러리 로비 브라우저 테스트', () => {
     const canvas = page.locator('section canvas');
     await expect(canvas).toBeVisible({ timeout: 30_000 });
     // 불러오는 화면은 첫 장면이 그려지면 사라집니다.
-    await expect(page.getByText('Loading 3D scene')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator('[data-entry]')).toHaveCount(0, { timeout: 30_000 });
 
     // 가운데 문의 위쪽입니다. 창이 열리면 창의 바탕이 이 자리를 덮습니다.
     await page.touchscreen.tap(195, 330);
@@ -104,7 +104,7 @@ test.describe('갤러리 로비 브라우저 테스트', () => {
   }) => {
     await page.goto('/ko/test/gallery-lobby?time=morning');
     await expect(page.locator('section canvas')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('Loading 3D scene')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator('[data-entry]')).toHaveCount(0, { timeout: 30_000 });
 
     await page.mouse.move(195, 330);
     await page.mouse.down();
@@ -156,7 +156,7 @@ test.describe('갤러리 로비 걷기 브라우저 테스트', () => {
     test.slow();
     await page.goto('/ko/test/gallery-lobby?time=morning');
     await expect(page.locator('section canvas')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('Loading 3D scene')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator('[data-entry]')).toHaveCount(0, { timeout: 30_000 });
     await page.keyboard.down('s');
     await expect(page).toHaveURL(/\/ko$/, { timeout: 60_000 });
     await page.keyboard.up('s');

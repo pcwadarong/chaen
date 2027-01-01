@@ -15,7 +15,7 @@ export const useSceneExit = (href: Parameters<ReturnType<typeof useRouter>['push
   const [isLeaving, setIsLeaving] = useState(false);
   const leave = useCallback(() => {
     setIsLeaving(true);
-    router.push(href);
+    router.push(href, { viewTransition: true });
   }, [href, router]);
 
   return [isLeaving, leave] as const;

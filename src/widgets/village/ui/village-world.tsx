@@ -18,6 +18,7 @@ import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { resolveDayTime } from '@/entities/scene/model/day-time';
 import { INTERIOR_WOOD } from '@/entities/scene/model/interior-maps';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
+import { SceneEntry } from '@/entities/scene/ui/scene-entry';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneFoot } from '@/entities/scene/ui/scene-foot';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
@@ -67,21 +68,10 @@ const VillageCanvas = clientOnly(() => {
  * 브라우저 막대 뒤까지 그리는 마을입니다. 스크롤을 가운데에 붙들기 때문에 3D를 그리는 동안에만 둡니다.
  * 목록이 대신 보일 때도 붙들면 아래쪽 링크까지 내려갈 수 없습니다.
  */
-const BleedingCanvas = ({
-  override,
-  seasonOverride,
-  ...props
-}: Omit<ComponentProps<typeof VillageCanvas>, 'bleed' | 'time' | 'season' | 'takeShapes'> & {
-  override: string | null;
-  seasonOverride: string | null;
-}) => {
-  const [{ time, season }] = useState(() => {
-    const now = new Date();
-    return {
-      time: resolveDayTime(now.getHours(), override),
-      season: resolveVillageSeason(now.getMonth() + 1, seasonOverride),
-    };
-  });
+const BleedingCanvas = (
+  props: Omit<ComponentProps<typeof VillageCanvas>, 'bleed' | 'takeShapes'>,
+) => {
+  const { time, season } = props;
   const [primary] = useState(() => firstExterior(props.arrival?.stop, lastVisit?.entrance));
   const pending = useRef<ReturnType<typeof prepareVillageShapes> | undefined>(undefined);
   // 캐시에서 바로 뜨는 캔버스의 첫 effect보다 먼저 워커를 시작합니다.
@@ -100,15 +90,7 @@ const BleedingCanvas = ({
     pending.current = undefined;
     return shapes;
   }, []);
-  return (
-    <VillageCanvas
-      {...props}
-      bleed={useSceneBleed()}
-      time={time}
-      season={season}
-      takeShapes={takeShapes}
-    />
-  );
+  return <VillageCanvas {...props} bleed={useSceneBleed()} takeShapes={takeShapes} />;
 };
 
 type VillagePanel = 'guestbook' | 'guideMenu' | 'settings';
@@ -201,8 +183,15 @@ export const VillageWorld = ({
   );
   /** 방명록을 닫고 다시 걷습니다. */
   const closePanel = useCallback(() => setPanel(null), []);
+  const sceneKey = JSON.stringify([override, seasonOverride]);
+  const scene = useMemo(() => {
+    const now = new Date();
+    return {
+      time: resolveDayTime(now.getHours(), override),
+      season: resolveVillageSeason(now.getMonth() + 1, seasonOverride),
+    };
+  }, [override, seasonOverride]);
   // 같은 시간대로 곧바로 돌아와도 새 캔버스가 첫 프레임을 그릴 때까지 기다립니다.
-  const scene = useMemo(() => ({ override, seasonOverride }), [override, seasonOverride]);
   const [readyScene, setReadyScene] = useState<typeof scene>();
   const isReady = readyScene === scene;
   const handleReady = useCallback(() => setReadyScene(scene), [scene]);
@@ -216,9 +205,9 @@ export const VillageWorld = ({
           <BleedingCanvas
             arrival={arrival}
             portrait={closet.portrait}
-            key={JSON.stringify(scene)}
-            seasonOverride={scene.seasonOverride}
-            override={scene.override}
+            key={`canvas-${sceneKey}`}
+            season={scene.season}
+            time={scene.time}
             input={input}
             isLeaving={isLeaving}
             isPaused={isPaused}
@@ -229,7 +218,11 @@ export const VillageWorld = ({
             onReady={handleReady}
           />
         ) : null}
-        {coverFrom === undefined ? null : <VillageCover from={coverFrom} isReady={isReady} />}
+        {coverFrom !== undefined ? (
+          <VillageCover from={coverFrom} isReady={isReady} />
+        ) : !closet.portrait && !initialCloset ? (
+          <SceneEntry key={sceneKey} ready={isReady} village />
+        ) : null}
         {closet.portrait ? (
           closet.editor
         ) : (
@@ -297,7 +290,7 @@ export const VillageWorld = ({
             ) : (
               <>
                 <img alt="" className={firstPaintClass} src={BLANK_IMAGE} />
-                <SceneLoadingShell className={loadingClass} />
+                {(coverFrom !== undefined || initialCloset) && <SceneLoadingShell isSubtle />}
               </>
             )}
           </>
@@ -333,8 +326,6 @@ const firstPaintClass = css({
   height: '12',
   pointerEvents: 'none',
 });
-
-const loadingClass = css({ position: 'absolute', inset: '0', pointerEvents: 'none' });
 
 /* 터치로 쓰는 기기에서만 보입니다. 키보드에서는 스페이스로 뜁니다. */
 const jumpClass = css({

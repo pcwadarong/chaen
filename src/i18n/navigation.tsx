@@ -5,7 +5,7 @@ import { useLocale } from 'use-intl';
 import { isValidLocale } from '@/i18n/routing';
 import { AppLink } from '@/shared/ui/app-link/app-link';
 
-type NavigateOptions = { locale?: string; scroll?: boolean };
+type NavigateOptions = { locale?: string; scroll?: boolean; viewTransition?: boolean };
 
 /** 링크가 받는 주소 모양입니다. 객체는 갤러리의 `{ pathname, query: { reading: '1' } }`처럼 씁니다. */
 type Href = string | { pathname: string; query?: Record<string, string> };
@@ -52,6 +52,7 @@ export const useRouter = () => {
     void navigate(withLocale(href, options?.locale ?? currentLocale), {
       preventScrollReset: options?.scroll === false,
       replace,
+      viewTransition: options?.viewTransition,
     });
 
   return {

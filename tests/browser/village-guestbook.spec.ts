@@ -10,7 +10,7 @@ const walkToBoard = async (page: Page) => {
   await page.goto('/ko/test/village?time=morning&at=plaza');
   // 불러오는 화면은 첫 장면이 그려지면 사라집니다. 그 전에 누른 키는 듣지 않습니다.
   await expect(page.locator('section canvas')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('Loading 3D scene')).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.locator('[data-entry]')).toHaveCount(0, { timeout: 30_000 });
   const entrance = page.getByRole('button', { name: '방명록 보기' });
   await page.keyboard.down('ArrowRight');
   await page.keyboard.down('ArrowUp');

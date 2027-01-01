@@ -1,12 +1,25 @@
 import { expect, type Page, test } from '@playwright/test';
 
 const canvasModule = '**/assets/village-canvas-*.js';
+const labCanvasModule = '**/assets/lab-canvas-*.js';
 const sharedFiles = [
   '/assets/village-shapes.worker-',
   '/textures/village_detail.',
   '/textures/gallery_wood.',
 ];
 const places = ['office', 'gallery', 'lab', 'board', 'studio'];
+
+/** 3D 입장 중 별도의 미리보기 사진을 요청하는지 확인합니다. */
+const observeEntryImages = (page: Page) => {
+  const requests: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/textures/entry-') || path.startsWith('/textures/village_home')) {
+      requests.push(path);
+    }
+  });
+  return requests;
+};
 
 /** 해시와 버전이 달라도 요청 순서와 파일별 요청 횟수를 확인합니다. */
 const observeVillageFiles = (page: Page) => {
@@ -33,26 +46,94 @@ const holdRequests = async (page: Page, pattern: string | RegExp) => {
   return release;
 };
 
-test('홈 사진으로 들어가면 3D가 늦게 준비돼도 같은 사진이 먼저 확대되어야 한다', async ({
+for (const scene of [
+  {
+    name: '마을',
+    url: '/ko',
+    module: canvasModule,
+    message: '마을로 가는 중…',
+    action: '안내판 읽기',
+  },
+  {
+    name: '연구실',
+    url: '/ko/test/project-lab',
+    module: labCanvasModule,
+    message: '들어가는 중',
+    action: '컴퓨터 보기',
+  },
+]) {
+  test(`${scene.name}에 직접 들어가면 사진 요청 없이 안내가 보이고 조작할 수 있을 때 사라져야 한다`, async ({
+    page,
+  }) => {
+    test.slow();
+    await page.setViewportSize({ width: 640, height: 360 });
+    const images = observeEntryImages(page);
+    const status = page.getByRole('status');
+    const releaseCanvas = await holdRequests(page, scene.module);
+    try {
+      await Promise.all([
+        page.waitForRequest(scene.module),
+        page.goto(scene.url, { waitUntil: 'domcontentloaded' }),
+      ]);
+      await expect(status).toBeVisible();
+      await expect(status).toContainText(scene.message);
+      await expect(page.locator('[data-entry]')).toBeVisible();
+    } finally {
+      releaseCanvas();
+    }
+    await expect(page.getByRole('button', { name: scene.action })).toBeVisible({ timeout: 30_000 });
+    await expect(status).toBeHidden();
+    await expect(page.locator('[data-entry]')).toHaveCount(0);
+    expect(images).toHaveLength(0);
+  });
+}
+
+test('동작 줄이기로 마을에서 연구실에 들어가도 사진 요청 없이 안내가 사라지고 컴퓨터를 쓸 수 있어야 한다', async ({
   page,
 }) => {
-  const releaseCanvas = await holdRequests(page, canvasModule);
+  test.slow();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 640, height: 360 });
+  const images = observeEntryImages(page);
+  await page.goto('/ko?at=lab');
+  const enter = page.getByRole('link', { name: '연구실 들어가기' });
+  await expect(enter).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-entry]')).toHaveCount(0);
+
+  const releaseCanvas = await holdRequests(page, labCanvasModule);
   try {
-    await page.goto('/ko?reading=1');
-    const enter = page.getByRole('link', { name: '3D 마을로 들어가기' });
-    const photo = page.locator('main picture img');
-    const before = await photo.evaluate((img: HTMLImageElement) => ({
-      src: img.currentSrc,
-      width: img.getBoundingClientRect().width,
-    }));
-    await Promise.all([page.waitForRequest(canvasModule), enter.click()]);
-    await expect(photo).toHaveJSProperty('currentSrc', before.src);
-    await expect
-      .poll(() => photo.evaluate(img => img.getBoundingClientRect().width))
-      .toBeGreaterThan(before.width);
+    await Promise.all([page.waitForRequest(labCanvasModule), enter.click()]);
+    await expect(page.getByRole('status').getByText('들어가는 중')).toBeVisible();
   } finally {
     releaseCanvas();
   }
+  await expect(page.getByRole('button', { name: '컴퓨터 보기' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('status')).toBeHidden();
+  await expect(page.locator('[data-entry]')).toHaveCount(0);
+  expect(images).toHaveLength(0);
+});
+
+test('홈 사진으로 들어가면 새 그림을 받지 않고 같은 사진이 먼저 확대되어야 한다', async ({
+  page,
+}) => {
+  const images = observeEntryImages(page);
+  // page.route로 캔버스를 붙잡으면 HTTP 캐시가 꺼져 같은 홈 사진까지 다시 받습니다.
+  await page.goto('/ko?reading=1');
+  const enter = page.getByRole('link', { name: '3D 마을로 들어가기' });
+  const photo = page.locator('main picture img');
+  const before = await photo.evaluate((img: HTMLImageElement) => ({
+    src: img.currentSrc,
+    width: img.getBoundingClientRect().width,
+  }));
+  const homeImage = new URL(before.src).pathname;
+  expect(images).toEqual([homeImage]);
+  await Promise.all([page.waitForRequest(canvasModule), enter.click()]);
+  await expect(photo).toHaveJSProperty('currentSrc', before.src);
+  await expect
+    .poll(() => photo.evaluate(img => img.getBoundingClientRect().width))
+    .toBeGreaterThan(before.width);
+  await expect(page.getByRole('button', { name: '안내판 읽기' })).toBeVisible({ timeout: 30_000 });
+  expect(images).toEqual([homeImage]);
 });
 
 for (const [url, first] of [

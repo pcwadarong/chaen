@@ -10,7 +10,12 @@ import '@testing-library/jest-dom/vitest';
 const renderMenuLink = vi.fn();
 
 vi.mock('@/i18n/navigation', () => ({
-  Link: ({ href, prefetch: _prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) => {
+  Link: ({
+    href,
+    prefetch: _prefetch,
+    viewTransition: _viewTransition,
+    ...props
+  }: ComponentProps<'a'> & { prefetch?: boolean; viewTransition?: boolean }) => {
     if (href?.startsWith('/?at=')) renderMenuLink(href);
 
     return <a href={href} {...props} />;

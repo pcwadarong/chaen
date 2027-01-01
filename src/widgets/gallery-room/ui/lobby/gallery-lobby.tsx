@@ -15,6 +15,7 @@ import { useSceneExit } from '@/entities/scene/lib/use-scene-exit';
 import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
 import { buildVillageHref } from '@/entities/scene/model/site-menu';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
+import { SceneEntry } from '@/entities/scene/ui/scene-entry';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneAction, SceneFoot, SceneNotice } from '@/entities/scene/ui/scene-foot';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
@@ -111,7 +112,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
     (hallId: GalleryHallId) => {
       setEnteringHallId(hallId);
       markDoor(hallId);
-      router.push(buildGalleryHallPath(hallId));
+      router.push(buildGalleryHallPath(hallId), { viewTransition: true });
     },
     [router],
   );
@@ -270,7 +271,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
               targets={targets}
             />
           ) : null}
-          {isReady ? null : <SceneLoadingShell className={loadingClass} />}
+          <SceneEntry ready={isReady} />
           {/* 문은 3D로만 보여, Tab으로도 갈 수 있게 같은 링크를 둡니다. 초점이 오면 3D의 그 문에 테두리가 생깁니다. */}
           {openHalls.length > 0 ? (
             <nav aria-label={t('openHalls')} className={srOnlyClass}>
@@ -288,6 +289,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
                     )
                   }
                   prefetch={false}
+                  viewTransition
                 >
                   {name}
                 </Link>
@@ -313,10 +315,7 @@ export const GalleryLobby = ({ halls }: { halls: readonly GalleryLobbyHall[] }) 
         </SceneErrorBoundary>
       )}
       {enteringHallId || isLeaving ? (
-        <SceneLoadingShell
-          className={loadingClass}
-          srLabel={enteringHallId ? t('lobbyEntering') : undefined}
-        />
+        <SceneLoadingShell isSubtle srLabel={enteringHallId ? t('lobbyEntering') : undefined} />
       ) : null}
       <h1 className={srOnlyClass}>{t('lobbyTitle')}</h1>
       {closet.portrait ? (
@@ -357,8 +356,6 @@ const lobbyClass = css({
   touchAction: 'none',
   background: '[#14151a]',
 });
-
-const loadingClass = css({ position: 'absolute', inset: '0', pointerEvents: 'none' });
 
 const pillClass = css({
   display: 'inline-flex',

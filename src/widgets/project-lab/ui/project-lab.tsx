@@ -18,6 +18,7 @@ import { useSceneExit } from '@/entities/scene/lib/use-scene-exit';
 import { useSceneReader } from '@/entities/scene/lib/use-scene-reader';
 import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
+import { SceneEntry } from '@/entities/scene/ui/scene-entry';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneAction, SceneFoot } from '@/entities/scene/ui/scene-foot';
 import { sceneGlassPillClass, sceneGlassThemeClass } from '@/entities/scene/ui/scene-glass';
@@ -72,7 +73,7 @@ export const ProjectLab = ({ fallback, ...props }: Props) => {
         data-page-scroll-mode="independent"
         className={roomClass}
       >
-        {webgl ? <LabWorld {...props} /> : <SceneLoadingShell />}
+        {webgl ? <LabWorld {...props} /> : <SceneEntry />}
       </main>
     </SceneErrorBoundary>
   );
@@ -246,9 +247,7 @@ const LabWorld = (initial: Omit<Props, 'fallback'>) => {
         onLoaded={setLoadedId}
       />
       {closet.editor}
-      {(!ready || isLeaving) && (
-        <SceneLoadingShell className={css({ position: 'absolute', inset: '0' })} />
-      )}
+      {isLeaving ? <SceneLoadingShell isSubtle /> : <SceneEntry ready={ready} />}
       {!isLeaving && !closet.portrait && (
         <div className={overlayClass} inert={paused}>
           <SceneBar

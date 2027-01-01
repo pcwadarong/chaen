@@ -15,6 +15,7 @@ import { useSceneExit } from '@/entities/scene/lib/use-scene-exit';
 import { useSceneReader } from '@/entities/scene/lib/use-scene-reader';
 import { useWalkHint } from '@/entities/scene/lib/use-walk-hint';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
+import { SceneEntry } from '@/entities/scene/ui/scene-entry';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneAction, SceneFoot } from '@/entities/scene/ui/scene-foot';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
@@ -59,7 +60,7 @@ export const Office = ({ fallback, ...props }: Props) => {
         data-page-scroll-mode="independent"
         className={roomClass}
       >
-        {webgl ? <OfficeWorld {...props} /> : <SceneLoadingShell />}
+        {webgl ? <OfficeWorld {...props} /> : <SceneEntry />}
       </main>
     </SceneErrorBoundary>
   );
@@ -213,11 +214,10 @@ const OfficeWorld = ({ resume }: Omit<Props, 'fallback'>) => {
         })}
       />
       {closet.editor}
-      {(!ready || isLeaving) && (
-        <SceneLoadingShell
-          srLabel={t('loading')}
-          className={css({ position: 'absolute', inset: '0' })}
-        />
+      {isLeaving ? (
+        <SceneLoadingShell isSubtle srLabel={t('loading')} />
+      ) : (
+        <SceneEntry ready={ready} srLabel={t('loading')} />
       )}
       {!isLeaving && !closet.portrait && (
         <div className={overlay} inert={station === 'resume'}>

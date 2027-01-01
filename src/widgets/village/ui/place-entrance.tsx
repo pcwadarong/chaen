@@ -53,7 +53,8 @@ export const PlaceEntrance = ({ isPaused, onOpenGuestbook, placeId }: PlaceEntra
       if (actionRef.current) actionRef.current.click();
       else if (entry) {
         if (entry.id === 'gallery') markGalleryDoor();
-        router.push(entry.href);
+        if (entry.id === 'guest') router.push(entry.href);
+        else router.push(entry.href, { viewTransition: true });
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -78,6 +79,7 @@ export const PlaceEntrance = ({ isPaused, onOpenGuestbook, placeId }: PlaceEntra
   return (
     <SceneAction
       href={entry.href}
+      viewTransition={entry.id !== 'guest'}
       onClick={event => {
         if (entry.id === 'gallery' && isPlainClick(event)) markGalleryDoor();
       }}

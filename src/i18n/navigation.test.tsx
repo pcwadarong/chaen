@@ -61,16 +61,22 @@ describe('i18n navigation', () => {
     expect(result.current).toBe('/articles/hello');
   });
 
-  it('useRouter는 고른 언어를 붙이고, 스크롤을 유지하라는 뜻을 넘긴다', () => {
+  it('useRouter는 고른 언어를 붙이고 스크롤 유지와 화면 전환 옵션을 넘겨야 한다', () => {
     const { Wrapper } = createApp('/ko/articles');
     const { result } = renderHook(() => useRouter(), { wrapper: Wrapper });
 
     result.current.replace('/articles?q=a', { locale: 'fr', scroll: false });
-    result.current.push({ pathname: '/gallery', query: { from: 'photo' } });
+    result.current.push(
+      { pathname: '/gallery', query: { from: 'photo' } },
+      { viewTransition: true },
+    );
 
     expect(navigate.mock.calls).toEqual([
       ['/fr/articles?q=a', { preventScrollReset: true, replace: true }],
-      ['/ko/gallery?from=photo', { preventScrollReset: false, replace: false }],
+      [
+        '/ko/gallery?from=photo',
+        { preventScrollReset: false, replace: false, viewTransition: true },
+      ],
     ]);
   });
 });

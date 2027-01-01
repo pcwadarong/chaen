@@ -357,6 +357,11 @@
     "viewFigure": "View figurine"
   },
   "Scene": {
+    "enteringRoom": "Heading inside",
+    "enteringVillage": "Heading to the village…",
+    "buildingCabin": "Building a cabin…",
+    "lightingCampfire": "Lighting the campfire…",
+    "feedingBunny": "Feeding the bunny…",
     "leaveToVillage": "Back to the village",
     "menu": "Scene menu",
     "settings": "Settings",

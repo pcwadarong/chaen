@@ -3,7 +3,7 @@
 import React, { lazy, type ReactNode, Suspense } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
+import { SceneEntry } from '@/entities/scene/ui/scene-entry';
 import { PageShell } from '@/widgets/page-shell/ui/page-shell';
 
 const Office = lazy(async () => ({
@@ -16,7 +16,7 @@ export const ResumeMode = ({ children }: { children: ReactNode }) => {
   const page = <PageShell>{children}</PageShell>;
   if (query?.get('office') !== '1') return page;
   return (
-    <Suspense fallback={<SceneLoadingShell />}>
+    <Suspense fallback={<SceneEntry />}>
       <Office resume={children} fallback={page} />
     </Suspense>
   );

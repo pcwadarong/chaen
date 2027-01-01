@@ -7,7 +7,11 @@ const push = vi.hoisted(() => vi.fn());
 
 vi.mock('use-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/i18n/navigation', () => ({
-  Link: ({ prefetch: _prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) => (
+  Link: ({
+    prefetch: _prefetch,
+    viewTransition: _viewTransition,
+    ...props
+  }: ComponentProps<'a'> & { prefetch?: boolean; viewTransition?: boolean }) => (
     <a
       {...props}
       onClick={event => {
@@ -30,7 +34,7 @@ describe('PlaceEntrance', () => {
       '/project?lab=1',
     ]);
     fireEvent.keyDown(window, { code: 'KeyE' });
-    expect(push).toHaveBeenCalledExactlyOnceWith('/project?lab=1');
+    expect(push).toHaveBeenCalledExactlyOnceWith('/project?lab=1', { viewTransition: true });
   });
 
   it('방명록이 없는 마을의 게시판은 링크와 E 모두 기존 방명록 페이지로 연결해야 한다', () => {
@@ -81,7 +85,7 @@ describe('PlaceEntrance', () => {
     render(<PlaceEntrance placeId="gallery" />);
 
     fireEvent.keyDown(window, { code: 'KeyE', key: 'ㄷ' });
-    expect(push).toHaveBeenCalledExactlyOnceWith('/gallery');
+    expect(push).toHaveBeenCalledExactlyOnceWith('/gallery', { viewTransition: true });
   });
 
   it('단축키로 누른 E라면, 페이지를 옮기지 않아야 한다', () => {
