@@ -9,16 +9,25 @@ import { listenLook } from '@/entities/walker/model/listen-look';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
 import { loadRoomDetail } from '@/entities/walker/model/playcanvas/room-detail';
-import { speedOf, toGround, type Walker } from '@/entities/walker/model/walk';
+import { speedOf, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
 import { createCampfire } from '@/widgets/village/model/playcanvas/create-campfire';
 import { createVillage } from '@/widgets/village/model/playcanvas/create-village';
 import { bindGuideSign } from '@/widgets/village/model/playcanvas/guide-sign';
-import { loadVillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
+import {
+  loadVillageExterior,
+  type VillageExterior,
+} from '@/widgets/village/model/playcanvas/load-village-exterior';
+import type { prepareVillageShapes } from '@/widgets/village/model/playcanvas/load-village-shapes';
 import { createObservatory } from '@/widgets/village/model/playcanvas/observatory';
 import { createVillageView } from '@/widgets/village/model/playcanvas/village-view';
-import { findArrivalSpot, type VillageArrival } from '@/widgets/village/model/village-arrival';
+import {
+  findArrivalSpot,
+  lastVisit,
+  rememberVisit,
+  type VillageArrival,
+} from '@/widgets/village/model/village-arrival';
 import { type BenchAction, createBenchVisit } from '@/widgets/village/model/village-bench';
 import {
   createFollowCamera,
@@ -29,9 +38,10 @@ import {
   zoomCamera,
 } from '@/widgets/village/model/village-camera';
 import { findEntrance } from '@/widgets/village/model/village-entrance';
+import { firstExterior } from '@/widgets/village/model/village-exteriors';
 import { footingAt } from '@/widgets/village/model/village-footing';
 import { nearGuide, shouldDepart } from '@/widgets/village/model/village-guide';
-import type { VillagePlaceId } from '@/widgets/village/model/village-map';
+import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
 import {
   hasOnboardingStep,
@@ -48,12 +58,6 @@ import {
 
 /** 물에서 한 걸음과 뛰어내린 때의 물결이 퍼지는 거리(m)입니다. */
 const RIPPLE = { landing: 1.5, step: 0.85 } as const;
-
-/**
- * 떠날 때 서 있던 자리와 그 앞의 건물입니다. 다른 페이지에 다녀와도 거기서 이어 걷습니다.
- * 새로고침하면 가로수길에서 시작합니다.
- */
-let left: { entrance: VillagePlaceId | null; walker: Walker } | undefined;
 
 /** 이미 옮긴 이동입니다. 마을을 다시 만들어도 걷던 자리에서 되돌아가지 않습니다. */
 let handled: VillageArrival | null = null;
@@ -80,6 +84,7 @@ type StartVillageParams = {
   /** 문이나 벤치 근처에서 할 수 있는 행동이 바뀌면 알립니다. */
   onEntrance: (id: VillagePlaceId | BenchAction | 'guide' | null) => void;
   onReady: () => void;
+  prepared?: ReturnType<typeof prepareVillageShapes>;
   signal: AbortSignal;
   sound: VillageSound;
   time: DayTime;
@@ -101,6 +106,7 @@ export const startVillage = async ({
   isVisible,
   onEntrance,
   onReady,
+  prepared,
   signal,
   sound,
   time,
@@ -119,27 +125,39 @@ export const startVillage = async ({
   void avatar.restore().then(() => {
     viewChanged = true;
   });
-  const loadingExterior = loadVillageExterior(app, signal);
+  const left = lastVisit;
+  const { arrival } = getProps();
+  const primary = firstExterior(arrival === handled ? undefined : arrival?.stop, left?.entrance);
+  const loadingExterior = loadVillageExterior(app, primary, signal);
   let framedBleed: number | undefined;
   // 캔버스 크기가 바뀌면 다음 프레임에 시야각도 맞춥니다.
   followSceneQuality(app, canvas, signal, () => {
     framedBleed = undefined;
   });
-  const { bird, camera, makeRabbit, river, shadeFeet, sky, sun } = await createVillage(
-    app,
-    VILLAGE_MOODS[time],
-    loadingDetail,
-    loadingExterior,
-    signal,
-  );
+  const { attachExterior, exterior, camera, makeBird, makeRabbit, river, shadeFeet, sky, sun } =
+    await createVillage(app, VILLAGE_MOODS[time], loadingDetail, loadingExterior, prepared, signal);
   signal.throwIfAborted();
   app.graphicsDevice.on('devicerestored', () => {
     viewChanged = true;
   });
-  const updateClock = createOfficeClock(app.root);
-  const observatory = createObservatory(app.root);
   const campfire = createCampfire(app, camera, VILLAGE_MOODS[time]);
-  const updateVisibility = createVillageView(bird, observatory, river, campfire);
+  let updateClock: ReturnType<typeof createOfficeClock> | undefined;
+  let bird: ReturnType<typeof makeBird> | null = null;
+  let observatory: ReturnType<typeof createObservatory> = null;
+  let updateVisibility = createVillageView(river, campfire);
+  /** 외관이 도착한 건물의 동작만 연결합니다. 멈춰 있는 화면도 그림자까지 한 번 갱신합니다. */
+  const install = ({ id, model }: VillageExterior) => {
+    if (signal.aborted || !model) return;
+    attachExterior(id, model);
+    if (id === 'office') updateClock = createOfficeClock(model);
+    if (id === 'board') bird = makeBird();
+    if (id === 'lab') observatory = createObservatory(model);
+    updateVisibility = createVillageView(bird, observatory, river, campfire);
+    viewChanged = true;
+    sun.light!.shadowUpdateMode = SHADOWUPDATE_THISFRAME;
+    app.renderNextFrame = true;
+  };
+  install(exterior);
   const walker = createVillageWalker(left?.walker);
   let rabbit: ReturnType<typeof makeRabbit> | undefined;
   let rabbitWaiting = false;
@@ -198,7 +216,7 @@ export const startVillage = async ({
     () => {
       bench.reset();
       // 한 번도 움직이지 않았으면 처음 온 사람으로 남깁니다.
-      if (left || walker.x !== start.x || walker.z !== start.z) left = { entrance, walker };
+      if (left || walker.x !== start.x || walker.z !== start.z) rememberVisit({ entrance, walker });
       stopLook();
       stopKeys();
     },
@@ -238,7 +256,7 @@ export const startVillage = async ({
 
   app.on('update', (delta: number) => {
     if (!isVisible()) return;
-    const clockChanged = updateClock();
+    const clockChanged = updateClock?.();
     arrive();
     const { bleed, isPaused, isReducedMotion, portrait, guideFinished } = getProps();
     if (portrait) bench.reset();
@@ -381,7 +399,19 @@ export const startVillage = async ({
       onEntrance(action);
     }
   });
-  app.once('postrender', onReady);
+  app.once('postrender', () => {
+    onReady();
+    // 첫 프레임을 표시하고 나서 먼 건물을 받습니다. 마을을 떠나면 남은 요청도 함께 취소합니다.
+    requestAnimationFrame(() => {
+      if (signal.aborted) return;
+      for (const { id } of VILLAGE_PLACES) {
+        if (id === primary) continue;
+        void loadVillageExterior(app, id, signal).then(install, () => {
+          // 이탈 시에만 로더가 거절됩니다. 파일 누락은 기본 도형을 유지합니다.
+        });
+      }
+    });
+  });
   void app.precompile();
   app.start();
 };

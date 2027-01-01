@@ -1,6 +1,14 @@
 'use client';
 
-import React, { type ComponentProps, useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  type ComponentProps,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { preload } from 'react-dom';
 import { useSearchParams } from 'react-router';
 import { css } from 'styled-system/css';
@@ -8,6 +16,8 @@ import { useTranslations } from 'use-intl';
 
 import { closetModel, closetModels, openLook } from '@/entities/character/model/closet';
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
+import { resolveDayTime } from '@/entities/scene/model/day-time';
+import { INTERIOR_WOOD } from '@/entities/scene/model/interior-maps';
 import { findReadingHref } from '@/entities/scene/model/site-menu';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
@@ -15,18 +25,27 @@ import { SceneFoot } from '@/entities/scene/ui/scene-foot';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 import { SceneSettings } from '@/entities/scene/ui/scene-settings';
 import { sceneTabItemClass, sceneTabRowClass } from '@/entities/scene/ui/scene-tab-class';
+import { DETAIL_URL } from '@/entities/walker/model/playcanvas/surface';
 import { createWalkInput } from '@/entities/walker/model/walk-input';
 import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
 import { useSceneCloset } from '@/features/customize-character/ui/use-scene-closet';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
+import { modelTransferUrl } from '@/shared/lib/assets/model-transfer';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
 import { clientOnly } from '@/shared/lib/react/client-only';
-import { isVillageStop, type VillageArrival } from '@/widgets/village/model/village-arrival';
+import { prepareVillageShapes } from '@/widgets/village/model/playcanvas/load-village-shapes';
+import {
+  isVillageStop,
+  lastVisit,
+  type VillageArrival,
+} from '@/widgets/village/model/village-arrival';
 import type { BenchAction } from '@/widgets/village/model/village-bench';
 import { PLACE_PAGES } from '@/widgets/village/model/village-entrance';
+import { EXTERIORS, firstExterior } from '@/widgets/village/model/village-exteriors';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
+import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
 import { villageSound } from '@/widgets/village/model/village-sound';
 import { PlaceEntrance } from '@/widgets/village/ui/place-entrance';
 import { VillageDirectory } from '@/widgets/village/ui/village-directory';
@@ -34,10 +53,13 @@ import { VillageGuestbookDialog } from '@/widgets/village/ui/village-guestbook-d
 import { VillageCover } from '@/widgets/village/ui/village-picture';
 
 const VillageCanvas = clientOnly(() => {
-  // WebGL을 확인한 뒤 엔진 코드를 받는 동안 첫 착장도 함께 받습니다.
-  for (const id of closetModels(openLook())) {
-    preload(closetModel(id).url, { as: 'fetch', crossOrigin: 'anonymous' });
-  }
+  // 글로 보는 홈과 WebGL 미지원 기기에서는 받지 않습니다. 엔진을 받는 동안 재질과 착장도 준비합니다.
+  const files = [
+    DETAIL_URL,
+    INTERIOR_WOOD.path,
+    ...closetModels(openLook()).map(id => modelTransferUrl(closetModel(id).url)),
+  ];
+  for (const url of files) preload(url, { as: 'fetch', crossOrigin: 'anonymous' });
   return import('@/widgets/village/ui/village-canvas').then(module => module.VillageCanvas);
 });
 
@@ -45,9 +67,30 @@ const VillageCanvas = clientOnly(() => {
  * 브라우저 막대 뒤까지 그리는 마을입니다. 스크롤을 가운데에 붙들기 때문에 3D를 그리는 동안에만 둡니다.
  * 목록이 대신 보일 때도 붙들면 아래쪽 링크까지 내려갈 수 없습니다.
  */
-const BleedingCanvas = (props: Omit<ComponentProps<typeof VillageCanvas>, 'bleed'>) => (
-  <VillageCanvas {...props} bleed={useSceneBleed()} />
-);
+const BleedingCanvas = ({
+  override,
+  ...props
+}: Omit<ComponentProps<typeof VillageCanvas>, 'bleed' | 'time' | 'takeShapes'> & {
+  override: string | null;
+}) => {
+  const [time] = useState(() => resolveDayTime(new Date().getHours(), override));
+  const [primary] = useState(() => firstExterior(props.arrival?.stop, lastVisit?.entrance));
+  const pending = useRef<ReturnType<typeof prepareVillageShapes> | undefined>(undefined);
+  // 캐시에서 바로 뜨는 캔버스의 첫 effect보다 먼저 워커를 시작합니다.
+  useLayoutEffect(() => {
+    const controller = new AbortController();
+    preload(modelTransferUrl(EXTERIORS[primary]), { as: 'fetch', crossOrigin: 'anonymous' });
+    pending.current = prepareVillageShapes(VILLAGE_MOODS[time].glow, controller.signal);
+    return () => controller.abort();
+  }, [time, primary]);
+  // 정점 배열을 장면에 넘긴 뒤에는 컴포넌트가 참조를 붙들지 않습니다.
+  const takeShapes = useCallback(() => {
+    const shapes = pending.current;
+    pending.current = undefined;
+    return shapes;
+  }, []);
+  return <VillageCanvas {...props} bleed={useSceneBleed()} time={time} takeShapes={takeShapes} />;
+};
 
 type VillagePanel = 'guestbook' | 'guideMenu' | 'settings';
 
@@ -78,7 +121,6 @@ export const VillageWorld = ({
   const [panel, setPanel] = useState<VillagePanel | null>(null);
   const [guideFinished, setGuideFinished] = useState(false);
   const guideButton = useRef<HTMLButtonElement>(null);
-  const [isReady, setIsReady] = useState(false);
   const [entrance, setEntrance] = useState<VillagePlaceId | BenchAction | 'guide' | null>(null);
   const [arrival, setArrival] = useState<VillageArrival | null>(null);
   const closet = useSceneCloset(initialCloset, true);
@@ -86,6 +128,7 @@ export const VillageWorld = ({
   const pathname = usePathname();
   const router = useRouter();
   const query = useSearchParams()[0].toString();
+  const override = canPickTime ? new URLSearchParams(query).get('time') : null;
 
   // 자리를 옮기면 주소에서 지웁니다. 남겨 두면 같은 메뉴를 다시 눌러도 주소가 그대로라 옮기지 못합니다.
   useEffect(() => {
@@ -125,7 +168,11 @@ export const VillageWorld = ({
   );
   /** 방명록을 닫고 다시 걷습니다. */
   const closePanel = useCallback(() => setPanel(null), []);
-  const handleReady = useCallback(() => setIsReady(true), []);
+  // 같은 시간대로 곧바로 돌아와도 새 캔버스가 첫 프레임을 그릴 때까지 기다립니다.
+  const scene = useMemo(() => ({ override }), [override]);
+  const [readyScene, setReadyScene] = useState<typeof scene>();
+  const isReady = readyScene === scene;
+  const handleReady = useCallback(() => setReadyScene(scene), [scene]);
 
   const unavailable = <VillageDirectory />;
 
@@ -138,7 +185,8 @@ export const VillageWorld = ({
           <BleedingCanvas
             arrival={arrival}
             portrait={closet.portrait}
-            canPickTime={canPickTime && new URLSearchParams(query).has('time')}
+            key={scene.override}
+            override={scene.override}
             input={input}
             isPaused={isPaused}
             isReducedMotion={isReducedMotion}

@@ -1,0 +1,95 @@
+import { expect, type Page, test } from '@playwright/test';
+
+const canvasModule = '**/assets/village-canvas-*.js';
+const sharedFiles = [
+  '/assets/village-shapes.worker-',
+  '/textures/village_detail.',
+  '/textures/gallery_wood.',
+];
+const places = ['office', 'gallery', 'lab', 'board', 'studio'];
+
+/** 해시와 버전이 달라도 요청 순서와 파일별 요청 횟수를 확인합니다. */
+const observeVillageFiles = (page: Page) => {
+  const requests: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    const place = path.match(/^\/models\/village_place_(\w+)\.v\d+\.glb\.gz$/)?.[1];
+    const file = place ?? sharedFiles.find(prefix => path.startsWith(prefix));
+    if (file) requests.push(file);
+  });
+  return requests;
+};
+
+/** 임의의 시간만큼 기다리지 않고, 확인이 끝날 때까지 지정한 파일만 붙잡습니다. */
+const holdRequests = async (page: Page, pattern: string | RegExp) => {
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  await page.route(pattern, async route => {
+    await waiting;
+    await route.continue();
+  });
+  return release;
+};
+
+for (const [url, first] of [
+  ['/ko', 'office'],
+  ['/ko?at=gallery', 'gallery'],
+]) {
+  test(`${url} 진입 시 ${first} 외관만 먼저 받고 나머지 건물이 늦어도 조작할 수 있어야 한다`, async ({
+    page,
+  }) => {
+    test.slow();
+    await page.setViewportSize({ width: 640, height: 360 });
+    const requests = observeVillageFiles(page);
+    const later = places.filter(place => place !== first);
+    const releasePlaces = await holdRequests(
+      page,
+      new RegExp(`/models/village_place_(${later.join('|')})\\.`),
+    );
+    const releaseCanvas = await holdRequests(page, canvasModule);
+    try {
+      await Promise.all([
+        page.waitForRequest(canvasModule),
+        page.goto(url, { waitUntil: 'domcontentloaded' }),
+      ]);
+      await expect.poll(() => [...requests].sort()).toEqual([...sharedFiles, first].sort());
+      releaseCanvas();
+
+      if (first === 'office') {
+        const read = page.getByRole('button', { name: '안내판 읽기' });
+        await read.press('Enter', { timeout: 30_000 });
+        await expect(page.getByRole('dialog', { name: '메뉴' })).toBeVisible();
+      } else {
+        await expect(
+          page.getByRole('link', { name: '갤러리 들어가기' }).filter({ hasText: 'E' }),
+        ).toBeVisible({ timeout: 30_000 });
+      }
+    } finally {
+      releaseCanvas();
+      releasePlaces();
+    }
+    await expect.poll(() => [...requests].sort()).toEqual([...sharedFiles, ...places].sort());
+  });
+}
+
+test('글로 보는 홈이나 WebGL을 지원하지 않는 기기에서는 마을 소품 워커와 외관, 재질을 받지 않아야 한다', async ({
+  page,
+}) => {
+  const requests = observeVillageFiles(page);
+  await page.goto('/ko?reading=1');
+  // 서버 HTML이 보인 뒤에도 브라우저에서 설정을 열 수 있을 때까지 기다립니다.
+  await expect(async () => {
+    await page.getByRole('button', { name: '설정' }).first().click({ timeout: 1000 });
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  expect(requests).toHaveLength(0);
+
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto('/ko');
+  await expect(page.getByText('3D 마을을 열 수 없어요')).toBeVisible();
+  expect(requests).toHaveLength(0);
+});

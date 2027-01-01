@@ -45,13 +45,14 @@ test('착장이 늦으면 마을을 먼저 조작할 수 있고 캐릭터가 준
   const waiting = new Promise<void>(resolve => {
     release = resolve;
   });
-  await page.route('**/base.glb', async route => {
+  await page.route(/\/base\.glb(?:\.gz)?$/, async route => {
     await waiting;
     await route.continue();
   });
   const models: string[] = [];
   page.on('request', request => {
-    if (request.url().endsWith('.glb')) models.push(request.url());
+    const url = request.url().replace(/\.gz$/, '');
+    if (url.endsWith('.glb')) models.push(url);
   });
   const greeting = () => models.some(url => url.includes('/guide-rabbit.'));
   await page.goto('/ko/test/village?time=morning', { waitUntil: 'domcontentloaded' });

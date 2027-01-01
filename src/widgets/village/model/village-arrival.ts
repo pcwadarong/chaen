@@ -1,6 +1,11 @@
 import type { VillageStop } from '@/entities/scene/model/site-menu';
 import type { Walker } from '@/entities/walker/model/walk';
-import { fromPlace, VILLAGE_PLACES, VILLAGE_PLAZA } from '@/widgets/village/model/village-map';
+import {
+  fromPlace,
+  VILLAGE_PLACES,
+  VILLAGE_PLAZA,
+  type VillagePlaceId,
+} from '@/widgets/village/model/village-map';
 
 /** 메뉴로 자리를 옮긴 한 번입니다. 같은 곳을 다시 골라도 옮기도록, 누를 때마다 새로 만듭니다. */
 export type VillageArrival = { stop: VillageStop };
@@ -32,4 +37,13 @@ export const findArrivalSpot = (stop: VillageStop): Pick<Walker, 'heading' | 'x'
     heading: Math.PI + (place.turn * Math.PI) / 180,
     ...fromPlace(place, { x: place.door.x, z: place.size.halfZ + DOOR_DISTANCE }),
   };
+};
+
+/** 마을을 떠난 자리입니다. 엔진을 받기 전에도 돌아올 문을 알 수 있게 둡니다. */
+type Visit = { entrance: VillagePlaceId | null; walker: Walker };
+export let lastVisit: Visit | undefined;
+
+/** 실내를 다녀와도 걷던 자리에서 이어 걷습니다. 새로고침하면 가로수길에서 시작합니다. */
+export const rememberVisit = (visit: Visit) => {
+  lastVisit = visit;
 };
