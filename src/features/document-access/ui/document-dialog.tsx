@@ -27,7 +27,7 @@ export const DocumentDialog = ({ isOverScene, onClose, source }: DocumentDialogP
   const title = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const firstFile = useRef<HTMLAnchorElement>(null);
-  const { documents, isPending, refetch } = useDocuments(source);
+  const { documents, isPending, refreshAccess } = useDocuments(source);
   const hasDocuments = documents.length > 0;
   // 창이 초점을 옮기는 순간에 있는 것을 고릅니다. 먼저 정해 두면 그사이 확인이 끝났을 때 제목에 남습니다.
   const [initialFocus] = useState<RefObject<HTMLElement | null>>(() => ({
@@ -43,7 +43,7 @@ export const DocumentDialog = ({ isOverScene, onClose, source }: DocumentDialogP
 
   /** 코드가 맞으면 받을 파일을 다시 묻습니다. 작품만 여는 코드는 파일이 없다고 알립니다. */
   const openDocuments = async () => {
-    const { data, isError } = await refetch();
+    const { data, isError } = await refreshAccess();
     if (isError || !data) return t('documentsFailed');
     if (data.length === 0) return t('documentsMissing');
 
