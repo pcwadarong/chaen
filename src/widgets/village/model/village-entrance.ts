@@ -1,3 +1,4 @@
+import { buildReadingHref, findReadingHref, SITE_MENU } from '@/entities/scene/model/site-menu';
 import { toPlace, VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import type { Spot } from '@/widgets/village/model/village-river';
 
@@ -24,6 +25,25 @@ export const PLACE_PAGES = {
   office: [{ href: '/resume', id: 'resume' }],
   studio: [],
 } as const satisfies Record<VillagePlaceId, readonly { href: string; id: string }[]>;
+
+/**
+ * 마을에서 글 화면으로 바꿀 때 열 주소입니다. 메뉴로 고른 페이지를 열되, 걸어서 다른 건물까지 갔으면
+ * 그 앞에 서 있는 동안 그 건물의 페이지를 엽니다.
+ *
+ * @param from 메뉴나 글 화면에서 고르고 온 페이지입니다. 없으면 홈입니다.
+ * @param near 지금 앞에 서 있는 건물입니다.
+ * @param last 메뉴를 고른 뒤 마지막으로 앞에 섰던 건물입니다.
+ */
+export const findVillageReadingHref = (
+  from: string | null,
+  near: VillagePlaceId | null,
+  last: VillagePlaceId | null,
+) => {
+  const pick = SITE_MENU.find(({ id }) => id === from);
+  if (!last || pick?.stop === last) return findReadingHref(from, '/');
+
+  return (near && PLACE_PAGES[near][0]?.href) ?? buildReadingHref('/');
+};
 
 /**
  * 지금 문 앞에 서 있는 건물을 찾습니다.

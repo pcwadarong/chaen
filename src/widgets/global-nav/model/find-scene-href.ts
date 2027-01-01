@@ -11,7 +11,7 @@ const SCENE_PAGES: Record<string, string> = { '/project': 'lab', '/resume': 'off
  */
 const SHARED_SCENES: Record<string, string> = {
   '/articles': '/project?lab=1&from=articles',
-  '/guest': `${buildVillageHref('board')}&from=guest`,
+  '/guest': buildVillageHref('board', 'guest'),
 };
 
 /** 마을, 로비, 전시실은 3D가 기본이고 `reading`이 있을 때만 글 화면입니다. */

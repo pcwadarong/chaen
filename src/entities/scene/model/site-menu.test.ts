@@ -14,6 +14,9 @@ describe('findReadingHref', () => {
   it.each([
     ['articles', '/project', '/articles'],
     ['guest', '/', '/guest'],
+    ['project', '/', '/project'],
+    ['resume', '/', '/resume'],
+    ['gallery', '/', '/gallery?reading=1'],
     [null, '/project', '/project'],
     [null, '/', '/?reading=1'],
     ['https://example.com', '/', '/?reading=1'],

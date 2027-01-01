@@ -17,7 +17,6 @@ import { closetModel, closetModels, openLook } from '@/entities/character/model/
 import { useSceneBleed } from '@/entities/scene/lib/use-scene-bleed';
 import { resolveDayTime } from '@/entities/scene/model/day-time';
 import { INTERIOR_WOOD } from '@/entities/scene/model/interior-maps';
-import { findReadingHref } from '@/entities/scene/model/site-menu';
 import { SceneBar } from '@/entities/scene/ui/scene-bar';
 import { SceneErrorBoundary } from '@/entities/scene/ui/scene-error-boundary';
 import { SceneFoot } from '@/entities/scene/ui/scene-foot';
@@ -42,7 +41,7 @@ import {
   type VillageArrival,
 } from '@/widgets/village/model/village-arrival';
 import type { BenchAction } from '@/widgets/village/model/village-bench';
-import { PLACE_PAGES } from '@/widgets/village/model/village-entrance';
+import { findVillageReadingHref, PLACE_PAGES } from '@/widgets/village/model/village-entrance';
 import { EXTERIORS, firstExterior } from '@/widgets/village/model/village-exteriors';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
@@ -142,6 +141,7 @@ export const VillageWorld = ({
   const guideButton = useRef<HTMLButtonElement>(null);
   const [entrance, setEntrance] = useState<VillagePlaceId | BenchAction | 'guide' | null>(null);
   const [arrival, setArrival] = useState<VillageArrival | null>(null);
+  const [lastPlace, setLastPlace] = useState<VillagePlaceId | null>(null);
   const closet = useSceneCloset(initialCloset, true);
   const isPaused = panel !== null || !!closet.portrait;
   const pathname = usePathname();
@@ -156,7 +156,10 @@ export const VillageWorld = ({
     const params = new URLSearchParams(query);
     const stop = params.get('at');
     if (stop === null) return;
-    if (isVillageStop(stop)) setArrival({ stop });
+    if (isVillageStop(stop)) {
+      setArrival({ stop });
+      setLastPlace(null);
+    }
     params.delete('at');
     router.replace(params.size > 0 ? `${pathname}?${params}` : pathname, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `router`는 그릴 때마다 새로 만들어집니다.
@@ -173,6 +176,11 @@ export const VillageWorld = ({
     guideButton.current?.focus({ preventScroll: true });
     setPanel('guideMenu');
   }, [stopWalking]);
+  /** 지나온 건물도 기억해, 글 화면으로 바꿀 때 메뉴에서 고른 페이지가 아직 맞는지 봅니다. */
+  const handleEntrance = useCallback<ComponentProps<typeof VillageCanvas>['onEntrance']>(next => {
+    setEntrance(next);
+    if (typeof next === 'string' && next !== 'guide') setLastPlace(next);
+  }, []);
   /** 게시판 앞에서 방명록을 펼칩니다. */
   const openGuestbook = () => {
     stopWalking();
@@ -210,7 +218,7 @@ export const VillageWorld = ({
             input={input}
             isPaused={isPaused}
             isReducedMotion={isReducedMotion}
-            onEntrance={setEntrance}
+            onEntrance={handleEntrance}
             guideFinished={guideFinished}
             onReadGuide={readGuide}
             onReady={handleReady}
@@ -222,7 +230,11 @@ export const VillageWorld = ({
         ) : (
           <>
             <SceneBar
-              readingHref={findReadingHref(new URLSearchParams(query).get('from'), '/')}
+              readingHref={findVillageReadingHref(
+                search.get('from'),
+                typeof entrance === 'string' && entrance !== 'guide' ? entrance : null,
+                lastPlace,
+              )}
               settings={
                 <SceneSettings
                   isMenuOpen={panel === 'guideMenu'}
