@@ -14,7 +14,9 @@ const observeEntryImages = (page: Page) => {
   const requests: string[] = [];
   page.on('request', request => {
     const path = new URL(request.url()).pathname;
-    if (path.startsWith('/textures/entry-')) requests.push(path);
+    if (path.startsWith('/textures/entry-') || path.startsWith('/textures/village_home')) {
+      requests.push(path);
+    }
   });
   return requests;
 };
@@ -115,24 +117,23 @@ test('홈 사진으로 들어가면 새 그림을 받지 않고 같은 사진이
   page,
 }) => {
   const images = observeEntryImages(page);
-  const releaseCanvas = await holdRequests(page, canvasModule);
-  try {
-    await page.goto('/ko?reading=1');
-    const enter = page.getByRole('link', { name: '3D 마을로 들어가기' });
-    const photo = page.locator('main picture img');
-    const before = await photo.evaluate((img: HTMLImageElement) => ({
-      src: img.currentSrc,
-      width: img.getBoundingClientRect().width,
-    }));
-    await Promise.all([page.waitForRequest(canvasModule), enter.click()]);
-    await expect(photo).toHaveJSProperty('currentSrc', before.src);
-    await expect
-      .poll(() => photo.evaluate(img => img.getBoundingClientRect().width))
-      .toBeGreaterThan(before.width);
-    expect(images).toHaveLength(0);
-  } finally {
-    releaseCanvas();
-  }
+  // page.route로 캔버스를 붙잡으면 HTTP 캐시가 꺼져 같은 홈 사진까지 다시 받습니다.
+  await page.goto('/ko?reading=1');
+  const enter = page.getByRole('link', { name: '3D 마을로 들어가기' });
+  const photo = page.locator('main picture img');
+  const before = await photo.evaluate((img: HTMLImageElement) => ({
+    src: img.currentSrc,
+    width: img.getBoundingClientRect().width,
+  }));
+  const homeImage = new URL(before.src).pathname;
+  expect(images).toEqual([homeImage]);
+  await Promise.all([page.waitForRequest(canvasModule), enter.click()]);
+  await expect(photo).toHaveJSProperty('currentSrc', before.src);
+  await expect
+    .poll(() => photo.evaluate(img => img.getBoundingClientRect().width))
+    .toBeGreaterThan(before.width);
+  await expect(page.getByRole('button', { name: '안내판 읽기' })).toBeVisible({ timeout: 30_000 });
+  expect(images).toEqual([homeImage]);
 });
 
 for (const [url, first] of [
