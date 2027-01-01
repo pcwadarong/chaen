@@ -35,9 +35,6 @@ importers:
       katex:
         specifier: ^0.16.44
         version: 0.16.44
-      mermaid:
-        specifier: ^11.13.0
-        version: 11.13.0
       meshoptimizer:
         specifier: ^1.2.0
         version: 1.2.0
@@ -59,24 +56,9 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
-      react-markdown:
-        specifier: ^10.1.0
-        version: 10.1.0(@types/react@19.2.14)(react@19.3.1)
       react-router:
         specifier: 8.5.5
         version: 8.5.5(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      rehype-pretty-code:
-        specifier: ^0.14.3
-        version: 0.14.3(shiki@4.0.1)
-      remark-breaks:
-        specifier: ^4.0.0
-        version: 4.0.0
-      remark-gfm:
-        specifier: ^4.0.1
-        version: 4.0.1
-      shiki:
-        specifier: ^4.0.1
-        version: 4.0.1
       three:
         specifier: ^0.180.0
         version: 0.180.0
