@@ -6,9 +6,9 @@ import { createPortraitCamera } from '@/entities/scene/model/playcanvas/portrait
 import type { Portrait } from '@/entities/scene/model/portrait';
 import { followSceneQuality } from '@/entities/scene/model/scene-quality';
 import { listenLook } from '@/entities/walker/model/listen-look';
+import { loadDetail } from '@/entities/walker/model/playcanvas/create-detail';
 import { createRoomApp } from '@/entities/walker/model/playcanvas/create-room-app';
 import { createOfficeClock } from '@/entities/walker/model/playcanvas/office-clock';
-import { loadRoomDetail } from '@/entities/walker/model/playcanvas/room-detail';
 import { speedOf, toGround } from '@/entities/walker/model/walk';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
@@ -127,7 +127,7 @@ export const startVillage = async ({
     while (getProps().isLeaving && !signal.aborted);
     signal.throwIfAborted();
   };
-  const loadingDetail = loadRoomDetail(signal);
+  const loadingDetail = loadDetail(signal);
   await giveWay();
   const app = await createRoomApp(canvas, signal);
   await giveWay();

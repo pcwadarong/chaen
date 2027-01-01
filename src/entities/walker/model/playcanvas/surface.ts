@@ -1,5 +1,5 @@
 /** 마을과 실내가 공유하는 재질 원본입니다. */
-export const DETAIL_URL = '/textures/village_detail.v3.webp';
+export const DETAIL_URL = '/textures/village_detail.v4.webp';
 
 /** 순서는 `scripts/build-village-detail.mjs`의 `SURFACES`와 같아야 합니다. */
 export const DETAIL_LAYERS = ['grass', 'dirt', 'stone', 'plaster', 'wood', 'roof'] as const;

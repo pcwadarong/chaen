@@ -1,12 +1,15 @@
 /**
- * 마을에 입히는 질감 한 장을 그립니다. 사진을 쓰지 않고, 기와와 나뭇결의 큼직한 모양을 식으로 그립니다.
+ * 마을에 입히는 질감 한 장을 그립니다. 목재는 갤러리 판재에서 읽고 나머지 다섯 표면은 식으로 그립니다.
  *
  * 세로로 겉면 여섯 개, 가로로 세 칸(노멀 x, 노멀 y, 밝기)입니다. 노멀과 밝기를 한 픽셀의 RGB에 섞으면
  * webp가 색을 뭉개면서 요철이 망가져서, 회색 그림으로 나란히 놓습니다.
  *
- * 쓰는 법: node scripts/build-village-detail.mjs public/textures/village_detail.v3.webp
+ * 쓰는 법: node scripts/build-village-detail.mjs public/textures/village_detail.v4.webp
  */
 import sharp from 'sharp';
+
+import { INTERIOR_WOOD } from '../src/entities/scene/model/interior-maps.ts';
+import { DETAIL_LAYERS } from '../src/entities/walker/model/playcanvas/surface.ts';
 
 const SIZE = 512;
 /** 칸마다 둘레에 이어 그린 폭입니다. `create-detail.ts`가 잘라 냅니다. 없으면 webp가 옆 칸의 색을 섞어 이음선이 보입니다. */
@@ -108,18 +111,8 @@ const SURFACES = {
     height: noise(u, v, 4, 7, 1) * 3,
     tone: noise(u, v, 3, 4, 2) * 0.07,
   }),
-  /** 가로로 흐르는 굵은 나뭇결입니다. */
-  wood: (u, v) => {
-    const bend = noise(u, v, 2, 3, 1) * 0.05 + noise(u, v, 4, 6, 2) * 0.012;
-    const grain = Math.abs(((v + bend) * 7) % 1);
-    const groove = 1 - smooth(0, 0.16, Math.min(grain, 1 - grain));
-    const broken = smooth(-0.35, 0.25, noise(u, v, 3, 7, 6));
-
-    return {
-      height: -groove * broken * 5,
-      tone: noise(u, v + bend, 2, 9, 4) * 0.2 - groove * broken * 0.3,
-    };
-  },
+  /** 갤러리 판재는 아래에서 원본의 결을 그대로 옮깁니다. */
+  wood: null,
   /** 끝이 둥근 두툼한 기와입니다. */
   roof: (u, v) => {
     const { across, shade, up } = scales(u, v, {
@@ -142,12 +135,23 @@ const SURFACES = {
 const [output] = process.argv.slice(2);
 if (!output) throw new Error('저장할 자리를 적어 주세요.');
 
-const layers = Object.values(SURFACES);
+// 단면을 제외한 상단 3/4만 쓰고, 원래 나무색이 남도록 빨강 채널에서 명암만 옮깁니다.
+const wood = sharp(`public${INTERIOR_WOOD.path}`);
+const { width, height } = await wood.metadata();
+const grain = await wood
+  .extract({ left: 0, top: 0, width, height: height * 0.75 })
+  .resize(SIZE, SIZE, { fit: 'fill', kernel: 'linear' })
+  .extractChannel('red')
+  .raw()
+  .toBuffer();
+
+const layers = DETAIL_LAYERS.map(name => SURFACES[name]);
 const sheet = Buffer.alloc(CELL * 3 * CELL * layers.length);
 layers.forEach((draw, layer) => {
   // 두 배로 그려 줄여서 가장자리의 계단을 없앱니다.
   const samples = Array.from({ length: SIZE * SIZE }, (_, index) => {
     const [x, y] = [index % SIZE, Math.floor(index / SIZE)];
+    if (draw === null) return { height: 0, tone: ((grain[index] - 210) * 0.6) / 127 };
     const parts = [0.25, 0.75].flatMap(dy =>
       [0.25, 0.75].map(dx => draw((x + dx) / SIZE, (y + dy) / SIZE)),
     );

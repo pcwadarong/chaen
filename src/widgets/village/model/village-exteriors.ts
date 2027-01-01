@@ -3,10 +3,10 @@ import type { VillagePlaceId } from '@/widgets/village/model/village-map';
 
 /** 바뀐 건물만 캐시를 갱신하도록 파일마다 버전을 따로 둡니다. */
 export const EXTERIORS: Record<VillagePlaceId, string> = {
-  office: '/models/village_place_office.v2.glb',
-  gallery: '/models/village_place_gallery.v2.glb',
-  lab: '/models/village_place_lab.v2.glb',
-  studio: '/models/village_place_studio.v2.glb',
+  office: '/models/village_place_office.v3.glb',
+  gallery: '/models/village_place_gallery.v3.glb',
+  lab: '/models/village_place_lab.v3.glb',
+  studio: '/models/village_place_studio.v3.glb',
   board: '/models/village_place_board.v2.glb',
 };
 

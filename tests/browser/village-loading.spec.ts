@@ -2,11 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 const canvasModule = '**/assets/village-canvas-*.js';
 const labCanvasModule = '**/assets/lab-canvas-*.js';
-const sharedFiles = [
-  '/assets/village-shapes.worker-',
-  '/textures/village_detail.',
-  '/textures/gallery_wood.',
-];
+const sharedFiles = ['/assets/village-shapes.worker-', '/textures/village_detail.'];
 const places = ['office', 'gallery', 'lab', 'board', 'studio'];
 
 /** 3D 입장 중 별도의 미리보기 사진을 요청하는지 확인합니다. */
@@ -27,7 +23,8 @@ const observeVillageFiles = (page: Page) => {
   page.on('request', request => {
     const path = new URL(request.url()).pathname;
     const place = path.match(/^\/models\/village_place_(\w+)\.v\d+\.glb\.gz$/)?.[1];
-    const file = place ?? sharedFiles.find(prefix => path.startsWith(prefix));
+    const file =
+      place ?? [...sharedFiles, '/textures/gallery_wood.'].find(prefix => path.startsWith(prefix));
     if (file) requests.push(file);
   });
   return requests;

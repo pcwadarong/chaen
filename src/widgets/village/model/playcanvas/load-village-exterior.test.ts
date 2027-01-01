@@ -235,6 +235,26 @@ describe('마을 외관', () => {
     }
   });
 
+  it.each([officePath, studio, lab, gallery])(
+    '%s 파일에서 양자화 후 모든 속성이 일치하는 정점은 프리미티브마다 한 번만 저장해야 한다',
+    async path => {
+      const nodes = await readModelNodes(path);
+      const parts = nodes.flatMap(node => node.getMesh()?.listPrimitives() ?? []);
+      expect(parts.length).toBeGreaterThan(0);
+      for (const part of parts) {
+        const attributes = part.listAttributes();
+        const count = attributes[0].getCount();
+        const vertices = new Set<string>();
+        for (let i = 0; i < count; i++) {
+          vertices.add(
+            attributes.map(attribute => attribute.getElement(i, []).join(',')).join('|'),
+          );
+        }
+        expect(vertices.size).toBe(count);
+      }
+    },
+  );
+
   it('압축한 사무실의 문짝은 왼쪽 경첩을 중심으로 손잡이와 함께 안쪽으로 열려야 한다', async () => {
     const nodes = await readModelNodes(officePath);
     const hinge = nodes.find(node => node.getName() === 'office-hinge');
