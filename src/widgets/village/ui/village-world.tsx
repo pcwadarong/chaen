@@ -9,7 +9,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { preload } from 'react-dom';
 import { useSearchParams } from 'react-router';
 import { css } from 'styled-system/css';
 import { useTranslations } from 'use-intl';
@@ -31,6 +30,7 @@ import { WalkStick } from '@/entities/walker/ui/walk-stick';
 import { ScenePreferences } from '@/features/change-preferences/ui/scene-preferences';
 import { useSceneCloset } from '@/features/customize-character/ui/use-scene-closet';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
+import { startFetch } from '@/shared/lib/assets/early-fetch';
 import { modelTransferUrl } from '@/shared/lib/assets/model-transfer';
 import { usePrefersReducedMotion } from '@/shared/lib/dom/use-prefers-reduced-motion';
 import { useSceneWebglAvailability } from '@/shared/lib/dom/use-scene-webgl-availability';
@@ -55,12 +55,11 @@ import { VillageCover } from '@/widgets/village/ui/village-picture';
 
 const VillageCanvas = clientOnly(() => {
   // 글로 보는 홈과 WebGL 미지원 기기에서는 받지 않습니다. 엔진을 받는 동안 재질과 착장도 준비합니다.
-  const files = [
-    DETAIL_URL,
-    INTERIOR_WOOD.path,
-    ...closetModels(openLook()).map(id => modelTransferUrl(closetModel(id).url)),
-  ];
-  for (const url of files) preload(url, { as: 'fetch', crossOrigin: 'anonymous' });
+  startFetch(DETAIL_URL);
+  startFetch(INTERIOR_WOOD.path);
+  // 착장은 마을이 보인 뒤에 와도 되므로 엔진과 건물에 회선을 양보합니다.
+  for (const id of closetModels(openLook()))
+    startFetch(modelTransferUrl(closetModel(id).url), 'low');
   return import('@/widgets/village/ui/village-canvas').then(module => module.VillageCanvas);
 });
 
@@ -88,7 +87,7 @@ const BleedingCanvas = ({
   // 캐시에서 바로 뜨는 캔버스의 첫 effect보다 먼저 워커를 시작합니다.
   useLayoutEffect(() => {
     const controller = new AbortController();
-    preload(modelTransferUrl(EXTERIORS[primary]), { as: 'fetch', crossOrigin: 'anonymous' });
+    startFetch(modelTransferUrl(EXTERIORS[primary]));
     pending.current = prepareVillageShapes(
       { glow: VILLAGE_MOODS[time].glow, season },
       controller.signal,
