@@ -3,17 +3,18 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 
-import { resolveDayTime } from '@/entities/scene/model/day-time';
+import type { DayTime } from '@/entities/scene/model/day-time';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
+import type { prepareVillageShapes } from '@/widgets/village/model/playcanvas/load-village-shapes';
 import { startVillage, type VillageProps } from '@/widgets/village/model/playcanvas/start-village';
 import type { BenchAction } from '@/widgets/village/model/village-bench';
 import type { VillagePlaceId } from '@/widgets/village/model/village-map';
 import { villageSound } from '@/widgets/village/model/village-sound';
 
 type VillageCanvasProps = VillageProps & {
-  /** 주소의 `?time=`으로 때를 골라도 되는지입니다. */
-  canPickTime: boolean;
+  time: DayTime;
+  takeShapes: () => ReturnType<typeof prepareVillageShapes> | undefined;
   input: WalkInputSource;
   onEntrance: (id: VillagePlaceId | BenchAction | 'guide' | null) => void;
   onReady: () => void;
@@ -23,7 +24,7 @@ type VillageCanvasProps = VillageProps & {
  * PlayCanvas로 그린 마을입니다. 넘기는 함수와 `input`은 바뀌지 않아야 합니다. 바뀌면 마을을 다시 만듭니다.
  */
 export const VillageCanvas = (props: VillageCanvasProps) => {
-  const { canPickTime, input, onEntrance, onReady } = props;
+  const { input, onEntrance, onReady, takeShapes, time } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -51,10 +52,6 @@ export const VillageCanvas = (props: VillageCanvasProps) => {
     element.setAttribute('aria-hidden', 'true');
     containerRef.current?.append(element);
     setCanvas(element);
-    const time = resolveDayTime(
-      new Date().getHours(),
-      canPickTime ? new URLSearchParams(window.location.search).get('time') : null,
-    );
     villageSound.setTime(time);
 
     startVillage({
@@ -64,6 +61,7 @@ export const VillageCanvas = (props: VillageCanvasProps) => {
       isVisible: () => isVisibleRef.current,
       onEntrance,
       onReady,
+      prepared: takeShapes(),
       signal: controller.signal,
       sound: villageSound,
       time,
@@ -75,7 +73,7 @@ export const VillageCanvas = (props: VillageCanvasProps) => {
       controller.abort();
       element.remove();
     };
-  }, [canPickTime, input, onEntrance, onReady]);
+  }, [input, onEntrance, onReady, takeShapes, time]);
 
   // 그리는 중에 던져야 바깥의 오류 경계가 안내로 바꿉니다.
   if (error) throw error;

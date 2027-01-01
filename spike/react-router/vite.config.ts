@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { globSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { reactRouter } from '@react-router/dev/vite';
@@ -82,6 +83,22 @@ const serverOnlyMarkdown = (): Plugin => ({
     }
 
     return null;
+  },
+});
+
+/**
+ * 첫 화면에 쓰는 외관과 방문자마다 달라지는 착장에만 gzip 파일을 추가합니다.
+ * 원본 GLB는 편집기와 압축을 풀 수 없는 브라우저에서 계속 사용합니다.
+ */
+const packVillageModels = (): Plugin => ({
+  name: 'pack-village-models',
+  generateBundle() {
+    if (this.environment.name !== 'client') return;
+    const cwd = path.join(root, 'public');
+    for (const file of globSync(['models/village_place_*.glb', 'models/closet/*/*.glb'], { cwd })) {
+      const source = gzipSync(readFileSync(path.join(cwd, file)));
+      this.emitFile({ fileName: file + '.gz', source, type: 'asset' });
+    }
   },
 });
 
@@ -175,6 +192,7 @@ export default defineConfig({
     svgr({ include: '**/*.svg', svgrOptions: { exportType: 'default' } }),
     cloudflare({ viteEnvironment: { name: 'ssr' } }),
     reactRouter(),
+    packVillageModels(),
     staticHeaders(),
     bundleReport(),
   ],

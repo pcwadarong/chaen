@@ -15,7 +15,7 @@ test('캐릭터를 저장하면 바로 마을로 돌아가고 다시 꾸미기�
 }) => {
   const models: string[] = [];
   page.on('request', request => {
-    const path = new URL(request.url()).pathname;
+    const path = new URL(request.url()).pathname.replace(/\.gz$/, '');
     if (path.startsWith('/models/closet/') && path.endsWith('.glb')) models.push(path);
   });
   const errors: string[] = [];
@@ -70,7 +70,7 @@ test('피부색을 바꾸고 저장하면 모델을 추가로 받지 않고 눈 
 }) => {
   const models: string[] = [];
   page.on('request', request => {
-    if (request.url().includes('/models/closet/') && request.url().endsWith('.glb'))
+    if (request.url().includes('/models/closet/') && /\.glb(?:\.gz)?$/.test(request.url()))
       models.push(request.url());
   });
   const button = (name: string) => page.getByRole('button', { name, exact: true });
@@ -140,7 +140,7 @@ test('새 머리 모델을 기다리면 선택한 항목만 로딩을 알리고 
   const paused = new Promise<void>(resolve => {
     finish = resolve;
   });
-  await page.route('**/H18.glb', async route => {
+  await page.route(/\/H18\.glb(?:\.gz)?$/, async route => {
     await paused;
     await route.continue();
   });
@@ -165,7 +165,7 @@ test('새 머리 모델을 기다리면 선택한 항목만 로딩을 알리고 
 test('의상을 불러오지 못하면 저장을 막고 다시 시도해서 미리보기가 준비되면 저장을 허용한다', async ({
   page,
 }) => {
-  await page.route('**/A1.glb', route => route.abort(), { times: 1 });
+  await page.route(/\/A1\.glb(?:\.gz)?$/, route => route.abort(), { times: 1 });
   await page.goto('/ko/character');
   const save = page.getByRole('button', { name: '저장하기' });
   await expect(save).toBeEnabled({ timeout: 30000 });
@@ -231,7 +231,7 @@ test('마을에서 저장한 하의는 같은 장면에서 걸을 때와 마을�
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const loads: string[] = [];
   page.on('request', request => {
-    const path = new URL(request.url()).pathname;
+    const path = new URL(request.url()).pathname.replace(/\.gz$/, '');
     if (path.endsWith('.glb') && path.includes('/models/closet/'))
       loads.push(path.split('/').pop()!);
   });
@@ -265,7 +265,7 @@ test('사무실에 들어가면 꾸미기를 열기 전에 저장한 하의를 �
   });
   // 편집기만 저장한 외형을 읽고 걷는 캐릭터는 기본값으로 남는 경우를 잡습니다.
   const [pants] = await Promise.all([
-    page.waitForResponse(/\/models\/closet\/[^/]+\/S03\.glb(?:\?|$)/),
+    page.waitForResponse(/\/models\/closet\/[^/]+\/S03\.glb(?:\.gz)?(?:\?|$)/),
     page.goto('/ko/test/office?time=morning'),
   ]);
   expect(pants.ok()).toBe(true);
@@ -289,7 +289,7 @@ test('꾸민 모델 요청이 지연되어도 마을이 열리며 요청이 끝�
   const paused = new Promise<void>(resolve => {
     finish = resolve;
   });
-  await page.route('**/base.glb', async route => {
+  await page.route(/\/base\.glb(?:\.gz)?$/, async route => {
     await paused;
     await route.continue();
   });

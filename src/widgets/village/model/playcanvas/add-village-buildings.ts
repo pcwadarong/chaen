@@ -5,6 +5,7 @@ import {
   ball,
   box,
   cone,
+  createShapeData,
   extrude,
   post,
   type ShapeBatch,
@@ -13,7 +14,6 @@ import { CLOSE_CROWN, DISTANT_CROWN } from '@/widgets/village/model/playcanvas/t
 import { heightAt } from '@/widgets/village/model/village-ground';
 import { placeLeaves } from '@/widgets/village/model/village-leaves';
 import {
-  BOARD_PERCH,
   fromPlace,
   GUIDE_SIGN,
   LAMP_HEIGHT,
@@ -77,7 +77,7 @@ const addWindow = (put: Put, glow: Put, x: number, y: number, z: number, width =
   put(box(0.07, 1, 0.12), { at: [x, y, z + 0.05], color: WOOD, surface: 'wood' });
 };
 
-const buildGallery: Builder = (put, glow) => {
+const buildGallery: Builder = put => {
   put(box(12.6, 0.3, 7.8), { at: [0, -0.1, 0], color: STONE, surface: 'stone' });
   put(box(12, 5, 7.2), { color: '#fff3dc', surface: 'plaster' });
   put(box(12.5, 0.4, 7.7), { at: [0, 5, 0], color: '#ebd3a6', surface: 'stone' });
@@ -98,7 +98,12 @@ const buildGallery: Builder = (put, glow) => {
       color: '#e2bf88',
       surface: 'stone',
     });
-    glow(extrude(archOutline(2.1, 3.5), 0.2), { at: [x, 0.1, 3.68], color: LIT });
+    // 가로수길에서 보이는 원경입니다. 실제 문과 창처럼 그늘을 받아 외관이 바뀔 때 번쩍이지 않습니다.
+    put(extrude(archOutline(2.1, 3.5), 0.2), {
+      at: [x, 0.1, 3.68],
+      color: DARK_WOOD,
+      surface: 'wood',
+    });
   });
   [-5.6, -1.85, 1.85, 5.6].forEach(x => {
     put(post(0.2, 4.2, 14), { at: [x, 2.2, 4], color: '#fffaf0', surface: 'plaster' });
@@ -146,25 +151,6 @@ const buildLab: Builder = (put, glow) => {
     surface: 'wood',
   });
   for (const x of [0.61, 2.75]) glow(ball(0.17), { at: [x, 1.9, 2.41], color: LIT });
-};
-
-/** 지붕 위의 두 발은 움직이지 않아 고정 소품과 함께 그립니다. */
-const addBoardFeet = (put: Put) => {
-  const { x, y, scale } = BOARD_PERCH;
-  for (const side of [-1, 1]) {
-    for (const toe of [-1, 0, 1]) {
-      put(ball(1, 4), {
-        at: [
-          x + scale * (0.055 + side * 0.053 + toe * 0.01),
-          y + scale * 0.035,
-          -(side * 0.094 + toe * 0.027) * scale,
-        ],
-        scale: [0.025 * scale, 0.041 * scale, (toe === 0 ? 0.094 : 0.085) * scale],
-        turn: [6, 66 + side * 9 + toe * 4, 0],
-        color: '#ef9f42',
-      });
-    }
-  }
 };
 
 const buildBoard: Builder = put => {
@@ -505,17 +491,15 @@ const addLamp: Builder = (put, glow) => {
 };
 
 /**
- * 임시 건물, 이정표, 등, 나무를 두 덩어리에 나눠 담습니다.
+ * 이정표, 등, 나무는 함께 담고 외관이 도착하면 걷어낼 임시 건물만 따로 담습니다.
  *
  * @param solid 빛을 받는 덩어리입니다.
  * @param light 스스로 빛나는 덩어리입니다.
  * @param windowColor 시간대별 창의 색입니다. 가로등은 계단 등처럼 항상 따뜻한 빛입니다.
- * @param placed 외관 모델을 배치해 기본 도형을 생략할 건물 ID입니다.
  */
 export const addVillageBuildings = (
   solid: Pick<ShapeBatch, 'add'>,
   light: Pick<ShapeBatch, 'add'>,
-  placed: ReadonlySet<VillagePlaceId>,
   windowColor: string,
 ) => {
   /** 그 자리의 땅을 원점으로 삼아 놓습니다. */
@@ -547,18 +531,18 @@ export const addVillageBuildings = (
     };
   };
 
-  VILLAGE_PLACES.forEach(({ id, x, z, scale, turn }) => {
-    if (placed.has(id)) {
-      if (id === 'board') addBoardFeet(putAt(solid, x, z));
-      return;
-    }
-    const glow = putAt(light, x, z, scale, turn);
-    BUILDERS[id](putAt(solid, x, z, scale, turn), (shape, placement) =>
-      glow(shape, { ...placement, color: windowColor }),
-    );
-  });
   addGuideSign(putAt(solid, GUIDE_SIGN.x, GUIDE_SIGN.z, 1, GUIDE_SIGN.turn));
   addSignpost(putAt(solid, VILLAGE_SIGNPOST.x, VILLAGE_SIGNPOST.z));
   VILLAGE_LAMPS.forEach(({ x, z }) => addLamp(putAt(solid, x, z), putAt(light, x, z)));
   VILLAGE_TREES.forEach((tree, index) => addTree(putAt(solid, tree.x, tree.z), tree, index));
+
+  return VILLAGE_PLACES.map(({ id, x, z, scale, turn }) => {
+    const walls = createShapeData();
+    const windows = createShapeData();
+    const glow = putAt(windows, x, z, scale, turn);
+    BUILDERS[id](putAt(walls, x, z, scale, turn), (shape, placement) =>
+      glow(shape, { ...placement, color: windowColor }),
+    );
+    return { id, solid: walls.pack(), light: windows.pack() };
+  });
 };

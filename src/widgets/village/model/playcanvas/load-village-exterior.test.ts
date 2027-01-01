@@ -9,13 +9,13 @@ import { assert, describe, expect, it, vi } from 'vitest';
 import { SURFACE_KINDS } from '@/entities/walker/model/playcanvas/surface';
 import { loadModel } from '@/shared/lib/playcanvas/load-model';
 import { loadVillageExterior } from '@/widgets/village/model/playcanvas/load-village-exterior';
+import { EXTERIORS } from '@/widgets/village/model/village-exteriors';
 import { fromPlace, VILLAGE_PLACES } from '@/widgets/village/model/village-map';
 
 vi.mock('@/shared/lib/playcanvas/load-model', () => ({ loadModel: vi.fn() }));
 
 const app = {} as AppBase;
-const gallery = '/models/village_gallery.v9.glb';
-const workshops = '/models/village_workshops.v5.glb';
+const { gallery, board: boardPath, office: officePath, studio, lab } = EXTERIORS;
 
 /** Meshopt가 위치와 배율을 저장한 건물들을 한 파일로 묶습니다. */
 const createModel = (...ids: string[]) => {
@@ -40,13 +40,33 @@ const readModelNodes = async (path: string) => {
 };
 
 describe('마을 외관', () => {
+  it.each([
+    { id: 'gallery', path: gallery },
+    { id: 'board', path: boardPath },
+    { id: 'office', path: officePath },
+    { id: 'studio', path: studio },
+    { id: 'lab', path: lab },
+  ])('$id 파일에는 해당 건물의 계층만 있어야 한다', async ({ id, path }) => {
+    const nodes = await readModelNodes(path);
+    expect(nodes.filter(node => !node.getParentNode()).map(node => node.getName())).toEqual([id]);
+  });
+
+  it('연구실을 분리해도 관측 돔과 망원경이 각각의 축으로 회전할 수 있어야 한다', async () => {
+    const nodes = await readModelNodes(lab);
+    const dome = nodes.find(node => node.getName() === 'lab-dome');
+    const scope = nodes.find(node => node.getName() === 'lab-telescope');
+    assert.exists(dome);
+    assert.exists(scope);
+    expect(scope.getParentNode()?.getParentNode()).toBe(dome);
+  });
+
   // 건물마다 손잡이가 문짝 앞으로 돌출한 부분만 잽니다. 아틀리에는 마을 배율을 반영합니다.
   it.each([
     { id: 'gallery', shell: 'gallery', path: gallery, x: -0.147, front: 3.72 },
     { id: 'gallery', shell: 'gallery', path: gallery, x: 0.147, front: 3.72 },
-    { id: 'office', shell: 'office-door', path: workshops, x: 0.5, front: 2.31 },
-    { id: 'studio', shell: 'studio', path: workshops, x: -0.306, front: 2.56 },
-    { id: 'lab', shell: 'lab-shell', path: workshops, x: 1.19, front: 2.51 },
+    { id: 'office', shell: 'office-door', path: officePath, x: 0.5, front: 2.31 },
+    { id: 'studio', shell: 'studio', path: studio, x: -0.306, front: 2.56 },
+    { id: 'lab', shell: 'lab-shell', path: lab, x: 1.19, front: 2.51 },
   ])(
     '$id 문 앞에서 x=$x 손잡이는 캐릭터가 어깨 높이로 손을 뻗어 잡을 수 있어야 한다',
     async ({ id, shell, path, x, front }) => {
@@ -75,9 +95,8 @@ describe('마을 외관', () => {
     },
   );
 
-  it('갤러리와 함께 압축한 게시판은 바닥에 닿고 지붕이 마을의 충돌 범위 안에 있어야 한다', async () => {
-    const nodes = await readModelNodes(gallery);
-    assert.exists(nodes.find(node => node.getName() === 'gallery')?.getMesh());
+  it('따로 압축한 게시판은 바닥에 닿고 지붕이 마을의 충돌 범위 안에 있어야 한다', async () => {
+    const nodes = await readModelNodes(boardPath);
     const board = nodes.find(node => node.getName() === 'board');
     assert.exists(board);
     const place = VILLAGE_PLACES.find(({ id }) => id === 'board');
@@ -90,7 +109,7 @@ describe('마을 외관', () => {
   });
 
   it('게시판을 압축해도 코르크 결을 그릴 내장 이미지와 가로·세로 좌표가 남아야 한다', async () => {
-    const nodes = await readModelNodes(gallery);
+    const nodes = await readModelNodes(boardPath);
     const board = nodes.find(node => node.getName() === 'board')?.getMesh();
     const surface = board?.listPrimitives()[0];
     const uv = surface?.getAttribute('TEXCOORD_0');
@@ -111,9 +130,9 @@ describe('마을 외관', () => {
 
   it.each([
     [gallery, 'gallery'],
-    [workshops, 'lab-shell'],
-    [workshops, 'studio'],
-    [workshops, 'office-shell'],
+    [lab, 'lab-shell'],
+    [studio, 'studio'],
+    [officePath, 'office-shell'],
   ])(
     '%s의 %s 외관을 한 번에 그려도 면마다 결 좌표와 재질 구분이 남아야 한다',
     async (path, shell) => {
@@ -163,12 +182,12 @@ describe('마을 외관', () => {
   );
 
   it.each([
-    { place: '아틀리에', shell: 'studio' },
-    { place: '사무실', shell: 'office-shell' },
+    { place: '아틀리에', shell: 'studio', path: studio },
+    { place: '사무실', shell: 'office-shell', path: officePath },
   ])(
     '압축한 $place 외관에는 벽등의 전구, 빛이 번지는 벽, 빛이 닿지 않는 곳의 세기가 남아야 한다',
-    async ({ shell }) => {
-      const nodes = await readModelNodes(workshops);
+    async ({ shell, path }) => {
+      const nodes = await readModelNodes(path);
       const exterior = nodes.find(node => node.getName() === shell);
       const primitives = exterior?.getMesh()?.listPrimitives();
       assert.exists(primitives);
@@ -217,7 +236,7 @@ describe('마을 외관', () => {
   });
 
   it('압축한 사무실의 문짝은 왼쪽 경첩을 중심으로 손잡이와 함께 안쪽으로 열려야 한다', async () => {
-    const nodes = await readModelNodes(workshops);
+    const nodes = await readModelNodes(officePath);
     const hinge = nodes.find(node => node.getName() === 'office-hinge');
     assert.exists(hinge);
     const door = hinge.listChildren().find(node => node.getName() === 'office-door');
@@ -232,7 +251,7 @@ describe('마을 외관', () => {
   });
 
   it('압축한 사무실에는 시침과 분침을 따로 돌릴 수 있도록 각 회전축에 바늘이 남아야 한다', async () => {
-    const nodes = await readModelNodes(workshops);
+    const nodes = await readModelNodes(officePath);
     const office = nodes.find(node => node.getName() === 'office');
     assert.exists(office);
     for (const name of ['office-hour', 'office-minute']) {
@@ -242,25 +261,17 @@ describe('마을 외관', () => {
     }
   });
 
-  it('두 파일의 압축 좌표를 바닥 중심에서 회전하고 아틀리에만 90% 크기로 놓아야 한다', async () => {
-    const files = new Map([
-      [gallery, createModel('gallery', 'board')],
-      [workshops, createModel('lab', 'studio', 'office')],
-    ]);
-    vi.mocked(loadModel).mockImplementation(async (_, path) => {
-      const model = files.get(path);
-      assert.isDefined(model);
-      return model;
-    });
-
-    const loading = loadVillageExterior(app, new AbortController().signal);
-    expect(loadModel).toHaveBeenCalledTimes(2);
-    const { models, placed } = await loading;
-    expect(placed).toEqual(new Set(['gallery', 'board', 'lab', 'studio', 'office']));
-    expect(models).toHaveLength(2);
-    for (const node of models.flatMap(model => model.children)) {
-      const place = VILLAGE_PLACES.find(({ id }) => id === node.name);
-      assert.isDefined(place);
+  it.each(VILLAGE_PLACES)(
+    '$id만 받아 압축 좌표를 바닥 중심에서 회전하고 건물 배율을 적용해야 한다',
+    async place => {
+      const model = createModel(place.id);
+      vi.mocked(loadModel).mockClear().mockResolvedValue(model);
+      const signal = new AbortController().signal;
+      const result = await loadVillageExterior(app, place.id, signal);
+      expect(loadModel).toHaveBeenCalledExactlyOnceWith(app, EXTERIORS[place.id], signal, null);
+      expect(result.model).toBe(model);
+      expect(result.id).toBe(place.id);
+      const node = model.children[0];
       const position = node.getPosition();
       const scale = place.id === 'studio' ? 0.9 : 1;
       const center = fromPlace(place, { x: 0.25 * scale, z: -0.5 * scale });
@@ -269,44 +280,32 @@ describe('마을 외관', () => {
       expect(position.y).toBeCloseTo(place.floor + scale);
       expect(position.z).toBeCloseTo(center.z);
       expect(node.getLocalScale().toArray()).toEqual([2 * scale, 2 * scale, 2 * scale]);
-    }
-  });
-
-  it.each([
-    { missing: '게시판', path: gallery, partial: ['gallery'], kept: ['lab', 'studio', 'office'] },
-    { missing: '사무실', path: workshops, partial: ['lab', 'studio'], kept: ['gallery', 'board'] },
-  ])(
-    '$missing 노드가 빠진 모델만 버리고 다른 파일의 장소는 그대로 배치해야 한다',
-    async ({ path, partial, kept }) => {
-      const incomplete = createModel(...partial);
-      const destroy = vi.spyOn(incomplete, 'destroy');
-      const valid = createModel(...kept);
-      vi.mocked(loadModel).mockImplementation(async (_, url) =>
-        url === path ? incomplete : valid,
-      );
-
-      const { models, placed } = await loadVillageExterior(app, new AbortController().signal);
-      expect(destroy).toHaveBeenCalledOnce();
-      expect(models).toEqual([valid]);
-      expect(placed).toEqual(new Set(kept));
     },
   );
 
-  it('연구실·아틀리에·사무실 파일을 받지 못해도 갤러리와 게시판은 그대로 배치해야 한다', async () => {
-    const valid = createModel('gallery', 'board');
-    vi.mocked(loadModel).mockImplementation(async (_, path) => {
-      if (path === workshops) throw new Error('404');
-      return valid;
+  it('목적지 노드가 없으면 잘못된 모델을 버리고 해당 건물은 기본 도형으로 남겨야 한다', async () => {
+    const incomplete = createModel('gallery');
+    const destroy = vi.spyOn(incomplete, 'destroy');
+    vi.mocked(loadModel).mockResolvedValue(incomplete);
+    expect(await loadVillageExterior(app, 'board', new AbortController().signal)).toEqual({
+      id: 'board',
+      model: null,
     });
+    expect(destroy).toHaveBeenCalledOnce();
+  });
 
-    const { models, placed } = await loadVillageExterior(app, new AbortController().signal);
-    expect(models).toEqual([valid]);
-    expect(placed).toEqual(new Set(['gallery', 'board']));
+  it('연구실 파일을 받지 못해도 다음에 도착하는 갤러리를 배치할 수 있어야 한다', async () => {
+    const valid = createModel('gallery');
+    vi.mocked(loadModel).mockRejectedValueOnce(new Error('404')).mockResolvedValueOnce(valid);
+    const { signal } = new AbortController();
+    expect((await loadVillageExterior(app, 'lab', signal)).model).toBeNull();
+    expect((await loadVillageExterior(app, 'gallery', signal)).model).toBe(valid);
   });
 
   it('받는 중에 마을을 떠나면 기본 도형을 만들지 않고 중단해야 한다', async () => {
-    const signal = AbortSignal.abort('떠남');
-    vi.mocked(loadModel).mockRejectedValue(signal.reason);
-    await expect(loadVillageExterior(app, signal)).rejects.toBe(signal.reason);
+    const controller = new AbortController();
+    const pending = loadVillageExterior(app, 'office', controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toBe(controller.signal.reason);
   });
 });

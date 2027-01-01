@@ -74,6 +74,24 @@ describe('VillageWorld', () => {
     expect(startVillage).toHaveBeenCalledTimes(1);
   });
 
+  it('시간대를 바꿔 캔버스를 교체하면 새 마을의 첫 프레임까지 조작을 숨겨야 한다', () => {
+    vi.mocked(useSceneWebglAvailability).mockReturnValue(true);
+    navigation.query = 'time=morning';
+    const { rerender } = render(<VillageWorld canPickTime />);
+    act(() => vi.mocked(startVillage).mock.calls.at(-1)![0].onReady());
+    expect(screen.getByRole('button', { name: 'jump' })).toBeTruthy();
+    navigation.query = 'time=evening';
+    rerender(<VillageWorld canPickTime />);
+    expect(screen.queryByRole('button', { name: 'jump' })).toBeNull();
+    expect(screen.getByRole('status')).toBeTruthy();
+    // 저녁 장면이 준비되기 전에 다시 아침을 선택해도 이전 캔버스의 준비 상태를 쓰지 않습니다.
+    navigation.query = 'time=morning';
+    rerender(<VillageWorld canPickTime />);
+    expect(screen.queryByRole('button', { name: 'jump' })).toBeNull();
+    act(() => vi.mocked(startVillage).mock.calls.at(-1)![0].onReady());
+    expect(screen.getByRole('button', { name: 'jump' })).toBeTruthy();
+  });
+
   it('3D를 쓸 수 없는 기기라면, 안내와 함께 모든 페이지로 가는 링크를 보여줘야 한다', () => {
     vi.mocked(useSceneWebglAvailability).mockReturnValue(false);
     render(<VillageWorld canPickTime={false} guestbook={<p>방명록 내용</p>} />);

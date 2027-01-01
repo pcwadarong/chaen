@@ -4,7 +4,7 @@
  * 한 파일만 처리하려면 확장자 없이 이름을 덧붙인다.  node scripts/optimize-rooms.mjs village_workshops
  *
  * 원본은 `assets-src/rooms`에 있다. 빛을 구울 때 쓰던 두 번째 UV를 지우고, 묶음마다 정한 삼각형 수까지 합친다.
- * 앱이 메시를 이름으로 찾으므로 합치거나 이름을 바꾸지 않는다. 결과를 바꿔 배포할 때는 `OUTPUTS`의 버전을 올린다.
+ * 앱이 메시를 이름으로 찾으므로 합치거나 이름을 바꾸지 않는다. 배포할 때는 바뀐 묶음과 건물의 버전을 각각 올린다.
  */
 import { statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -34,6 +34,14 @@ const OUTPUTS = {
   photo_room: 'v10',
   village_gallery: 'v9',
   village_workshops: 'v5',
+};
+
+/** 건물별로 캐시를 갱신한다. 앱의 village-exteriors.ts 경로도 함께 바꾼다.
+ * @type {Record<string, Record<string, string>>}
+ */
+const PLACE_VERSIONS = {
+  village_gallery: { gallery: 'v2', board: 'v2' },
+  village_workshops: { office: 'v2', studio: 'v2', lab: 'v2' },
 };
 
 /**
@@ -186,6 +194,25 @@ const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 
+/**
+ * 이미 양자화된 외관에서 한 건물의 계층만 남긴다. 재양자화하면 경첩과 시계 축의 위치가 달라질 수 있다.
+ * @param {string} source 압축한 마을 외관 묶음 경로
+ * @param {string} id 장면 바로 아래의 건물 이름
+ * @param {string} version 건물 하나의 배포 버전
+ */
+const writeVillagePlace = async (source, id, version) => {
+  const document = await io.read(source);
+  const scene = document.getRoot().listScenes()[0];
+  for (const node of scene.listChildren()) {
+    if (node.getName() !== id) scene.removeChild(node);
+  }
+  if (scene.listChildren().length !== 1) throw new Error(`외관 노드 확인 필요: ${id}`);
+  await document.transform(prune({ keepAttributes: true, keepLeaves: true }));
+  const out = resolve(ROOT, `public/models/village_place_${id}.${version}.glb`);
+  await io.write(out, document);
+  console.log(`  ${id}: 삼각형 ${countTriangles(document)}, ${statSync(out).size}B`);
+};
+
 const requested = process.argv[2];
 if (requested && !Object.hasOwn(OUTPUTS, requested))
   throw new Error(`등록되지 않은 모델: ${requested}`);
@@ -238,6 +265,9 @@ for (const [name, version] of Object.entries(OUTPUTS)) {
   );
   const out = resolve(ROOT, `public/models/${name}.${version}.glb`);
   await io.write(out, document);
+  for (const [id, placeVersion] of Object.entries(PLACE_VERSIONS[name] ?? {})) {
+    await writeVillagePlace(out, id, placeVersion);
+  }
   console.log(
     `${name}: 삼각형 ${before} → ${countTriangles(document)}, ${(statSync(resolve(ROOT, `assets-src/rooms/${name}.glb`)).size / 1024).toFixed(0)}KB → ${(statSync(out).size / 1024).toFixed(0)}KB`,
   );

@@ -3,6 +3,7 @@
 import { SITE_MENU } from '@/entities/scene/model/site-menu';
 import { findArrivalSpot, isVillageStop } from '@/widgets/village/model/village-arrival';
 import { findEntrance } from '@/widgets/village/model/village-entrance';
+import { firstExterior } from '@/widgets/village/model/village-exteriors';
 import {
   fromPlace,
   toPlace,
@@ -41,5 +42,16 @@ describe('findArrivalSpot', () => {
 describe('isVillageStop', () => {
   it('마을에 없는 자리라면, 받지 않아야 한다', () => {
     expect(isVillageStop('nowhere')).toBe(false);
+  });
+});
+
+describe('firstExterior', () => {
+  it('가로수길에서는 사무실, 광장에서는 다리 건너 갤러리를 먼저 받아야 한다', () => {
+    expect(firstExterior()).toBe('office');
+    expect(firstExterior('plaza')).toBe('gallery');
+  });
+  it('실내에서 돌아오면 직전 건물을, 새 목적지가 있으면 그 건물을 먼저 받아야 한다', () => {
+    expect(firstExterior(undefined, 'lab')).toBe('lab');
+    expect(firstExterior('board', 'lab')).toBe('board');
   });
 });
