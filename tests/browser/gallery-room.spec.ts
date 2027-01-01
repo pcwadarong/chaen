@@ -10,7 +10,7 @@ test('사진을 크게 봤을 때 배경을 한 번 누르면 액자 앞으로, 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/ko/test/gallery-room?hall=photo&time=morning');
   await expect(page.locator('section canvas')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('Loading 3D scene')).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.locator('[data-entry]')).toHaveCount(0, { timeout: 30_000 });
   const enlarge = page.getByRole('button', { name: /크게 보기/ });
   await page.keyboard.press('Enter');
   await expect(enlarge).toBeVisible();
@@ -30,7 +30,7 @@ test.describe('전시실 걷기 브라우저 테스트', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/ko/test/gallery-room?hall=illustration&time=morning');
     await expect(page.locator('section canvas')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('Loading 3D scene')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator('[data-entry]')).toHaveCount(0, { timeout: 30_000 });
   });
 
   test('그림 앞까지 걸어가 E를 누르면, 그 그림 앞으로 다가가고 Escape로 돌아와야 한다', async ({

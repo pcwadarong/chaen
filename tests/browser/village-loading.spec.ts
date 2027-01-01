@@ -50,17 +50,19 @@ for (const scene of [
     url: '/ko',
     module: canvasModule,
     images: [expect.stringMatching(/^village-/)],
+    message: '마을로 가는 중',
     action: '안내판 읽기',
   },
   {
     name: '연구실',
     url: '/ko/test/project-lab',
     module: '**/assets/lab-canvas-*.js',
-    images: ['lab', 'lab-soft'],
+    images: ['lab'],
+    message: '들어가는 중',
     action: '컴퓨터 보기',
   },
 ]) {
-  test(`${scene.name}에 직접 들어가면 해당 장면의 그림만 먼저 받고 조작할 수 있을 때 로딩 안내가 사라져야 한다`, async ({
+  test(`${scene.name}에 직접 들어가면 선명한 사진 한 장과 안내가 먼저 보이고 조작할 수 있을 때 사라져야 한다`, async ({
     page,
   }) => {
     test.slow();
@@ -74,6 +76,12 @@ for (const scene of [
         page.goto(scene.url, { waitUntil: 'domcontentloaded' }),
       ]);
       await expect(status).toBeVisible();
+      await expect(status.getByText(scene.message)).toBeVisible();
+      const photo = page.locator('[data-entry] img');
+      await expect(photo).toBeVisible();
+      await expect
+        .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+        .toBeGreaterThanOrEqual(1280);
       await expect.poll(() => [...images].sort()).toEqual(scene.images);
     } finally {
       releaseCanvas();
@@ -84,6 +92,30 @@ for (const scene of [
     expect([...images].sort()).toEqual(scene.images);
   });
 }
+
+test('마을 사진을 받지 못해도 깨진 이미지를 숨기고 안내에서 3D로 이어져야 한다', async ({
+  page,
+}) => {
+  test.slow();
+  await page.setViewportSize({ width: 640, height: 360 });
+  const releaseCanvas = await holdRequests(page, canvasModule);
+  const photo = '**/textures/entry-village-*.webp';
+  await page.route(photo, route => route.abort());
+  try {
+    await Promise.all([
+      page.waitForEvent('requestfailed', request =>
+        request.url().includes('/textures/entry-village-'),
+      ),
+      page.goto('/ko', { waitUntil: 'domcontentloaded' }),
+    ]);
+    await expect(page.getByRole('status')).toHaveText('마을로 가는 중');
+    await expect(page.locator('[data-entry] img')).toBeHidden();
+  } finally {
+    releaseCanvas();
+  }
+  await expect(page.getByRole('button', { name: '안내판 읽기' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-entry]')).toHaveCount(0);
+});
 
 test('홈 사진으로 들어가면 새 그림을 받지 않고 같은 사진이 먼저 확대되어야 한다', async ({
   page,

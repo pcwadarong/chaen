@@ -358,6 +358,8 @@
     "viewFigure": "Voir la figurine"
   },
   "Scene": {
+    "enteringRoom": "Entrée en cours",
+    "enteringVillage": "En route vers le village",
     "leaveToVillage": "Retour au village",
     "menu": "Menu de la scène",
     "settings": "Réglages",

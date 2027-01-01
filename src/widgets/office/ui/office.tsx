@@ -58,7 +58,7 @@ export const Office = ({ fallback, ...props }: Props) => {
         data-page-scroll-mode="independent"
         className={roomClass}
       >
-        {webgl ? <OfficeWorld {...props} /> : <SceneEntry room="office" />}
+        {webgl ? <OfficeWorld {...props} /> : <SceneEntry room={null} />}
       </main>
     </SceneErrorBoundary>
   );

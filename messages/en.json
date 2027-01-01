@@ -358,6 +358,8 @@
     "viewFigure": "View figurine"
   },
   "Scene": {
+    "enteringRoom": "Heading inside",
+    "enteringVillage": "Heading to the village",
     "leaveToVillage": "Back to the village",
     "menu": "Scene menu",
     "settings": "Settings",

@@ -358,6 +358,8 @@
     "viewFigure": "フィギュアを見る"
   },
   "Scene": {
+    "enteringRoom": "入っています",
+    "enteringVillage": "村へ移動中",
     "leaveToVillage": "村へ出る",
     "menu": "画面メニュー",
     "settings": "設定",

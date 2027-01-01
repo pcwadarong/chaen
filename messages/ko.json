@@ -358,6 +358,8 @@
     "viewFigure": "피규어 보기"
   },
   "Scene": {
+    "enteringRoom": "들어가는 중",
+    "enteringVillage": "마을로 가는 중",
     "leaveToVillage": "마을로 나가기",
     "menu": "화면 메뉴",
     "settings": "설정",

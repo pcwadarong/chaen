@@ -35,6 +35,18 @@ body {
   }
 }
 
+@keyframes scene-footstep {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0.13rem);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-0.13rem);
+  }
+}
+
 @keyframes global-route-loading-dot {
   0%,
   100% {

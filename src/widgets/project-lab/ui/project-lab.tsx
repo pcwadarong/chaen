@@ -73,7 +73,7 @@ export const ProjectLab = ({ fallback, ...props }: Props) => {
         data-page-scroll-mode="independent"
         className={roomClass}
       >
-        {webgl ? <LabWorld {...props} /> : <SceneEntry room="lab" />}
+        {webgl ? <LabWorld {...props} /> : <SceneEntry room={null} />}
       </main>
     </SceneErrorBoundary>
   );

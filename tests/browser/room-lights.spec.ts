@@ -112,7 +112,7 @@ const expectMotion = async (
   still: SamplePoint[] = [],
   settleMs = 0,
 ) => {
-  await expect(page.getByText('Loading 3D scene')).toHaveCount(0, { timeout: 30000 });
+  await expect(page.locator('[data-entry]')).toHaveCount(0, { timeout: 30000 });
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1500));
   // pauseAt은 중간 프레임을 건너뛰므로 카메라 회전은 실제 프레임 간격으로 끝냅니다.
   if (settleMs) await page.clock.runFor(settleMs);

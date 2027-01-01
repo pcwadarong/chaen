@@ -1,65 +1,62 @@
 import React, { useState } from 'react';
 import { css } from 'styled-system/css';
+import { useTranslations } from 'use-intl';
 
-import commissionPreview from '@/entities/scene/assets/commission.webp';
-import illustrationPreview from '@/entities/scene/assets/illustration.webp';
-import labPreview from '@/entities/scene/assets/lab.webp';
-import lobbyPreview from '@/entities/scene/assets/lobby.webp';
-import officePreview from '@/entities/scene/assets/office.webp';
-import photoPreview from '@/entities/scene/assets/photo.webp';
 import { SceneLoadingShell } from '@/entities/scene/ui/scene-loading-shell';
 
-/** 첫 HTML에 함께 들어가는 축소본입니다. 큰 사진을 내려받는 동안에도 배경이 끊기지 않습니다. */
-const PREVIEWS = {
-  commission: commissionPreview,
-  illustration: illustrationPreview,
-  lab: labPreview,
-  lobby: lobbyPreview,
-  office: officePreview,
-  photo: photoPreview,
-};
+type Room = 'office' | 'lab' | 'lobby' | 'photo' | 'illustration' | 'commission';
 
+/** WebGL 지원 여부나 시간대를 확인하는 동안은 null로 사진 요청을 미룹니다. */
 type Props = {
   ready?: boolean;
   srLabel?: string;
-} & (
-  | { room: keyof typeof PREVIEWS; village?: never }
-  | { village: { preview: string; photo: string | null }; room?: never }
-);
+} & ({ room: Room | null; village?: never } | { village: string | null; room?: never });
 
 /**
- * 첫 프레임을 기다리는 동안 도착할 장소를 보여 줍니다. 실내의 원 안에만 선명한 사진을 겹칩니다.
- * 배경은 미리 흐리게 만든 작은 사진입니다. 장면 준비와 입력은 사진이나 전환이 끝나기를 기다리지 않습니다.
+ * 도착지 사진을 온전히 받았을 때만 보여 줍니다. 사진이 늦거나 실패해도 발자국과 안내는 유지합니다.
+ * 첫 3D 프레임이 먼저 오면 사진을 기다리거나 뒤늦게 띄우지 않고 바로 조작을 받습니다.
  */
 export const SceneEntry = ({ room, village, ready = false, srLabel }: Props) => {
+  const t = useTranslations('Scene');
   const [finished, setFinished] = useState(ready);
+  const [loaded, setLoaded] = useState<string>();
   if (ready && finished) return null;
 
-  const preview = room ? PREVIEWS[room] : village.preview;
-  const soft = room ? `/textures/entry-${room}-soft.v1.webp` : village.photo;
+  const isVillage = room === undefined;
+  const src = room ? `/textures/entry-${room}.v2.webp` : village;
   return (
     <div
       className={coverClass}
-      data-entry={room ?? 'village'}
+      data-entry={isVillage ? 'village' : (room ?? 'room')}
       data-ready={ready}
       onTransitionEnd={event => {
         if (ready && event.target === event.currentTarget && event.propertyName === 'opacity')
           setFinished(true);
       }}
     >
-      <div
-        aria-hidden="true"
-        className={backdropClass}
-        style={{ backgroundImage: soft ? `url(${soft}), url(${preview})` : `url(${preview})` }}
-      />
-      {room && (
+      {src && (!ready || loaded === src) && (
         <div
           aria-hidden="true"
-          className={windowClass}
-          style={{ backgroundImage: `url(/textures/entry-${room}.v1.webp)` }}
+          className={photoClass}
+          data-loaded={loaded === src}
+          data-aperture={room ? (ready ? 'open' : 'waiting') : undefined}
+        >
+          <img
+            alt=""
+            className={imageClass}
+            decoding="async"
+            fetchPriority="low"
+            key={src}
+            onLoad={() => setLoaded(src)}
+            src={src}
+          />
+        </div>
+      )}
+      {!ready && (
+        <SceneLoadingShell
+          caption={srLabel ?? (isVillage ? t('enteringVillage') : t('enteringRoom'))}
         />
       )}
-      {!ready && <SceneLoadingShell isSubtle srLabel={srLabel} />}
     </div>
   );
 };
@@ -69,34 +66,40 @@ const coverClass = css({
   inset: '0',
   overflow: 'hidden',
   pointerEvents: 'none',
-  background: '[#292723]',
-  transition: '[opacity 260ms ease-in 30ms]',
+  background: '[radial-gradient(ellipse at 50% 44%, #825b3d, #3d2a25 75%)]',
+  '&[data-entry=village]': {
+    background: '[radial-gradient(ellipse at 50% 44%, #385961, #182831 75%)]',
+  },
+  transition: '[opacity 230ms ease-out 60ms]',
   '&[data-ready=true]': { opacity: '0' },
   _motionReduce: { transition: '[opacity 120ms ease-out]' },
 });
 
-const backdropClass = css({
+const photoClass = css({
   position: 'absolute',
   inset: '0',
-  backgroundSize: 'cover',
-  backgroundPosition: 'center',
+  visibility: 'hidden',
+  opacity: '0',
+  transition: '[opacity 160ms ease-out]',
+  '&[data-loaded=true]': { visibility: 'visible', opacity: '1' },
+  // 실내는 같은 사진 위에 원 바깥만 어둡게 덮어, 밝은 창이 열려도 경계에서 구도가 어긋나지 않습니다.
   '@media (prefers-reduced-motion: no-preference)': {
-    '[data-ready=true] > &': { scale: '[1.06]', transition: '[scale 320ms ease-out]' },
+    '&[data-aperture]::after': {
+      content: '""',
+      position: 'absolute',
+      inset: '0',
+      background:
+        '[radial-gradient(circle, transparent 30vmin, rgb(24 15 10 / .56) calc(30vmin + 0.0625rem))]',
+      transition: '[scale 320ms cubic-bezier(0.4, 0, 0.15, 1)]',
+    },
+    '&[data-aperture=open]::after': { scale: '[2.8]' },
   },
 });
 
-const windowClass = css({
+const imageClass = css({
   position: 'absolute',
   inset: '0',
-  backgroundSize: 'cover',
-  backgroundPosition: 'center',
-  clipPath: '[circle(31vmin)]',
-  '@media (prefers-reduced-motion: no-preference)': {
-    transition: '[clip-path 1600ms ease-out]',
-    '@starting-style': { clipPath: '[circle(22vmin)]' },
-    '[data-ready=true] > &': {
-      clipPath: '[circle(72vmax)]',
-      transition: '[clip-path 320ms cubic-bezier(0.5, 0, 0.15, 1)]',
-    },
-  },
+  width: 'full',
+  height: 'full',
+  objectFit: 'cover',
 });
