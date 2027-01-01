@@ -17,28 +17,50 @@ import {
   VILLAGE_LEDGES,
   VILLAGE_PATHS,
   VILLAGE_PLAZA,
+  VILLAGE_SIGNPOST,
   type VillagePath,
 } from '@/widgets/village/model/village-map';
 import { MEADOW_ROCKS } from '@/widgets/village/model/village-meadow';
 import { RIVER_LINE, VILLAGE_RIVER } from '@/widgets/village/model/village-river';
 import { CATTAILS } from '@/widgets/village/model/village-rocks';
-import { VILLAGE_SOLIDS } from '@/widgets/village/model/village-solids';
+import type { VillageSeason } from '@/widgets/village/model/village-season';
+import { type Solid, VILLAGE_SOLIDS } from '@/widgets/village/model/village-solids';
 
 /** 그림을 칠한 땅의 절반 크기(m)입니다. 그 바깥은 가장자리의 풀색이 이어집니다. */
 const PAINTED_HALF = 32;
 const TEXTURE_SIZE = 1024;
-const GRASS = '#88b34d';
-/** 풀밭의 얼룩입니다. 마지막 두 자리는 옅기입니다. */
-const PATCHES = ['#c5d86132', '#72a54e42', '#abd1663c', '#6298402b'];
-const PATH_EDGE = '#c9a86c';
-const PATH = '#eccf96';
 
-/** 물가로 갈수록 젖은 흙입니다. 폭(m)은 물의 가장자리에서 잽니다. */
-const SHORES = [
-  { color: '#a3c263', extra: 1.9 },
-  { color: '#dfc283', extra: 1.35 },
-  { color: '#bd9a63', extra: 0.6 },
-] as const;
+/** 풀밭과 강둑의 색입니다. 길은 마른 풀 사이에서도 밝게, 눈밭에서는 한 톤 어둡게 남깁니다. */
+const GROUND = {
+  spring: {
+    field: '#99bf58',
+    patches: ['#d1e87532', '#74ac5442', '#b0dd703c', '#659c482b'],
+    bank: '#accd6e',
+    edge: '#c9a86c',
+    path: '#eccf96',
+  },
+  summer: {
+    field: '#639d4a',
+    patches: ['#b2d86132', '#478f5242', '#95c85a3c', '#377e452b'],
+    bank: '#83ae56',
+    edge: '#c9a86c',
+    path: '#eccf96',
+  },
+  autumn: {
+    field: '#c69949',
+    patches: ['#f1bc5332', '#ad753842', '#e5c06a3c', '#95843942'],
+    bank: '#d5ad5c',
+    edge: '#b08753',
+    path: '#f2d59f',
+  },
+  winter: {
+    field: '#d9e8f6',
+    patches: ['#ffffff60', '#9cbbdd32', '#f6fbff55', '#abc7e437'],
+    bank: '#c1d4e5',
+    edge: '#ac9e96',
+    path: '#cebaa1',
+  },
+} as const;
 
 /** 땅의 삼각형입니다. 칸을 나누는 방향이 `heightAt`과 같아야 발이 땅에 닿습니다. */
 export const createGroundMesh = (device: GraphicsDevice) => {
@@ -152,12 +174,28 @@ const uploadPainting = (
 /** 밑동 밖으로 그늘이 번지는 폭(m)입니다. 밑동에 딱 맞추면 짙은 쪽이 물건에 가려 안 보입니다. */
 const CONTACT_SPREAD = 0.35;
 
+/** 이정표의 판도 충돌 검사에서는 잎과 같은 취급이므로 나무 그늘만 따로 넓히고 짙게 합니다. */
+export const contactShade = (solid: Extract<Solid, { kind: 'circle' }>, season: VillageSeason) => {
+  const base = solid.radius + CONTACT_SPREAD / 2;
+  if (!solid.crown) return { radius: base, opacity: 0.69 };
+  const sign = solid.x === VILLAGE_SIGNPOST.x && solid.z === VILLAGE_SIGNPOST.z;
+  const dense = season === 'summer' && !sign;
+  return {
+    radius: Math.max(base, solid.crown.reach * (dense ? 1 : 0.65)),
+    opacity: dense ? 0.86 : 0.41,
+  };
+};
+
 /**
  * 건물, 나무, 등의 밑동을 두르는 옅은 그늘입니다. 없으면 물건이 땅에서 떠 보입니다.
  *
  * 흐린 그림자만 남기려고 도형은 캔버스 밖에 그립니다. `filter`의 흐림은 Safari 캔버스에 없습니다.
  */
-const paintContact = (context: CanvasRenderingContext2D, perMeter: number) => {
+const paintContact = (
+  context: CanvasRenderingContext2D,
+  perMeter: number,
+  season: VillageSeason,
+) => {
   const away = TEXTURE_SIZE * 2;
   context.save();
   context.globalCompositeOperation = 'lighter';
@@ -179,9 +217,8 @@ const paintContact = (context: CanvasRenderingContext2D, perMeter: number) => {
       context.rect(-halfX, -halfZ, halfX * 2, halfZ * 2);
       context.restore();
     } else {
-      // 잎이 넓은 나무는 그늘도 넓고 옅습니다.
-      const radius = Math.max(solid.radius + CONTACT_SPREAD / 2, (solid.crown?.reach ?? 0) * 0.65);
-      context.shadowColor = solid.crown ? '#0000ff68' : '#0000ffb0';
+      const { radius, opacity } = contactShade(solid, season);
+      context.shadowColor = `rgba(0, 0, 255, ${opacity})`;
       context.shadowBlur = Math.max(0.3, radius) * perMeter;
       context.arc(x, z, radius * perMeter, 0, Math.PI * 2);
     }
@@ -264,14 +301,15 @@ const paintBorder = (context: CanvasRenderingContext2D, color: string) => {
 };
 
 /** 풀밭, 길, 물가를 그린 그림입니다. 파일을 받지 않아 바로 보입니다. */
-export const createGroundTexture = (device: GraphicsDevice) => {
+export const createGroundTexture = (device: GraphicsDevice, season: VillageSeason) => {
   const canvas = document.createElement('canvas');
   canvas.width = TEXTURE_SIZE;
   canvas.height = TEXTURE_SIZE;
   const context = canvas.getContext('2d');
 
   if (context) {
-    context.fillStyle = GRASS;
+    const { field, patches, bank, edge, path: dirt } = GROUND[season];
+    context.fillStyle = field;
     context.fillRect(0, 0, TEXTURE_SIZE, TEXTURE_SIZE);
     for (let index = 0; index < 940; index += 1) {
       // 늘 같은 그림이 나오도록 난수 대신 번호로 흩뿌립니다.
@@ -282,7 +320,7 @@ export const createGroundTexture = (device: GraphicsDevice) => {
       };
       const radius = 3 + spread(3.7) * 19;
       const room = TEXTURE_SIZE - radius * 2 - 4;
-      context.fillStyle = PATCHES[index % PATCHES.length];
+      context.fillStyle = patches[index % patches.length];
       context.beginPath();
       context.ellipse(
         radius + 2 + spread(12.9898) * room,
@@ -301,8 +339,8 @@ export const createGroundTexture = (device: GraphicsDevice) => {
     context.lineJoin = 'round';
     // 가장자리를 모두 먼저 칠해, 길이 만나는 곳에 줄이 생기지 않게 합니다.
     [
-      { color: PATH_EDGE, extra: 0.35 },
-      { color: PATH, extra: 0 },
+      { color: edge, extra: 0.35 },
+      { color: dirt, extra: 0 },
     ].forEach(({ color, extra }) => {
       context.strokeStyle = color;
       paintClearing(context, perMeter, extra / 2);
@@ -314,13 +352,17 @@ export const createGroundTexture = (device: GraphicsDevice) => {
     });
 
     // 길은 다리에서 끊기고 물가가 그 위를 덮습니다.
-    SHORES.forEach(({ color, extra }) => {
+    [
+      { color: bank, extra: 1.9 },
+      { color: '#dfc283', extra: 1.35 },
+      { color: '#bd9a63', extra: 0.6 },
+    ].forEach(({ color, extra }) => {
       context.strokeStyle = color;
       context.lineWidth = (VILLAGE_RIVER.halfWidth + extra) * 2 * perMeter;
       traceRiver(context);
       context.stroke();
     });
-    paintBorder(context, GRASS);
+    paintBorder(context, field);
   }
 
   return uploadPainting(device, canvas, 'village-ground', PIXELFORMAT_SRGBA8);
@@ -329,7 +371,7 @@ export const createGroundTexture = (device: GraphicsDevice) => {
 /**
  * 흙길(빨강), 부들 밑동의 이끼(초록), 물건 밑의 그늘(파랑)입니다. 광장 범위는 메시에서 구합니다.
  */
-export const createGroundKinds = (device: GraphicsDevice) => {
+export const createGroundKinds = (device: GraphicsDevice, season: VillageSeason) => {
   const canvas = document.createElement('canvas');
   canvas.width = TEXTURE_SIZE;
   canvas.height = TEXTURE_SIZE;
@@ -367,7 +409,7 @@ export const createGroundKinds = (device: GraphicsDevice) => {
       context.fill();
     }
     context.restore();
-    paintContact(context, perMeter);
+    paintContact(context, perMeter, season);
     paintBorder(context, '#000000');
   }
 

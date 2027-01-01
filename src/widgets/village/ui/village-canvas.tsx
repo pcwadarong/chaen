@@ -10,10 +10,12 @@ import type { prepareVillageShapes } from '@/widgets/village/model/playcanvas/lo
 import { startVillage, type VillageProps } from '@/widgets/village/model/playcanvas/start-village';
 import type { BenchAction } from '@/widgets/village/model/village-bench';
 import type { VillagePlaceId } from '@/widgets/village/model/village-map';
+import type { VillageSeason } from '@/widgets/village/model/village-season';
 import { villageSound } from '@/widgets/village/model/village-sound';
 
 type VillageCanvasProps = VillageProps & {
   time: DayTime;
+  season: VillageSeason;
   takeShapes: () => ReturnType<typeof prepareVillageShapes> | undefined;
   input: WalkInputSource;
   onEntrance: (id: VillagePlaceId | BenchAction | 'guide' | null) => void;
@@ -24,7 +26,7 @@ type VillageCanvasProps = VillageProps & {
  * PlayCanvas로 그린 마을입니다. 넘기는 함수와 `input`은 바뀌지 않아야 합니다. 바뀌면 마을을 다시 만듭니다.
  */
 export const VillageCanvas = (props: VillageCanvasProps) => {
-  const { input, onEntrance, onReady, takeShapes, time } = props;
+  const { input, onEntrance, onReady, takeShapes, season, time } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -64,6 +66,7 @@ export const VillageCanvas = (props: VillageCanvasProps) => {
       prepared: takeShapes(),
       signal: controller.signal,
       sound: villageSound,
+      season,
       time,
     }).catch((reason: unknown) => {
       if (!controller.signal.aborted) setError(reason);
@@ -73,7 +76,7 @@ export const VillageCanvas = (props: VillageCanvasProps) => {
       controller.abort();
       element.remove();
     };
-  }, [input, onEntrance, onReady, takeShapes, time]);
+  }, [input, onEntrance, onReady, takeShapes, season, time]);
 
   // 그리는 중에 던져야 바깥의 오류 경계가 안내로 바꿉니다.
   if (error) throw error;

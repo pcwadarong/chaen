@@ -15,7 +15,7 @@ const Guestbook = lazy(async () => ({
 }));
 
 /**
- * 캐릭터로 걸어 다니는 마을로 된 홈입니다. 주소의 `?time=`은 관리자에게만 듣습니다.
+ * 캐릭터로 걸어 다니는 마을로 된 홈입니다. 미리보기와 관리자 화면에서만 주소의 `time`과 `season`으로 시간대와 계절을 고릅니다.
  * `?reading=1`이면 3D를 받지 않고 소개와 마을 그림을 보여줍니다.
  */
 export const VillageHomePage = ({ isPreview = false }: { isPreview?: boolean }) => {

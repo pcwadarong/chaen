@@ -25,6 +25,7 @@ import {
   VILLAGE_TREES,
   type VillagePlaceId,
 } from '@/widgets/village/model/village-map';
+import type { VillageSeason } from '@/widgets/village/model/village-season';
 
 type Shape = Parameters<ShapeBatch['add']>[0];
 type Placement = Parameters<ShapeBatch['add']>[1];
@@ -372,12 +373,32 @@ const addSignpost = (put: Put) => {
 };
 
 /** 잎의 아래, 가운데, 위 색입니다. 위로 갈수록 볕을 받아 밝습니다. */
-const LEAVES = [
-  ['#598944', '#6a9e43', '#8db74d'],
-  ['#6d933f', '#82aa43', '#9ebe50'],
-  ['#48845a', '#5a9653', '#82b958'],
-  ['#789d43', '#93ba4c', '#acca58'],
-] as const;
+const LEAVES = {
+  spring: [
+    ['#df849c', '#fbafc4', '#ffd7df'],
+    ['#72a74b', '#95c657', '#b7dc71'],
+    ['#eb99ab', '#ffbfd0', '#ffe6df'],
+    ['#598e49', '#73af50', '#a3ce65'],
+  ],
+  summer: [
+    ['#397546', '#478942', '#69a844'],
+    ['#558238', '#70a13c', '#8cba47'],
+    ['#30715a', '#43894f', '#6ab359'],
+    ['#568d40', '#78ae41', '#96c253'],
+  ],
+  autumn: [
+    ['#b63825', '#e05623', '#fd8730'],
+    ['#c9751d', '#eba327', '#ffc841'],
+    ['#ac3433', '#d94b32', '#f47b37'],
+    ['#93712b', '#c08823', '#f9ad32'],
+  ],
+  winter: [
+    ['#739b9b', '#c2d9e6', '#e1eff8'],
+    ['#648e90', '#abcad9', '#d9e9f4'],
+    ['#87a3b6', '#c2d6ee', '#e5f2ff'],
+    ['#427469', '#8aafb7', '#d1e3eb'],
+  ],
+} as const;
 
 /** 땅에 닿는 곳에서 뿌리 다섯 갈래가 퍼지고, 올라갈수록 매끈해지는 줄기입니다. */
 const createTrunk = () => {
@@ -423,8 +444,9 @@ const DISTANT_TRUNK = cone(0.25, 0.138, 2.2, 10);
 const BRANCH = cone(0.117, 0.063, 1, 7);
 
 /** 아래쪽 잎 덩이마다 굵은 가지를 하나씩 뻗고, 줄기는 뿌리 쪽으로 넓어집니다. */
-const addTree = (put: Put, { scale, x, z }: Tree, index: number) => {
-  const colors = LEAVES[index % LEAVES.length];
+const addTree = (put: Put, { scale, x, z }: Tree, index: number, season: VillageSeason) => {
+  const palette = LEAVES[season];
+  const colors = palette[index % palette.length];
   const isFar = Math.hypot(x - VILLAGE_BOUNDS.x, z - VILLAGE_BOUNDS.z) > VILLAGE_BOUNDS.radius;
   put(isFar ? DISTANT_TRUNK : TRUNK, {
     at: [0, isFar ? 1.02 * scale : 0, 0],
@@ -495,12 +517,14 @@ const addLamp: Builder = (put, glow) => {
  *
  * @param solid 빛을 받는 덩어리입니다.
  * @param light 스스로 빛나는 덩어리입니다.
+ * @param season 나무의 잎에 입힐 계절입니다.
  * @param windowColor 시간대별 창의 색입니다. 가로등은 계단 등처럼 항상 따뜻한 빛입니다.
  */
 export const addVillageBuildings = (
   solid: Pick<ShapeBatch, 'add'>,
   light: Pick<ShapeBatch, 'add'>,
   windowColor: string,
+  season: VillageSeason,
 ) => {
   /** 그 자리의 땅을 원점으로 삼아 놓습니다. */
   const putAt = (
@@ -534,7 +558,9 @@ export const addVillageBuildings = (
   addGuideSign(putAt(solid, GUIDE_SIGN.x, GUIDE_SIGN.z, 1, GUIDE_SIGN.turn));
   addSignpost(putAt(solid, VILLAGE_SIGNPOST.x, VILLAGE_SIGNPOST.z));
   VILLAGE_LAMPS.forEach(({ x, z }) => addLamp(putAt(solid, x, z), putAt(light, x, z)));
-  VILLAGE_TREES.forEach((tree, index) => addTree(putAt(solid, tree.x, tree.z), tree, index));
+  VILLAGE_TREES.forEach((tree, index) =>
+    addTree(putAt(solid, tree.x, tree.z), tree, index, season),
+  );
 
   return VILLAGE_PLACES.map(({ id, x, z, scale, turn }) => {
     const walls = createShapeData();

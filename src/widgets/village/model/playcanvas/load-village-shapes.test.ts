@@ -9,19 +9,19 @@ import {
 const build = vi.hoisted(() => vi.fn(() => ({ solid: 'solid', light: 'light' })));
 vi.mock('@/widgets/village/model/playcanvas/village-shapes', () => ({ buildVillageShapes: build }));
 
-const glow = '#ffffff';
+const input = { glow: '#ffffff', season: 'autumn' } as const;
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
-it('워커를 시작할 수 없으면 같은 건물과 시간대로 마을을 만들어야 한다', async () => {
+it('워커를 시작할 수 없으면 같은 계절과 시간대로 마을을 만들어야 한다', async () => {
   vi.stubGlobal('Worker', undefined);
-  expect(await loadVillageShapes(glow, new AbortController().signal)).toEqual({
+  expect(await loadVillageShapes(input, new AbortController().signal)).toEqual({
     solid: 'solid',
     light: 'light',
   });
-  expect(build).toHaveBeenCalledWith({ glow });
+  expect(build).toHaveBeenCalledWith(input);
 });
 it('소품 계산 도중 마을을 떠나도 워커를 끝내고 메인 스레드에서 다시 만들지 않아야 한다', async () => {
   const controller = new AbortController();
@@ -33,7 +33,7 @@ it('소품 계산 도중 마을을 떠나도 워커를 끝내고 메인 스레�
       postMessage = vi.fn();
     },
   );
-  const pending = loadVillageShapes(glow, controller.signal);
+  const pending = loadVillageShapes(input, controller.signal);
   controller.abort();
   await expect(pending).rejects.toBe(controller.signal.reason);
   expect(terminate).toHaveBeenCalledOnce();
@@ -55,9 +55,9 @@ it('엔진보다 먼저 소품과 건물별 기본 도형을 준비했으면 워
     },
   );
   const { signal } = new AbortController();
-  const prepared = prepareVillageShapes(glow, signal);
-  expect(send).toHaveBeenCalledWith({ glow });
-  expect(await loadVillageShapes(glow, signal, prepared)).toEqual({ glow });
+  const prepared = prepareVillageShapes(input, signal);
+  expect(send).toHaveBeenCalledWith(input);
+  expect(await loadVillageShapes(input, signal, prepared)).toEqual(input);
   expect(send).toHaveBeenCalledOnce();
   expect(terminate).toHaveBeenCalledOnce();
   expect(build).not.toHaveBeenCalled();

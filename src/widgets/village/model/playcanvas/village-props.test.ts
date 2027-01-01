@@ -224,6 +224,7 @@ it('다리의 난간 기둥과 나무 마개가 맞닿는 선은 틈새나 내�
       },
     },
     createShapeData(),
+    'spring',
   );
   const { positions, indices, uvs } = wood.data;
   // 경계의 위치가 같은 정점을 포개면 각 변을 두 면이 공유하고, 두 부품이 하나의 닫힌 겉면이 됩니다.

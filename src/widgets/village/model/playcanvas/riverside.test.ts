@@ -35,7 +35,7 @@ describe('시냇가의 이끼와 부들', () => {
         if (at && shape.surfaceMask) patches.add([at[0], at[2]].join(','));
       },
     };
-    addVillageNature(batch, batch);
+    addVillageNature(batch, batch, 'spring');
     for (const { x, z, isBank } of RIVER_ROCKS) expect(patches.has([x, z].join(','))).toBe(isBank);
     for (const { x, z } of MEADOW_ROCKS) expect(patches.has([x, z].join(','))).toBe(false);
   });

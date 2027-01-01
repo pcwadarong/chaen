@@ -40,6 +40,7 @@ import {
   type VillagePlaceId,
 } from '@/widgets/village/model/village-map';
 import type { VillageMood } from '@/widgets/village/model/village-mood';
+import type { VillageSeason } from '@/widgets/village/model/village-season';
 
 const FAR = 220;
 const SKY_RADIUS = 180;
@@ -123,6 +124,7 @@ const createSkyMesh = (device: GraphicsDevice, [top, middle, horizon]: VillageMo
  *
  * @param app 마을을 놓을 앱입니다.
  * @param mood 그릴 때의 하늘과 빛입니다.
+ * @param season 땅과 식생에 함께 적용할 계절입니다.
  * @param loadingDetail 겉면의 결을 받는 요청입니다.
  * @param loadingExterior 첫 위치의 외관만 받는 요청입니다. 없는 곳은 기본 도형으로 대신합니다.
  * @param prepared 엔진을 불러오는 동안 시작한 소품 계산입니다.
@@ -132,6 +134,7 @@ const createSkyMesh = (device: GraphicsDevice, [top, middle, horizon]: VillageMo
 export const createVillage = async (
   app: AppBase,
   mood: VillageMood,
+  season: VillageSeason,
   loadingDetail: Promise<Detail>,
   loadingExterior: Promise<VillageExterior>,
   prepared: ReturnType<typeof prepareVillageShapes> | undefined,
@@ -139,9 +142,9 @@ export const createVillage = async (
 ) => {
   const { graphicsDevice: device, root, scene } = app;
   // 외관과 재질을 받는 동안 워커에서는 소품을 합치고 메인 스레드에서는 바닥을 만듭니다.
-  const shapes = loadVillageShapes(mood.glow, signal, prepared);
-  const kinds = createGroundKinds(device);
-  const painting = createGroundTexture(device);
+  const shapes = loadVillageShapes({ glow: mood.glow, season }, signal, prepared);
+  const kinds = createGroundKinds(device, season);
+  const painting = createGroundTexture(device, season);
   const terrain = createGroundMesh(device);
   const [exterior, { solid, light, buildings }, detail] = await Promise.all([
     loadingExterior,

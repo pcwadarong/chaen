@@ -1,4 +1,12 @@
-import { ball } from '@/entities/walker/model/playcanvas/shape-batch';
+import { ball, type ShapeBatch } from '@/entities/walker/model/playcanvas/shape-batch';
+import { heightAt } from '@/widgets/village/model/village-ground';
+import {
+  VILLAGE_BOUNDS,
+  VILLAGE_LEDGES,
+  VILLAGE_PATHS,
+  VILLAGE_PLAZA,
+} from '@/widgets/village/model/village-map';
+import { findRiver, VILLAGE_RIVER } from '@/widgets/village/model/village-river';
 import { scatter } from '@/widgets/village/model/village-rocks';
 
 /** 꽃술 아래는 그늘지고 바깥으로 갈수록 넓게 열리는 꽃잎 다섯 장입니다. 뒷면에서도 보이도록 양면을 그립니다. */
@@ -90,3 +98,67 @@ const createShrub = () => {
 export const POLLEN = createPollen();
 export const WILDFLOWER = createWildflower();
 export const SHRUB = createShrub();
+
+/** 잎맥을 따라 접힌 윗면만 남깁니다. 잎 끝과 양옆의 높이는 놓일 비탈을 따라갑니다. */
+const FALLEN = {
+  indices: [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5],
+  normals: [0, 1, 0, -0.3, 1, 0, -0.3, 1, 0, 0, 1, 0, 0.3, 1, 0, 0.3, 1, 0],
+  shades: [0.78, 0.84, 0.92, 1.12, 1.04, 0.99],
+};
+const OUTLINE = [
+  [0, -1],
+  [-0.48, -0.35],
+  [-0.42, 0.39],
+  [0, 1],
+  [0.42, 0.39],
+  [0.48, -0.35],
+];
+
+/** 산책로 양쪽에 작은 무리로 모인 꽃잎과 낙엽을 정적 식생에 합칩니다. 계단과 다리, 광장은 비웁니다. */
+export const addFallenLeaves = (add: ShapeBatch['add'], season: 'spring' | 'autumn') => {
+  const spring = season === 'spring';
+  const colors = spring
+    ? ['#fff4f1', '#ffa1b8', '#ffc6d7']
+    : ['#cc4821', '#e47926', '#f6b723', '#ae3927'];
+  let seed = 0;
+  for (const { points, width } of VILLAGE_PATHS) {
+    for (let i = 1; i < points.length; i++) {
+      const [ax, az] = points[i - 1];
+      const dx = points[i][0] - ax,
+        dz = points[i][1] - az;
+      const length = Math.hypot(dx, dz);
+      for (let step = 0; step * 0.6 < length; step++) {
+        const side = ((step % 2 === 0 ? 1 : -1) * width) / 2;
+        const t = (step * 0.6) / length;
+        const cx = ax + dx * t - (dz / length) * side,
+          cz = az + dz * t + (dx / length) * side;
+        for (let j = 0; j < 5; j++) {
+          seed++;
+          const x = cx + (scatter(seed, 1) - 0.5) * 1.05,
+            z = cz + (scatter(seed, 2) - 0.5) * 1.05;
+          if (
+            Math.hypot(x - VILLAGE_BOUNDS.x, z - VILLAGE_BOUNDS.z) > VILLAGE_BOUNDS.radius + 2 ||
+            Math.hypot(x - VILLAGE_PLAZA.x, z - VILLAGE_PLAZA.z) < VILLAGE_PLAZA.radius + 0.3 ||
+            (z < VILLAGE_LEDGES[0].front + 2 && Math.abs(x) < VILLAGE_LEDGES[0].halfX) ||
+            findRiver({ x, z }).distance < VILLAGE_RIVER.halfWidth + 1.4
+          )
+            continue;
+          const y = heightAt(x, z) + 0.01;
+          const angle = scatter(seed, 3) * Math.PI * 2;
+          const size = (spring ? 0.052 : 0.103) * (0.65 + scatter(seed, 4) * 0.72);
+          const c = Math.cos(angle) * size,
+            s = Math.sin(angle) * size;
+          const positions = OUTLINE.flatMap(([u, v]) => {
+            const px = c * u - s * v,
+              pz = s * u + c * v;
+            return [px, heightAt(x + px, z + pz) - y + 0.01 + Math.abs(u) * size * 0.21, pz];
+          });
+          add(
+            { ...FALLEN, positions },
+            { at: [x, y, z], color: colors[seed % colors.length], finish: 'leaf' },
+          );
+        }
+      }
+    }
+  }
+};

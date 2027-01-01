@@ -46,6 +46,7 @@ import { PLACE_PAGES } from '@/widgets/village/model/village-entrance';
 import { EXTERIORS, firstExterior } from '@/widgets/village/model/village-exteriors';
 import { VILLAGE_PLACES, type VillagePlaceId } from '@/widgets/village/model/village-map';
 import { VILLAGE_MOODS } from '@/widgets/village/model/village-mood';
+import { resolveVillageSeason } from '@/widgets/village/model/village-season';
 import { villageSound } from '@/widgets/village/model/village-sound';
 import { PlaceEntrance } from '@/widgets/village/ui/place-entrance';
 import { VillageDirectory } from '@/widgets/village/ui/village-directory';
@@ -69,33 +70,52 @@ const VillageCanvas = clientOnly(() => {
  */
 const BleedingCanvas = ({
   override,
+  seasonOverride,
   ...props
-}: Omit<ComponentProps<typeof VillageCanvas>, 'bleed' | 'time' | 'takeShapes'> & {
+}: Omit<ComponentProps<typeof VillageCanvas>, 'bleed' | 'time' | 'season' | 'takeShapes'> & {
   override: string | null;
+  seasonOverride: string | null;
 }) => {
-  const [time] = useState(() => resolveDayTime(new Date().getHours(), override));
+  const [{ time, season }] = useState(() => {
+    const now = new Date();
+    return {
+      time: resolveDayTime(now.getHours(), override),
+      season: resolveVillageSeason(now.getMonth() + 1, seasonOverride),
+    };
+  });
   const [primary] = useState(() => firstExterior(props.arrival?.stop, lastVisit?.entrance));
   const pending = useRef<ReturnType<typeof prepareVillageShapes> | undefined>(undefined);
   // 캐시에서 바로 뜨는 캔버스의 첫 effect보다 먼저 워커를 시작합니다.
   useLayoutEffect(() => {
     const controller = new AbortController();
     preload(modelTransferUrl(EXTERIORS[primary]), { as: 'fetch', crossOrigin: 'anonymous' });
-    pending.current = prepareVillageShapes(VILLAGE_MOODS[time].glow, controller.signal);
+    pending.current = prepareVillageShapes(
+      { glow: VILLAGE_MOODS[time].glow, season },
+      controller.signal,
+    );
     return () => controller.abort();
-  }, [time, primary]);
+  }, [time, primary, season]);
   // 정점 배열을 장면에 넘긴 뒤에는 컴포넌트가 참조를 붙들지 않습니다.
   const takeShapes = useCallback(() => {
     const shapes = pending.current;
     pending.current = undefined;
     return shapes;
   }, []);
-  return <VillageCanvas {...props} bleed={useSceneBleed()} time={time} takeShapes={takeShapes} />;
+  return (
+    <VillageCanvas
+      {...props}
+      bleed={useSceneBleed()}
+      time={time}
+      season={season}
+      takeShapes={takeShapes}
+    />
+  );
 };
 
 type VillagePanel = 'guestbook' | 'guideMenu' | 'settings';
 
 type VillageWorldProps = {
-  /** 주소의 `?time=`으로 때를 골라도 되는지입니다. */
+  /** 주소에서 시간대와 계절을 골라도 되는지입니다. */
   canPickTime: boolean;
   /** 글 화면의 그림을 눌러 들어왔을 때, 그림이 시작하던 높이(px)입니다. 3D가 준비될 때까지 그 그림을 보입니다. */
   coverFrom?: number;
@@ -127,8 +147,10 @@ export const VillageWorld = ({
   const isPaused = panel !== null || !!closet.portrait;
   const pathname = usePathname();
   const router = useRouter();
-  const query = useSearchParams()[0].toString();
-  const override = canPickTime ? new URLSearchParams(query).get('time') : null;
+  const [search] = useSearchParams();
+  const query = search.toString();
+  const override = canPickTime ? search.get('time') : null;
+  const seasonOverride = canPickTime ? search.get('season') : null;
 
   // 자리를 옮기면 주소에서 지웁니다. 남겨 두면 같은 메뉴를 다시 눌러도 주소가 그대로라 옮기지 못합니다.
   useEffect(() => {
@@ -169,7 +191,7 @@ export const VillageWorld = ({
   /** 방명록을 닫고 다시 걷습니다. */
   const closePanel = useCallback(() => setPanel(null), []);
   // 같은 시간대로 곧바로 돌아와도 새 캔버스가 첫 프레임을 그릴 때까지 기다립니다.
-  const scene = useMemo(() => ({ override }), [override]);
+  const scene = useMemo(() => ({ override, seasonOverride }), [override, seasonOverride]);
   const [readyScene, setReadyScene] = useState<typeof scene>();
   const isReady = readyScene === scene;
   const handleReady = useCallback(() => setReadyScene(scene), [scene]);
@@ -185,7 +207,8 @@ export const VillageWorld = ({
           <BleedingCanvas
             arrival={arrival}
             portrait={closet.portrait}
-            key={scene.override}
+            key={JSON.stringify(scene)}
+            seasonOverride={scene.seasonOverride}
             override={scene.override}
             input={input}
             isPaused={isPaused}
