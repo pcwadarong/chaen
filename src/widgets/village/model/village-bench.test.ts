@@ -120,6 +120,8 @@ for (const [index, log] of CAMP_LOGS.entries()) {
     bench.step(still, false, 1 / 60, true);
     expect(bench.pose?.clip).toBe('bench_sit');
     expect(Math.cos(walker.heading - heading)).toBeCloseTo(1, 3);
+    // 두 자리 모두 화면 앞쪽(+z)에서도 얼굴이 보이게 합니다.
+    expect(Math.cos(walker.heading)).toBeGreaterThan(0.2);
     expect(bench.action()?.label).toBe('stand');
     bench.action()!.act();
     bench.step(still, false, 1 / 60, true);
