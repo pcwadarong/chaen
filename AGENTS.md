@@ -169,6 +169,7 @@ Test descriptions must describe a **Contract between State and Result**, not an 
 2.  **Commit Granularity**: Divide work into meaningful, logical units. Seek user confirmation and suggest [commit message + 1-3 line description] after each unit.
 3.  **PR Documentation**: Maintain markdown files in `docs/pr/`. The document records **why**, not what — the diff already shows what changed. The primary reader is the author three months later.
     - **Structure**: `## 목적` -> `## 설계` -> `## Changes` -> `## 리뷰 포인트` -> `## Test plan` -> `## 후속`
+    - PR 검수용 스크린샷, GIF, 영상은 Git이 무시하는 `docs/pr/`에만 보관한다. `assets-src/rooms` 등 저장소 경로에 커밋하지 않는다. PR에 필요하면 GitHub에 직접 첨부한다.
     - **`## 설계` is the core.** State the reasoning behind each decision and why the alternative was rejected — "B로 하면 X가 깨져서 A로 했다", not "A로 했다".
     - **`## Changes` must include what was deliberately _not_ changed**, with the reason. This pre-empts the reviewer's "why wasn't this done?".
     - **`## 후속` must state what it is waiting on**, not just "나중에 함".
