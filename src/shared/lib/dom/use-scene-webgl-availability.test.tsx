@@ -35,6 +35,17 @@ describe('useSceneWebglAvailability', () => {
     });
   });
 
+  it('WebGL1만 지원하는 브라우저라면, 엔진이 그릴 수 없으므로 false를 반환해야 한다', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((contextId: string) =>
+      contextId === 'webgl' ? {} : null) as typeof HTMLCanvasElement.prototype.getContext);
+
+    const { result } = renderHook(() => useSceneWebglAvailability());
+
+    await waitFor(() => {
+      expect(result.current).toBe(false);
+    });
+  });
+
   it('getContext 호출이 예외를 던질 때, useSceneWebglAvailability는 false를 반환해야 한다', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
       throw new Error('context blocked');

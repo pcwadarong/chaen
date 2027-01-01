@@ -7,7 +7,7 @@ import type { GalleryTicket } from '@/entities/gallery/model/schema';
 import { Button } from '@/shared/ui/button/button';
 import { IconButton } from '@/shared/ui/icon-button/icon-button';
 import { ChevronRightIcon, TrashIcon } from '@/shared/ui/icons/app-icons';
-import { describeGrants, formatDeadline } from '@/widgets/admin-gallery/model/describe-ticket';
+import { describeTicket, formatDeadline } from '@/widgets/admin-gallery/model/describe-ticket';
 
 type TicketArchiveProps = {
   now: number;
@@ -39,15 +39,13 @@ export const TicketArchive = ({ now, onDelete, onRevive, tickets }: TicketArchiv
       </button>
       <ul className={listClass} hidden={!isOpen} id={listId}>
         {tickets.map(ticket => {
-          const { code, grants, id, label } = ticket;
+          const { code, id, label } = ticket;
 
           return (
             <li className={itemClass} key={id}>
               <span className={textClass}>
                 <b className={nameClass}>{label}</b>
-                <span className={metaClass}>
-                  {describeGrants(grants) || '볼 수 있는 작품 없음'}
-                </span>
+                <span className={metaClass}>{describeTicket(ticket)}</span>
               </span>
               <code className={codeClass}>{code}</code>
               <span className={dateClass} data-date>

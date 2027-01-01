@@ -14,11 +14,8 @@ import ImageViewerModalTestPage from '../test-fixtures/image-viewer-modal';
 import MobileProjectSheetTestPage from '../test-fixtures/mobile-project-sheet';
 import ModalTestPage from '../test-fixtures/modal';
 import OfficeTestPage from '../test-fixtures/office';
-import PdfDownloadPopoverTestPage from '../test-fixtures/pdf-download-popover';
 import PopoverTestPage from '../test-fixtures/popover';
-import ProjectDownloadPageTestRoute from '../test-fixtures/project-download-page';
 import ProjectLabTestPage from '../test-fixtures/project-lab';
-import ResumeDownloadPageTestRoute from '../test-fixtures/resume-download-page';
 import SlideOverTestPage from '../test-fixtures/slide-over';
 import TooltipTestPage from '../test-fixtures/tooltip';
 import VillageTestPage from '../test-fixtures/village';
@@ -43,10 +40,7 @@ const FIXTURES = {
   'image-viewer-modal': ImageViewerModalTestPage,
   'mobile-project-sheet': MobileProjectSheetTestPage,
   modal: ModalTestPage,
-  'pdf-download-popover': PdfDownloadPopoverTestPage,
   popover: PopoverTestPage,
-  'project-download-page': ProjectDownloadPageTestRoute,
-  'resume-download-page': ResumeDownloadPageTestRoute,
   'slide-over': SlideOverTestPage,
   tooltip: TooltipTestPage,
   village: VillageTestPage,

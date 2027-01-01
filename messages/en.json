@@ -160,8 +160,8 @@
     }
   },
   "Resume": {
-    "downloadButtonLabel": "Download",
-    "resumeDownloadUnavailable": "Resume unavailable"
+    "downloadResume": "Download résumé",
+    "downloadPortfolio": "Download portfolio"
   },
   "ProjectDetail": {
     "archiveLabel": "Project archive",
@@ -345,7 +345,6 @@
     "artworkNavigation": "Work navigation",
     "period": "Period",
     "openHalls": "Halls you can enter",
-    "openTicket": "Enter code",
     "kinds": "Kinds of work",
     "artworkLabel": "Work {index}",
     "lobbyEnter": "{name} · Press Enter to go in",
@@ -471,7 +470,24 @@
     "noteGreeting": "I’m a frontend developer focused on user experience and visually refined, interactive UI.",
     "noteResume": "My full résumé is in the notebook on the desk.",
     "noteProjects": "You can find my projects in the lab.",
-    "noteTitle": "Hi, I’m Chaewon Park."
+    "noteTitle": "Hi, I’m Chaewon Park.",
+    "noteDrawer": "If you have a code, you can download the files from the second row, third drawer.",
+    "openDrawer": "Open drawer"
+  },
+  "Access": {
+    "openPdf": "Get the PDF",
+    "openArtworks": "Private art",
+    "close": "Close",
+    "documentsTitle": "Résumé and portfolio PDF",
+    "codeLabel": "Enter the code you received",
+    "codeSubmit": "OK",
+    "documentsMissing": "There are no files for this code.",
+    "documentsFailed": "Couldn’t check the files. Please try again.",
+    "resume": "Résumé",
+    "portfolio": "Portfolio",
+    "download": "Download",
+    "korean": "Korean",
+    "english": "English"
   },
   "Village": {
     "intro": "Frontend developer focused on user experience and visually refined, interactive UI",
@@ -484,6 +500,8 @@
       "read": "Read the sign"
     },
     "unavailable": "The 3D village cannot open on this device. You can go straight in from here",
+    "loadError": "The village didn’t load. Try again, or go straight in from here",
+    "retry": "Try again",
     "places": {
       "gallery": "Gallery",
       "office": "Office",

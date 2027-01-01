@@ -1,5 +1,4 @@
 import { createPdfDownloadLog } from '@/entities/pdf-file/api/create-pdf-download-log';
-import { readPdfFileResponse } from '@/entities/pdf-file/api/read-pdf-file';
 import { getPdfFileAssetStorageConfig } from '@/entities/pdf-file/model/config';
 import {
   doesPdfDownloadSourceMatchKind,
@@ -7,6 +6,7 @@ import {
 } from '@/entities/pdf-file/model/download-log';
 import { PDF_FILE_API_ERROR_MESSAGE } from '@/entities/pdf-file/model/pdf-file-api-error';
 import { isPdfFileAssetKey, isPdfFileDownloadSource } from '@/entities/pdf-file/model/types';
+import { readGrantedDefaultDocument } from '@/features/document-access/api/read-granted-document';
 import { createApiErrorResponse } from '@/shared/lib/http/api-response';
 
 import type { Route } from './+types/api-pdf-file';
@@ -26,7 +26,8 @@ const withoutForwardedHeaders = (request: Request) => {
 };
 
 /**
- * 특정 PDF 자산을 내려받게 하고, 어디서 받았는지 기록합니다.
+ * 권한이 있는 사람에게만 기본 PDF를 내려받게 하고, 어디서 받았는지 기록합니다.
+ * 권한이 없어도 파일이 없을 때와 같은 404를 돌려줘, 문서가 있다는 사실을 알리지 않습니다.
  */
 export const loader = async ({ params, request }: Route.LoaderArgs) => {
   const { assetKey } = params;
@@ -37,7 +38,7 @@ export const loader = async ({ params, request }: Route.LoaderArgs) => {
 
   const storageConfig = getPdfFileAssetStorageConfig(assetKey);
 
-  const fileResponse = await readPdfFileResponse({ assetKey });
+  const fileResponse = await readGrantedDefaultDocument(assetKey);
 
   if (!fileResponse) {
     return createApiErrorResponse(PDF_FILE_API_ERROR_MESSAGE.notFound, 404);

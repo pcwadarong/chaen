@@ -89,7 +89,7 @@ export const addGalleryPass = (
 };
 
 /**
- * 쿠키에 담긴 입장권 중 지금도 유효한 것만 돌려줍니다.
+ * 쿠키에 담긴 입장권 중 지금도 유효한 것만 돌려줍니다. 가장 나중에 연 코드가 맨 앞입니다.
  * 코드의 `passSecret`을 바꾸면 그 코드로 들어온 방문자가 한꺼번에 나갑니다.
  */
 export const readHeldTickets = (
@@ -99,19 +99,17 @@ export const readHeldTickets = (
 ): GalleryTicket[] => {
   const passes = (cookieValue?.split(PASS_SEPARATOR) ?? []).slice(0, MAX_PASSES);
 
-  return tickets.filter(
-    ticket =>
-      isTicketUsable(ticket, now) &&
-      passes.some(pass => {
-        const [ticketId = '', expiresAtText = '', signature = ''] = pass.split('.');
-        const expiresAt = Number(expiresAtText);
+  return passes.flatMap(pass => {
+    const [ticketId = '', expiresAtText = '', signature = ''] = pass.split('.');
+    const expiresAt = Number(expiresAtText);
+    const ticket = tickets.find(candidate => candidate.id === ticketId);
 
-        return (
-          ticketId === ticket.id &&
-          Number.isSafeInteger(expiresAt) &&
-          expiresAt > now &&
-          isSameSecret(signature, signPass(ticketId, expiresAt, ticket.passSecret))
-        );
-      }),
-  );
+    return ticket &&
+      isTicketUsable(ticket, now) &&
+      Number.isSafeInteger(expiresAt) &&
+      expiresAt > now &&
+      isSameSecret(signature, signPass(ticketId, expiresAt, ticket.passSecret))
+      ? [ticket]
+      : [];
+  });
 };

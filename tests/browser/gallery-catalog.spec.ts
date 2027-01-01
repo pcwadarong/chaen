@@ -115,10 +115,12 @@ test('한 종류만 볼 수 있으면, 다른 종류의 이름이 없어야 한�
   await expect(page.getByText('Commercial')).toHaveCount(0);
 });
 
-test('볼 수 있는 작품이 없으면, 코드를 바로 넣을 수 있어야 한다', async ({ page }) => {
+test('볼 수 있는 작품이 없으면, 코드 버튼을 눌러 코드를 넣을 수 있어야 한다', async ({ page }) => {
   await page.goto(`${PATH}?kinds=0`);
 
-  await expect(page.getByLabel('입장 코드')).toBeVisible();
+  await expect(page.getByPlaceholder('XXXXX-XXXXX')).toHaveCount(0);
+  await page.getByRole('button', { name: '비공개 작품' }).click();
+  await expect(page.getByLabel('받으신 코드를 넣어주세요')).toBeFocused();
 });
 
 test('전시실에서 넘어오면, 그 종류의 작품부터 보여야 한다', async ({ page }) => {
@@ -129,10 +131,25 @@ test('전시실에서 넘어오면, 그 종류의 작품부터 보여야 한다'
   await expect(page.getByRole('region', { name: 'Illust' })).not.toBeFocused();
 });
 
-test('코드 입력을 누르면, 코드를 넣는 창이 열려야 한다', async ({ page }) => {
+test('비공개 작품을 누르면, 코드를 넣는 창이 열려야 한다', async ({ page }) => {
   await page.goto(PATH);
   await expect(currentKind(page)).toHaveText('Photo');
-  await page.getByRole('button', { name: '코드 입력' }).click();
+  await page.getByRole('button', { name: '비공개 작품' }).click();
 
-  await expect(page.getByRole('dialog').getByLabel('입장 코드')).toBeFocused();
+  await expect(
+    page.getByRole('dialog', { name: '비공개 작품' }).getByLabel('받으신 코드를 넣어주세요'),
+  ).toBeFocused();
+});
+
+test('좁은 폰에서도, 종류 이름과 코드 버튼이 화면 안에 다 들어와야 한다', async ({ page }) => {
+  await page.setViewportSize({ height: 640, width: 320 });
+  await page.goto(PATH.replace('/ko/', '/fr/'));
+
+  await expect(page.getByRole('button', { exact: true, name: 'Commercial' })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(page.getByRole('button', { name: 'Accès privé' })).toBeInViewport({ ratio: 1 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
 });

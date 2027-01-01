@@ -65,16 +65,8 @@ const DEFAULT_PDF_FILE_NAME_BY_ASSET_KEY: Record<PdfFileAssetKey, string> = {
   'resume-ko': 'ParkChaewon-Resume-kr.pdf',
 };
 
-/**
- * PDF 자산 키별 storage 버킷을 반환합니다.
- *
- * resume 자산은 resume 버킷, portfolio 자산은 project 버킷 내부 `pdf/` 디렉터리에 저장합니다.
- *
- * @param assetKey 조회할 PDF 자산 키입니다.
- * @returns 자산 키에 대응하는 storage 버킷 이름입니다.
- */
-const getPdfFileStorageBucket = (assetKey: PdfFileAssetKey): ContentStorageBucket =>
-  assetKey.startsWith('resume-') ? STORAGE_BUCKET.resume : STORAGE_BUCKET.project;
+/** `resume` 버킷의 `pdf/`는 공개 주소가 없습니다. 포트폴리오도 여기에 둬야 권한 확인을 건너뛸 수 없습니다. */
+const PDF_FILE_STORAGE_BUCKET: ContentStorageBucket = STORAGE_BUCKET.resume;
 
 /**
  * PDF 자산 키별 storage object path를 반환합니다.
@@ -95,7 +87,7 @@ export const getPdfFileAssetStorageConfig = (assetKey: PdfFileAssetKey): PdfFile
 
   return {
     assetKey,
-    bucket: getPdfFileStorageBucket(assetKey),
+    bucket: PDF_FILE_STORAGE_BUCKET,
     downloadFileName: resolvedFileName,
     filePath: getPdfFileStoragePath(resolvedFileName),
     kind: assetDefinition.kind,

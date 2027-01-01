@@ -35,8 +35,9 @@ import { WALK_CAMERA } from '@/entities/walker/model/walk-camera';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import {
   callLight,
+  DOCUMENT_DRAWER,
   nearbyStation,
-  noteDistance,
+  notePlace,
   OFFICE_DOORWAY,
   OFFICE_ENTRY,
   OFFICE_GROUND,
@@ -47,6 +48,7 @@ import {
   PRINTER_CALL,
   printerFrame,
   type PrinterState,
+  stepDrawer,
   stepLift,
 } from '@/widgets/office/model/office';
 import { officeFloor } from '@/widgets/office/model/playcanvas/office-floor';
@@ -88,6 +90,13 @@ const interactive: [OfficeStation, BoundingBox][] = [
     new BoundingBox(
       new Vec3(...printer.at(0, 0.27, 0.07)),
       new Vec3(...printer.size(0.49, 0.28, 0.5)),
+    ),
+  ],
+  [
+    'documents',
+    new BoundingBox(
+      new Vec3(DOCUMENT_DRAWER.x, DOCUMENT_DRAWER.y + 0.04, -0.93),
+      new Vec3(0.29, 0.17, 0.21),
     ),
   ],
 ];
@@ -146,9 +155,12 @@ export const startOffice = async (
   addOfficeWalls(app, root, painted, maps.backdrop);
   const furniture = deskBatch();
   const drawer = deskBatch();
-  addOfficeFurniture(furniture, drawer);
+  const documents = deskBatch();
+  addOfficeFurniture(furniture, drawer, documents);
   const tray = drawer.build(device);
   const trayNode = mountPart(app, root, 'paper-drawer', tray, painted);
+  const documentNode = mountPart(app, root, 'document-drawer', documents.build(device), painted);
+  documentNode.setLocalPosition(0, 0, DOCUMENT_DRAWER.ajar);
   const actions: RoomProp[] = [
     {
       name: 'drawer',
@@ -215,6 +227,7 @@ export const startOffice = async (
   let hasPrinted = false;
   let fed = 0;
   let lift = 0;
+  let drawerOffset = DOCUMENT_DRAWER.ajar;
   const held = new Vec3();
   const facing = new Quat();
   const controls = bindRoomControls({
@@ -227,7 +240,12 @@ export const startOffice = async (
     isCovered,
     props: actions,
     limits: { pitch: WALK_CAMERA.pitch, maxYaw: 0.42, vertical: [0.06, 0.89], zoom: [0.55, 2.88] },
-    mode: () => (getProps().station ? 'station' : 'walk'),
+    // 서랍은 창이 앞에 뜨므로 시점을 옮기지 않고 그 자리에서 열립니다.
+    mode: () => {
+      const { station } = getProps();
+
+      return station && station !== 'documents' ? 'station' : 'walk';
+    },
     pick: ray =>
       getProps().station ? undefined : interactive.find(([, box]) => box.intersectsRay(ray))?.[0],
     onPick: target => getProps().onPick(target),
@@ -315,9 +333,21 @@ export const startOffice = async (
     const nextLift = stepLift(lift, print === 'ready', dt, reduced);
     const isLifting = nextLift !== lift;
     lift = nextLift;
+    const nextOffset = stepDrawer(
+      drawerOffset,
+      station === 'documents' ? DOCUMENT_DRAWER.open : DOCUMENT_DRAWER.ajar,
+      dt,
+      reduced,
+    );
+    const isSliding = nextOffset !== drawerOffset;
+    if (isSliding) {
+      drawerOffset = nextOffset;
+      documentNode.setLocalPosition(0, 0, drawerOffset);
+    }
     const change =
       refreshScene ||
       isLifting ||
+      isSliding ||
       step ||
       cameraMoving ||
       last?.station !== station ||
@@ -356,12 +386,13 @@ export const startOffice = async (
     if (lift || isLifting) {
       // 다가가는 중에도 종이가 흔들리지 않게, 다 다가간 뒤의 시점 앞에 둡니다.
       const close = officeView(walker, aspect, controls.look, 1);
-      const away = noteDistance(aspect, close.fov);
-      const flat = Math.cos(close.pitch) * away;
+      const { distance: away, drop } = notePlace(aspect, close.fov);
+      // 화면에서 내리려면 기울어진 시점의 아래쪽으로 옮겨야 합니다.
+      const flat = Math.cos(close.pitch) * away + Math.sin(close.pitch) * drop;
       facing.setFromEulerAngles((-close.pitch * 180) / Math.PI, (close.yaw * 180) / Math.PI, 0);
       held.set(
         close.x - flat * Math.sin(close.yaw),
-        close.y - away * Math.sin(close.pitch),
+        close.y - away * Math.sin(close.pitch) - drop * Math.cos(close.pitch),
         close.z - flat * Math.cos(close.yaw),
       );
       props.hold(lift, held, facing);

@@ -73,7 +73,7 @@ for (const { isNarrow, label, viewport } of [
     if (isNarrow) await page.getByRole('button', { exact: true, name: '메뉴' }).click();
     await page.getByRole('link', { exact: true, name: '이력' }).click();
 
-    await expect(page).toHaveURL(/\/ko$/);
+    await expect(page).toHaveURL(/\/ko\?from=resume$/);
     await expect(page.getByRole('link', { name: '사무실 들어가기' })).toBeVisible({
       timeout: 30_000,
     });

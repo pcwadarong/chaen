@@ -160,8 +160,8 @@
     }
   },
   "Resume": {
-    "downloadButtonLabel": "ダウンロード",
-    "resumeDownloadUnavailable": "履歴書は準備中です"
+    "downloadResume": "履歴書を受け取る",
+    "downloadPortfolio": "ポートフォリオを受け取る"
   },
   "ProjectDetail": {
     "archiveLabel": "プロジェクトアーカイブ",
@@ -345,7 +345,6 @@
     "artworkNavigation": "作品の移動",
     "period": "期間",
     "openHalls": "入場できる展示館",
-    "openTicket": "コードを入力",
     "kinds": "作品の種類",
     "artworkLabel": "作品 {index}",
     "lobbyEnter": "{name} · Enterで入ります",
@@ -471,7 +470,24 @@
     "noteGreeting": "使いやすさと、細部まで磨いたインタラクティブなUIにこだわるフロントエンド開発者、パク・チェウォンです。",
     "noteResume": "詳しい履歴書は机の上のノートにあります。",
     "noteProjects": "プロジェクトは研究室で見られます。",
-    "noteTitle": "こんにちは。"
+    "noteTitle": "こんにちは。",
+    "noteDrawer": "コードをお持ちの方は、引き出しの2段目、左から3番目でファイルも受け取れます。",
+    "openDrawer": "引き出しを開ける"
+  },
+  "Access": {
+    "openPdf": "PDFを受け取る",
+    "openArtworks": "非公開作品",
+    "close": "閉じる",
+    "documentsTitle": "履歴書とポートフォリオのPDF",
+    "codeLabel": "受け取ったコードを入力してください",
+    "codeSubmit": "確認",
+    "documentsMissing": "このコードで受け取れるファイルはありません。",
+    "documentsFailed": "ファイルを確認できませんでした。もう一度お試しください。",
+    "resume": "履歴書",
+    "portfolio": "ポートフォリオ",
+    "download": "受け取る",
+    "korean": "韓国語",
+    "english": "英語"
   },
   "Village": {
     "intro": "使いやすさと、細部まで磨いたインタラクティブなUIにこだわるフロントエンド開発者",
@@ -484,6 +500,8 @@
       "read": "案内板を読む"
     },
     "unavailable": "この端末では3Dの村を開けません。下から直接入れます",
+    "loadError": "村を読み込めませんでした。再試行するか、下から直接入れます",
+    "retry": "再試行",
     "places": {
       "gallery": "ギャラリー",
       "office": "オフィス",

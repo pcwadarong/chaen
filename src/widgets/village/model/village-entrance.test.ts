@@ -1,6 +1,11 @@
 /* @vitest-environment node */
 
-import { findEntrance, PLACE_ENTRIES, PLACE_PAGES } from '@/widgets/village/model/village-entrance';
+import {
+  findEntrance,
+  findVillageReadingHref,
+  PLACE_ENTRIES,
+  PLACE_PAGES,
+} from '@/widgets/village/model/village-entrance';
 import {
   fromPlace,
   VILLAGE_PLACES,
@@ -83,4 +88,26 @@ describe('findEntrance', () => {
       expect(findEntrance(edge, place.id)).toBe(place.id);
     },
   );
+});
+
+describe('findVillageReadingHref', () => {
+  it.each([
+    ['아무것도 고르지 않고 걷는 중이면, 홈을', null, null, null, '/?reading=1'],
+    ['걸어서 사무실 앞에 섰으면, 이력을', null, 'office', 'office', '/resume'],
+    ['건물 앞을 떠났으면, 다시 홈을', null, null, 'office', '/?reading=1'],
+    ['메뉴로 프로젝트를 골랐으면, 프로젝트를', 'project', 'lab', 'lab', '/project'],
+    ['같은 건물이라도 기록을 골랐으면, 기록을', 'articles', 'lab', 'lab', '/articles'],
+    ['고른 건물 앞에서 조금 떨어져도, 고른 페이지를', 'articles', null, 'lab', '/articles'],
+    [
+      '고른 뒤 갤러리까지 걸어갔으면, 갤러리를',
+      'project',
+      'gallery',
+      'gallery',
+      '/gallery?reading=1',
+    ],
+    ['고른 곳을 두고 다른 건물을 들렀다 떠났으면, 홈을', 'project', null, 'gallery', '/?reading=1'],
+    ['페이지가 없는 아틀리에 앞이면, 홈을', null, 'studio', 'studio', '/?reading=1'],
+  ] as const)('%s 열어야 한다', (_, from, near, last, expected) => {
+    expect(findVillageReadingHref(from, near, last)).toBe(expected);
+  });
 });

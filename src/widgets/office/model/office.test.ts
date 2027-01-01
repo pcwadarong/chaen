@@ -6,8 +6,10 @@ import { DESK_HEIGHT } from '@/entities/walker/model/figure-dimensions';
 import { createWalker, stepWalker } from '@/entities/walker/model/walk';
 import {
   callLight,
+  DOCUMENT_DRAWER,
   nearbyStation,
-  noteDistance,
+  NOTE_SHEET,
+  notePlace,
   OFFICE_DOORWAY,
   OFFICE_ENTRY,
   OFFICE_GROUND,
@@ -16,8 +18,19 @@ import {
   officeView,
   PRINTER_CALL,
   printerFrame,
+  stepDrawer,
   stepLift,
 } from '@/widgets/office/model/office';
+
+/** 쪽지의 위아래 끝과 폭이 화면의 어디쯤인지 0에서 1로 잽니다. */
+const noteFrame = (aspect: number) => {
+  const { distance, drop } = notePlace(aspect, 33);
+  const visible = 2 * Math.tan((33 * Math.PI) / 360) * distance;
+  const [width, height] = NOTE_SHEET.map(side => (side * OFFICE_PROPS.printer.scale) / visible);
+  const middle = 0.5 + drop / visible;
+
+  return { bottom: middle + height / 2, top: middle - height / 2, wide: width / aspect };
+};
 
 it('사무실에 들어오면 문간 밖에 서고, 앞으로 걸어 문간에 들어서면 나가야 한다', () => {
   const walker = createWalker(OFFICE_ENTRY, 0);
@@ -66,6 +79,23 @@ it('책상과 게임기 탁자를 향해 걸으면 앞에서 멈추고 할 일�
   }
   expect(nearbyStation({ x: 0, z: 2.25 })).toBeNull();
 });
+
+it('서랍장 앞에서는 서 있는 쪽에 따라 프린터와 문서가 든 칸 중 하나만 골라야 한다', () => {
+  const at = (x: number) => OFFICE_GROUND.pushOut({ x, z: -1 }, OFFICE_GROUND.radius, 0);
+  expect(nearbyStation(at(DOCUMENT_DRAWER.x))).toBe('documents');
+  expect(nearbyStation(at(OFFICE_PROPS.printer.at(0, 0, 0)[0]))).toBe('printer');
+});
+
+it('서랍은 부드럽게 나오다가 제자리에서 멈추고, 동작 줄이기에서는 바로 자리를 잡아야 한다', () => {
+  const { ajar, open } = DOCUMENT_DRAWER;
+  let offset = stepDrawer(0, ajar, 1 / 60, false);
+  expect(offset).toBeGreaterThan(0);
+  expect(offset).toBeLessThan(ajar);
+  for (let i = 0; i < 90; i++) offset = stepDrawer(offset, ajar, 1 / 60, false);
+  expect(offset).toBe(ajar);
+  expect(stepDrawer(offset, open, 1 / 60, true)).toBe(open);
+});
+
 it('출력이 끝나면 용지가 그대로 남아야 한다', () => {
   expect(printerFrame('ready', 5000, false)).toMatchObject({
     progress: 1,
@@ -115,21 +145,34 @@ it('처음 들어오면 프린터의 불은 세 번 켜지고 마지막에는 �
   expect(callLight(PRINTER_CALL.end)).toBe('green');
 });
 
-it.each([390 / 844, 844 / 390, 16 / 10])(
-  '화면 비율이 %f여도 들어 올린 쪽지는 화면 안에 다 들어와야 한다',
+it.each([390 / 844, 16 / 10])(
+  '화면 비율이 %f이면 들어 올린 A4 쪽지가 위쪽 메뉴를 비켜 화면 안에 다 들어와야 한다',
   aspect => {
-    const visible = 2 * Math.tan((33 * Math.PI) / 360) * noteDistance(aspect, 33);
-    expect((OFFICE_PROPS.printer.scale * 0.45) / visible).toBeLessThan(0.75);
-    expect((OFFICE_PROPS.printer.scale * 0.457) / (visible * aspect)).toBeLessThan(0.9);
+    const { top, bottom, wide } = noteFrame(aspect);
+    expect(top).toBeGreaterThanOrEqual(0.1);
+    expect(bottom).toBeLessThan(0.97);
+    expect(wide).toBeLessThan(0.95);
+  },
+);
+
+it('눕힌 휴대폰에서는 글이 커지도록 쪽지의 빈 아래쪽만 화면 밖에 둬야 한다', () => {
+  const { top, bottom } = noteFrame(844 / 390);
+  expect(top).toBeGreaterThan(0);
+  expect(bottom).toBeGreaterThan(1);
+  expect((1 - top) / (bottom - top)).toBeGreaterThan(0.76);
+});
+
+it.each([390 / 844, 844 / 390, 16 / 10])(
+  '화면 비율이 %f여도 들어 올린 쪽지는 카메라와 프린터 사이에 있어야 한다',
+  aspect => {
     const close = officeView(
       OFFICE_ENTRY,
       aspect,
       { yaw: 0, pitch: (11 * Math.PI) / 180, zoom: 1 },
       1,
     );
-    // 종이는 카메라와 프린터 사이에 있어야 합니다.
     const [x, , z] = OFFICE_PROPS.printer.at(0, 0, 0.31);
-    expect(noteDistance(aspect, 33)).toBeLessThan(Math.hypot(close.x - x, close.z - z) - 0.2);
+    expect(notePlace(aspect, 33).distance).toBeLessThan(Math.hypot(close.x - x, close.z - z) - 0.2);
   },
 );
 

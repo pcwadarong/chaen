@@ -126,6 +126,26 @@ describe('VillageWorld', () => {
     ).toEqual(['/articles', '/gallery?reading=1', '/guest', '/project', '/resume']);
   });
 
+  it('3D를 쓸 수 있는데 마을을 불러오지 못했다면, 기기 탓이라고 하지 않고 다시 시도할 수 있어야 한다', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    try {
+      vi.mocked(useSceneWebglAvailability).mockReturnValue(true);
+      vi.mocked(startVillage).mockRejectedValueOnce(new Error('엔진을 받지 못했습니다.'));
+      render(<VillageWorld canPickTime={false} />);
+
+      expect((await screen.findByRole('alert')).textContent).toBe('loadError');
+      expect(screen.queryByText('unavailable')).toBeNull();
+      expect(screen.getByRole('link', { name: /links.resume/ })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'retry' }));
+      expect(reload).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.mocked(console.error).mockRestore();
+    }
+  });
+
   it('3D를 쓸 수 없는 기기라면, 목록을 끝까지 내릴 수 있게 스크롤을 붙들지 않아야 한다', () => {
     openVillage();
     expect(useSceneBleed).toHaveBeenCalled();
@@ -196,11 +216,11 @@ describe('VillageWorld', () => {
         .map(link => link.getAttribute('href'))
         .sort(),
     ).toEqual([
-      '/?at=board',
-      '/?at=gallery',
-      '/?at=lab',
-      '/?at=lab',
-      '/?at=office',
+      '/?at=board&from=guest',
+      '/?at=gallery&from=gallery',
+      '/?at=lab&from=articles',
+      '/?at=lab&from=project',
+      '/?at=office&from=resume',
       '/?reading=1',
       '/articles',
       '/gallery?reading=1',
@@ -216,6 +236,27 @@ describe('VillageWorld', () => {
 
     expect(getProps().arrival).toEqual({ stop: 'office' });
     expect(navigation.replace).toHaveBeenCalledWith('/?time=night', { scroll: false });
+  });
+
+  it('사무실 앞에서 메뉴로 기록을 골랐다면, 주소에서 자리를 지운 뒤에도 글 화면은 기록으로 이어져야 한다', () => {
+    const toggle = () => screen.getByRole('link', { name: '3DLo-fi' }).getAttribute('href');
+    vi.mocked(useSceneWebglAvailability).mockReturnValue(true);
+    const { rerender } = render(<VillageWorld canPickTime={false} />);
+    const { onEntrance } = vi.mocked(startVillage).mock.calls.at(-1)![0];
+    expect(toggle()).toBe('/?reading=1');
+    act(() => onEntrance('office'));
+    expect(toggle()).toBe('/resume');
+
+    navigation.query = 'at=lab&from=articles';
+    rerender(<VillageWorld canPickTime={false} />);
+    expect(navigation.replace).toHaveBeenLastCalledWith('/?from=articles', { scroll: false });
+    navigation.query = 'from=articles';
+    rerender(<VillageWorld canPickTime={false} />);
+    act(() => onEntrance('lab'));
+    expect(toggle()).toBe('/articles');
+    act(() => onEntrance(null));
+    expect(toggle()).toBe('/articles');
+    expect(startVillage).toHaveBeenCalledTimes(1);
   });
 
   it('입구에서 E를 누르면 별도 안내 없이 메뉴가 열리고, 닫으면 토끼가 출발하고 초점은 읽기 버튼으로 돌아와야 한다', () => {
@@ -250,7 +291,7 @@ describe('VillageWorld', () => {
 
     const menu = screen.getByRole('dialog');
     const office = within(menu).getByRole('link', { name: 'resume' });
-    expect(office.getAttribute('href')).toBe('/?at=office');
+    expect(office.getAttribute('href')).toBe('/?at=office&from=resume');
     expect(getProps().isPaused).toBe(true);
     expect(getProps().guideFinished).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'menu' }));
