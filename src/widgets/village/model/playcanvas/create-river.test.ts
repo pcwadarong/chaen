@@ -23,7 +23,7 @@ it('강의 일부만 보여도 흐르고 물길에서 벗어나면 멈추며, �
   options.componentSystems = [CameraComponentSystem, RenderComponentSystem];
   app.init(options);
   try {
-    const river = createRiver(app, VILLAGE_MOODS.morning, [34, 105]);
+    const river = createRiver(app, VILLAGE_MOODS.morning);
     app.root.addChild(river.water);
     const material = river.water.render!.meshInstances[0].material;
     assert.exists(material);

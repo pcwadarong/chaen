@@ -67,8 +67,8 @@ uniform vec3 uSky;
 uniform vec3 uLight;
 /* 다리 그림자의 중심과 반폭으로 나눈 가로 방향입니다. */
 uniform vec4 uBridges[${VILLAGE_BRIDGES.length}];
-uniform vec3 uFog;
-uniform vec2 uFogRange;
+/* 강둑과 수면의 깊이, 안개 농도를 같은 기준으로 계산합니다. */
+#include "fogPS"
 /* 자리(x, z), 사라진 정도(0~1), 퍼지는 거리입니다. */
 uniform vec4 uRings[${RING_COUNT}];
 /* 물에 선 사람의 자리와 잠긴 정도입니다. */
@@ -166,8 +166,7 @@ void main(void) {
     shade = max(shade, nearDeck * (1. - smoothstep(.82, 1.24, side)));
   }
   color *= mix(vec3(1.), vec3(.41, .48, .57), shade);
-  color = mix(color, uFog, smoothstep(uFogRange.x, uFogRange.y, away));
-  gl_FragColor = vec4(toGamma(color), 1.);
+  gl_FragColor = vec4(toGamma(addFog(color)), 1.);
 }
 `;
 
@@ -220,14 +219,9 @@ const createWaterMesh = (app: AppBase) => {
  *
  * @param app 강을 놓을 앱입니다.
  * @param mood 그릴 때의 하늘과 빛입니다.
- * @param fogRange 멀리서 흐려지기 시작하고 끝나는 거리입니다.
  * @returns 장면에 넣을 물과, 시간을 흘리는 `flow`, 물결을 일으키는 `ring`과 `surround`입니다.
  */
-export const createRiver = (
-  app: AppBase,
-  mood: VillageMood,
-  fogRange: readonly [start: number, end: number],
-) => {
+export const createRiver = (app: AppBase, mood: VillageMood) => {
   const material = new ShaderMaterial({
     attributes: { aUv: SEMANTIC_TEXCOORD0, vertex_position: SEMANTIC_POSITION },
     fragmentGLSL: FRAGMENT,
@@ -236,12 +230,9 @@ export const createRiver = (
   });
   const ambient = toLinear(mood.ambient);
   const sun = toLinear(mood.sun.color);
-  const horizon = toLinear(mood.sky[2]);
   Object.entries({
     uDeep: toLinear('#238da8'),
     uFoam: toLinear('#f4fbf6'),
-    uFog: horizon,
-    uFogRange: [...fogRange],
     uLight: ambient.map((value, index) => value + sun[index] * mood.sun.intensity ** 2.2 * 0.68),
     uShallow: toLinear('#76d5bc'),
     uSky: toLinear(mood.sky[1]),

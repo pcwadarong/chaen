@@ -12,7 +12,7 @@ import {
 } from '@/entities/walker/model/playcanvas/shape-batch';
 import { CLOSE_CROWN, DISTANT_CROWN } from '@/widgets/village/model/playcanvas/tree-crown';
 import { heightAt } from '@/widgets/village/model/village-ground';
-import { placeLeaves } from '@/widgets/village/model/village-leaves';
+import { placeLeaves, springTree } from '@/widgets/village/model/village-leaves';
 import {
   fromPlace,
   GUIDE_SIGN,
@@ -374,12 +374,6 @@ const addSignpost = (put: Put) => {
 
 /** 잎의 아래, 가운데, 위 색입니다. 위로 갈수록 볕을 받아 밝습니다. */
 const LEAVES = {
-  spring: [
-    ['#df849c', '#fbafc4', '#ffd7df'],
-    ['#72a74b', '#95c657', '#b7dc71'],
-    ['#eb99ab', '#ffbfd0', '#ffe6df'],
-    ['#598e49', '#73af50', '#a3ce65'],
-  ],
   summer: [
     ['#397546', '#478942', '#69a844'],
     ['#558238', '#70a13c', '#8cba47'],
@@ -445,8 +439,8 @@ const BRANCH = cone(0.117, 0.063, 1, 7);
 
 /** 아래쪽 잎 덩이마다 굵은 가지를 하나씩 뻗고, 줄기는 뿌리 쪽으로 넓어집니다. */
 const addTree = (put: Put, { scale, x, z }: Tree, index: number, season: VillageSeason) => {
-  const palette = LEAVES[season];
-  const colors = palette[index % palette.length];
+  const colors =
+    season === 'spring' ? springTree(index).colors : LEAVES[season][index % LEAVES[season].length];
   const isFar = Math.hypot(x - VILLAGE_BOUNDS.x, z - VILLAGE_BOUNDS.z) > VILLAGE_BOUNDS.radius;
   put(isFar ? DISTANT_TRUNK : TRUNK, {
     at: [0, isFar ? 1.02 * scale : 0, 0],

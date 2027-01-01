@@ -36,6 +36,8 @@ uniform vec3 material_diffuse;
 ${BATCH_RESPONSE}
 /* 노멀의 두 축과 밝기입니다. 모두 0이 평평한 값입니다. */
 vec3 dDetail;
+/* 재질의 반사와 확산광이 같은 번호를 읽습니다. */
+float dSurfaceIndex;
 
 vec3 readDetail(vec2 at, float layer) {
   return texture(uDetail, vec3(at, layer)).rgb * 2. - 1.;
@@ -48,8 +50,8 @@ float readSurface() {
   float code = floor(vVertexColor.a * 255. + .5);
   float kind = floor(code / ${SURFACE_STRIDE}.);
   float tag = code - kind * ${SURFACE_STRIDE}.;
-  float slot = tag < ${FINISH_START}. ? kind : ${DETAIL_LAYERS.length + 1}. + tag - ${FINISH_START}.;
-  dSurface = SURFACES[int(slot)];
+  dSurfaceIndex = tag < ${FINISH_START}. ? kind : ${DETAIL_LAYERS.length + 1}. + tag - ${FINISH_START}.;
+  dSurface = SURFACES[int(dSurfaceIndex)];
   dDetail = readDetail(vUv0, max(0., kind - 1.)) * step(.5, kind);
   return tag;
 }
@@ -139,7 +141,8 @@ const EXTERIOR_ALBEDO = /* glsl */ `
 ${DETAIL_SAMPLE}
 void getAlbedo() {
   vec2 slot = floor(vUv1 * 255. + .5);
-  dSurface = SURFACES[int(slot.y)];
+  dSurfaceIndex = slot.y;
+  dSurface = SURFACES[int(dSurfaceIndex)];
   vec2 uv = (vUv0 - .5) * ${EXTERIOR_UV_SPAN}.;
   dDetail = readDetail(uv, max(0., slot.x - 1.)) * step(.5, slot.x);
   dAlbedo = material_diffuse * vVertexColor.rgb * (1. + dDetail.z);
@@ -187,6 +190,7 @@ void getAlbedo() {
     float center = 1. - smoothstep(.05, .07, radius);
     dAlbedo = mix(dAlbedo, vec3(1., .92, .72), max(ring, center));
   }
+  dSurfaceIndex = mix(1. + dirtMask, 3., plaza);
   dSurface = mix(mix(SURFACES[1], SURFACES[2], dirtMask), SURFACES[3], plaza);
 }
 `;
