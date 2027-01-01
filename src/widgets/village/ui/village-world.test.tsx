@@ -126,6 +126,26 @@ describe('VillageWorld', () => {
     ).toEqual(['/articles', '/gallery?reading=1', '/guest', '/project', '/resume']);
   });
 
+  it('3D를 쓸 수 있는데 마을을 불러오지 못했다면, 기기 탓이라고 하지 않고 다시 시도할 수 있어야 한다', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    try {
+      vi.mocked(useSceneWebglAvailability).mockReturnValue(true);
+      vi.mocked(startVillage).mockRejectedValueOnce(new Error('엔진을 받지 못했습니다.'));
+      render(<VillageWorld canPickTime={false} />);
+
+      expect((await screen.findByRole('alert')).textContent).toBe('loadError');
+      expect(screen.queryByText('unavailable')).toBeNull();
+      expect(screen.getByRole('link', { name: /links.resume/ })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'retry' }));
+      expect(reload).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.mocked(console.error).mockRestore();
+    }
+  });
+
   it('3D를 쓸 수 없는 기기라면, 목록을 끝까지 내릴 수 있게 스크롤을 붙들지 않아야 한다', () => {
     openVillage();
     expect(useSceneBleed).toHaveBeenCalled();

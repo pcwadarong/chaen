@@ -94,7 +94,7 @@ PlayCanvas로 옮기는 작업이면 [references/playcanvas-migration.md](refere
 - "캔버스가 생김", "첫 프레임", "내용이 그려진 첫 프레임"은 다르다. 홈의 로딩 시간은 `scene-timing.ts`의 `scene:first-content-frame`으로 잰다. 첫 프레임은 빈 장면이다. 이 표시는 홈 히어로의 `SceneTimingProbe`만 찍고, 한 번 찍히면 다시 안 찍는다. 로비와 방은 표시를 따로 만들고, 다시 들어올 때마다 새로 찍어야 잴 수 있다
 - 로딩 화면은 첫 화면에 필요한 것만 기다린다. 갤러리 방은 방만 기다리고, 장식과 작품은 나중에 나타난다. 새 에셋을 같은 Suspense 경계에 넣으면 그것까지 기다린다
 - 새 방은 모델과 텍스처를 나란히 받는다(`start-playcanvas-room.ts`의 `Promise.all`). 모델이 온 뒤에 텍스처를 부르면 두 번 기다린다
-- WebGL이 없거나 로드에 실패하면 글로 된 화면이 나온다(`useSceneWebglAvailability`, `RoomErrorBoundary`, `SceneBrowserFallback`). 새 장면도 같은 길을 만든다. 실패하면 로딩 화면이 영원히 남지 않는지 확인한다
+- WebGL이 없거나 로드에 실패하면 글로 된 화면이 나온다(`useSceneWebglAvailability`, `RoomErrorBoundary`, `SceneBrowserFallback`). 새 장면도 같은 길을 만든다. 실패하면 로딩 화면이 영원히 남지 않는지 확인한다. 기기가 못 그리는 것과 파일을 못 받은 것은 다른 말로 알리고, 못 받았을 때는 다시 시도하는 버튼을 둔다(`village-directory.tsx`)
 
 ## 장면 전환
 

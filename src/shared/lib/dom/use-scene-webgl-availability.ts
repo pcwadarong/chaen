@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 
 /**
- * 현재 브라우저가 기본 WebGL 컨텍스트를 만들 수 있는지 판별합니다.
+ * 현재 브라우저가 WebGL2 컨텍스트를 만들 수 있는지 판별합니다. three와 PlayCanvas 모두 WebGL1로는 그리지 못합니다.
  * 3D 씬을 마운트하기 전에 지원 여부를 먼저 확인해 unsupported 브라우저에서는
  * Canvas 대신 대체 안내 UI를 안정적으로 노출하는 용도입니다.
  *
@@ -18,12 +18,7 @@ export const useSceneWebglAvailability = () => {
     const canvas = document.createElement('canvas');
 
     try {
-      const context =
-        canvas.getContext('webgl2') ??
-        canvas.getContext('webgl') ??
-        canvas.getContext('experimental-webgl');
-
-      setIsAvailable(Boolean(context));
+      setIsAvailable(Boolean(canvas.getContext('webgl2')));
     } catch {
       setIsAvailable(false);
     }

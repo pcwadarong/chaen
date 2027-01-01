@@ -195,12 +195,10 @@ export const VillageWorld = ({
   const isReady = readyScene === scene;
   const handleReady = useCallback(() => setReadyScene(scene), [scene]);
 
-  const unavailable = <VillageDirectory />;
-
-  if (isWebglAvailable === false) return unavailable;
+  if (isWebglAvailable === false) return <VillageDirectory />;
 
   return (
-    <SceneErrorBoundary fallback={unavailable}>
+    <SceneErrorBoundary fallback={<VillageDirectory hasFailed />}>
       <section aria-label={t('name')} className={worldClass} data-app-immersive="">
         {isWebglAvailable ? (
           <BleedingCanvas

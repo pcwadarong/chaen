@@ -484,6 +484,8 @@
       "read": "Read the sign"
     },
     "unavailable": "The 3D village cannot open on this device. You can go straight in from here",
+    "loadError": "The village didn’t load. Try again, or go straight in from here",
+    "retry": "Try again",
     "places": {
       "gallery": "Gallery",
       "office": "Office",
