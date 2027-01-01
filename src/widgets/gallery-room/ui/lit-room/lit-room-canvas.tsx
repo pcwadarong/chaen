@@ -8,7 +8,7 @@ import { sceneTabRowClass } from '@/entities/scene/ui/scene-tab-class';
 import type { RoomProp } from '@/entities/walker/model/playcanvas/room-motion';
 import type { WalkInputSource } from '@/entities/walker/model/walk-input';
 import { PropButtons } from '@/entities/walker/ui/room-buttons';
-import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
+import { useCanvasVisibilityFrameloop } from '@/shared/lib/dom/use-render-when-visible';
 import type { MeasureFrame } from '@/widgets/gallery-room/model/frame-rect';
 import { startPlaycanvasRoom } from '@/widgets/gallery-room/model/playcanvas/start-playcanvas-room';
 import type { RoomControlsProps } from '@/widgets/gallery-room/model/room-controls';

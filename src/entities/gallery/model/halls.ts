@@ -13,6 +13,8 @@ export const GALLERY_SHOWN_HALL_IDS = [
   'commission',
 ] as const satisfies readonly GalleryHallId[];
 
+export type ShownHallId = (typeof GALLERY_SHOWN_HALL_IDS)[number];
+
 /**
  * 지금 갤러리에 여는 관인지 확인합니다. 뺀 관의 허용이 남은 코드를 걸러낼 때 씁니다.
  */
@@ -52,7 +54,7 @@ export const buildGalleryReturnHref = (hallId: GalleryHallId) => ({
 /**
  * 주소의 이름으로 관을 찾습니다.
  */
-export const findGalleryHallBySlug = (slug: string): GalleryHallId | null =>
+export const findGalleryHallBySlug = (slug: string): ShownHallId | null =>
   GALLERY_SHOWN_HALL_IDS.find(hallId => GALLERY_HALL_SLUGS[hallId] === slug) ?? null;
 
 /**

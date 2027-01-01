@@ -11,7 +11,7 @@ vi.mock('@/shared/lib/react/client-only', async () => {
 
   return { clientOnly: () => VillageCanvas };
 });
-vi.mock('@/shared/lib/three/use-render-when-visible', () => ({
+vi.mock('@/shared/lib/dom/use-render-when-visible', () => ({
   useCanvasVisibilityFrameloop: () => 'always',
 }));
 vi.mock('@/widgets/village/model/playcanvas/start-village', () => ({

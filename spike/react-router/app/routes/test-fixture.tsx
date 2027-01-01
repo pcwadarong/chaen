@@ -8,10 +8,7 @@ import GalleryLobbyTestPage from '../test-fixtures/gallery-lobby';
 import GalleryRoomTestPage from '../test-fixtures/gallery-room';
 import GlobalNavScrollTestPage from '../test-fixtures/global-nav-scroll';
 import GuestbookTestPage from '../test-fixtures/guestbook';
-import HomeHeroInteractionHintTestPage from '../test-fixtures/home-hero-interaction-hint';
-import HomeHeroSceneTestPage from '../test-fixtures/home-hero-scene';
 import ImageViewerModalTestPage from '../test-fixtures/image-viewer-modal';
-import MobileProjectSheetTestPage from '../test-fixtures/mobile-project-sheet';
 import ModalTestPage from '../test-fixtures/modal';
 import OfficeTestPage from '../test-fixtures/office';
 import PopoverTestPage from '../test-fixtures/popover';
@@ -35,10 +32,7 @@ const FIXTURES = {
   'gallery-lobby': GalleryLobbyTestPage,
   'gallery-room': GalleryRoomTestPage,
   'global-nav-scroll': GlobalNavScrollTestPage,
-  'home-hero-interaction-hint': HomeHeroInteractionHintTestPage,
-  'home-hero-scene': HomeHeroSceneTestPage,
   'image-viewer-modal': ImageViewerModalTestPage,
-  'mobile-project-sheet': MobileProjectSheetTestPage,
   modal: ModalTestPage,
   popover: PopoverTestPage,
   'slide-over': SlideOverTestPage,

@@ -1,13 +1,13 @@
 import React from 'react';
 import { css } from 'styled-system/css';
 
-import type { GalleryHallId } from '@/entities/gallery/model/halls';
+import type { ShownHallId } from '@/entities/gallery/model/halls';
 import type { GalleryRoomItem } from '@/entities/gallery/model/schema';
 import { srOnlyClass } from '@/shared/ui/styles/sr-only-style';
 import { GalleryRoom } from '@/widgets/gallery-room';
 
 type GalleryHallPageProps = {
-  hallId: GalleryHallId;
+  hallId: ShownHallId;
   items: GalleryRoomItem[];
   name: string;
 };

@@ -28,8 +28,7 @@ const OUT_DIR = resolve(ROOT, 'public/models');
 const ASSET_VERSION = 'v4';
 
 /**
- * 런타임이 외부 ORM texture로 덮어쓰는 mesh 이름 집합.
- * `src/entities/character/lib/use-character-materials.ts`의 네 집합과 같아야 한다.
+ * 외부 ORM texture로 덮어쓰던 mesh 이름 집합. 덮어쓰던 옛 홈 장면 코드는 지웠다.
  * 여기에 걸리는 mesh의 material은 aoMap/roughnessMap/metalnessMap이 전부 교체되므로,
  * GLB에 남은 metallicRoughness/occlusion texture는 디코딩된 뒤 한 번도 안 쓰이고 버려진다.
  */

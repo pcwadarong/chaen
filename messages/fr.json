@@ -11,25 +11,12 @@
     "gallery": "Galerie"
   },
   "Common": {
-    "pageLoading": "Chargement de la page.",
     "scrollToTopAriaLabel": "Retour en haut"
   },
   "Home": {
     "description": "Un portfolio personnel qui archive des projets web frontend interactifs, des cas d’implémentation UI et des articles techniques.",
-    "emptyProjects": "Aucun projet n'a encore été publié.",
     "eyebrow": "Accueil",
-    "loadingProjects": "Chargement des projets.",
-    "mobileProjectPanelAriaLabel": "Panneau mobile des projets",
-    "mobileProjectPanelCloseLabel": "Fermer",
-    "showcaseScreenReaderDescription": "Section des projets sélectionnés. Chaque carte ouvre une page de détail du projet.",
-    "showcaseTitle": "Projets sélectionnés",
     "title": "Une ouverture pensée pour accueillir du mouvement."
-  },
-  "HomeHeroHint": {
-    "ariaLabel": "Aide d'interaction de la scène d'accueil",
-    "closeAriaLabel": "Fermer l'aide",
-    "stackedText": "Touchez l'ordinateur portable, la basse ou l'appareil photo, puis faites glisser pour explorer.",
-    "wideText": "Faites défiler ou appuyez sur la basse et l'appareil photo."
   },
   "Guest": {
     "title": "Livre d'or",
@@ -290,24 +277,6 @@
     "zoomInAriaLabel": "Agrandir l'image",
     "zoomOutAriaLabel": "Réduire l'image"
   },
-  "Contact": {
-    "focusLabel": "Focus",
-    "focusValue": "Développement frontend",
-    "locationLabel": "Lieu",
-    "locationValue": "Séoul, Corée du Sud",
-    "title": "Créons ensemble\ndes expériences\nporteuses de sens."
-  },
-  "SceneFallback": {
-    "webglDescription": "Ce navigateur ne peut pas afficher la scène 3D directement. Le reste du contenu et les liens restent disponibles ci-dessous.",
-    "webglTitle": "La scène 3D n'est pas disponible dans ce navigateur."
-  },
-  "SceneInteraction": {
-    "canvasAriaLabel": "Canvas d'interaction de la scène d'accueil",
-    "canvasHelpText": "Utilisez les flèches pour parcourir les objets, puis appuyez sur Entrée ou Espace pour activer la sélection courante.",
-    "keyboardTargetStatus": "Sélection actuelle : {target}",
-    "targetCamera": "Appareil photo",
-    "targetLaptop": "Ordinateur portable"
-  },
   "Switchers": {
     "locale": {
       "ariaLabel": "Choisir la langue",
@@ -333,7 +302,6 @@
     "ticketInvalid": "Vérifiez le code. Les codes expirés ne fonctionnent plus.",
     "ticketLimited": "Trop de tentatives. Réessayez dans 10 minutes.",
     "empty": "Exposition en préparation",
-    "roomHint": "Choisissez un cadre ou glissez pour regarder",
     "enlarge": "Agrandir",
     "emptyFrame": "Cadre vide",
     "roomNavigation": "Affichage de l’exposition",

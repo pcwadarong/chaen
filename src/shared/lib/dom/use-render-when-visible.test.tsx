@@ -3,7 +3,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { vi } from 'vitest';
 
-import { useCanvasVisibilityFrameloop } from '@/shared/lib/three/use-render-when-visible';
+import { useCanvasVisibilityFrameloop } from '@/shared/lib/dom/use-render-when-visible';
 
 type IntersectionObserverCallback = (
   entries: Array<{ isIntersecting: boolean }>,
