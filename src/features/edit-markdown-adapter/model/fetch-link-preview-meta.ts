@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
+import type { FetchLinkPreviewMeta } from 'chaeditor';
 
-import type { FetchLinkPreviewMeta } from '@/entities/editor-core';
 import type { LinkEmbedData } from '@/shared/lib/markdown/link-embed';
 import { og } from '@/shared/lib/query/query-keys';
 
