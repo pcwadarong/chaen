@@ -15,6 +15,13 @@ export const useSceneWebglAvailability = () => {
   useEffect(() => {
     if (typeof document === 'undefined') return;
 
+    // 첫 화면에서 모듈을 미리 받으며 검사했다면 임시 컨텍스트를 또 만들지 않습니다.
+    const initial = window as Window & { __chaenWebgl2?: boolean };
+    if (initial.__chaenWebgl2 !== undefined) {
+      setIsAvailable(initial.__chaenWebgl2);
+      delete initial.__chaenWebgl2;
+      return;
+    }
     const canvas = document.createElement('canvas');
 
     try {

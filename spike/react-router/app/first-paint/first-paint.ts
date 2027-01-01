@@ -53,13 +53,45 @@ export const pickStyles = (rules: readonly StyleRule[], html: string) => {
 };
 
 /**
+ * 마을을 직접 열 때 첫 화면을 그린 뒤 WebGL2 지원 여부를 한 번만 확인합니다.
+ * Vite의 동적 import와 같은 모드로 파일만 받습니다. 실행과 모델 요청은 장면이 담당합니다.
+ */
+const preloadVillage = (html: string, modules: readonly string[]) => {
+  const urls = modules.filter(url => !html.includes(`href="${url}"`));
+  if (!urls.length) return '';
+  return `<script>
+    requestAnimationFrame(() => setTimeout(() => {
+      if ('__chaenLeaving' in window || !document.querySelector('link[data-late]')) return;
+      try {
+        window.__chaenWebgl2 = !!document.createElement('canvas').getContext('webgl2');
+      } catch { window.__chaenWebgl2 = false; }
+      if (!window.__chaenWebgl2) return;
+      for (const href of ${JSON.stringify(urls).replaceAll('<', '\\u003c')}) {
+        const link = document.createElement('link');
+        link.rel = 'modulepreload';
+        link.crossOrigin = 'anonymous';
+        link.fetchPriority = 'low';
+        link.href = href;
+        document.head.appendChild(link);
+      }
+    }, 0));
+    document.currentScript.remove();
+  </script>`;
+};
+
+/**
  * 첫 화면의 스타일은 HTML에 넣고, 전체 스타일시트는 그리기를 막지 않게 받습니다.
  *
  * 인쇄용이라고 적은 스타일시트는 첫 그리기를 막지 않습니다. 다 오면 화면용으로 바꾸는데, `media` 속성을 고치면
  * Safari가 파일을 다시 받아서 받은 시트를 고칩니다. 원본이 뒤에 오므로 겹치는 규칙의 순서는 그대로입니다.
  * `data-late`는 화면을 이어받는 쪽(`entry.client.tsx`)이 봅니다. 못 받아도 지워서 멈추지 않게 합니다.
  */
-export const inlineFirstPaint = (html: string, href: string, rules: readonly StyleRule[]) => {
+export const inlineFirstPaint = (
+  html: string,
+  href: string,
+  rules: readonly StyleRule[],
+  modules: readonly string[] = [],
+) => {
   const link = `<link rel="stylesheet" href="${href}"/>`;
   if (!html.includes(link)) return html;
 
@@ -70,6 +102,7 @@ export const inlineFirstPaint = (html: string, href: string, rules: readonly Sty
       `<link rel="stylesheet" href="${href}" media="print" fetchpriority="high" data-late=""` +
       ` onload="this.sheet.media.mediaText='all';this.removeAttribute('data-late')"` +
       ` onerror="this.removeAttribute('data-late')"/>` +
+      preloadVillage(html, modules) +
       `<noscript>${link}</noscript>`,
   );
 };

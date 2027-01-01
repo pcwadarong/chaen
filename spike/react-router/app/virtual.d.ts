@@ -5,10 +5,10 @@ declare module 'virtual:react-router/server-build' {
   export = build;
 }
 
-/** 배포 빌드의 공용 스타일시트입니다. 개발 서버에서는 null입니다. */
-declare module 'virtual:first-paint-styles' {
-  const styles: { href: string; rules: string } | null;
-  export default styles;
+/** 배포 빌드의 공용 스타일과 마을 진입 모듈입니다. 개발 서버에서는 null입니다. */
+declare module 'virtual:first-paint-assets' {
+  const assets: { href: string; rules: string; villageModules: string[] } | null;
+  export default assets;
 }
 
 declare module '*.svg' {

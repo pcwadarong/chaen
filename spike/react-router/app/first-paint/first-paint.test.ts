@@ -79,6 +79,18 @@ describe('inlineFirstPaint', () => {
     );
   });
 
+  it('첫 화면에서 이미 요청한 공용 모듈은 마을의 조기 요청 목록에서 제외해야 한다', () => {
+    const html = inlineFirstPaint(
+      '<head><link rel="modulepreload" href="/shared.js"/><link rel="stylesheet" href="/root.css"/></head>',
+      '/root.css',
+      rules,
+      ['/shared.js', '/canvas.js'],
+    );
+
+    expect(html.match(/\/shared\.js/g)).toHaveLength(1);
+    expect(html).toContain('/canvas.js');
+  });
+
   it('HTML에서 그 스타일시트를 찾지 못하면, 스타일을 잃지 않게 그대로 둬야 한다', () => {
     const html = '<head><link rel="stylesheet" href="/assets/other.css"/></head>';
 

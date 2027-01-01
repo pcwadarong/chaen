@@ -226,10 +226,14 @@ test('압축을 풀 수 없는 브라우저에서도 마을에 들어올 때 같
   expect(models).toHaveLength(new Set(models).size);
 });
 
-test('글로 보는 홈이나 WebGL을 지원하지 않는 기기에서는 마을 소품 워커와 외관, 재질을 받지 않아야 한다', async ({
+test('글로 보는 홈이나 WebGL을 지원하지 않는 기기에서는 마을 JS와 소품 워커, 외관, 재질을 받지 않아야 한다', async ({
   page,
 }) => {
   const requests = observeVillageFiles(page);
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.startsWith('/assets/village-canvas-'))
+      requests.push(request.url());
+  });
   await page.goto('/ko?reading=1');
   // 서버 HTML이 보인 뒤에도 브라우저에서 설정을 열 수 있을 때까지 기다립니다.
   await expect(async () => {

@@ -11,6 +11,13 @@ test('전체 스타일시트가 늦어도 마을의 첫 화면은 완성된 모�
     await waiting;
     await route.continue();
   });
+  const modules: string[] = [];
+  const models: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/models/')) models.push(path);
+    if (path.startsWith('/assets/village-canvas-')) modules.push(path);
+  });
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   const canvas = page.locator('[data-app-immersive] canvas');
@@ -28,11 +35,15 @@ test('전체 스타일시트가 늦어도 마을의 첫 화면은 완성된 모�
     await expect(menu).toHaveCSS('color', 'rgb(255, 255, 255)');
     await expect(page.locator('link[data-late]')).toHaveCount(1);
     await expect(canvas).toHaveCount(0);
+    // 화면을 이어받기 전에도 마을 코드는 미리 받되, 모델 요청은 기존 진입 순서를 따릅니다.
+    await expect.poll(() => modules.length).toBe(1);
+    expect(models).toEqual([]);
   } finally {
     release();
   }
   await expect(page.locator('link[data-late]')).toHaveCount(0);
   await expect(canvas).toHaveCount(1, { timeout: 30_000 });
+  expect(modules).toHaveLength(1);
   expect(errors).toEqual([]);
 });
 
