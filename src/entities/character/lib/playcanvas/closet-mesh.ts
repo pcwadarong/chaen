@@ -157,6 +157,8 @@ export const createClosetMesh = (app: AppBase, root: Entity, options: ClosetMesh
 
   /** 다리 노출 범위나 허리 맞춤이 바뀌면 같은 옷이어도 버퍼를 새로 올립니다. */
   const wear = (models: ClosetModel[]) => {
+    // 추가 표정만 고르면 공용 파일에서 보이는 메시가 없어도 뼈는 여기서 읽어야 합니다.
+    if (models.length) pose ??= createBones(rig, models[0].parts[0].skin);
     const visible = new Set<ClosetPart>();
     const used = new Set<ClosetMaterial>();
     for (const model of models)
@@ -168,7 +170,6 @@ export const createClosetMesh = (app: AppBase, root: Entity, options: ClosetMesh
         const part = parts.get(source);
         if (part && part.positions === positions && part.indices === indices) continue;
         part?.entity.destroy();
-        pose ??= createBones(rig, skeleton);
         let skin = skins.get(skeleton);
         if (!skin) {
           skin = new Skin(

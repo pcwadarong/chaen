@@ -9,37 +9,16 @@ import type { ClosetModel, ClosetPart } from '@/entities/character/lib/playcanva
 import {
   closetModel,
   closetModels,
+  faceNames,
   isOnePiece,
   type Look,
-  parts,
   wornBottom,
 } from '@/entities/character/model/closet';
 import { readPackedModel } from '@/shared/lib/assets/model-transfer';
 
-const eyes = [
-  'A_Round',
-  'B_Lift',
-  'C_Soft',
-  'D_Dreamy',
-  'E_Doe',
-  'F1_Fox',
-  'F2_Sleek',
-  'H_Crescent',
-  'J_Rest',
-  'J2_FoxRest',
-  'J3_Straight',
-  'K_Squeeze',
-];
-const brows = ['A_Round', 'B_Lift', 'C_Soft', 'Straight', 'Bold', 'Angled', 'Short', 'Fine'];
-const mouths = ['smile', 'Quiet', 'Grin', 'Laugh', 'Cat', 'Oh', 'Pout', 'Frown'];
-
 /** 얼굴 표정을 고르고 선택한 머리와 장식이 서로 맞물리도록 변형합니다. */
 const dress = (model: ClosetModel, look: Look) => {
-  const selected = new Set([
-    'Eyes_' + eyes[parts.eyes.indexOf(look.eyes)],
-    'Brows_' + brows[parts.brows.indexOf(look.brows)],
-    'Mouth_' + mouths[parts.mouth.indexOf(look.mouth)],
-  ]);
+  const selected = new Set(faceNames(look));
   for (const part of model.parts) {
     const { name } = part.node;
     if (/^(Eyes_|Brows_|Mouth_)/.test(name)) part.hidden = !selected.has(name);
@@ -107,6 +86,7 @@ export const createWardrobe = (sharedBones: { pace: GaitPace; scale: number }) =
     revision = 0;
   const cache = new Map<string, Promise<ReturnType<typeof createRig>>>();
   let base: ReturnType<typeof createRig> | undefined;
+  let shoe: ClosetPart | undefined;
   let active: ReturnType<typeof createRig>[] = [];
   /** 같은 파일을 연달아 선택하면 진행 중인 요청을 공유합니다. */
   const load = (id: string) => {
@@ -144,10 +124,14 @@ export const createWardrobe = (sharedBones: { pace: GaitPace; scale: number }) =
     const ids = closetModels(look);
     active = ids.map(id => rigs.get(id)!);
     base = active[0];
-    const body = base.skin!;
+    const skinMaterial = base.model.parts[0].material;
+    shoe = rigs.get(look.shoe)!.model.parts.find(part => part.node.name === 'shoes_chestnut');
     active.forEach((rig, i) => {
-      if (rig.skin && rig !== base) rig.skin.material = body.material;
-      if (rig === base || !rig.wear) dress(rig.model, look);
+      if (rig.skin) rig.skin.material = skinMaterial;
+      if (ids[i] === 'expressions') {
+        for (const part of rig.model.parts) part.material = skinMaterial;
+      }
+      if (!rig.wear) dress(rig.model, look);
       rig.colors?.(look);
       rig.wear?.(ids[i], look, bottom);
     });
@@ -161,7 +145,7 @@ export const createWardrobe = (sharedBones: { pace: GaitPace; scale: number }) =
       return base?.waveLength ?? 0;
     },
     pose: (clip: AvatarClip, time: number, delta = 0) => {
-      for (const rig of active) rig.pose?.(clip, time, delta);
+      for (const rig of active) rig.pose?.(clip, time, delta, rig === base ? shoe : undefined);
     },
     /** 마을 첫 진입에서만 머리 장식과 안경을 따로 받습니다. 편집기는 선택한 모습 전체를 기다립니다. */
     apply: async (look: Look, onAccessory?: () => void) => {

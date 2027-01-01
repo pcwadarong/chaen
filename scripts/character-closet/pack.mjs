@@ -11,7 +11,7 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { compactPrimitive, prune } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
-import { closetModel } from '../../src/entities/character/model/closet.ts';
+import { closetModel, initialFaceNames } from '../../src/entities/character/model/closet.ts';
 
 const source = new URL('../../assets-src/character/', import.meta.url);
 /** 미리 불러올 때 쓰는 경로에 모델을 써서 캐시 버전이 어긋나지 않게 합니다. */
@@ -71,7 +71,7 @@ const stripExpression = (mesh, base) => {
   mesh.setExtras({ ...mesh.getExtras(), parts: parts.filter(name => !cut.includes(name)) });
 };
 
-/** 베이스가 뼈를 움직이므로 의상과 머리는 고유 모프와 원본 클립 길이만 유지한다. */
+/** 베이스가 뼈를 움직이므로 의상과 머리, 추가 표정은 고유 모프와 원본 클립 길이만 유지한다. */
 const removeNodes = (root, remove, kind) => {
   for (const clip of root.listAnimations()) {
     const channels = clip.listChannels();
@@ -93,17 +93,19 @@ const removeNodes = (root, remove, kind) => {
   for (const node of remove) node.dispose();
 };
 
-/** 단발 세 조각과 기본 핀은 모델의 기존 이름을 유지하면서 옷장 ID로 묶는다. */
+/** 첫 화면 표정만 공용 리그에 두고 다른 표정과 기본 착장도 별도 파일로 묶는다. */
 const partId = name => {
   if (/^Hair_(Back|Front|Sides)_Bob$/.test(name)) return 'H01';
   if (name === 'Hairpin_Poppy') return 'P00';
   if (/^Hair_H\d{2}$/.test(name)) return name.slice(5);
   if (/^[GPT]\d{2} /.test(name)) return name.slice(0, 3);
-  assert.match(name, /^(FigureBase|Brows_|Eyes_|Mouth_|bottom_|shoes_|top_)/);
+  if (/^(Brows_|Eyes_|Mouth_)/.test(name))
+    return initialFaceNames.has(name) ? 'base' : 'expressions';
+  assert.match(name, /^(FigureBase|bottom_|shoes_|top_)/);
   return '00';
 };
 
-/** 모프 동작이 있는 머리만 자체 믹서를 쓰고 나머지 파츠는 실행 중 몸의 관절을 따라간다. */
+/** 베이스 외에는 모프 동작이 있는 파츠만 자체 믹서를 쓰고 모두 실행 중 몸의 관절을 따라간다. */
 const splitParts = async (bytes, base) => {
   const ids = new Set(
     base
@@ -123,7 +125,14 @@ const splitParts = async (bytes, base) => {
           .listChannels()
           .some(ch => ch.getTargetPath() === 'weights' && !remove.has(ch.getTargetNode())),
       );
-    removeNodes(root, remove, id === '00' ? 'base' : animated ? 'hair' : 'static');
+    removeNodes(root, remove, id === 'base' ? 'base' : animated ? 'morph' : 'static');
+    // 한 원본에서 나눈 피부와 표정은 UV를 유지하고 베이스의 피부 그림을 공유한다.
+    if (id === '00' || id === 'expressions') {
+      root
+        .listMaterials()
+        .find(m => m.getName() === 'Peach and honey')
+        .setBaseColorTexture(null);
+    }
     await doc.transform(prune({ keepLeaves: true, keepAttributes: true, keepSolidTextures: true }));
     for (const ext of root.listExtensionsUsed()) {
       if (ext.extensionName === 'EXT_texture_webp' && !root.listTextures().length) ext.dispose();

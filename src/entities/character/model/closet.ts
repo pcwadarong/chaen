@@ -135,27 +135,52 @@ export const defaultLook: Look = {
 export const isOnePiece = (top: Look[Slot]) => top === 'B1' || top === 'C3' || top === 'D3';
 export const wornBottom = ({ top, bottom }: Look) => (isOnePiece(top) ? top : bottom);
 
-/** 몸과 머리는 항상 한 개씩 받습니다. 한 파일에서 여러 부위를 입어도 한 번만 읽습니다. */
-export const closetModels = (look: Look) => [
-  ...new Set(
-    ['00', look.top, wornBottom(look), look.shoe, look.hair, look.head, look.glasses].filter(
-      id => id !== 'none',
-    ),
-  ),
+const eyes = [
+  'A_Round',
+  'B_Lift',
+  'C_Soft',
+  'D_Dreamy',
+  'E_Doe',
+  'F1_Fox',
+  'F2_Sleek',
+  'H_Crescent',
+  'J_Rest',
+  'J2_FoxRest',
+  'J3_Straight',
+  'K_Squeeze',
 ];
+const brows = ['A_Round', 'B_Lift', 'C_Soft', 'Straight', 'Bold', 'Angled', 'Short', 'Fine'];
+const mouths = ['smile', 'Quiet', 'Grin', 'Laugh', 'Cat', 'Oh', 'Pout', 'Frown'];
+
+/** 내보내기와 착장 선택에 공통으로 쓰는 눈·눈썹·입의 모델 노드 이름입니다. */
+export const faceNames = (look: Look) => [
+  'Eyes_' + eyes[parts.eyes.indexOf(look.eyes)],
+  'Brows_' + brows[parts.brows.indexOf(look.brows)],
+  'Mouth_' + mouths[parts.mouth.indexOf(look.mouth)],
+];
+
+/** 공용 뼈대를 먼저 두고 실제로 입을 의상과 표정, 머리, 장식만 한 번씩 요청합니다. */
+export const closetModels = (look: Look) => {
+  const ids = ['base', look.top, wornBottom(look), look.shoe];
+  if (faceNames(look).some(name => !initialFaceNames.has(name))) ids.push('expressions');
+  ids.push(look.hair, look.head, look.glasses);
+  return [...new Set(ids.filter(id => id !== 'none'))];
+};
 
 const revisedFabric = new Set(['A2', 'A4', 'B4', 'D2', 'T05', 'T06']);
 
 /** 미리 받기와 실제 착용, 파츠 내보내기가 같은 모델 주소를 사용합니다. */
 export const closetModel = (id: string) => {
-  const kind = id === '00' ? 'base' : /^[HGPT]/.test(id) ? 'accessory' : 'outfit';
+  const kind =
+    id === 'base' ? 'base' : id === 'expressions' || /^[HGPT]/.test(id) ? 'accessory' : 'outfit';
   let version = 'v3';
-  if (kind === 'outfit' || id === 'H01' || id === 'H04') version = 'v6';
-  else if (kind === 'base' || revisedFabric.has(id)) version = 'v5';
+  if (id === 'base' || id === '00' || id === 'expressions') version = 'v7';
+  else if (kind === 'outfit' || id === 'H01' || id === 'H04') version = 'v6';
+  else if (revisedFabric.has(id)) version = 'v5';
   else if (id.startsWith('H')) version = 'v4';
   return {
     kind,
-    url: '/models/closet/' + version + '/' + (kind === 'base' ? 'base' : id) + '.glb',
+    url: '/models/closet/' + version + '/' + id + '.glb',
   } as const;
 };
 
@@ -245,6 +270,9 @@ const firstLooks = [
     hairColor: 'honey',
   },
 ] as const satisfies readonly Look[];
+
+/** 첫 방문 세 착장에 필요한 표정만 공용 파일에 포함합니다. */
+export const initialFaceNames: ReadonlySet<string> = new Set(firstLooks.flatMap(faceNames));
 
 /** 저장소를 막은 브라우저에서도 장소를 옮길 때마다 모습이 바뀌지 않게 이번 방문 동안 기억합니다. */
 let visitorLook: Look | undefined;

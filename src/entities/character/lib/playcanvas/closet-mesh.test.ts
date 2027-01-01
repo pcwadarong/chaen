@@ -28,7 +28,7 @@ it.each([
     },
   },
 ])(
-  '$place에서 착장을 바꿔도 피부와 옷은 같은 뼈와 장면의 조명 설정을 따라야 한다',
+  '$place에서 공용 표정이 모두 숨겨져도 피부와 옷은 공용 뼈와 장면의 조명 설정을 따라야 한다',
   ({ layer, castShadows, settings }) => {
     const canvas = {} as HTMLCanvasElement;
     const app = new AppBase(canvas);
@@ -63,9 +63,15 @@ it.each([
         ],
         weights: [0],
       };
+      const hiddenEyes = { ...skin, node: new GraphNode('Eyes_E_Doe'), hidden: true };
+      const base = { root: scene, parts: [hiddenEyes], animations: [] };
+      const outfit = new GraphNode('Outfit');
+      const hip = new GraphNode('Hips');
+      outfit.addChild(hip);
+      skin.skin = { bones: [hip], inverseBind: [new Mat4()] };
       const pants = { ...skin, node: new GraphNode('pants') };
-      const model = { root: scene, parts: [skin, pants], animations: [] };
-      avatar.wear([model]);
+      const model = { root: outfit, parts: [skin, pants], animations: [] };
+      avatar.wear([base, model]);
       const renders = root.findComponents('render');
       expect(renders).toHaveLength(2);
       const [body, bottom] = renders.map(component => component.entity.render!.meshInstances[0]);
@@ -76,7 +82,7 @@ it.each([
       expect((bottom.material as StandardMaterial).opacity).toBe(settings ? 0.75 : 1);
       const material = body.material;
       skin.material.color = [0.3, 0.1, 0.4];
-      avatar.wear([model]);
+      avatar.wear([base, model]);
       expect(body.material).toBe(material);
       expect((body.material as StandardMaterial).diffuse.clone().linear().r).toBeCloseTo(0.3);
       root.setPosition(3, 0, 5);
@@ -90,7 +96,7 @@ it.each([
       expect(body.morphInstance!.getWeight(0)).toBe(0.5);
       pants.hidden = true;
       skin.indices = skin.indices.subarray(0, 3);
-      avatar.wear([model]);
+      avatar.wear([base, model]);
       expect(root.findComponents('render')).toHaveLength(1);
       const updated = root.findComponents('render')[0].entity.render!;
       expect(updated.layers).toEqual([layer]);

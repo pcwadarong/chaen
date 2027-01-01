@@ -46,8 +46,11 @@ export type ClosetModel = {
 };
 
 /** 한 자세에서 노출할 피부와 신발 밑창의 높이를 계산하도록 뼈별 행렬을 한 번만 만듭니다. */
-export const createSkinReader = ({ skin, positions, joints, blendWeights }: ClosetPart) => {
-  const matrices = skin.bones.map((bone, i) =>
+export const createSkinReader = (
+  { skin, positions, joints, blendWeights }: ClosetPart,
+  bones = skin.bones,
+) => {
+  const matrices = bones.map((bone, i) =>
     new Mat4().mul2(bone.getWorldTransform(), skin.inverseBind[i]),
   );
   const local = new Vec3();
