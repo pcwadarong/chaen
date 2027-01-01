@@ -169,7 +169,7 @@ export const VillageWorld = ({
     next => {
       setEntrance(next);
       if (typeof next === 'string' && next !== 'guide') setLastPlace(next);
-      // 손글씨체가 커서 방명록을 연 뒤에 받으면 늦습니다. 받지 못하면 게시판이 기본 글꼴로 엽니다.
+      // 방명록을 연 뒤에 손글씨체를 받으면 그만큼 쪽지가 늦게 보입니다. 받지 못하면 게시판이 기본 글꼴로 엽니다.
       if (next === 'board') loadHandwriting([sampleHandwriting(locale)]).catch(() => undefined);
     },
     [locale],

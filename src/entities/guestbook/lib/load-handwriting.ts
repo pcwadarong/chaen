@@ -1,12 +1,12 @@
 import { type Handwriting, pickHandwriting } from '@/entities/guestbook/lib/pick-handwriting';
 
 /** 세 언어의 손글씨체입니다. 일본어는 쪽지에 나온 글자가 든 조각만 받습니다. */
-const STYLESHEET_HREF = '/typography/hand.v1.css';
+const STYLESHEET_HREF = '/typography/hand.v2.css';
 
 const FAMILIES: Record<Handwriting, string> = {
   fr: 'Chaen Hand FR',
   ja: 'Chaen Hand JA',
-  ko: 'Ryurue',
+  ko: 'Chaen Hand KO',
 };
 
 let stylesheet: Promise<void> | undefined;
@@ -30,8 +30,7 @@ const loadStylesheet = () => {
 };
 
 /**
- * 글을 적을 손글씨체를 모두 받습니다. 한글 글씨체는 파일 하나가 4MB입니다. 저작권자가 허가 없는 수정을 막아
- * 조각으로 나눌 수 없으므로, 글을 보여 주기 전에 먼저 받기 시작합니다.
+ * 글을 적을 손글씨체를 모두 받습니다.
  *
  * @param texts 쪽지에 적을 글입니다. 글마다 `pickHandwriting`이 고른 글씨체를 받습니다.
  * @throws 목록이나 글씨체를 받지 못하면 오류를 냅니다.

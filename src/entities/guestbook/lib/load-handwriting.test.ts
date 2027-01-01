@@ -26,7 +26,7 @@ it('글씨체 목록이 연결된 뒤에, 쪽지에 쓰인 글씨체마다 그 �
   await done;
 
   expect(load.mock.calls).toEqual([
-    ['1em "Ryurue"', '안녕반가워'],
+    ['1em "Chaen Hand KO"', '안녕반가워'],
     ['1em "Chaen Hand JA"', 'ありがとう'],
   ]);
   await loadHandwriting(['또']);

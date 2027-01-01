@@ -77,19 +77,26 @@ const makeSheet = (app: AppBase, parent: Entity, left: boolean) => {
   return { bend, draw: sheet.draw, setBrightness };
 };
 
-// 류류체에는 가나와 한자, 프랑스어 악센트가 없어 해당 언어는 한 면 전체에 같은 서체를 씁니다.
+// 한글 손글씨체에는 가나와 한자, 프랑스어 악센트가 없어 해당 언어는 한 면 전체에 같은 서체를 씁니다.
 const french = '"Chalkboard SE", "Segoe Print", "Chaen Sans", sans-serif';
 const japanese = '"Chaen Sans JP", "Chaen Sans", "Hiragino Sans", "Yu Gothic", sans-serif';
 const handwritten = {
-  heading: '66px Ryurue, sans-serif',
-  title: '52px Ryurue, sans-serif',
-  line: 55,
+  heading: '57px "Chaen Hand KO", sans-serif',
+  title: '44px "Chaen Hand KO", sans-serif',
+  line: 52,
+  /** 글자 사이입니다. 한글 손글씨체는 글자마다 옆이 넉넉해 조금 당겨 적습니다. */
+  spacing: '-1.6px',
 };
 const styles = {
   ko: handwritten,
-  en: { ...handwritten, title: '46px Ryurue, sans-serif', line: 50 },
-  ja: { heading: '600 50px ' + japanese, title: '500 33px ' + japanese, line: 45 },
-  fr: { heading: '500 54px ' + french, title: '500 34px ' + french, line: 45 },
+  en: { ...handwritten, title: '40px "Chaen Hand KO", sans-serif', line: 47 },
+  ja: {
+    heading: '600 50px ' + japanese,
+    title: '500 33px ' + japanese,
+    line: 45,
+    spacing: '0px',
+  },
+  fr: { heading: '500 54px ' + french, title: '500 34px ' + french, line: 45, spacing: '0px' },
 };
 type PaperStyle = typeof handwritten;
 const DATE = '500 25px "Chaen Sans", sans-serif';
@@ -100,8 +107,8 @@ let fontReady = false;
 /** 책상에 놓인 동안에는 폰트를 요청하지 않습니다. 내려받지 못한 경우에도 기본 글꼴로 읽을 수 있습니다. */
 const loadHandwriting = () => {
   handwriting ??= new FontFace(
-    'Ryurue',
-    "url('/typography/ownglyph-ryurue.v1.woff2') format('woff2')",
+    'Chaen Hand KO',
+    "url('/typography/hand-ko.v1.woff2') format('woff2')",
   )
     .load()
     .then(face => {
@@ -296,10 +303,11 @@ const photograph = (c: Pen, slot: number, picture: Picture | null) => {
 };
 
 /** 첫 장에만 적는 제목입니다. 글자 너비만큼 물결 밑줄을 긋습니다. */
-const writeHeading = (c: Pen, heading: string, font: string) => {
+const writeHeading = (c: Pen, heading: string, { heading: font, spacing }: PaperStyle) => {
   c.save();
   c.translate(61, 76);
   c.font = font;
+  c.letterSpacing = spacing;
   c.textBaseline = 'middle';
   c.fillStyle = c.strokeStyle = '#36291f';
   c.lineWidth = 1.2;
@@ -334,6 +342,8 @@ const writeEntry = (
   c.restore();
   const x = start + photoWidth + 32;
   c.font = style.title;
+  // Safari 18.4보다 오래된 브라우저에서는 무시되고 원래 간격으로 적힙니다.
+  c.letterSpacing = style.spacing;
   const lines = paperLines(
     entry.title,
     W - (right ? 56 : 78) - x,
@@ -353,6 +363,7 @@ const writeEntry = (
     c.strokeText(line, x, y + style.line / 2);
     y += style.line;
   }
+  c.letterSpacing = '0px';
   if (!entry.date) return;
   c.font = DATE;
   c.fillStyle = '#806247';
@@ -385,7 +396,7 @@ export const createSpread = (app: AppBase, parent: Entity, requestRender: () => 
         c.save();
         c.scale(c.canvas.width / W, c.canvas.width / W);
         if (heading) {
-          writeHeading(c, heading, style.heading);
+          writeHeading(c, heading, style);
           star(c, 620, 80, 21, '#e0a63c', 0.2);
         } else if ((isLeft ? page.left : page.right).length) {
           star(c, 670, H * 0.945, 21, '#7d9a72', -0.17);
