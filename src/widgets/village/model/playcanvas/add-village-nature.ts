@@ -343,14 +343,6 @@ const addRiverside = (add: Add) => {
     const bank = besideRiver(point, side * (VILLAGE_RIVER.halfWidth + 0.72));
     const bankY = heightAt(bank.x, bank.z);
     sprig(add, bank.x, bankY - 0.06, bank.z, index, 0.23);
-    if (index % 2) {
-      add(fieldstone(index + 3, true), {
-        at: [bank.x + 0.19, heightAt(bank.x + 0.19, bank.z) - 0.07, bank.z],
-        color: STONES[index % 3],
-        surface: 'stone',
-        scale: [0.29, 0.17, 0.23],
-      });
-    }
     if (index % 3 === 1) addWaterLilies(add, point, side);
   }
   CATTAILS.forEach(plant => addCattail(add, plant));

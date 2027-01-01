@@ -187,10 +187,11 @@ export const VILLAGE_SIGNPOST: Spot = { x: -10.1, z: 5.7 };
 /** 정식 외관을 놓기 전, 임시 소품과 지면이 함께 쓰는 자리와 크기입니다. */
 export const PHOTO_BOOTH = { x: 7.4, z: 0.75, halfX: 1.05, halfZ: 0.86, top: 3.1 } as const;
 export const CAMPFIRE = { x: -14, z: -1.5, radius: 0.85 } as const;
-export const CAMP_LOGS = [
-  { x: CAMPFIRE.x - 1.5, z: CAMPFIRE.z + 0.6, turn: 58 },
-  { x: CAMPFIRE.x + 1.5, z: CAMPFIRE.z - 0.35, turn: -62 },
-] as const;
+// 불을 보는 방향으로 두면 통나무 양 끝에서도 가운데와 같은 폭으로 지나갈 수 있습니다.
+export const CAMP_LOGS = [114, -80].map(turn => ({
+  ...fromPlace({ ...CAMPFIRE, turn }, { x: 0, z: -1.82 }),
+  turn,
+}));
 
 /** 광장 둘레의 긴 의자입니다. `turn`은 앉아서 보는 쪽이고, 0이면 남쪽입니다(°). */
 export const VILLAGE_BENCHES: readonly (Spot & { turn: number })[] = [

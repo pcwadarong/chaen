@@ -5,17 +5,21 @@ import {
 } from '@/entities/character/lib/avatar-motion';
 import { shortestTurn, type Spot, type Walker } from '@/entities/walker/model/walk';
 import { heightAt } from '@/widgets/village/model/village-ground';
-import { VILLAGE_BENCHES } from '@/widgets/village/model/village-map';
+import { CAMP_LOGS, VILLAGE_BENCHES } from '@/widgets/village/model/village-map';
 import { VILLAGE_PACE } from '@/widgets/village/model/village-walk';
 
 export type BenchAction = { label: 'sit' | 'stand'; act: () => void };
 
-// 앉을 때 골반이 0.235m 뒤로 움직입니다. 널 가운데에서 0.15m 앞에 골반이 닿게 합니다.
-const FRONT = 0.235 + 0.15;
+// 앉는 동작에서 골반이 뒤로 움직이는 거리입니다.
+const HIP_TRAVEL = 0.235;
 const TURN_SECONDS = 0.24;
-const seats = VILLAGE_BENCHES.map(({ turn, x, z }) => {
+// 등받이가 있는 벤치는 앞쪽에, 윗면이 좁은 통나무는 가지를 피해 중앙에 앉습니다.
+const seats = [
+  ...VILLAGE_BENCHES.map(bench => ({ ...bench, front: 0.15, reach: 0.32 })),
+  ...CAMP_LOGS.map(log => ({ ...log, front: 0.05, reach: 0.18 })),
+].map(({ turn, ...seat }) => {
   const heading = (turn * Math.PI) / 180;
-  return { x, z, heading, sin: Math.sin(heading), cos: Math.cos(heading) };
+  return { ...seat, heading, sin: Math.sin(heading), cos: Math.cos(heading) };
 });
 
 /** 등받이 뒤나 공중에서는 앉지 않습니다. 원탁이 놓인 쪽도 탁자 양옆으로 돌아 들어오면 닿습니다. */
@@ -47,11 +51,12 @@ export const createBenchVisit = (walker: Walker) => {
     act: () => {
       const bench = nearby(walker);
       if (visit || !bench) return;
-      const { x, z, heading, sin, cos } = bench;
-      const side = Math.max(-0.32, Math.min(0.32, (walker.x - x) * cos - (walker.z - z) * sin));
+      const { x, z, heading, sin, cos, front, reach } = bench;
+      const offset = HIP_TRAVEL + front;
+      const side = Math.max(-reach, Math.min(reach, (walker.x - x) * cos - (walker.z - z) * sin));
       visit = {
         origin: { x: walker.x, z: walker.z },
-        target: { x: x + FRONT * sin + side * cos, z: z + FRONT * cos - side * sin, heading },
+        target: { x: x + offset * sin + side * cos, z: z + offset * cos - side * sin, heading },
         phase: 'arrive',
         elapsed: 0,
         released: false,
